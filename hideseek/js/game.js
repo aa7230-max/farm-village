@@ -409,6 +409,7 @@
         e.preventDefault();
         cz.setPointerCapture(e.pointerId);
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.size > 2) { const keep = [...pts.keys()].slice(-2); for (const k of [...pts.keys()]) if (!keep.includes(k)) pts.delete(k); }
         if (pts.size === 1) {
           const now = performance.now();
           if (now - lastTap < 300) { CAM.yaw = this.player.facing + Math.PI; CAM.yawVel = 0; CAM.pitch = CAM.DEF_PITCH; CAM.dist = CAM.DEF_DIST; CAM.fpPitch = -0.05; this.toast('카메라를 처음 위치로 돌렸어요', 1200); }
@@ -446,6 +447,13 @@
         if (pts.size === 1) { const [a] = [...pts.values()]; lastX = a.x; lastY = a.y; lastT = performance.now(); }
       };
       ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => cz.addEventListener(ev, up));
+      // 손가락이 카메라 영역 밖에서 떨어져도 정리되도록 창 전체에서도 받아요 (두 손가락 상태가 남아 줌만 되던 문제)
+      const upAny = (e) => { if (pts.has(e.pointerId)) up(e); };
+      window.addEventListener('pointerup', upAny);
+      window.addEventListener('pointercancel', upAny);
+      const reset = () => { pts.clear(); this.camDragging = false; CAM.yawVel = 0; };
+      window.addEventListener('blur', reset);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
       window.addEventListener('wheel', (e) => { if (!CAM.fp) CAM.dist = U.clamp(CAM.dist + Math.sign(e.deltaY) * 1.5, CAM.DIST_MIN, CAM.DIST_MAX); }, { passive: true });
     }
 

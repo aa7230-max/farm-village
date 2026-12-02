@@ -598,7 +598,21 @@
     }
 
     /* ======================= seeker AI (solo / host) ======================= */
+    // 여러 번 뽑아서 다른 그림자와 가장 멀리 떨어진 목표를 골라요 (한곳에 몰리지 않게)
     patrolPoint(s) {
+      let best = null, bestD = -1, bestPeek = null;
+      for (let k = 0; k < 5; k++) {
+        const p = this.patrolPointRaw(s);
+        const peek = s ? s.peekSpot : null;
+        const d = this.seekers.reduce((m, o) => (o === s ? m : Math.min(m, Math.hypot(p.x - o.pos.x, p.z - o.pos.z))), 99);
+        if (d > bestD) { bestD = d; best = p; bestPeek = peek; }
+        if (d >= 9) break;
+      }
+      if (s) s.peekSpot = bestPeek;
+      return best;
+    }
+
+    patrolPointRaw(s) {
       const pls = this.players();
       const roll = this.rng();
       if (s) s.peekSpot = null;
