@@ -27,6 +27,8 @@
   };
   const STATES = ['patrol', 'suspicious', 'chase', 'search'];
   const C = { x: 0, z: 6 };
+  const JAIL = { x: 42.6, z: -14 };   // 동쪽 호숫가 감옥 (놀이 구역 밖, 물 위 뗏목)
+  const LAKE = { x: 33, z: -14 };    // 마지막 장면에서 감옥이 떠내려가는 곳 (다리 동쪽)
   const R0 = 6.5, R1 = 44;
   const SLICES = [
     { name: '북쪽 오두막길', ang: -Math.PI / 2 },
@@ -43,6 +45,7 @@
     return Math.hypot(px - (x1 + dx * t), pz - (z1 + dz * t));
   };
   const angDiff = (a, b) => Math.abs(U.wrapAngle(a - b));
+  const ss = (a, b, t) => { const x = U.clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   function sliceOf(x, z) {
     const r = Math.hypot(x - C.x, z - C.z);
     if (r < R0 || r > R1) return -1;
@@ -85,6 +88,14 @@
       };
       this.buildProps();
       this.buildNightLayer();
+      this.jailed = new Set();
+      this.catchCount = {};
+      this.meJailed = null;
+      this.cine = null;
+      this.cineCam = null;
+      this.jn = 0;
+      this.buildJail();
+      this.buildCineDom();
       const again = U.el('hs-again'), home = U.el('hs-home'), btn = U.el('btn-hide');
       if (btn) btn.addEventListener('click', () => this.askStart());
       if (again) again.addEventListener('click', () => { U.show(this.dom.result, false); this.askStart(); });
@@ -239,30 +250,617 @@
       }
     }
 
+    /* ======================= 영상 장면 (오프닝 · 마지막 장면) ======================= */
+    buildCineDom() {
+      const host = U.el('screen') || document.body;
+      const root = document.createElement('div');
+      root.id = 'hscine';
+      root.className = 'hscine hidden';
+      root.innerHTML = '<div class="cine-bar top"></div><div class="cine-bar bot"></div><div class="cine-cap"></div><div class="cine-fade"></div><button class="cine-skip" type="button">건너뛰기 ▶▶</button>';
+      host.appendChild(root);
+      root.querySelector('.cine-skip').addEventListener('click', (e) => { e.preventDefault(); this.skipCine(); });
+      const night = document.createElement('div');
+      night.className = 'hsfade';
+      host.appendChild(night);
+      this.cdom = { root, cap: root.querySelector('.cine-cap'), fade: root.querySelector('.cine-fade'), night };
+    }
+
+    caption(text) {
+      if (this.capText === text) return;
+      this.capText = text;
+      const c = this.cdom.cap;
+      c.classList.remove('on');
+      if (!text) return;
+      c.textContent = text;
+      void c.offsetWidth;
+      c.classList.add('on');
+    }
+
+    // 화면 전체를 까맣게 덮었다가(on) 천천히 걷어내요(off)
+    blackout(on) {
+      const f = this.cdom.night;
+      if (on) { f.style.transition = 'none'; f.style.opacity = '1'; return; }
+      void f.offsetWidth;
+      f.style.transition = '';
+      f.style.opacity = '0';
+    }
+    fadeFrom() { this.blackout(true); requestAnimationFrame(() => requestAnimationFrame(() => this.blackout(false))); }
+
+    playCine(def) {
+      this.cine = Object.assign({ t: 0 }, def);
+      this.cineCam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, init: false };
+      this.capText = null;
+      this.caption('');
+      this.cdom.fade.style.opacity = '1';
+      U.show(this.cdom.root, true);
+      U.el('hud').classList.add('hs-cine');
+      U.el('labels').classList.add('cine');
+      this.cine.update(0, 0);
+    }
+
+    updateCine(dt) {
+      const c = this.cine;
+      if (!c) return;
+      c.t += dt;
+      c.update(Math.min(c.t, c.dur), dt);
+      if (this.cine === c && c.t >= c.dur) this.finishCine();
+    }
+
+    finishCine() {
+      const c = this.cine;
+      if (!c) return;
+      this.cine = null;
+      this.cineCam = null;
+      this.caption('');
+      U.show(this.cdom.root, false);
+      U.el('hud').classList.remove('hs-cine');
+      U.el('labels').classList.remove('cine');
+      this.g.shake = 0;
+      if (c.cleanup) c.cleanup();
+      this.g.snapCamera();
+      if (c.finish) c.finish(c);
+    }
+    skipCine() { if (this.cine) { this.cine.t = this.cine.dur; this.finishCine(); } }
+    abortCine() { if (this.cine) { this.cine.finish = null; this.finishCine(); } }
+
+    // 영상 장면 중이거나 감옥에 갇혀 있으면 움직일 수 없어요
+    frozen() { return !!this.cine || !!this.meJailed; }
+
+    // 카메라: 처음엔 바로 그 자리에, 그다음부턴 부드럽게 따라가요
+    aimCam(pos, look, dt, fov) {
+      const c = this.cineCam;
+      if (!c.init || !dt) { c.pos.copy(pos); c.look.copy(look); c.init = true; }
+      else { const k = 1 - Math.exp(-3.2 * dt); c.pos.lerp(pos, k); c.look.lerp(look, k); }
+      if (fov) c.fov = fov;
+    }
+
+    emojiSprite(ch, size) {
+      const cv = document.createElement('canvas');
+      cv.width = 128; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      ctx.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ch, 64, 70);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+      sp.scale.set(size, size, 1);
+      return sp;
+    }
+
+    /* ---------- 장면에 나오는 것들 ---------- */
+    buildCritter() {
+      const grp = new THREE.Group();
+      const inner = new THREE.Group();
+      const white = U.toon(0xfff8f0), pink = U.toon(0xffa8c0);
+      const dark = new THREE.MeshBasicMaterial({ color: 0x222222 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), white);
+      body.scale.set(1, 0.9, 1.15); body.position.y = 0.28;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), white);
+      head.position.set(0, 0.5, 0.26);
+      const ears = [-1, 1].map((sx) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), white);
+        ear.scale.set(1, 3.2, 0.6);
+        ear.position.set(sx * 0.08, 0.78, 0.22);
+        ear.rotation.z = sx * -0.15;
+        const inside = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), pink);
+        inside.scale.set(1, 3, 0.4); inside.position.set(0, 0, 0.05);
+        ear.add(inside);
+        return ear;
+      });
+      const eyes = [-1, 1].map((sx) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), dark); e.position.set(sx * 0.09, 0.55, 0.43); return e; });
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), pink);
+      nose.position.set(0, 0.49, 0.46);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), white);
+      tail.position.set(0, 0.32, -0.32);
+      inner.add(body, head, nose, tail, ...ears, ...eyes);
+      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.32, 14), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
+      shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.03;
+      grp.add(inner, shadow);
+      return { grp, inner, ears };
+    }
+
+    // 호숫가 감옥: 물 위에 뜬 뗏목 + 나무 창살 + 바깥쪽으로 열리는 문 + 물가로 이어진 선착장
+    buildJail() {
+      const g = this.g;
+      const grp = new THREE.Group();
+      const wood = U.toon(0x8a5a32), wood2 = U.toon(0x6a4422), bar = U.toon(0x4a3a30);
+      for (let i = 0; i < 5; i++) {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 3.0), i % 2 ? wood : wood2);
+        plank.position.set(-1.2 + i * 0.6, 0.02, 0);
+        grp.add(plank);
+      }
+      const post = new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6);
+      const addBar = (parent, x, z) => { const b = new THREE.Mesh(post, bar); b.position.set(x, 1.22, z); parent.add(b); };
+      for (let v = -1.3; v <= 1.31; v += 0.37) { addBar(grp, -1.3, v); addBar(grp, v, -1.3); addBar(grp, v, 1.3); }
+      const door = new THREE.Group();
+      door.position.set(1.3, 0, -1.3);
+      for (let v = 0.18; v <= 2.6; v += 0.37) addBar(door, 0, v);
+      [0.45, 2.0].forEach((y) => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.6), bar); r.position.set(0, y, 1.3); door.add(r); });
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.12), U.toon(0xd6a640));
+      lock.position.set(0, 1.2, 2.5);
+      door.add(lock);
+      door.rotation.y = 1.4;
+      grp.add(door);
+      const ring = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 2.8), wood2);
+      ring.position.y = 2.36;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.25, 1.0, 4), U.toon(0x5a3a22));
+      roof.position.y = 2.95; roof.rotation.y = Math.PI / 4;
+      grp.add(ring, roof);
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.18, 1.3), wood);
+      dock.position.set(3.2, 0.06, 0);
+      grp.add(dock);
+      const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.glowTexture(255, 200, 120), color: 0xffc070, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
+      lamp.scale.set(1.6, 1.6, 1); lamp.position.set(1.45, 2.2, 1.45);
+      grp.add(lamp);
+      grp.position.set(JAIL.x, 0, JAIL.z);
+      grp.visible = false;
+      g.scene.add(grp);
+      const label = g.makeLabel('hsmark alert', '🔒');
+      label.offset = 0;
+      label.pos.set(JAIL.x, 3.8, JAIL.z);
+      label.visible = false;
+      this.jail = { grp, door, label };
+    }
+
+    jailSlot(i) { return { x: JAIL.x - 0.15 + (i >= 2 ? 0.6 : 0), z: JAIL.z + (i % 2 ? 0.55 : -0.55) }; }
+
+    updateJailVisual(dt) {
+      const J = this.jail;
+      if (!J || this.cine) return;
+      const occupied = this.mode === 'guest' ? (!!this.meJailed || this.jn > 0) : this.jailed.size > 0;
+      J.door.rotation.y = U.damp(J.door.rotation.y, occupied ? 0 : 1.4, 6, dt);
+      J.grp.position.y = Math.sin(this.time * 1.3) * 0.04;
+      J.label.visible = occupied;
+    }
+
+    /* ---------- 친구 모드: 감옥 규칙 ---------- */
+    // 방장 쪽에서 친구가 실제로 함께하고 있으면(최근 위치가 오면) 감옥 규칙을 써요. 손님은 늘 친구 모드예요.
+    coopOn() { return this.mode === 'guest' || (this.mode === 'host' && this.players().length > 1); }
+    isJailed(pl) { return this.jailed.has(pl.local ? 'me' : pl.id); }
+
+    caughtCoop(s, pl) {
+      const g = this.g;
+      const id = pl.local ? 'me' : pl.id;
+      const c = (this.catchCount[id] || 0) + 1;
+      this.catchCount[id] = c;
+      const left = Math.max(0, RULES.hearts - c);
+      const far = slicePoint(this.stage, 38, 0);
+      s.pos.set(far.x, 0, far.z);
+      this.seekers.forEach((o) => this.setState(o, 'patrol'));
+      if (left <= 0) { this.jailPlayer(id, pl); return; }
+      const e = slicePoint(this.stage, R0 + 2.5, 0);
+      if (pl.local) {
+        this.hearts = left;
+        g.player.pos.set(e.x, 0, e.z);
+        if (g.player.hvel) g.player.hvel.set(0, 0, 0);
+        this.invuln = RULES.invuln;
+        this.caughtFx('나');
+      } else {
+        pl.invuln = RULES.invuln;
+        g.net.send('hs_caught', { to: pl.id, x: e.x, z: e.z, h: left });
+        g.toast(`포옥! ${pl.nick || '친구'}이(가) 잡혔어요 · ${left}번 더 잡히면 감옥`, 2200);
+      }
+    }
+
+    jailPlayer(id, pl) {
+      const g = this.g;
+      this.jailed.add(id);
+      const slot = this.jailSlot(this.jailed.size - 1);
+      U.sfx.play('hit');
+      if (id === 'me') this.lockInJail(slot);
+      else {
+        pl.invuln = 999;
+        g.net.send('hs_jail', { to: id, x: slot.x, z: slot.z });
+        g.toast(`🔒 ${pl.nick || '친구'}이(가) 세 번 잡혀서 호숫가 감옥에 갇혔어요! 촛불을 다 끄면 구할 수 있어요`, 3200);
+      }
+    }
+
+    lockInJail(slot) {
+      const g = this.g;
+      this.meJailed = { x: slot.x, z: slot.z };
+      this.hearts = 0;
+      this.holdProg = 0;
+      this.holdInJail();
+      g.player.facing = -Math.PI / 2;            // 마을 쪽(서쪽)을 바라봐요
+      // 카메라는 호수 쪽에서 낮고 가깝게 감옥을 바라봐요 (숲에 안 가리게). 풀려나면 원래대로
+      const CAM = AGP.CAM;
+      if (CAM) {
+        if (!this.camSave) this.camSave = { pitch: CAM.pitch, dist: CAM.dist };
+        CAM.yaw = CAM.yawS = -Math.PI / 2; CAM.yawVel = 0;
+        CAM.pitch = CAM.pitchS = U.clamp(0.42, CAM.PITCH_MIN || 0, CAM.PITCH_MAX || 1.4);
+        CAM.dist = CAM.distS = U.clamp(9, CAM.DIST_MIN || 4, CAM.DIST_MAX || 30);
+      }
+      g.snapCamera();
+      g.shake = 0.6;
+      g.playerMesh.showFace('dizzy', 2.5);
+      g.fx.burst(new THREE.Vector3(slot.x, 1, slot.z), 'dark', 30);
+      g.toast('🔒 세 번 잡혀서 호숫가 감옥에 갇혔어요… 친구가 이 단계를 통과하면 풀려나요!', 3400);
+    }
+
+    holdInJail() {
+      const g = this.g, s = this.meJailed;
+      g.player.pos.set(s.x, 0, s.z);
+      if (g.player.hvel) g.player.hvel.set(0, 0, 0);
+      if (g.player.vel) g.player.vel.y = 0;
+      g.playerMesh.root.position.set(s.x, 0, s.z);
+    }
+
+    // 방장: 단계를 통과하면 갇힌 사람을 모두 풀어 줘요
+    releaseAll(msg) {
+      const g = this.g;
+      let i = 0;
+      this.jailed.forEach((id) => {
+        const p = { x: C.x + (i++ - 0.5) * 1.4, z: C.z + 2 };
+        if (id === 'me') this.unlock(p, msg);
+        else {
+          const r = this.remotes[id];
+          if (r) r.invuln = RULES.invuln;
+          g.net.send('hs_release', { to: id, x: p.x, z: p.z, msg: msg || '' });
+        }
+      });
+      const hadMe = this.jailed.has('me');
+      this.jailed.clear();
+      if (!hadMe) g.toast(msg || '🔓 촛불을 다 꺼서 감옥 문이 열렸어요! 다음 단계는 다 같이!', 2600);
+    }
+
+    unlock(p, msg) {
+      const g = this.g;
+      this.meJailed = null;
+      this.restoreCam();
+      this.hearts = RULES.hearts;
+      this.invuln = RULES.invuln;
+      g.player.pos.set(p.x, 0, p.z);
+      if (g.player.hvel) g.player.hvel.set(0, 0, 0);
+      g.snapCamera();
+      g.playerMesh.showFace('happy', 2);
+      U.sfx.play('unlock');
+      g.toast(msg || '🔓 친구가 단계를 통과해서 감옥에서 풀려났어요! 다음 단계는 같이 해요', 2800);
+    }
+
+    // 방장: 모두 갇혔으면 마지막 장면, 친구가 나가서 혼자 갇혀 있으면 풀어 줘요
+    checkJail() {
+      if (!this.jailed.size) return false;
+      const all = this.players();
+      if (all.some((p) => !this.isJailed(p))) return false;
+      if (all.length >= 2) { this.startDoom(); return true; }
+      this.releaseAll('🔓 친구가 나가서 감옥 문이 열렸어요. 혼자 계속해요');
+      return false;
+    }
+
+    restoreCam() {
+      const CAM = AGP.CAM;
+      if (CAM && this.camSave) { CAM.pitch = this.camSave.pitch; CAM.dist = this.camSave.dist; }
+      this.camSave = null;
+    }
+
+    restoreActors() {
+      const g = this.g;
+      [g.playerMesh].concat(Object.values(g.remotes || {}).map((r) => r.P)).forEach((P) => {
+        if (!P) return;
+        P.root.rotation.z = 0;
+        P.root.scale.setScalar(1);
+      });
+    }
+
+    /* ---------- 오프닝: 그림자가 두리번거리다 토끼를 잡아먹어요 ---------- */
+    playOpening(done) {
+      const g = this.g;
+      g.world.setNight(false);
+      // 소품과 겹치지 않는 연못가 자리를 골라요
+      const cands = [[9.6, -16.2], [9.2, -9.4], [12.2, -21.6], [16.4, -3.4], [7.6, -12.6], [19.6, -1.6], [11.2, -24.2]];
+      const clearance = (x, z) => {
+        let d = 99;
+        this.props.forEach((p) => { d = Math.min(d, Math.hypot(p.x - x, p.z - z) - (p.kind === 'shed' ? 2.5 : p.kind === 'bush' ? 1.2 : 0.8)); });
+        AGP.colliders.forEach((c) => { const cx = U.clamp(x, c.x0, c.x1), cz = U.clamp(z, c.z0, c.z1); d = Math.min(d, Math.hypot(x - cx, z - cz) + 0.8); });
+        return d;
+      };
+      let S0 = { x: cands[0][0], z: cands[0][1] }, bestD = -1;
+      cands.forEach(([x, z]) => {
+        // 그림자·토끼 자리, 두 카메라 자리, 카메라에서 보는 길목이 모두 트여 있는 곳
+        const mx = x + 1.3, mz = z + 2.3;
+        const pts = [[x, z], [x + 2.6, z + 4.6], [x - 6.4, z + 7.6], [x - 3.2, z + 4.9], [x - 1.84, z + 5.68], [x - 0.27, z + 3.99]];
+        const d = Math.min(...pts.map(([a, b]) => clearance(a, b)));
+        if (d > bestD) { bestD = d; S0 = { x, z }; }
+      });
+      const B0 = { x: S0.x + 2.6, z: S0.z + 4.6 };
+      const sk = this.buildSeekerMesh();
+      sk.grp.position.set(S0.x, 0, S0.z);
+      sk.grp.scale.set(1.25, 0.001, 1.25);
+      g.scene.add(sk.grp);
+      const bun = this.buildCritter();
+      bun.grp.position.set(B0.x, 0, B0.z);
+      g.scene.add(bun.grp);
+      const mark = g.makeLabel('hsmark doubt', '?');
+      mark.offset = 2.6; mark.visible = false;
+      const bmark = g.makeLabel('hsmark alert', '!');
+      bmark.offset = 1.2; bmark.visible = false;
+      const camA = new THREE.Vector3(S0.x - 6.4, 3.8, S0.z + 7.6);
+      const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), mouthW = new THREE.Vector3();
+      const st = { burst: false, alert: false, gulp: false, dash0: null, bun0: null, prev: new THREE.Vector3(B0.x, 0, B0.z) };
+      const faceTo = (obj, x, z, k, dt) => { const a = Math.atan2(x - obj.position.x, z - obj.position.z); obj.rotation.y = dt ? U.dampAngle(obj.rotation.y, a, k, dt) : a; };
+      sk.grp.rotation.y = Math.atan2(B0.x - S0.x, B0.z - S0.z) + 1.0;
+      this.playCine({
+        kind: 'opening', dur: 9.2,
+        update: (t, dt) => {
+          const P = sk.grp.position, Bp = bun.grp.position;
+          this.cdom.fade.style.opacity = Math.max(1 - t / 0.8, ss(8.3, 9.15, t)).toFixed(3);
+          // 1) 땅에서 그림자가 스르르 올라와요
+          if (!st.burst && t > 0.15) { st.burst = true; g.fx.burst(new THREE.Vector3(S0.x, 0.6, S0.z), 'dark', 34); U.sfx.tone(92, 0.9, 'sawtooth', 0.04, 60); }
+          sk.grp.scale.set(1.25, Math.max(0.001, ss(0.15, 1.0, t) * 1.25), 1.25);
+          // 2) 토끼는 모르고 깡총깡총
+          if (t < 4.4) {
+            const a = t * 0.9;
+            Bp.set(B0.x + Math.sin(a) * 0.9, 0, B0.z + Math.cos(a * 1.3) * 0.6);
+            const dx = Bp.x - st.prev.x, dz = Bp.z - st.prev.z;
+            if (Math.hypot(dx, dz) > 1e-4) bun.grp.rotation.y = Math.atan2(dx, dz);
+            st.prev.copy(Bp);
+            bun.inner.position.y = Math.abs(Math.sin(t * 7)) * 0.22;
+            bun.ears.forEach((e, i) => { e.rotation.x = Math.sin(t * 7 + i) * 0.15; });
+          }
+          // 3) 두리번… 두리번…
+          if (t >= 1.0 && t < 4.4) {
+            const base = Math.atan2(B0.x - S0.x, B0.z - S0.z) + 1.0;
+            sk.grp.rotation.y = base + Math.sin((t - 1.0) * 2.2) * 0.95 - (t - 1.0) * 0.08;
+            sk.head.rotation.y = Math.sin(t * 5) * 0.45;
+            sk.body.position.y = 0.72 + Math.abs(Math.sin(t * 3)) * 0.06;
+          }
+          mark.pos.copy(P);
+          mark.visible = t > 1.3 && t < 6.0;
+          // 4) 발견!
+          if (t >= 4.4 && !st.alert) {
+            st.alert = true;
+            mark.el.textContent = '!'; mark.el.className = 'label hsmark alert';
+            U.sfx.play('alert');
+            g.shake = 0.35;
+          }
+          if (t >= 4.4 && t < 5.9) {
+            faceTo(sk.grp, Bp.x, Bp.z, 12, dt);
+            sk.head.rotation.y = U.damp(sk.head.rotation.y, 0, 10, dt);
+            P.y = t < 4.9 ? Math.sin((t - 4.4) / 0.5 * Math.PI) * 0.45 : 0;
+            bmark.visible = true; bmark.pos.copy(Bp);
+            bun.ears.forEach((e) => { e.rotation.x = U.damp(e.rotation.x, -0.25, 10, dt); });
+            if (t < 4.9) { bun.inner.position.y = 0; bun.inner.position.x = Math.sin(t * 60) * 0.02; faceTo(bun.grp, P.x, P.z, 10, dt); }
+          }
+          // 5) 휙! 달려들어요. 토끼는 도망치려 하지만…
+          if (t >= 4.9 && t < 5.9) {
+            if (!st.dash0) { st.dash0 = P.clone(); st.bun0 = Bp.clone(); }
+            const away = v1.set(Bp.x - st.dash0.x, 0, Bp.z - st.dash0.z).normalize();
+            const k = ss(4.9, 5.9, t);
+            Bp.set(st.bun0.x + away.x * 1.1 * k, 0, st.bun0.z + away.z * 1.1 * k);
+            bun.grp.rotation.y = Math.atan2(away.x, away.z);
+            bun.inner.position.y = Math.abs(Math.sin(t * 16)) * 0.28;
+            v2.set(Bp.x - away.x * 0.9, 0, Bp.z - away.z * 0.9);
+            P.lerpVectors(st.dash0, v2, ss(4.9, 5.85, t));
+            sk.body.position.y = 0.72 + Math.abs(Math.sin(t * 14)) * 0.2;
+          }
+          // 6) 입을 쩍 벌려서 꿀꺽!
+          const open = ss(5.85, 6.05, t) * (1 - ss(6.35, 6.55, t));
+          sk.mouth.scale.setScalar(Math.max(0.001, open * 1.7));
+          sk.body.scale.set(1, 1.08 + open * 0.3, 1);
+          sk.grp.rotation.x = open * 0.35;
+          if (t >= 5.9 && !st.gulp) {
+            bmark.visible = false;
+            sk.mouth.getWorldPosition(mouthW);
+            const pull = ss(6.02, 6.33, t);
+            if (!st.pull0) st.pull0 = Bp.clone();
+            bun.grp.position.lerpVectors(st.pull0, mouthW, pull);
+            bun.grp.scale.setScalar(Math.max(0.05, 1 - pull * 0.95));
+            bun.grp.rotation.z = pull * 4;
+            if (t >= 6.35) {
+              st.gulp = true;
+              bun.grp.visible = false;
+              g.fx.burst(mouthW.clone(), 'dark', 26);
+              U.sfx.play('hit');
+              U.sfx.tone(120, 0.45, 'sawtooth', 0.05, 55);
+              g.shake = 0.5;
+            }
+          }
+          // 7) 오물오물… 그리고 이쪽을 돌아봐요
+          if (t >= 6.55) {
+            const chew = t < 7.4 ? Math.sin(t * 15) * 0.07 : 0;
+            sk.body.scale.set(1 + chew, 1.08 - chew, 1 + chew);
+            faceTo(sk.grp, this.cineCam.pos.x, this.cineCam.pos.z, 4, dt);
+            if (t > 7.0 && !st.red) { st.red = true; sk.eyes.material.color.setHex(0xff3a5a); U.sfx.tone(70, 0.9, 'square', 0.035, 50); }
+          }
+          // 자막
+          this.caption(t < 0.3 ? '' : t < 1.4 ? '해 질 녘, 연못가에서 그림자가 깨어났어요…' : t < 4.4 ? '두리번… 두리번…' : t < 6.35 ? '앗! 작은 토끼를 발견했어요!' : t < 6.9 ? '꿀꺽!' : '그림자에게 들키면… 이렇게 잡아먹혀요.');
+          // 카메라
+          const mid = v1.set((P.x + Bp.x) / 2, 0.9, (P.z + Bp.z) / 2);
+          if (t < 4.4) this.aimCam(camA, mid, dt, 50);
+          else if (t < 6.6) {
+            // 옆에서 비춰서 입을 쩍 벌리는 모습이 보이게
+            const dx = Bp.x - P.x, dz = Bp.z - P.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+            this.aimCam(v2.set(mid.x - uz * 4.4 + ux * 1.4, 2.6, mid.z + ux * 4.4 + uz * 1.4), mid, dt, 46);
+          }
+          else {
+            const dx = camA.x - P.x, dz = camA.z - P.z, l = Math.hypot(dx, dz) || 1;
+            this.aimCam(v2.set(P.x + dx / l * 3.4, 1.7, P.z + dz / l * 3.4), mid.set(P.x, 1.0, P.z), dt, 42);
+          }
+        },
+        cleanup: () => {
+          g.scene.remove(sk.grp);
+          g.scene.remove(bun.grp);
+          mark.el.remove();
+          bmark.el.remove();
+        },
+        finish: () => done && done()
+      });
+    }
+
+    // 오프닝 다음 설명: 처음이면 자세히, 그다음부턴 짧게. 설명이 끝나면 바로 저녁이 돼요
+    explain(then) {
+      const g = this.g;
+      if (!g.story) { then(); return; }
+      const M = { name: '모모 촌장', face: '🦉' };
+      if (!g.growth.s.tutorial) {
+        g.growth.s.tutorial = true;
+        g.growth.save();
+        g.story.say([
+          [M, '방금 봤나? 해가 지면 그림자들이 깨어나서, 눈에 띄는 건 뭐든 삼켜 버린다네. 부엉!'],
+          [M, '네 갈래길마다 한 구역씩 차례로 불이 들어올 걸세. 5분 안에 그 구역 촛불 세 개를 몰래 다 끄면 다음 단계라네.'],
+          [M, '그림자 머리 위에 ❓가 뜨면 눈치챈 거고, ❗면 쫓아온다네. 걸으면 조용하지만, 구르면 멀리까지 들리니 조심하게.'],
+          [M, '창고, 나무, 상자 뒤로 숨어서 시선을 끊게. 덤불과 긴 풀 속에서 살금살금 움직이면 아예 안 보이지.'],
+          [M, '혼자라면 세 번 잡히면 처음부터 다시라네. 친구와 함께라면, 한 단계에서 세 번 잡힌 쪽은 호숫가 감옥에 갇히지.'],
+          [M, '남은 친구가 그 단계 촛불을 다 끄면 풀려난다네. 하지만 둘 다 갇히면… 방금 그 그림자가 감옥째 삼켜 버릴 걸세.'],
+          [M, '자, 해가 졌네. 시작!']
+        ], then);
+        return;
+      }
+      g.story.say([
+        [M, '5분 안에 촛불 세 개! 혼자면 세 번 잡힐 때 처음부터, 친구와 함께면 세 번 잡힌 쪽이 호숫가 감옥이라네.'],
+        [M, '둘 다 갇히면 감옥째 꿀꺽이야. 자, 해가 졌네. 시작!']
+      ], then);
+    }
+
+    /* ---------- 마지막 장면: 모두 갇히면 감옥째 꿀꺽 ---------- */
+    startDoom() {
+      if (this.cine || this.doomed) return;
+      const g = this.g;
+      this.doomed = true;
+      this.lastHostMsg = performance.now();
+      if (this.mode === 'host') g.net.send('hs_doom', {});
+      this.clearSeekers();
+      this.dom.danger.style.opacity = 0;
+      g.camPullBack = 0;
+      this.holdProg = 0;
+      const J = this.jail;
+      J.door.rotation.y = 0;
+      J.label.visible = false;
+      const home = new THREE.Vector3(JAIL.x, 0, JAIL.z), mid = new THREE.Vector3(LAKE.x, 0, LAKE.z);
+      // 감옥 안의 캐릭터들: 나 + 내 화면에 보이는 친구들
+      const actors = [{ local: true, P: g.playerMesh, off: this.meJailed ? { x: this.meJailed.x - JAIL.x, z: this.meJailed.z - JAIL.z } : { x: -0.15, z: -0.55 } }];
+      Object.values(g.remotes || {}).forEach((r) => {
+        actors.push({ local: false, r, P: r.P, off: { x: U.clamp(r.target.x - JAIL.x, -0.9, 0.9), z: U.clamp(r.target.z - JAIL.z, -0.9, 0.9) } });
+      });
+      actors.forEach((a) => a.P.showFace('scared', 4.5));
+      const pets = [g.growth && g.growth.petMesh].concat(Object.values(g.remotes || {}).map((r) => r.pet)).filter(Boolean);
+      const giant = this.buildSeekerMesh();
+      giant.grp.scale.setScalar(4.2);
+      giant.grp.position.set(mid.x, -12, mid.z - 4.8);
+      g.scene.add(giant.grp);
+      const ghosts = actors.map(() => { const sp = this.emojiSprite('👻', 1.3); sp.visible = false; g.scene.add(sp); return sp; });
+      const st = { cage: home.clone(), bubbleT: 0 };
+      const mouthW = new THREE.Vector3(), gulpAt = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), seat = new THREE.Vector3();
+      this.playCine({
+        kind: 'doom', dur: 10,
+        update: (t, dt) => {
+          // 감옥이 호수 한가운데로 둥실둥실
+          st.cage.lerpVectors(home, mid, ss(1.2, 3.4, t));
+          const bob = Math.sin(t * 2.2) * 0.06;
+          // 거대한 그림자가 물속에서 올라와 입을 벌리고, 덮쳐서, 다시 가라앉아요
+          const rise = ss(4.4, 5.8, t), lunge = ss(6.0, 6.6, t), sink = ss(7.2, 8.9, t);
+          giant.grp.position.set(mid.x, U.lerp(-12, -0.6, rise) - lunge * 1.0 - sink * 11, U.lerp(mid.z - 4.8, st.cage.z - 2.6, lunge));
+          giant.grp.rotation.x = lunge * 0.42 * (1 - sink);
+          giant.head.rotation.y = t < 5.3 ? Math.sin(t * 3) * 0.3 : 0;
+          const open = ss(5.3, 5.9, t) * (1 - ss(6.55, 6.8, t));
+          giant.mouth.scale.setScalar(Math.max(0.001, open * 1.9));
+          giant.body.scale.set(1 + open * 0.1, 1.08 + open * 0.25, 1);
+          if (t > 5.0 && !st.red) { st.red = true; giant.eyes.material.color.setHex(0xff3a5a); }
+          giant.mouth.getWorldPosition(mouthW);
+          const lift = ss(6.15, 6.6, t);
+          const cx = U.lerp(st.cage.x, mouthW.x, lift), cy = U.lerp(bob, mouthW.y - 0.6, lift), cz = U.lerp(st.cage.z, mouthW.z, lift);
+          J.grp.position.set(cx, cy, cz);
+          J.grp.scale.setScalar(Math.max(0.001, 1 - lift));
+          J.grp.rotation.y = lift * 2.5;
+          J.grp.visible = t < 6.6;
+          // 캐릭터: 덜덜 떨다가 기절해 쓰러지고, 감옥째 삼켜져요
+          actors.forEach((a, i) => {
+            const shake = t > 3.4 && t < 6.15 ? Math.sin(t * 50 + i * 2) * 0.03 : 0;
+            seat.set(cx + a.off.x * (1 - lift) + shake, cy + 0.12, cz + a.off.z * (1 - lift));
+            if (a.local) { g.player.pos.set(seat.x, 0, seat.z); if (g.player.hvel) g.player.hvel.set(0, 0, 0); }
+            else a.r.target.copy(seat);
+            a.P.root.position.copy(seat);
+            a.P.root.rotation.z = ss(4.9, 5.6, t) * 1.35 * (i % 2 ? -1 : 1);
+            a.P.root.scale.setScalar(Math.max(0.001, 1 - lift));
+            a.P.root.visible = t < 6.6;
+            if (t > 4.9 && !a.faint) { a.faint = true; a.P.showFace('dizzy', 5); }
+          });
+          pets.forEach((p) => { p.visible = t < 6.6; });
+          // 물거품, 쿠르릉
+          if (t > 3.2 && t < 5.4) {
+            st.bubbleT -= dt;
+            if (st.bubbleT <= 0) { st.bubbleT = 0.1; g.fx.burst(new THREE.Vector3(mid.x + U.rand(-3, 3), 0.2, mid.z - 4.5 + U.rand(-2, 2)), 'water', 6); }
+          }
+          if (t > 3.4 && !st.rumble) { st.rumble = true; U.sfx.tone(55, 2.2, 'sawtooth', 0.05, 40); }
+          if (t > 5.0 && !st.roar) { st.roar = true; U.sfx.play('alert'); U.sfx.tone(70, 1.2, 'square', 0.05, 45); }
+          g.shake = t > 3.4 && t < 6.9 ? 0.2 + ss(4.4, 6.6, t) * 0.5 : 0;
+          if (t > 6.55 && !st.gulp) {
+            st.gulp = true;
+            gulpAt.set(st.cage.x, 0, st.cage.z);
+            U.sfx.play('hit');
+            U.sfx.tone(110, 0.7, 'sawtooth', 0.06, 50);
+            g.fx.burst(new THREE.Vector3(st.cage.x, 0.6, st.cage.z), 'water', 70);
+            g.fx.burst(mouthW.clone(), 'dark', 50);
+          }
+          // 유령이 되어 하늘로…
+          ghosts.forEach((gh, i) => {
+            const u = ss(7.0, 9.2, t - i * 0.15);
+            gh.visible = t > 7.0;
+            gh.position.set(gulpAt.x + (i - (ghosts.length - 1) / 2) * 1.2 + Math.sin(t * 2 + i) * 0.3, 0.8 + u * 4.8, gulpAt.z);
+            gh.material.opacity = ss(7.0, 7.5, t) * (1 - ss(8.8, 9.6, t));
+          });
+          if (t > 7.3 && !st.toll) { st.toll = true; [392, 330, 262, 196].forEach((f, i) => U.sfx.tone(f, 0.55, 'triangle', 0.05, null, i * 0.45)); }
+          this.caption(t < 1.2 ? '모두 감옥에 갇혔어요…' : t < 3.4 ? '감옥이 둥실둥실… 호수 한가운데로 떠내려가요' : t < 5.3 ? '물속에서 무언가 올라와요…!' : t < 6.55 ? '그림자가 입을 쩍 벌렸어요!' : t < 7.1 ? '꿀꺽!!' : '그림자가 감옥을 통째로 삼켜 버렸어요…');
+          this.cdom.fade.style.opacity = Math.max(1 - t / 0.6, ss(8.9, 9.9, t)).toFixed(3);
+          // 카메라
+          const c = st.cage;
+          if (t < 4.4) this.aimCam(v1.set(c.x - 2.5, 4.2, c.z + 8.5), v2.set(c.x, 0.9, c.z), dt, 50);
+          else if (t < 7.0) this.aimCam(v1.set(c.x + 1.5, 4.6, c.z + 12.5), v2.set(c.x, 2.6, c.z - 2.2), dt, 52);
+          else this.aimCam(v1.set(gulpAt.x, 3.0, gulpAt.z + 9), v2.set(gulpAt.x, 2.6, gulpAt.z), dt, 50);
+        },
+        cleanup: () => {
+          g.scene.remove(giant.grp);
+          ghosts.forEach((gh) => g.scene.remove(gh));
+          actors.forEach((a) => { a.P.root.visible = true; });
+          pets.forEach((p) => { p.visible = true; });
+          this.restoreActors();
+          J.grp.position.set(JAIL.x, 0, JAIL.z);
+          J.grp.scale.setScalar(1);
+          J.grp.rotation.set(0, 0, 0);
+          J.grp.visible = true;
+        },
+        finish: (c) => {
+          this.blackout(true);
+          if (this.mode !== 'guest') { this.end(); return; }
+          if (c.endMsg) { this.applyState(c.endMsg); this.end(c.endMsg); return; }
+          clearTimeout(this.doomEndTimer);
+          this.doomEndTimer = setTimeout(() => { if (this.active) this.end(true); }, 4000);
+        }
+      });
+    }
+
     /* ======================= flow ======================= */
     askStart() {
       const g = this.g;
-      if (this.active || g.uiOpen || g.mode !== 'walk') return;
-      if (!g.growth.s.tutorial && g.story) {
-        g.growth.s.tutorial = true;
-        g.growth.save();
-        const M = { name: '모모 촌장', face: '🦉' };
-        g.story.say([
-          [M, '해가 지면 그림자들이 촛불을 지키러 마을로 내려온다네. 부엉!'],
-          [M, '네 갈래길마다 차례로 한 구역씩 불이 들어올 걸세. 그 구역의 촛불 세 개를 몰래 다 끄면 바로 다음 단계라네.'],
-          [M, '그림자 머리 위에 ❓가 뜨면 눈치챈 거고, ❗면 쫓아온다네. 바닥의 빛줄기가 그림자의 시야일세.'],
-          [M, '창고, 나무, 상자 뒤로 숨어서 시선을 끊게. 덤불과 긴 풀 속에서 살금살금이면 아예 안 보이지.'],
-          [M, '촛불 곁은 밝아서 잘 들킨다네. 앉아서 다가가면 조금 낫지. 자, 시작해 보세!']
-        ], () => this.begin());
-        return;
-      }
-      this.begin();
+      if (this.active || this.cine || g.uiOpen || g.mode !== 'walk') return;
+      // 오프닝 영상 → 모모 촌장 설명 → 설명이 끝나면 바로 저녁이 되며 시작
+      this.playOpening(() => this.explain(() => this.begin()));
     }
 
     begin() {
       const g = this.g;
       const coop = g.net && g.net.partnerOnline();
       this.start(coop ? 'host' : 'solo');
+      this.fadeFrom();
       if (coop) g.net.send('hs_invite', { nick: g.nick() });
       // 아직 숨바꼭질 화면에 없는 팜게임 방 친구에게도 초대를 보내요 (팜게임이 대신 전해 줘요)
       if (g.room && window.parent !== window) window.parent.postMessage({ type: 'hs-invite' }, '*');
@@ -290,6 +888,12 @@
       this.shieldUsed = 0;
       this.remotes = {};
       this.coopHeart = 0;
+      this.jailed.clear();
+      this.catchCount = {};
+      this.meJailed = null;
+      this.doomed = false;
+      this.jn = 0;
+      this.jail.grp.visible = true;
       this.camp = { x: g.player.pos.x, z: g.player.pos.z, t: 0 };
       U.el('hud').classList.add('hs-on');
       U.show(this.dom.bar, true);
@@ -315,6 +919,8 @@
       this.spawned = false;
       this.clearing = 0;
       this.stageCandles = 0;
+      this.catchCount = {};
+      if (this.mode !== 'solo' && this.coopOn()) this.hearts = RULES.hearts;
       this.spawnItems();
       this.showStage(this.stage);
       const n = RULES.seekersPerStage[this.stage];
@@ -351,8 +957,8 @@
       this.g.toast(n > 1 ? `그림자 ${n}마리가 나타났어요…` : '그림자가 나타났어요…', 1800);
     }
 
-    makeSeeker(x, z) {
-      const g = this.g;
+    // 그림자 몸 (입은 평소엔 숨어 있다가 잡아먹을 때 쩍 벌어져요)
+    buildSeekerMesh() {
       const grp = new THREE.Group();
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), U.toon(0x3a2a5a));
       body.scale.set(1, 1.08, 1);
@@ -374,6 +980,24 @@
       const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
       shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.05;
       grp.add(body, head, glow, shadow);
+      const mouth = new THREE.Group();
+      const hole = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0x12061f }));
+      hole.scale.set(1, 0.72, 0.3);
+      const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), U.toon(0xd0406a));
+      tongue.scale.set(1, 0.4, 0.6); tongue.position.set(0, -0.11, 0.05);
+      const toothMat = U.toon(0xfffaf0), tooth = new THREE.ConeGeometry(0.045, 0.1, 5);
+      mouth.add(hole, tongue);
+      [-0.15, -0.05, 0.05, 0.15].forEach((x) => { const t = new THREE.Mesh(tooth, toothMat); t.rotation.x = Math.PI; t.position.set(x, 0.14, 0.07); mouth.add(t); });
+      [-0.1, 0.1].forEach((x) => { const t = new THREE.Mesh(tooth, toothMat); t.position.set(x, -0.14, 0.07); mouth.add(t); });
+      mouth.position.set(0, 0.56, 0.58);
+      mouth.scale.setScalar(0.001);
+      grp.add(mouth);
+      return { grp, body, head, eyes, glow, mouth };
+    }
+
+    makeSeeker(x, z) {
+      const g = this.g;
+      const { grp, body, head } = this.buildSeekerMesh();
       grp.position.set(x, 0, z);
       g.scene.add(grp);
       g.fx.burst(new THREE.Vector3(x, 0.8, z), 'dark', 24);
@@ -616,7 +1240,8 @@
       const pls = this.players();
       const roll = this.rng();
       if (s) s.peekSpot = null;
-      const pl = pls[Math.floor(this.rng() * pls.length)];
+      const free = pls.filter((q) => !this.isJailed(q));
+      const pl = free[Math.floor(this.rng() * free.length)];
       if (s && pl && roll < RULES.huntBias && sliceOf(pl.pos.x, pl.pos.z) === this.stage) {
         const a = this.rng() * Math.PI * 2, r = 3 + this.rng() * RULES.huntRadius;
         const q = { x: pl.pos.x + Math.cos(a) * r, z: pl.pos.z + Math.sin(a) * r };
@@ -699,17 +1324,18 @@
     simulate(dt) {
       const g = this.g;
       const pls = this.players();
-      const info = pls.map((pl) => ({ pl, hidden: this.hiddenOf(pl), noise: this.noiseOf(pl), inside: sliceOf(pl.pos.x, pl.pos.z) === this.stage }));
+      const info = pls.map((pl) => ({ pl, hidden: this.hiddenOf(pl), noise: this.noiseOf(pl), inside: sliceOf(pl.pos.x, pl.pos.z) === this.stage, jailed: this.isJailed(pl) }));
       if (this.pulse && this.pulse.t > 0) this.pulse.t -= dt;
       const mul = RULES.speedMulPerStage[this.stage];
       const me = info[0];
       // leaving the lit slice (local player; the guest checks itself and reports via 'outside')
-      if (!me.inside && this.spawned) {
+      if (!me.inside && this.spawned && !me.jailed) {
         this.outsideT += dt;
         if (this.outsideT > RULES.outsideGrace && this.seekers.length) { this.smell(me.pl); this.outsideT = 0; g.toast('빛 밖은 위험해요! 그림자가 냄새를 맡았어요', 2200); }
       } else this.outsideT = 0;
       const p = me.pl.pos;
-      if (Math.hypot(p.x - this.camp.x, p.z - this.camp.z) > RULES.campRadius) { this.camp.x = p.x; this.camp.z = p.z; this.camp.t = 0; }
+      if (me.jailed) this.camp.t = 0;
+      else if (Math.hypot(p.x - this.camp.x, p.z - this.camp.z) > RULES.campRadius) { this.camp.x = p.x; this.camp.z = p.z; this.camp.t = 0; }
       else if (this.spawned) {
         this.camp.t += dt;
         if (this.camp.t > RULES.campTime && this.seekers.length) {
@@ -725,6 +1351,7 @@
         // pick who this seeker cares about: someone it sees beats someone it hears; nearer first
         let best = null;
         info.forEach((it) => {
+          if (it.jailed) return;
           const inv = it.pl.local ? this.invuln : (it.pl.invuln || 0);
           if (inv > 0) return;
           const d = Math.hypot(it.pl.pos.x - s.pos.x, it.pl.pos.z - s.pos.z);
@@ -766,6 +1393,7 @@
           if (s.lostT > RULES.lose) this.setState(s, 'search');
           // a catch: anyone within reach who is not rolling
           info.forEach((it) => {
+            if (it.jailed) return;
             const inv = it.pl.local ? this.invuln : (it.pl.invuln || 0);
             if (inv > 0 || it.pl.rollT > 0) return;
             if (Math.hypot(it.pl.pos.x - s.pos.x, it.pl.pos.z - s.pos.z) < RULES.catchDist) this.caught(s, it.pl);
@@ -789,6 +1417,7 @@
     }
 
     smell(pl) {
+      if (this.isJailed(pl)) return;
       const s = this.nearest(pl.pos);
       if (!s || s.state === 'chase') return;
       s.focus = pl;
@@ -810,6 +1439,7 @@
         this.setState(s, 'search');
         return;
       }
+      if (this.coopOn()) { this.caughtCoop(s, pl); return; }
       this.hearts--;
       const far = slicePoint(this.stage, 38, 0);
       s.pos.set(far.x, 0, far.z);
@@ -834,7 +1464,7 @@
       g.shake = 0.6;
       g.playerMesh.showFace('dizzy', 2.5);
       g.fx.burst(g.player.pos.clone().setY(1), 'dark', 30);
-      g.toast(this.hearts > 0 ? `포옥! 잡혔어요 · 하트 ${this.hearts}개 남음` : '포옥! 마지막 하트를 잃었어요… 처음부터 다시!', 2400);
+      g.toast(this.hearts > 0 ? (this.mode === 'solo' ? `포옥! 잡혔어요 · 하트 ${this.hearts}개 남음` : `포옥! 잡혔어요 · ${this.hearts}번 더 잡히면 호숫가 감옥!`) : '포옥! 마지막 하트를 잃었어요… 처음부터 다시!', 2400);
     }
 
     nearest(p) {
@@ -855,6 +1485,7 @@
     /* ======================= per frame ======================= */
     update(dt) {
       if (!this.active) return;
+      if (this.cine) { this.updateCine(dt); return; }
       const g = this.g;
       this.time += dt;
       this.invuln = Math.max(0, this.invuln - dt);
@@ -870,6 +1501,7 @@
           this.simulate(dt);
           if (!this.active) return;
           if (this.restartPending) { this.restartRun(); return; }
+          if (this.mode === 'host' && this.checkJail()) return;
           const left = this.items.filter((o) => o.kind === 'candle' && o.lit).length;
           if (left === 0 && this.spawned !== null) {
             this.cleared++;
@@ -879,6 +1511,7 @@
             g.playerMesh.showFace('happy', 2.5);
             g.toast(`✨ ${this.stage + 1}단계 통과!`, 2200);
             if (this.mode === 'host') g.net.send('hs_event', { k: 'clear', st: this.stage });
+            if (this.jailed.size) this.releaseAll();
           } else if (this.turnT >= RULES.stageTime) {
             g.toast('⏰ 5분 안에 촛불을 못 껐어요… 술래의 승리!', 2600);
             if (this.mode === 'host') g.net.send('hs_event', { k: 'timeout', st: this.stage });
@@ -893,7 +1526,7 @@
       } else {
         this.turnT += dt;
         this.guestFollow(dt);
-        if (performance.now() - (this.lastHostMsg || 0) > 6000) { g.toast('짝꿍과 연결이 끊겼어요', 2400); this.end(); return; }
+        if (!this.doomed && performance.now() - (this.lastHostMsg || 0) > 6000) { g.toast('짝꿍과 연결이 끊겼어요', 2400); this.end(); return; }
       }
       this.local(dt);
     }
@@ -901,11 +1534,13 @@
     /* what every mode does for the local player: visuals, items, hold button, tension, HUD */
     local(dt) {
       const g = this.g;
+      if (this.meJailed) this.holdInJail();
+      this.updateJailVisual(dt);
       const me = this.players()[0];
       this.hidden = this.hiddenOf(me);
       this.inLight = this.inLightAt(me.pos.x, me.pos.z);
       this.inside = sliceOf(me.pos.x, me.pos.z) === this.stage;
-      if (this.mode === 'guest' && !this.inside && this.seekers.length) {
+      if (this.mode === 'guest' && !this.inside && this.seekers.length && !this.meJailed) {
         this.outsideT += dt;
         if (this.outsideT > RULES.outsideGrace) { g.net.send('hs_outside', {}); this.outsideT = -2; g.toast('빛 밖은 위험해요! 그림자가 냄새를 맡았어요', 2200); }
       } else if (this.mode === 'guest') this.outsideT = Math.min(this.outsideT, 0) + 0;
@@ -969,7 +1604,7 @@
       U.setText(d.zone, SLICES[this.stage].name + (this.inside ? '' : ' · 빛 밖!'));
       d.zone.classList.toggle('warn', !this.inside);
       U.setText(d.time, this.g.fmtTime(left));
-      U.setText(d.hearts, '❤'.repeat(Math.max(0, this.hearts)) + (this.mode === 'solo' ? '♡'.repeat(Math.max(0, RULES.hearts - this.hearts)) : ''));
+      U.setText(d.hearts, this.meJailed ? '🔒 감옥' : '❤'.repeat(Math.max(0, this.hearts)) + '♡'.repeat(Math.max(0, RULES.hearts - this.hearts)));
       const lit = this.items.filter((o) => o.kind === 'candle' && o.lit).length;
       const total = this.items.filter((o) => o.kind === 'candle').length;
       U.setText(d.candles, `🕯 ${total - lit}/${total}`);
@@ -978,7 +1613,7 @@
     }
 
     target() {
-      if (!this.active) return null;
+      if (!this.active || this.meJailed || this.cine) return null;
       const p = this.g.player.pos;
       const c = this.items.find((o) => o.kind === 'candle' && o.lit && Math.hypot(p.x - o.x, p.z - o.z) < RULES.candleReach);
       return c ? { kind: 'candle', item: c } : null;
@@ -1007,6 +1642,9 @@
         ctx.fillStyle = o.lit ? '#ffcf4d' : '#6a6a7a';
         ctx.beginPath(); ctx.arc(px(o.x), pz(o.z), 3.4, 0, 6.283); ctx.fill();
       });
+      const occ = this.mode === 'guest' ? (!!this.meJailed || this.jn > 0) : this.jailed.size > 0;
+      ctx.fillStyle = occ ? '#ff4d6d' : '#c08a58';
+      ctx.fillRect(px(JAIL.x) - 3.5, pz(JAIL.z) - 3.5, 7, 7);
       ctx.restore();
     }
 
@@ -1016,7 +1654,7 @@
       this.items.forEach((o) => { if (o.kind === 'candle' && o.lit) cn |= 1 << o.i; });
       return {
         st: this.stage, tt: +this.turnT.toFixed(2), h: this.hearts, cl: this.cleared, sp: this.spotted, co: this.candlesOut,
-        cr: this.clearing > 0 ? 1 : 0, cn,
+        cr: this.clearing > 0 ? 1 : 0, cn, jn: this.jailed.size,
         sk: this.seekers.map((s) => [+s.pos.x.toFixed(2), +s.pos.z.toFixed(2), +s.yaw.toFixed(2), +(s.scan || 0).toFixed(2), STATES.indexOf(s.state), s.peekT > 0 ? 1 : 0, s.stunT > 0 ? 1 : 0])
       };
     }
@@ -1038,9 +1676,10 @@
         if (!known) {
           if (Object.keys(this.remotes).length >= 3) return;   // 팜게임 방은 최대 4명
           this.remotes[m.from] = { id: m.from, nick: m.n || '친구', local: false, pos: { x: C.x, z: C.z + 3 }, speed: 0, crouch: false, rollT: 0, grounded: true, landedT: 0, t: performance.now(), perk: null, invuln: 0 };
-          this.hearts += RULES.coopBonusHeart;
           this.coopHeart++;
-          g.toast(`💞 ${m.n || '친구'}이(가) 숨바꼭질에 들어왔어요! 하트 +1`, 2400);
+          this.catchCount = {};
+          this.hearts = RULES.hearts;
+          g.toast(`💞 ${m.n || '친구'}이(가) 들어왔어요! 단계마다 각자 3번까지, 세 번 잡히면 호숫가 감옥이에요`, 3000);
         } else known.left = false;
         net.send('hs_begin', Object.assign({ to: m.from }, this.stagePacket(), this.statePacket()));
       });
@@ -1059,31 +1698,40 @@
         g.toast(`💞 ${this.hostName}와(과) 함께 숨바꼭질 시작!`, 2200);
       });
       const fromHost = (m) => this.active && this.mode === 'guest' && m.from === this.hostId;
+      const toMe = (m) => fromHost(m) && (!m.to || m.to === net.me);
       net.on('hs_stage', (m) => { if (fromHost(m)) { this.lastHostMsg = performance.now(); this.applyStage(m); } });
       net.on('hs_state', (m) => { if (fromHost(m)) { this.lastHostMsg = performance.now(); this.applyState(m); } });
       net.on('hs_event', (m) => {
         if (!fromHost(m)) return;
         if (m.k === 'clear') { U.sfx.play('win'); g.playerMesh.showFace('happy', 2.5); g.toast(`✨ ${m.st + 1}단계 통과!`, 2200); }
-        if (m.k === 'timeout') g.toast('⏰ 시간이 다 됐어요… 다음 길로!', 2200);
+        if (m.k === 'timeout') g.toast('⏰ 5분 안에 촛불을 못 껐어요… 술래의 승리!', 2600);
         if (m.k === 'spotted') { if (m.w === net.me) { U.sfx.play('alert'); g.playerMesh.showFace('surprised', 1.4); } else g.toast('친구가 들켰어요! ❗', 1400); }
       });
       net.on('hs_caught', (m) => {
-        if (!fromHost(m)) return;
+        if (!toMe(m)) return;
         this.hearts = m.h;
         g.player.pos.set(m.x, 0, m.z);
         g.player.hvel.set(0, 0, 0);
         this.invuln = RULES.invuln;
         this.caughtFx('나');
       });
-      net.on('hs_end', (m) => { if (fromHost(m)) { this.applyState(m); this.end(m); } });
+      net.on('hs_end', (m) => {
+        if (!fromHost(m)) return;
+        if (this.cine && this.cine.kind === 'doom') { this.cine.endMsg = m; return; }   // 마지막 장면이 끝난 뒤에 결과를 보여 줘요
+        this.applyState(m); this.end(m);
+      });
+      // 감옥: 방장이 정하고, 해당 손님만 갇히거나 풀려나요
+      net.on('hs_jail', (m) => { if (toMe(m)) this.lockInJail({ x: +m.x, z: +m.z }); });
+      net.on('hs_release', (m) => { if (toMe(m)) this.unlock({ x: +m.x, z: +m.z }, m.msg || ''); });
+      net.on('hs_doom', (m) => { if (fromHost(m)) this.startDoom(); });
       // 방장 쪽: 친구의 행동 (친구 자리 근처에서만 인정해요)
       const near = (m, x, z, r) => { const p = this.remotes[m.from]; return p && !p.left && Math.hypot(x - p.pos.x, z - p.pos.z) < r; };
       net.on('hs_snuff', (m) => {
-        if (!this.active || this.mode !== 'host') return;
+        if (!this.active || this.mode !== 'host' || this.jailed.has(m.from)) return;
         const o = this.items.find((c) => c.i === m.i && c.kind === 'candle');
         if (o && near(m, o.x, o.z, RULES.candleReach + 1.5)) this.snuff(o, `${this.remotes[m.from].nick}이(가) `);
       });
-      net.on('hs_outside', (m) => { const r = this.remotes[m.from]; if (this.active && this.mode === 'host' && r) this.smell(r); });
+      net.on('hs_outside', (m) => { const r = this.remotes[m.from]; if (this.active && this.mode === 'host' && r && !this.jailed.has(m.from)) this.smell(r); });
       const gone = (id, why) => {
         if (!this.active) return;
         const r = this.remotes[id];
@@ -1109,6 +1757,7 @@
         this.clearSeekers();
         this.stage = m.st;
         this.turnT = 0;
+        this.hearts = RULES.hearts;
         this.showStage(this.stage);
         g_toastStage(this);
       }
@@ -1117,7 +1766,7 @@
 
     applyState(m) {
       if (m.st !== this.stage) return;
-      this.turnT = m.tt; this.hearts = m.h; this.cleared = m.cl; this.spotted = m.sp;
+      this.turnT = m.tt; this.cleared = m.cl; this.spotted = m.sp; this.jn = m.jn | 0;
       const prevOut = this.candlesOut;
       this.candlesOut = m.co;
       this.items.forEach((o) => {
@@ -1156,6 +1805,15 @@
       const g = this.g;
       if (!this.active) return;
       this.active = false;
+      this.abortCine();
+      clearTimeout(this.doomEndTimer);
+      this.restoreActors();
+      this.restoreCam();
+      this.meJailed = null;
+      this.jailed.clear();
+      this.jail.grp.visible = false;
+      this.jail.label.visible = false;
+      this.blackout(false);
       if (this.mode === 'host') g.net.send('hs_end', this.statePacket());
       if (this.mode === 'guest' && !fromHost) g.net.send('hs_leave', {});
       this.clearSeekers();
@@ -1187,7 +1845,7 @@
       // 팜게임 보석으로도 조금 돌려줘요: 통과한 단계당 2개, 별 하나당 1개
       const gems = this.cleared * 2 + stars;
       if (gems > 0) g.giveFarmGems(gems);
-      this.dom.title.textContent = !alive ? '모두 들켜 버렸어요…' : stars === 3 ? '완벽한 저녁이었어요!' : this.cleared >= RULES.stages ? '네 갈래길 촛불을 모두 껐어요!' : '저녁을 무사히 넘겼어요';
+      this.dom.title.textContent = this.doomed ? '그림자가 감옥째 삼켜 버렸어요…' : !alive ? '모두 들켜 버렸어요…' : stars === 3 ? '완벽한 저녁이었어요!' : this.cleared >= RULES.stages ? '네 갈래길 촛불을 모두 껐어요!' : '저녁을 무사히 넘겼어요';
       this.dom.stars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       this.dom.stats.textContent = '';
       [['통과한 단계', `${this.cleared} / ${RULES.stages}`], ['끈 촛불', `${this.candlesOut}개`], ['연속 회피', `최대 ${this.bestStreak || 0}연속 · 보너스 +${this.bonusXP}`],

@@ -109,7 +109,7 @@
     });
   }
 
-  const FACE_EMOJI = { surprised: '😮', dizzy: '😵', happy: '😊', hide: '🤫' };
+  const FACE_EMOJI = { surprised: '😮', dizzy: '😵', happy: '😊', hide: '🤫', scared: '😱' };
   function emojiSprite() {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
     const tex = new THREE.CanvasTexture(cv);

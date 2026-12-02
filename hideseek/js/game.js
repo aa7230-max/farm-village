@@ -636,11 +636,12 @@
     }
 
     update(dt) {
-      this.uiOpen = !!document.querySelector('.modal:not(.hidden)') || this.story.dialogOpen;
+      this.uiOpen = !!document.querySelector('.modal:not(.hidden)') || this.story.dialogOpen || this.hs.frozen();
       this.updatePlayer(dt);
       this.growth.updatePet(dt);
       this.story.update(dt);
       if (this.hs.active) this.hs.update(dt);
+      else if (this.hs.cine) this.hs.updateCine(dt);   // 시작 전 오프닝 영상
       this.updateRemotes(dt);
       this.sendPos(dt);
       this.updateCamera(dt);
@@ -661,6 +662,7 @@
       let ix = this.input.x + kx, iy = this.input.y + ky;
       const il = Math.hypot(ix, iy);
       if (il > 1) { ix /= il; iy /= il; }
+      if (this.hs && this.hs.frozen()) { ix = 0; iy = 0; }   // 영상 장면·감옥에서는 못 움직여요
       // 조이스틱 위 = 카메라가 보는 쪽 (1인칭·3인칭 모두)
       const forward = new THREE.Vector3(-Math.sin(CAM.yawS), 0, -Math.cos(CAM.yawS));
       const right = new THREE.Vector3(Math.cos(CAM.yawS), 0, -Math.sin(CAM.yawS));
@@ -735,7 +737,15 @@
       this.camera.position.copy(this.camSmoothPos);
       if (this.shake > 0) { this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.35; this.camera.position.z += (Math.random() - 0.5) * this.shake * 0.35; }
       this.camera.lookAt(this.camLook);
-      const fov = U.lerp(42, 70, b);
+      // 숨바꼭질 영상 장면이 카메라를 잡고 있으면 그쪽을 따라가요
+      const cc = this.hs && this.hs.cineCam;
+      if (cc) {
+        this.camera.position.copy(cc.pos);
+        if (this.shake > 0) { this.camera.position.x += (Math.random() - 0.5) * this.shake * 0.35; this.camera.position.y += (Math.random() - 0.5) * this.shake * 0.25; }
+        this.camera.lookAt(cc.look);
+        this.camera.updateMatrixWorld();   // 이름표·❗ 위치가 이번 프레임 카메라 기준이 되도록
+      }
+      const fov = cc ? cc.fov : U.lerp(42, 70, b);
       if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = U.damp(this.camera.fov, fov, 8, dt); this.camera.updateProjectionMatrix(); }
     }
   }

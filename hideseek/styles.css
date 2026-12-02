@@ -680,3 +680,26 @@ button.danger { padding: 8px 12px; border-radius: 10px; font-size: 11px; backgro
 .wd-item small { font-size: 9.5px; color: #8a7458; }
 .wd-item.on { border-color: #ff8fb8; background: #fff0f6; box-shadow: 0 0 0 2px #ffd0e2; }
 .wd-item.locked { opacity: .5; filter: grayscale(.6); }
+
+/* ---------- 숨바꼭질 영상 장면 (오프닝 · 마지막 장면) ---------- */
+.hscine { position: fixed; inset: 0; z-index: 28; pointer-events: none; }
+.hscine.hidden { display: none; }
+.hscine .cine-bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; }
+.hscine .cine-bar.top { top: 0; }
+.hscine .cine-bar.bot { bottom: 0; }
+.hscine .cine-cap {
+  position: absolute; left: 50%; bottom: calc(11vh + 18px); transform: translateX(-50%);
+  width: max-content; max-width: min(720px, 92vw); text-align: center;
+  font-family: Jua, Pretendard, sans-serif; font-size: clamp(18px, 3.4vw, 28px); line-height: 1.35; color: #fff;
+  text-shadow: 0 2px 0 #000, 0 0 12px rgba(0, 0, 0, .85); opacity: 0; transition: opacity .35s ease;
+}
+.hscine .cine-cap.on { opacity: 1; }
+.hscine .cine-fade { position: absolute; inset: 0; background: #000; opacity: 0; }
+.hscine .cine-skip {
+  position: absolute; right: 14px; top: calc(11vh + 12px); pointer-events: auto;
+  background: rgba(0, 0, 0, .55); color: #fff; border: 1px solid rgba(255, 255, 255, .45); border-radius: 999px;
+  padding: 8px 14px; font: 15px Jua, Pretendard, sans-serif; cursor: pointer;
+}
+#hud.hs-cine > *:not(.toast) { display: none !important; }
+#labels.cine .label:not(.hsmark) { display: none !important; }
+.hsfade { position: fixed; inset: 0; z-index: 27; pointer-events: none; background: #05071a; opacity: 0; transition: opacity .9s ease; }
