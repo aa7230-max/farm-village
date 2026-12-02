@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a2f5a">
+<title>팜게임 · 촛불 숨바꼭질</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="screen">
+  <canvas id="scene" aria-label="숲길 마을 3D 화면"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-left-top">
+      <div class="trainer-card">
+        <div class="avatar" aria-hidden="true">
+          <span class="avatar-face" id="avatar-face">🧙</span>
+          <span class="avatar-pet" id="avatar-pet">🦊</span>
+        </div>
+        <div class="trainer-info">
+          <div id="trainer-name" class="trainer-name">나</div>
+          <div id="trainer-level" class="rank">Lv.1</div>
+          <div class="exp-track"><i id="trainer-exp"></i><span id="trainer-xp">0/80</span></div>
+          <div class="pet-strip"><span id="best-stars">☆☆☆</span></div>
+        </div>
+      </div>
+      <div class="wallet">
+        <span class="w-row"><span class="w-ic coin">🪙</span><b id="coins">0</b></span>
+      </div>
+      <button class="quest-card" id="quest-card">
+        <span class="q-head"><span class="q-tab">이야기</span><span class="q-caret">▲</span></span>
+        <span class="q-line"><b class="q-tag" id="quest-tag">프롤로그</b><span class="q-item" id="quest-1">모모 촌장에게 말 걸기</span></span>
+        <span class="q-line"><b class="q-tag sub">기록</b><span class="q-item" id="quest-2">최고 없음</span></span>
+      </button>
+    </div>
+
+    <div class="hud-right-top">
+      <div class="mini-wrap">
+        <canvas id="minimap" width="240" height="240"></canvas>
+        <span class="mini-label"><span class="mini-sun">🌙</span><span id="mini-zone">숲길 마을</span></span>
+      </div>
+      <button class="partner-chip" id="partner-chip">
+        <span class="sync-dot" id="sync-dot"></span>
+        <span id="partner-name">혼자 하기</span>
+      </button>
+      <button id="btn-hide" class="hide-btn"><span>🌙</span><span>촛불 숨바꼭질</span></button>
+      <div class="tool-row">
+        <button id="btn-wardrobe" class="round-small" aria-label="꾸미기">👗</button>
+        <button id="btn-view" class="round-small view-btn" aria-label="시점 바꾸기">👁<small id="view-label">3인칭</small></button>
+        <button id="btn-home" class="round-small" aria-label="팜게임으로">🏠</button>
+      </div>
+    </div>
+
+    <div id="hsbar" class="hsbar hidden">
+      <span id="hs-turn" class="hs-chip">1/4단계</span>
+      <span id="hs-zone" class="hs-zone">북쪽 오두막길</span>
+      <span id="hs-time" class="hs-time">01:30</span>
+      <span id="hs-hearts" class="hs-hearts">❤❤❤</span>
+      <span id="hs-candles" class="hs-chip">🕯 0/3</span>
+      <span id="hs-acorns" class="hs-chip">🌰 0</span>
+      <span id="hs-cover" class="hs-chip cover">· 탁 트임</span>
+    </div>
+
+    <div id="zone-banner" class="zone-banner hidden"><span id="zone-banner-name">1단계</span></div>
+
+    <div id="prompt" class="prompt hidden">
+      <span class="prompt-key">✋</span>
+      <span id="prompt-text">상호작용</span>
+      <div class="prompt-track"><i id="prompt-fill"></i></div>
+    </div>
+
+    <div id="camzone" aria-hidden="true"></div>
+    <div id="joyzone" aria-hidden="true"></div>
+    <div id="joystick" aria-label="이동 조이스틱">
+      <div id="stick-ring"></div>
+      <div id="stick-knob"></div>
+    </div>
+
+    <div class="action-cluster">
+      <button id="btn-jump" class="sub-btn sb-jump" aria-label="점프"><span>⤒</span><small>점프</small></button>
+      <button id="btn-roll" class="sub-btn sb-roll" aria-label="구르기"><span>↻</span><small>구르기</small><i class="stamina"><b id="stamina-fill"></b></i></button>
+      <button id="btn-crouch" class="sub-btn sb-crouch" aria-label="앉기"><span>⤓</span><small id="crouch-label">앉기</small></button>
+      <button id="btn-action" class="act-main">
+        <span class="act-icon">✋</span>
+        <span class="act-label" id="action-label">상호작용</span>
+      </button>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <div id="danger" class="danger" aria-hidden="true"></div>
+
+  <div id="hsresult" class="modal hidden">
+    <div class="sheet small">
+      <div class="sheet-head"><h2 id="hs-title">촛불 숨바꼭질 결과</h2></div>
+      <div class="sheet-body">
+        <div id="hs-stars" class="hs-stars">☆☆☆</div>
+        <div id="hs-stats" class="hs-stats"></div>
+        <p class="hs-rule">★ 네 갈래길 모두 통과 · ★ 하트 2개 이상 · ★ 들킨 횟수 3번 이하</p>
+      </div>
+      <div class="confirm-actions"><button id="hs-home">마을 구경</button><button id="hs-farm">🏠 팜게임</button><button id="hs-again">한 판 더</button></div>
+    </div>
+  </div>
+
+  <div id="hsinvite" class="modal hidden">
+    <div class="sheet small">
+      <div class="sheet-head"><h2>💞 숨바꼭질 초대</h2></div>
+      <div class="sheet-body"><p id="hsinv-text">친구가 숨바꼭질을 시작했어요. 같이 할까요?</p></div>
+      <div class="confirm-actions"><button id="hsinv-no">다음에</button><button id="hsinv-yes" class="primary">같이 하기</button></div>
+    </div>
+  </div>
+
+  <div id="lvmodal" class="modal hidden">
+    <div class="sheet small lv-sheet">
+      <div class="sheet-body">
+        <div class="lv-burst"><span id="lv-icon">⭐</span></div>
+        <div class="lv-title">레벨 업! <b id="lv-num">Lv.2</b></div>
+        <p id="lv-text" class="lv-text">새 꾸미기가 열렸어요!</p>
+      </div>
+      <div class="confirm-actions"><button id="lv-ok">좋아요</button><button id="lv-wear" class="primary">바로 착용</button></div>
+    </div>
+  </div>
+
+  <div id="wardrobe" class="modal hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>👗 꾸미기 · 펫</h2>
+        <button class="close-btn" data-close="wardrobe">✕</button>
+      </div>
+      <div class="sheet-body" id="wd-list"></div>
+      <div class="sheet-foot">레벨이 오를 때마다 소품이나 펫이 하나씩 열려요. 펫은 함께 놀수록 자라서 Lv.5·10에 진화해요.</div>
+    </div>
+  </div>
+
+  <div id="dialog" class="dialog hidden" role="dialog" aria-live="polite">
+    <div class="dlg-portrait" id="dlg-portrait">🦉</div>
+    <div class="dlg-body">
+      <div class="dlg-name" id="dlg-name">모모 촌장</div>
+      <div class="dlg-text" id="dlg-text"></div>
+    </div>
+    <div class="dlg-next">▼</div>
+  </div>
+
+  <div id="loadingscreen" class="ls-night">
+    <div class="ls-sky"></div>
+    <div class="ls-hill h1"></div>
+    <div class="ls-hill h2"></div>
+    <div class="ls-inner">
+      <div class="ls-kicker">팜게임 · 저녁 놀이</div>
+      <h1 class="ls-title">촛불 숨바꼭질</h1>
+      <div class="ls-sub">그림자 몰래 촛불 세 개를 꺼요</div>
+      <div class="ls-desc">네 갈래길마다 한 구역씩 불이 들어와요.<br>창고·나무 뒤에 숨고, 덤불 속에서 살금살금.</div>
+      <button id="startbtn" class="start-btn">숲길 마을로</button>
+      <div class="ls-foot">팜게임 캐릭터 그대로 · 같은 방 친구와 함께</div>
+    </div>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="../vendor/supabase.js"></script>
+<script src="../assets/models/player.js"></script>
+<script src="../assets/models/antlers.js"></script>
+<script src="js/util.js"></script>
+<script src="js/world.js"></script>
+<script src="js/pets.js"></script>
+<script src="js/characters.js"></script>
+<script src="js/growth.js"></script>
+<script src="js/net.js"></script>
+<script src="js/story.js"></script>
+<script src="js/hideseek.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
