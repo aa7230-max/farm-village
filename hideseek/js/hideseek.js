@@ -1,4 +1,4 @@
-/* POCKET VILLAGE — "촛불 숨바꼭질" (the main game).
+/* POCKET VILLAGE — "숨바꼭질" (the main game).
    The four roads from the plaza cut the village into four pizza slices = four stages.
    Each stage lights one slice. Snuff its 3 candles without being caught and the stage clears at once.
    Shadow seekers: stage 1 → 1, stage 2 → 2, stage 3 → 3, stage 4 → 3 and a little faster.
@@ -12,16 +12,16 @@
   const U = AGP.U;
 
   const RULES = {
-    stages: 4, stageTime: 90, intro: 5, clearPause: 2.5,
+    stages: 4, stageTime: 300, intro: 5, clearPause: 2.5,
     seekersPerStage: [1, 2, 3, 3], speedMulPerStage: [1, 1, 1, 1.08],
     hearts: 3, coopBonusHeart: 1, invuln: 2,
     run: 5.0, walk: 2.6,
-    noise: { run: 7, walk: 3, sneak: 1, crouch: 0.6, roll: 3, land: 4, pick: 1.6, snuff: 2 },
+    noise: { run: 7, walk: 1.2, sneak: 0.4, crouch: 0.6, roll: 9, land: 4, snuff: 2 },
     patrol: 3.0, suspicious: 1.8, chase0: 5.0, chaseRamp: 0.15, chaseMax: 5.6, chaseCap: 6.0,
     fovHalf: 35 * Math.PI / 180, sight: 10, near: 1.8, instant: 3, confirm: 1.0,
     huntBias: 0.3, huntRadius: 9, peekBias: 0.35, peekTime: 1.6, callRadius: 22, coneRays: 22,
     crouchSight: 0.65, candleSightBonus: 3, candleLight: 4.5, candleReach: 1.6, candleTime: 1.5,
-    candlesPerStage: 3, acornsPerStage: 5, pickDist: 1.0,
+    candlesPerStage: 3, pickDist: 1.0,
     lose: 4, search: 8, searchRadius: 6, catchDist: 0.9, hiddenFind: 1.5,
     outsideGrace: 3, campTime: 30, campRadius: 2.5, stun: 2.0
   };
@@ -79,7 +79,7 @@
       this.rng = U.mulberry(5150);
       this.dom = {
         bar: U.el('hsbar'), turn: U.el('hs-turn'), zone: U.el('hs-zone'), time: U.el('hs-time'),
-        hearts: U.el('hs-hearts'), candles: U.el('hs-candles'), acorns: U.el('hs-acorns'), cover: U.el('hs-cover'),
+        hearts: U.el('hs-hearts'), candles: U.el('hs-candles'), cover: U.el('hs-cover'),
         danger: U.el('danger'), result: U.el('hsresult'), stars: U.el('hs-stars'), stats: U.el('hs-stats'), title: U.el('hs-title'),
         invite: U.el('hsinvite')
       };
@@ -279,7 +279,10 @@
       this.spotted = 0;
       this.cleared = 0;
       this.candlesOut = 0;
-      this.acorns = 0;
+      this.evadeStreak = 0;
+      this.bestStreak = 0;
+      this.bonusXP = 0;
+      this.restartPending = false;
       this.holdProg = 0;
       this.clearing = 0;
       this.outsideT = 0;
@@ -315,9 +318,23 @@
       this.spawnItems();
       this.showStage(this.stage);
       const n = RULES.seekersPerStage[this.stage];
-      g.toast(`🕯 ${this.stage + 1}단계 · ${SLICES[this.stage].name} — 촛불 3개를 끄면 통과! (그림자 ${n}마리)`, 3200);
+      g.toast(`🕯 ${this.stage + 1}단계 · ${SLICES[this.stage].name} — 5분 안에 촛불 3개를 끄면 통과! (그림자 ${n}마리)`, 3200);
       U.sfx.play('unlock');
       if (this.mode === 'host') g.net.send('hs_stage', this.stagePacket());
+    }
+
+    restartRun() {
+      const g = this.g;
+      this.restartPending = false;
+      this.hearts = RULES.hearts;
+      this.cleared = 0;
+      this.invuln = RULES.invuln;
+      this.stage = -1;
+      g.player.pos.set(C.x, 0, C.z + 3);
+      if (g.player.hvel) g.player.hvel.set(0, 0, 0);
+      g.toast('💔 목숨을 모두 잃었어요… 처음부터 다시 시작!', 2600);
+      U.sfx.play('alert');
+      this.nextStage();
     }
 
     stagePacket() {
@@ -393,7 +410,7 @@
       this.seekers = [];
     }
 
-    /* ---------- candles and acorns ---------- */
+    /* ---------- candles ---------- */
     spawnItems(list) {
       this.clearItems();
       const g = this.g;
@@ -417,21 +434,10 @@
           return null;
         };
         for (let n = 0; n < RULES.candlesPerStage; n++) { const p = pick(1.3); if (p) list.push(['c', p.x, p.z]); }
-        for (let n = 0; n < RULES.acornsPerStage; n++) { const p = pick(1.0); if (p) list.push(['a', p.x, p.z]); }
       }
-      const acornMat = U.toon(0xa0622e), capMat = U.toon(0x6a4422);
       list.forEach(([k, x, z], i) => {
         const m = new THREE.Group();
-        if (k === 'a') {
-          const nut = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), acornMat); nut.scale.set(1, 1.25, 1); nut.position.y = 0.22;
-          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), capMat); cap.position.y = 0.3;
-          const shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.glowTexture(255, 220, 140), color: 0xffe0a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.5 }));
-          shine.scale.set(0.9, 0.9, 1); shine.position.y = 0.3;
-          m.add(nut, cap, shine);
-          m.position.set(x, 0, z);
-          g.scene.add(m);
-          this.items.push({ i, kind: 'acorn', x, z, mesh: m, t: Math.random() * 6, got: false });
-        } else {
+        {
           const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.22, 8), U.toon(0x9a9a8a)); stone.position.y = 0.11;
           const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 10), U.toon(0xfff3e0)); wax.position.y = 0.43;
           const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: U.glowTexture(255, 190, 90), color: 0xffb64a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 }));
@@ -458,21 +464,14 @@
       o.flame.visible = false; o.halo.visible = false; o.light.intensity = 0;
       this.candlesOut++;
       this.stageCandles++;
+      this.evadeStreak = (this.evadeStreak || 0) + 1;
+      this.bestStreak = Math.max(this.bestStreak || 0, this.evadeStreak);
+      if (this.evadeStreak >= 2) this.bonusXP += Math.min(this.evadeStreak - 1, 4) * 10;
       this.g.fx.burst(new THREE.Vector3(o.x, 0.8, o.z), 'water', 10);
       U.sfx.play('flee');
       const left = this.items.filter((c) => c.kind === 'candle' && c.lit).length;
       this.g.toast(left ? `🕯 ${who || ''}촛불을 껐어요 · ${left}개 남음` : '🕯 마지막 촛불까지 껐어요!', 1800);
       if (this.mode !== 'guest') this.pulse = { r: RULES.noise.snuff, t: 0.25, x: o.x, z: o.z };
-    }
-
-    pick(o) {
-      if (!o || o.got) return;
-      o.got = true;
-      this.acorns++;
-      this.g.scene.remove(o.mesh);
-      this.g.fx.burst(new THREE.Vector3(o.x, 0.4, o.z), 'grass', 10);
-      U.sfx.play('tap');
-      if (this.mode !== 'guest') this.pulse = { r: RULES.noise.pick, t: 0.25, x: o.x, z: o.z };
     }
 
     /* ======================= perception ======================= */
@@ -784,6 +783,7 @@
     }
 
     caught(s, pl) {
+      this.evadeStreak = 0;
       const g = this.g;
       // the fox's flame shield blocks a catch (once per game, or once per stage when fully grown)
       if (pl.local && pl.perk && pl.perk.id === 'shield' && this.shieldUsed < (pl.perk.power >= 3 ? 99 : 1) && this.shieldStage !== this.stage) {
@@ -811,7 +811,7 @@
         g.net.send('hs_caught', { to: pl.id, x: e.x, z: e.z, h: this.hearts });
         g.toast(`포옥! ${pl.nick || '친구'}이(가) 잡혔어요 · 하트 ${this.hearts}개`, 2200);
       }
-      if (this.hearts <= 0) this.end();
+      if (this.hearts <= 0) this.restartPending = true;
     }
 
     caughtFx(who) {
@@ -820,7 +820,7 @@
       g.shake = 0.6;
       g.playerMesh.showFace('dizzy', 2.5);
       g.fx.burst(g.player.pos.clone().setY(1), 'dark', 30);
-      g.toast(this.hearts > 0 ? `포옥! 잡혔어요 · 하트 ${this.hearts}개 남음` : '포옥! 마지막 하트를 잃었어요', 2400);
+      g.toast(this.hearts > 0 ? `포옥! 잡혔어요 · 하트 ${this.hearts}개 남음` : '포옥! 마지막 하트를 잃었어요… 처음부터 다시!', 2400);
     }
 
     nearest(p) {
@@ -855,6 +855,7 @@
           if (!this.spawned && this.turnT >= RULES.intro) this.spawnSeekers();
           this.simulate(dt);
           if (!this.active) return;
+          if (this.restartPending) { this.restartRun(); return; }
           const left = this.items.filter((o) => o.kind === 'candle' && o.lit).length;
           if (left === 0 && this.spawned !== null) {
             this.cleared++;
@@ -865,10 +866,10 @@
             g.toast(`✨ ${this.stage + 1}단계 통과!`, 2200);
             if (this.mode === 'host') g.net.send('hs_event', { k: 'clear', st: this.stage });
           } else if (this.turnT >= RULES.stageTime) {
-            g.toast('⏰ 시간이 다 됐어요… 다음 길로!', 2200);
+            g.toast('⏰ 5분 안에 촛불을 못 껐어요… 술래의 승리!', 2600);
             if (this.mode === 'host') g.net.send('hs_event', { k: 'timeout', st: this.stage });
-            this.nextStage();
-            if (!this.active) return;
+            this.end();
+            return;
           }
         }
         if (this.mode === 'host') {
@@ -912,17 +913,10 @@
         s.coneT -= dt;
         if (s.coneT <= 0) { s.coneT = 1 / 20; this.updateCone(s); }
       });
-      // items: bob acorns, flicker candles, pick up acorns by touch
+      // items: flicker lit candles
       this.items.forEach((o) => {
         o.t += dt;
-        if (o.kind === 'acorn' && !o.got) {
-          o.mesh.position.y = Math.sin(o.t * 3) * 0.05;
-          o.mesh.rotation.y += dt;
-          if (Math.hypot(me.pos.x - o.x, me.pos.z - o.z) < RULES.pickDist) {
-            if (this.mode === 'guest') { g.net.send('hs_acorn', { i: o.i }); this.pick(o); }
-            else this.pick(o);
-          }
-        } else if (o.kind === 'candle' && o.lit) {
+        if (o.kind === 'candle' && o.lit) {
           o.flame.scale.set(0.5 + Math.sin(o.t * 13) * 0.05, 0.8 + Math.sin(o.t * 9) * 0.08, 1);
           o.light.intensity = 2.0 + Math.sin(o.t * 11) * 0.3;
         }
@@ -965,7 +959,6 @@
       const lit = this.items.filter((o) => o.kind === 'candle' && o.lit).length;
       const total = this.items.filter((o) => o.kind === 'candle').length;
       U.setText(d.candles, `🕯 ${total - lit}/${total}`);
-      U.setText(d.acorns, `🌰 ${this.acorns}`);
       const cv = this.hidden ? ['🌿 숨음', 'safe'] : this.inLight ? ['🕯 밝음', 'warn'] : this.cover === 'view' ? ['👀 시야 안', 'warn'] : this.cover === 'cover' ? ['🧱 가려짐', 'safe'] : ['· 탁 트임', ''];
       if (d.cover) { d.cover.textContent = cv[0]; d.cover.className = 'hs-chip cover ' + cv[1]; }
     }
@@ -1005,11 +998,11 @@
 
     /* ======================= co-op networking ======================= */
     statePacket() {
-      let cn = 0, ac = 0;
-      this.items.forEach((o) => { if (o.kind === 'candle' && o.lit) cn |= 1 << o.i; if (o.kind === 'acorn' && o.got) ac |= 1 << o.i; });
+      let cn = 0;
+      this.items.forEach((o) => { if (o.kind === 'candle' && o.lit) cn |= 1 << o.i; });
       return {
-        st: this.stage, tt: +this.turnT.toFixed(2), h: this.hearts, cl: this.cleared, sp: this.spotted, co: this.candlesOut, a: this.acorns,
-        cr: this.clearing > 0 ? 1 : 0, cn, ac,
+        st: this.stage, tt: +this.turnT.toFixed(2), h: this.hearts, cl: this.cleared, sp: this.spotted, co: this.candlesOut,
+        cr: this.clearing > 0 ? 1 : 0, cn,
         sk: this.seekers.map((s) => [+s.pos.x.toFixed(2), +s.pos.z.toFixed(2), +s.yaw.toFixed(2), +(s.scan || 0).toFixed(2), STATES.indexOf(s.state), s.peekT > 0 ? 1 : 0, s.stunT > 0 ? 1 : 0])
       };
     }
@@ -1021,7 +1014,7 @@
       const ALLOWED = new Set(['solo', 'host']);
       net.on('hs_invite', (m) => {
         if (this.active || g.joinTimer) return;
-        U.setText(U.el('hsinv-text'), `${m.n || m.nick || '친구'}이(가) 저녁 촛불 숨바꼭질을 시작했어요. 같이 할까요?`);
+        U.setText(U.el('hsinv-text'), `${m.n || m.nick || '친구'}이(가) 저녁 숨바꼭질을 시작했어요. 같이 할까요?`);
         U.show(this.dom.invite, true);
       });
       net.on('hs_join', (m) => {
@@ -1076,11 +1069,6 @@
         const o = this.items.find((c) => c.i === m.i && c.kind === 'candle');
         if (o && near(m, o.x, o.z, RULES.candleReach + 1.5)) this.snuff(o, `${this.remotes[m.from].nick}이(가) `);
       });
-      net.on('hs_acorn', (m) => {
-        if (!this.active || this.mode !== 'host') return;
-        const o = this.items.find((c) => c.i === m.i && c.kind === 'acorn');
-        if (o && near(m, o.x, o.z, RULES.pickDist + 1.5)) this.pick(o);
-      });
       net.on('hs_outside', (m) => { const r = this.remotes[m.from]; if (this.active && this.mode === 'host' && r) this.smell(r); });
       const gone = (id, why) => {
         if (!this.active) return;
@@ -1115,12 +1103,11 @@
 
     applyState(m) {
       if (m.st !== this.stage) return;
-      this.turnT = m.tt; this.hearts = m.h; this.cleared = m.cl; this.spotted = m.sp; this.acorns = m.a;
+      this.turnT = m.tt; this.hearts = m.h; this.cleared = m.cl; this.spotted = m.sp;
       const prevOut = this.candlesOut;
       this.candlesOut = m.co;
       this.items.forEach((o) => {
         if (o.kind === 'candle' && o.lit && !(m.cn & (1 << o.i))) { o.lit = false; o.flame.visible = false; o.halo.visible = false; o.light.intensity = 0; if (prevOut !== m.co) this.g.fx.burst(new THREE.Vector3(o.x, 0.8, o.z), 'water', 10); }
-        if (o.kind === 'acorn' && !o.got && (m.ac & (1 << o.i))) { o.got = true; this.g.scene.remove(o.mesh); }
       });
       const sk = m.sk || [];
       while (this.seekers.length < sk.length) { const a = sk[this.seekers.length]; this.seekers.push(this.makeSeeker(a[0], a[1])); }
@@ -1173,8 +1160,8 @@
       const alive = this.hearts > 0;
       const stars = (this.cleared >= RULES.stages ? 1 : 0) + (this.hearts >= 2 ? 1 : 0) + (this.spotted <= 3 && alive ? 1 : 0);
       const coop = this.mode !== 'solo';
-      const exp = this.candlesOut * 15 + this.cleared * 40 + this.acorns * 3 + (this.spotted <= 3 && alive ? 30 : 0) + stars * 20 + (coop ? 30 : 0);
-      const coins = this.candlesOut * 10 + this.acorns * 5 + this.cleared * 20;
+      const exp = this.candlesOut * 15 + this.cleared * 40 + this.bonusXP + (this.spotted <= 3 && alive ? 30 : 0) + stars * 20 + (coop ? 30 : 0);
+      const coins = this.candlesOut * 10 + this.cleared * 20;
       const G = g.growth.s;
       G.coins += coins;
       G.best = Math.max(G.best || 0, stars);
@@ -1182,7 +1169,6 @@
       G.cleared = (G.cleared || 0) + this.cleared;
       if (this.cleared >= RULES.stages) G.fullClears = (G.fullClears || 0) + 1;
       if (coop) G.coop = (G.coop || 0) + 1;
-      G.acorns = (G.acorns || 0) + this.acorns;
       g.growth.save();
       // 팜게임 보석으로도 조금 돌려줘요: 통과한 단계당 2개, 별 하나당 1개
       const gems = this.cleared * 2 + stars;
@@ -1190,7 +1176,7 @@
       this.dom.title.textContent = !alive ? '모두 들켜 버렸어요…' : stars === 3 ? '완벽한 저녁이었어요!' : this.cleared >= RULES.stages ? '네 갈래길 촛불을 모두 껐어요!' : '저녁을 무사히 넘겼어요';
       this.dom.stars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       this.dom.stats.textContent = '';
-      [['통과한 단계', `${this.cleared} / ${RULES.stages}`], ['끈 촛불', `${this.candlesOut}개`], ['주운 도토리', `${this.acorns}개`],
+      [['통과한 단계', `${this.cleared} / ${RULES.stages}`], ['끈 촛불', `${this.candlesOut}개`], ['연속 회피', `최대 ${this.bestStreak || 0}연속 · 보너스 +${this.bonusXP}`],
        ['남은 하트', `${Math.max(0, this.hearts)}`], ['들킨 횟수 (❗)', `${this.spotted}번`],
        ['보상', `경험치 ${exp}${coop ? ' (함께 +30)' : ''} · 코인 ${coins} · 팜게임 보석 ${this.cleared * 2 + stars}`]].forEach(([k, v]) => {
         const row = document.createElement('div');
@@ -1214,7 +1200,7 @@
 
   function g_toastStage(hs) {
     const n = RULES.seekersPerStage[hs.stage];
-    hs.g.toast(`🕯 ${hs.stage + 1}단계 · ${SLICES[hs.stage].name} — 촛불 3개를 끄면 통과! (그림자 ${n}마리)`, 3000);
+    hs.g.toast(`🕯 ${hs.stage + 1}단계 · ${SLICES[hs.stage].name} — 5분 안에 촛불 3개를 끄면 통과! (그림자 ${n}마리)`, 3000);
     U.sfx.play('unlock');
   }
 

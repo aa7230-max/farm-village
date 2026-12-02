@@ -1545,7 +1545,7 @@ function netRecv(p) {
   }
   if (p.ev === 'cd') { if (LOBBY.open && !LOBBY.cd) startCountdown(p.ms || 5000, NET.host ? beginCoopRun : beginCoopJoin); return; }
   if (p.ev === 'duel') { duelNet(p); return; }   // 아파트 대결 신청·던지기
-  if (p.ev === 'hsinv') { hsInvitePrompt(p); return; }   // 촛불 숨바꼭질 초대
+  if (p.ev === 'hsinv') { hsInvitePrompt(p); return; }   // 숨바꼭질 초대
   if (p.ev === 'mons') { if (!NET.host && G) applyMirrors(p.l); return; }
   if (p.ev === 'hit') { if (NET.host && G) { const t = mons.find(m => m.nid === p.id); if (t && !t.dead) hitEnemy(t, +p.d || 1, { kb: .6 }); } return; }
   if (!G) return;
@@ -3547,7 +3547,7 @@ function frame(now) {
   coreAnim(now / 1000);
   requestAnimationFrame(frame);
   if (DUEL.open) return;   // 아파트 대결 중에는 대결 화면만 그려요
-  if (HS.open) return;     // 촛불 숨바꼭질 중에는 숨바꼭질 화면만 그려요
+  if (HS.open) return;     // 숨바꼭질 중에는 숨바꼭질 화면만 그려요
   try { tick(now); } catch (e) { frameErrors++; if (frameErrors < 5) showErr('FRAME: ' + (e.stack || e.message)); }
   if (doomAnim) { const dd = doomLast ? Math.max(.008, Math.min(.05, (now - doomLast) / 1000)) : .016; doomLast = now; try { doomUpdate(dd); } catch (e) { showErr('DOOM: ' + (e.stack || e.message)); doomAnim = null; } }
   else doomLast = 0;
@@ -3963,7 +3963,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.02.1';
+const APP_VERSION = '2026.12.02.2';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 function checkUpdate() {
@@ -5036,7 +5036,7 @@ function closeDuel() {
 }
 const _bDuel = document.getElementById('bDuel'); if (_bDuel) _bDuel.onclick = openDuel;
 
-/* ================= 촛불 숨바꼭질 =================
+/* ================= 숨바꼭질 =================
    hideseek/ 폴더의 저녁 놀이를 화면 위에 열어요. 팜게임 캐릭터(직업·색)와 방(초대 코드)을 그대로 써요.
    - 같은 방 친구에게는 팜게임 채널로 초대(hsinv)를 보내고, 친구가 수락하면 숨바꼭질 안에서 바로 합류해요.
    - 숨바꼭질에서 번 보석은 지금 하는 모험에 더해져요 (모험 전이면 다음 모험 시작 때). */
@@ -5052,7 +5052,7 @@ function openHideSeek(join) {
   if (NET.code && ROOM_RE.test(NET.code)) q.set('room', NET.code);
   if (join) q.set('join', '1');
   const f = document.createElement('iframe');
-  f.id = 'hsFrame'; f.title = '촛불 숨바꼭질';
+  f.id = 'hsFrame'; f.title = '숨바꼭질';
   f.src = 'hideseek/index.html' + (q.toString() ? '?' + q.toString() : '');
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:96;background:#1c2150';
   document.body.appendChild(f); HS.frame = f;
@@ -5088,7 +5088,7 @@ function hsInvitePrompt(p) {
   const old = document.getElementById('hsInv'); if (old) old.remove();
   const d = document.createElement('div'); d.id = 'hsInv';
   d.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:var(--paper);border:3px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:900;color:#4a3320;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:88vw';
-  d.textContent = '🕯 ' + String(p.nick || '친구').slice(0, 10) + '님이 촛불 숨바꼭질에 초대했어요!';
+  d.textContent = '🕯 ' + String(p.nick || '친구').slice(0, 10) + '님이 숨바꼭질에 초대했어요!';
   const row = document.createElement('div'); row.style.marginTop = '8px';
   const ok = document.createElement('button'); ok.className = 'btn primary'; ok.textContent = '🌙 같이 숨기';
   const no = document.createElement('button'); no.className = 'btn'; no.textContent = '다음에'; no.style.marginLeft = '6px';
