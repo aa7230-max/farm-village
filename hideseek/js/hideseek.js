@@ -474,7 +474,7 @@
       }
     }
 
-    lockInJail(slot) {
+    lockInJail(slot, msg) {
       const g = this.g;
       this.meJailed = { x: slot.x, z: slot.z };
       this.hearts = 0;
@@ -493,7 +493,7 @@
       g.shake = 0.6;
       g.playerMesh.showFace('dizzy', 2.5);
       g.fx.burst(new THREE.Vector3(slot.x, 1, slot.z), 'dark', 30);
-      g.toast('🔒 세 번 잡혀서 호숫가 감옥에 갇혔어요… 친구가 이 단계를 통과하면 풀려나요!', 3400);
+      g.toast(msg || '🔒 세 번 잡혀서 호숫가 감옥에 갇혔어요… 친구가 이 단계를 통과하면 풀려나요!', 3400);
     }
 
     holdInJail() {
@@ -719,14 +719,15 @@
           [M, '네 갈래길마다 한 구역씩 차례로 불이 들어올 걸세. 5분 안에 그 구역 촛불 세 개를 몰래 다 끄면 다음 단계라네.'],
           [M, '그림자 머리 위에 ❓가 뜨면 눈치챈 거고, ❗면 쫓아온다네. 걸으면 조용하지만, 구르면 멀리까지 들리니 조심하게.'],
           [M, '창고, 나무, 상자 뒤로 숨어서 시선을 끊게. 덤불과 긴 풀 속에서 살금살금 움직이면 아예 안 보이지.'],
-          [M, '혼자라면 세 번 잡히면 처음부터 다시라네. 친구와 함께라면, 한 단계에서 세 번 잡힌 쪽은 호숫가 감옥에 갇히지.'],
+          [M, '세 번 잡히면 호숫가 감옥에 갇힌다네. 혼자라면 그대로 그림자에게 감옥째 삼켜지고, 처음부터 다시 해야 하지.'],
+          [M, '친구와 함께라면, 한 단계에서 세 번 잡힌 쪽만 감옥에 갇힌다네.'],
           [M, '남은 친구가 그 단계 촛불을 다 끄면 풀려난다네. 하지만 둘 다 갇히면… 방금 그 그림자가 감옥째 삼켜 버릴 걸세.'],
           [M, '자, 해가 졌네. 시작!']
         ], then);
         return;
       }
       g.story.say([
-        [M, '5분 안에 촛불 세 개! 혼자면 세 번 잡힐 때 처음부터, 친구와 함께면 세 번 잡힌 쪽이 호숫가 감옥이라네.'],
+        [M, '5분 안에 촛불 세 개! 세 번 잡히면 호숫가 감옥이라네. 혼자면 그대로 꿀꺽, 처음부터 다시지.'],
         [M, '둘 다 갇히면 감옥째 꿀꺽이야. 자, 해가 졌네. 시작!']
       ], then);
     }
@@ -748,7 +749,7 @@
       const home = new THREE.Vector3(JAIL.x, 0, JAIL.z), mid = new THREE.Vector3(LAKE.x, 0, LAKE.z);
       // 감옥 안의 캐릭터들: 나 + 내 화면에 보이는 친구들
       const actors = [{ local: true, P: g.playerMesh, off: this.meJailed ? { x: this.meJailed.x - JAIL.x, z: this.meJailed.z - JAIL.z } : { x: -0.15, z: -0.55 } }];
-      Object.values(g.remotes || {}).forEach((r) => {
+      if (this.mode !== 'solo') Object.values(g.remotes || {}).forEach((r) => {
         actors.push({ local: false, r, P: r.P, off: { x: U.clamp(r.target.x - JAIL.x, -0.9, 0.9), z: U.clamp(r.target.z - JAIL.z, -0.9, 0.9) } });
       });
       actors.forEach((a) => a.P.showFace('scared', 4.5));
@@ -819,7 +820,7 @@
             gh.material.opacity = ss(7.0, 7.5, t) * (1 - ss(8.8, 9.6, t));
           });
           if (t > 7.3 && !st.toll) { st.toll = true; [392, 330, 262, 196].forEach((f, i) => U.sfx.tone(f, 0.55, 'triangle', 0.05, null, i * 0.45)); }
-          this.caption(t < 1.2 ? '모두 감옥에 갇혔어요…' : t < 3.4 ? '감옥이 둥실둥실… 호수 한가운데로 떠내려가요' : t < 5.3 ? '물속에서 무언가 올라와요…!' : t < 6.55 ? '그림자가 입을 쩍 벌렸어요!' : t < 7.1 ? '꿀꺽!!' : '그림자가 감옥을 통째로 삼켜 버렸어요…');
+          this.caption(t < 1.2 ? (actors.length > 1 ? '모두 감옥에 갇혔어요…' : '감옥에 갇혔어요…') : t < 3.4 ? '감옥이 둥실둥실… 호수 한가운데로 떠내려가요' : t < 5.3 ? '물속에서 무언가 올라와요…!' : t < 6.55 ? '그림자가 입을 쩍 벌렸어요!' : t < 7.1 ? '꿀꺽!!' : '그림자가 감옥을 통째로 삼켜 버렸어요…');
           this.cdom.fade.style.opacity = Math.max(1 - t / 0.6, ss(8.9, 9.9, t)).toFixed(3);
           // 카메라
           const c = st.cage;
@@ -840,6 +841,7 @@
         },
         finish: (c) => {
           this.blackout(true);
+          if (this.mode === 'solo') { this.restartRun(); this.fadeFrom(); return; }
           if (this.mode !== 'guest') { this.end(); return; }
           if (c.endMsg) { this.applyState(c.endMsg); this.end(c.endMsg); return; }
           clearTimeout(this.doomEndTimer);
@@ -892,6 +894,7 @@
       this.catchCount = {};
       this.meJailed = null;
       this.doomed = false;
+      this.soloDoomT = 0;
       this.jn = 0;
       this.jail.grp.visible = true;
       this.camp = { x: g.player.pos.x, z: g.player.pos.z, t: 0 };
@@ -932,6 +935,12 @@
     restartRun() {
       const g = this.g;
       this.restartPending = false;
+      this.soloDoomT = 0;
+      this.doomed = false;
+      this.meJailed = null;
+      this.jailed.clear();
+      this.catchCount = {};
+      this.restoreCam();
       this.hearts = RULES.hearts;
       this.cleared = 0;
       this.invuln = RULES.invuln;
@@ -1445,7 +1454,9 @@
       s.pos.set(far.x, 0, far.z);
       this.seekers.forEach((o) => this.setState(o, 'patrol'));
       const e = slicePoint(this.stage, R0 + 2.5, 0);
-      if (pl.local) {
+      if (pl.local && this.hearts <= 0) {
+        U.sfx.play('hit');
+      } else if (pl.local) {
         g.player.pos.set(e.x, 0, e.z);
         if (g.player.hvel) g.player.hvel.set(0, 0, 0);
         this.invuln = RULES.invuln;
@@ -1455,7 +1466,12 @@
         g.net.send('hs_caught', { to: pl.id, x: e.x, z: e.z, h: this.hearts });
         g.toast(`포옥! ${pl.nick || '친구'}이(가) 잡혔어요 · 하트 ${this.hearts}개`, 2200);
       }
-      if (this.hearts <= 0) this.restartPending = true;
+      if (this.hearts <= 0) {
+        // 혼자서도 세 번 잡히면 호숫가 감옥에 갇히고, 잠시 뒤 그림자가 감옥째 삼켜요 (영상이 끝나면 처음부터)
+        this.jailed.add('me');
+        this.lockInJail(this.jailSlot(0), '🔒 세 번 잡혀서 호숫가 감옥에 갇혔어요… 물속에서 그림자가 다가와요!');
+        this.soloDoomT = 1.8;
+      }
     }
 
     caughtFx(who) {
@@ -1486,6 +1502,7 @@
     update(dt) {
       if (!this.active) return;
       if (this.cine) { this.updateCine(dt); return; }
+      if (this.soloDoomT > 0) { this.soloDoomT -= dt; if (this.soloDoomT <= 0) { this.startDoom(); return; } }
       const g = this.g;
       this.time += dt;
       this.invuln = Math.max(0, this.invuln - dt);
