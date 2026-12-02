@@ -23,6 +23,7 @@
     crouchSight: 0.65, candleSightBonus: 3, candleLight: 4.5, candleReach: 1.6, candleTime: 1.5,
     candlesPerStage: 3, pickDist: 1.0,
     lose: 4, search: 8, searchRadius: 6, catchDist: 0.9, hiddenFind: 1.5,
+    lungeTime: 2.0, lungeSpeed: 8.6,   // 발견 직후 2초: 이빨을 드러내고 무섭게 돌진
     outsideGrace: 3, campTime: 30, campRadius: 2.5, stun: 2.0
   };
   const STATES = ['patrol', 'suspicious', 'chase', 'search'];
@@ -1006,7 +1007,7 @@
 
     makeSeeker(x, z) {
       const g = this.g;
-      const { grp, body, head } = this.buildSeekerMesh();
+      const { grp, body, head, eyes, mouth } = this.buildSeekerMesh();
       grp.position.set(x, 0, z);
       g.scene.add(grp);
       g.fx.burst(new THREE.Vector3(x, 0.8, z), 'dark', 24);
@@ -1024,7 +1025,7 @@
       const label = g.makeLabel('hsmark', '');
       label.offset = 2.0;
       const s = {
-        mesh: grp, body, head, cone, coneMat, label, pos: grp.position, yaw: Math.PI, look: Math.PI, state: 'patrol', meter: 0,
+        mesh: grp, body, head, eyes, mouth, fangs: 0, cone, coneMat, label, pos: grp.position, yaw: Math.PI, look: Math.PI, state: 'patrol', meter: 0,
         target: null, lastSeen: null, lostT: 0, searchT: 0, chaseT: 0, stuckT: 0, t: Math.random() * 6, coneT: 0, peekT: 0, peekSpot: null,
         stunT: 0, net: null
       };
@@ -1397,7 +1398,8 @@
           const seeF = f && best && best.it.pl === f && best.vis;
           if (seeF) { s.lostT = 0; s.lastSeen = { x: f.pos.x, z: f.pos.z }; } else s.lostT += dt;
           s.target = seeF ? { x: f.pos.x, z: f.pos.z } : (s.lastSeen || s.target);
-          const sp = Math.min(RULES.chaseCap, Math.min(RULES.chaseMax, RULES.chase0 + RULES.chaseRamp * s.chaseT) * mul);
+          const lunge = s.chaseT < RULES.lungeTime;
+          const sp = lunge ? RULES.lungeSpeed * mul : Math.min(RULES.chaseCap, Math.min(RULES.chaseMax, RULES.chase0 + RULES.chaseRamp * s.chaseT) * mul);
           this.stepSeeker(s, dt, sp);
           if (s.lostT > RULES.lose) this.setState(s, 'search');
           // a catch: anyone within reach who is not rolling
@@ -1435,6 +1437,8 @@
     }
 
     caught(s, pl) {
+      // 이미 감옥에 갇혔거나 삼키는 장면 중이면 더 잡히지 않아요 (부활 방지)
+      if (this.meJailed || this.doomed || this.soloDoomT > 0) return;
       this.evadeStreak = 0;
       const g = this.g;
       // the fox's flame shield blocks a catch (once per game, or once per stage when fully grown)
@@ -1470,7 +1474,7 @@
         // 혼자서도 세 번 잡히면 호숫가 감옥에 갇히고, 잠시 뒤 그림자가 감옥째 삼켜요 (영상이 끝나면 처음부터)
         this.jailed.add('me');
         this.lockInJail(this.jailSlot(0), '🔒 세 번 잡혀서 호숫가 감옥에 갇혔어요… 물속에서 그림자가 다가와요!');
-        this.soloDoomT = 1.8;
+        this.soloDoomT = 0.5;   // 바로 감옥째 삼키는 영상으로
       }
     }
 
@@ -1571,6 +1575,11 @@
         const hop = Math.abs(Math.sin(s.t * (s.state === 'chase' ? 11 : 6)));
         s.body.position.y = 0.72 + hop * (s.state === 'chase' ? 0.22 : 0.1);
         s.body.scale.set(1 - hop * 0.05, 1.08 + hop * 0.08, 1 - hop * 0.05);
+        // 발견 직후 2초: 입을 쩍 벌려 이빨을 보여주고 눈이 붉어져요
+        const fang = s.state === 'chase' && s.chaseT < RULES.lungeTime ? 1 : 0;
+        s.fangs = U.lerp(s.fangs || 0, fang, Math.min(1, dt * 14));
+        s.mouth.scale.setScalar(Math.max(0.001, s.fangs * 1.3));
+        s.eyes.material.color.setHex(s.fangs > 0.5 ? 0xff3b4d : 0xfff6c8);
         s.label.pos.copy(s.pos);
         const mark = s.stunT > 0 ? '✦' : s.state === 'chase' ? '!' : (s.state === 'suspicious' || s.state === 'search' || s.peekT > 0) ? '?' : '';
         s.label.visible = !!mark;
