@@ -1678,6 +1678,7 @@ function updMon(m, dt) {
   let tx = px, tz = pz;
   if (m.tk) { [tx, tz] = m.tk.split(',').map(Number); }
   let dx = tx - x, dz = tz - z, dd = Math.hypot(dx, dz);
+  const tdist = dd;   // 실제 목표(집·플레이어)까지의 거리. 아래에서 dd는 길 찾기용 '다음 칸까지 거리'로 바뀌어요
   // 벽·건물은 길을 막아요. 날개 달린 적은 넘어오고, 플레이어 근처에서는 직진
   let blockK = null, nxt = null;
   if (!m.fly && Math.hypot(px - x, pz - z) > 3.5) {
@@ -1693,7 +1694,7 @@ function updMon(m, dt) {
   const pd = Math.hypot(px - x, pz - z);
   if (pd < (m.boss ? 1.8 : 1.1) && m.touchCd <= 0 && (py < 2 || m.d.rng > 0)) { hurtPlayer(m.d.dmg * .8 * (m.boss ? 1.5 : 1), { x: m.obj.position.x, z: m.obj.position.z }); m.touchCd = .6; }
   m.cd -= dt;
-  const inRange = m.d.rng > 0 ? dd < m.d.rng : dd < (m.boss ? 1.8 : 1.25);
+  const inRange = m.d.rng > 0 ? tdist < m.d.rng : tdist < (m.boss ? 1.8 : 1.25);   // 목표에 실제로 가까울 때만 공격 (멀리서 집을 부수던 버그 수정)
   if (m.boss) {
     // 보스 링 공격: 사방으로 탄 발사
     m.ringCd -= dt;
@@ -1714,7 +1715,7 @@ function updMon(m, dt) {
       m.cd = m.d.rng > 0 ? (m.d.cool || 1.9) : 1.1;
       setAnim(m, 'atk', false);
       if (m.d.rng > 0) spawnProj(m.kind, x, z, { tk: m.tk, dmg: m.d.dmg });
-      else if (!m.boss || dd < 2.2) hurtBuildingAt(m.tk, m.boss ? 10 : 6, m);
+      else if (!m.boss || tdist < 2.2) hurtBuildingAt(m.tk, m.boss ? 10 : 6, m);
     }
     if (m.cur === 'atk' && m.done) setAnim(m, 'move', true);
     stepAnim(m, dt);
@@ -2657,6 +2658,7 @@ function stageBanner(title, sub) {   // 크게 "클리어!" 문구를 띄워요
   stageBanner._t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 function dawn() {
+  spawnQ = 0;   // 밤에 다 못 나온 적이 아침에 튀어나오지 않게
   mons.forEach(m => { if (!m.dead) { m.state = 'flee'; } });
   bossRef = null; $('bossBar').style.display = 'none';
   if (G.day === 10) spaceFx('finale');
@@ -3963,7 +3965,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.02.6';
+const APP_VERSION = '2026.12.05.1';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 function checkUpdate() {
