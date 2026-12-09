@@ -3,7 +3,7 @@
    이 파일은 '무엇을 쓸 수 있는가'만 담아요. 그리는 일은 vfx.js, 피해·블록 파괴는 battle.js가 맡아요.
    · 1~3번 칸 = 직업 스킬, 4번 칸 = 🌀 블랙홀(모든 직업 공통 궁극기)
    · kind:
-       projectile  날아가는 탄(화염구)            bolt     하늘에서 내리꽂는 번개
+       projectile  날아가는 탄(화염구·서리 창)    bolt     하늘에서 내리꽂는 번개(예비)
        meteor      떨어지는 유성                   volley   여러 발 연사(궁수)
        rain        목표 지점에 쏟아지는 화살비      pierce   일직선으로 꿰뚫는 바람 화살
        wave        앞으로 날아가는 초승달 검기      whirl    내 주위를 휘감는 회오리 베기
@@ -14,14 +14,14 @@
 export const CLASS_SKILLS = {
   mage: [
     {
-      key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', dmg: 28, splash: 2.8, bld: 1,
+      key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', vis: 'fire', dmg: 28, splash: 2.8, bld: 1,
       cd: 0.9, speed: 30, size: 0.9, col: 0xffb066, glow: 0xff7a2a, range: 60,
       desc: '타오르는 불덩이 — 맞으면 주위까지 번지고 벽돌이 튀어요',
     },
     {
-      key: 'thunder', kr: '낙뢰', krShort: '낙뢰', em: '⚡', kind: 'bolt', dmg: 36, splash: 2.6, bld: 0.9,
-      cd: 2.0, speed: 0, size: 1.0, col: 0xe8f4ff, glow: 0x8fd0ff, range: 60,
-      desc: '하늘에서 곧장 내리꽂는 번개 — 피할 틈이 없어요',
+      key: 'frost', kr: '서리 창', krShort: '서리', em: '❄️', kind: 'projectile', vis: 'frost', dmg: 32, splash: 2.4, bld: 0.9, slow: 1.8,
+      cd: 1.6, speed: 34, size: 0.75, col: 0xbfeaff, glow: 0x7fd0ff, range: 60,
+      desc: '고드름 창 — 맞은 자리에 얼음 가시가 솟고, 맞은 상대는 잠깐 느려져요',
     },
     {
       key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 52, splash: 4.6, bld: 1.6,

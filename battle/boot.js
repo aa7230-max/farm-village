@@ -5,7 +5,7 @@
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지).
    · 배틀을 닫으면 원래 화면으로 그대로 돌아옵니다. */
 
-import { open, close, isOpen, debugState, BattleDebug } from './battle.js';
+import { open, close, isOpen, debugState, BattleDebug } from './battle.js?v=2026.12.10.3';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

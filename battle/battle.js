@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js';
-import { createVfx } from './vfx.js';
-import { buildArena, ARENA_R } from './arena.js';
-import { createHands } from './gesture.js';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.3';
+import { createVfx } from './vfx.js?v=2026.12.10.3';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.3';
+import { createHands } from './gesture.js?v=2026.12.10.3';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -115,6 +115,30 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-handtoggle{top:146px}
   .mb-num{font-size:17px}
 }
+
+#mb-dash{position:absolute;right:242px;bottom:34px;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:24px;z-index:8;box-shadow:0 4px 0 rgba(40,90,140,.45),0 8px 14px rgba(0,0,0,.25);touch-action:manipulation;padding:0}
+#mb-dash .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,20,35,.6);color:#fff;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
+#mb-dash.off .cd{display:flex}
+.mb-sk .lv{position:absolute;inset:-6px;border-radius:24px;pointer-events:none;opacity:0;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+.mb-sk.chg .lv{opacity:1}
+.mb-sk.chg{transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,243,176,.6),0 0 22px rgba(255,220,120,.85)}
+.mb-sk.full{box-shadow:0 0 0 4px #fff,0 0 30px #fff3b0}
+#mb-charge{position:absolute;left:50%;bottom:118px;transform:translateX(-50%) scale(.9);min-width:230px;padding:7px 12px 8px;border-radius:16px;background:rgba(20,26,44,.62);border:2px solid rgba(255,255,255,.5);color:#fff8ea;z-index:9;opacity:0;transition:opacity .12s,transform .12s;pointer-events:none;text-align:center;backdrop-filter:blur(3px)}
+#mb-charge.on{opacity:1;transform:translateX(-50%) scale(1)}
+#mb-charge b{display:block;font-size:13px;font-weight:900;margin-bottom:5px}
+#mb-charge>div{height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#mb-charge i{display:block;height:100%;width:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#ffd27a,#ff8a3a,#fff3b0);border-radius:6px}
+#mb-charge.full i{background:linear-gradient(90deg,#fff3b0,#ffffff);box-shadow:0 0 12px #fff}
+#mb-charge small{display:block;font-size:10.5px;font-weight:800;opacity:.85;margin-top:4px}
+#mb-combo{position:absolute;right:16px;top:118px;z-index:9;color:#fff3b0;font-weight:900;font-size:20px;text-shadow:0 2px 0 #7a3a10,0 0 10px rgba(255,160,60,.8);opacity:0;pointer-events:none;text-align:right}
+#mb-combo small{display:block;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
+#mb-combo.on{animation:mbCombo 2.4s ease-out forwards}
+@keyframes mbCombo{0%{opacity:1;transform:scale(1.35)}12%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+@media (max-width:520px){
+  #mb-dash{right:140px;bottom:154px;width:50px;height:50px;font-size:21px}
+  #mb-charge{bottom:96px;min-width:200px}
+  #mb-combo{top:160px;font-size:17px}
+}
 `;
 
 /* ══════════════════════ 상태 ══════════════════════ */
@@ -134,6 +158,8 @@ const B = {
   pressed: -1, handOn: false, hitFlash: 0,
   lite: false, dpr: 1, dprMax: 1.6, frameMs: 16, perfT: 0, hudT: 0, barT: 0, hudDirty: true,
   errors: 0, lastErr: '', leap: null,
+  chg: null, chgFull: false, dashCd: 0, combo: 0, comboAt: 0, hitstop: 0,
+  lookS: 0, faceS: 0, pitchS: 0,
 };
 
 const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a];
@@ -239,6 +265,9 @@ function ensureDom() {
     <div id="mb-stick"><i></i></div>
     <div id="mb-skills"></div>
     <button id="mb-ward">🛡️</button>
+    <button id="mb-dash" title="대시 (Space)">💨<span class="cd"></span></button>
+    <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
+    <div id="mb-combo"></div>
     <button id="mb-cycle" title="대상 바꾸기">🎯</button>
     <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video></div>
     <button id="mb-handtoggle">✋ 손 조작 켜기</button>
@@ -258,6 +287,7 @@ function ensureDom() {
 
   el('mb-ward').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleWard('button'); });
   el('mb-cycle').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleTarget(); });
+  el('mb-dash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dash(); });
   el('mb-exit').addEventListener('click', () => close());
   el('mb-look').addEventListener('click', () => { B.lookYaw = 0; B.lookPitch = 0; B.hands && B.hands.resetLook(); toast('🎥 시선을 처음대로', 800); });
   el('mb-face').addEventListener('click', async () => {
@@ -312,10 +342,19 @@ function ensureDom() {
 
 function renderSkillButtons() {
   const box = el('mb-skills');
-  box.innerHTML = B.skills.map((s, i) => `<button class="mb-sk${s.kind === 'blackhole' ? ' ult' : ''}" data-slot="${i}" title="${s.desc}"><span class="em">${s.em}</span><span class="nm">${i + 1} ${s.krShort || s.kr}</span><span class="cd"></span></button>`).join('');
+  box.innerHTML = B.skills.map((s, i) => `<button class="mb-sk${s.kind === 'blackhole' ? ' ult' : ''}" data-slot="${i}" title="${s.desc}"><span class="em">${s.em}</span><span class="nm">${i + 1} ${s.krShort || s.kr}</span><span class="cd"></span><span class="lv"></span></button>`).join('');
   box.querySelectorAll('.mb-sk').forEach((btn) => {
     // 버튼은 누른 손가락만 쓰고(stopPropagation) 조이스틱 손가락을 건드리지 않아요
-    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); cast(Number(btn.dataset.slot), 0.8, 'button'); });
+    // 누르고 있으면 차징(최대 1.2초), 떼면 발동 — 짧게 톡 누르면 바로 쏴요
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      try { btn.setPointerCapture(e.pointerId); } catch (err) { }
+      beginCharge(Number(btn.dataset.slot), 'button', e.pointerId);
+    });
+    const up = (e) => { if (B.chg && B.chg.pid === e.pointerId) releaseCharge('button', e.type === 'pointercancel'); };
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
   });
   B.skBtns = [...box.querySelectorAll('.mb-sk')].map((b) => ({ b, cd: b.querySelector('.cd'), off: null, txt: '' }));
 }
@@ -460,6 +499,7 @@ function mkUnit(obj, x, z, hp, cls) {
     obj, pos: V(x, 0, z), hp, max: hp, cls,
     face: z > 0 ? Math.PI : 0, castT: 0, bob: 0, alive: true, air: 0,
     kv: V(), ward: 0, nextCast: 1.6, strafe: 1, aim: null,
+    vel: V(), last: V(x, 0, z), inv: 0, slowT: 0, dash: null, dashCd: 0,
   };
 }
 
@@ -485,7 +525,7 @@ export async function open(opts = {}) {
 
   if (!THREE) { el('mb-load').textContent = '3D 라이브러리를 못 찾았어요'; return; }
   B.scene = new THREE.Scene();
-  B.scene.fog = new THREE.Fog(0xcfe9f5, 60, 150);
+  B.scene.fog = new THREE.Fog(0xcfe9f5, 85, 235);
   B.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 
   // 닫을 때 문맥을 반납하므로, 다시 열 때는 새 캔버스를 써요
@@ -537,7 +577,7 @@ export async function open(opts = {}) {
   B.hands = createHands({
     onLoad: (slot) => B.intents.push({ k: 'load', slot }),
     onCharge: (slot) => B.intents.push({ k: 'charge', slot }),
-    onCast: (slot, power) => B.intents.push({ k: 'cast', slot, power }),
+    onCast: (slot, power, side, depth) => B.intents.push({ k: 'cast', slot, power, depth }),
     onWard: (on) => B.intents.push({ k: 'ward', on }),
     onLook: (d) => B.intents.push({ k: 'look', d }),
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
@@ -552,7 +592,7 @@ export async function open(opts = {}) {
   el('mb-load').classList.add('hide');
   el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
   el('mb-face').classList.add('hide');
-  toast(`⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs 🤖 AI ${CLASS_LABEL[B.enemyCls]} — 적 건물 6채를 부수거나 적을 쓰러뜨리세요!`, 3200);
+  toast(`⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs 🤖 AI ${CLASS_LABEL[B.enemyCls]} — 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요!`, 3200);
   B.last = performance.now();
   loop(B.last);
 }
@@ -570,12 +610,15 @@ function resetMatch() {
   B.arena.reset();
   for (const [u, x, z] of [[B.player, 0, 9], [B.enemy, 0.5, -9]]) {
     u.pos.set(x, 0, z); u.hp = u.max; u.alive = true; u.kv.set(0, 0, 0); u.air = 0; u.ward = 0;
+    u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
   }
   B.enemy.nextCast = 1.8;
   setWard(false, 'reset');
   B.lockId = ''; B.target = null;
   B.shake = 0; B.lookYaw = 0; B.lookPitch = 0;
+  B.chg = null; B.dashCd = 0; B.combo = 0; B.hitstop = 0;
+  paintCombo();
   el('mb-over').classList.remove('on');
   el('mb-bars').innerHTML = '';
   B.buildings.forEach((b) => {
@@ -598,7 +641,8 @@ function bindInput() {
     if (!B.open) return;
     if (keyMap[e.code]) { B.keys[e.code] = true; e.preventDefault(); }
     if (e.repeat) return;
-    if (/^Digit[1-4]$/.test(e.code)) cast(Number(e.code.slice(5)) - 1, 0.85, 'key');
+    if (/^Digit[1-4]$/.test(e.code)) beginCharge(Number(e.code.slice(5)) - 1, 'key', e.code);
+    if (e.code === 'Space') { dash(); e.preventDefault(); }
     if (e.code === 'KeyQ' || e.code === 'ShiftLeft') { toggleWard('key'); e.preventDefault(); }
     if (e.code === 'Tab' || e.code === 'KeyT') { cycleTarget(); e.preventDefault(); }
     if (e.code === 'KeyZ') B.lookYaw += 0.35;
@@ -606,9 +650,12 @@ function bindInput() {
     if (e.code === 'KeyX') { B.lookYaw = 0; B.lookPitch = 0; }
     if (e.code === 'Escape') close();
   });
-  window.addEventListener('keyup', (e) => { if (keyMap[e.code]) B.keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => {
+    if (keyMap[e.code]) B.keys[e.code] = false;
+    if (B.chg && B.chg.pid === e.code) releaseCharge('key');
+  });
   // 창이 포커스를 잃으면 눌린 키를 풀어요 (키가 '눌린 채' 남아 이동이 꼬이는 일 방지)
-  window.addEventListener('blur', () => { B.keys = {}; });
+  window.addEventListener('blur', () => { B.keys = {}; if (B.chg) releaseCharge(B.chg.src, true); });
   window.addEventListener('resize', () => { if (B.open) resize(); });
 }
 
@@ -661,8 +708,8 @@ function drainIntents() {
   for (const it of list) {
     safe('intent', () => {
       if (it.k === 'load') { B.pressed = it.slot; markArmed(it.slot); }
-      else if (it.k === 'charge') toast(`${B.skills[it.slot].em} ${B.skills[it.slot].kr} 차징 — 주먹을 펴면 발동!`, 1000);
-      else if (it.k === 'cast') cast(it.slot, it.power, 'hand');
+      else if (it.k === 'charge') { B.chgFull = false; toast(`${B.skills[it.slot].em} ${B.skills[it.slot].kr} 차징 — 손을 밀면 멀리 · 당기면 가까이 · 펴면 발동!`, 1400); }
+      else if (it.k === 'cast') cast(it.slot, it.power, 'hand', it.depth || 0);
       else if (it.k === 'ward') setWard(it.on, 'hand');
       else if (it.k === 'look') {
         const d = it.d;
@@ -710,7 +757,7 @@ function markArmed(slot) {
   (B.skBtns || []).forEach((x, i) => x.b.classList.toggle('armed', i === slot));
 }
 
-function cast(slot, power = 0.8, from = 'button') {
+function cast(slot, power = 0.8, from = 'button', depth = 0) {
   if (!B.ready || B.over || !B.player.alive) return;
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   const sk = B.skills[slot];
@@ -720,16 +767,159 @@ function cast(slot, power = 0.8, from = 'button') {
   B.cds[slot] = sk.cd;
   B.pressed = slot;
   B.target = tgt;
-  safe('cast', () => castSkill('player', sk, power, tgt));
+  const o = {};
+  if (Math.abs(depth) > 0.06) o.aim = chargeAim(sk, tgt, depth);
+  if (power >= 0.98) { dmgText(B.player.pos.clone().add(V(0, 2.4, 0)), 'MAX!', '#fff3b0', true); buzz(18); }
+  safe('cast', () => castSkill('player', sk, power, tgt, o));
   B.hudDirty = true;
 }
 
-function castSkill(who, sk, power, tgt) {
+/* ── 차징: 버튼·키는 누르고 있는 동안, 손은 주먹 쥔 동안 ── */
+function beginCharge(slot, src, pid) {
+  if (!B.ready || B.over || !B.player.alive) return;
+  slot = clamp(slot | 0, 0, B.skills.length - 1);
+  if (B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
+  B.chg = { slot, src, pid, t0: performance.now() };
+  B.chgFull = false;
+  markArmed(slot);
+}
+function releaseCharge(src, cancel = false) {
+  const c = B.chg;
+  if (!c || c.src !== src) return;
+  B.chg = null;
+  if (cancel) return;
+  const held = (performance.now() - c.t0) / 1000;
+  const lv = clamp(held / 1.2, 0, 1);
+  cast(c.slot, held < 0.2 ? 0.6 : 0.35 + lv * 0.65, src, 0);
+}
+function chargeState() {
+  const ci = B.hands && B.hands.on && B.hands.chargeInfo ? B.hands.chargeInfo() : null;
+  if (ci && ci.slot >= 0) return { slot: ci.slot, level: ci.level, depth: ci.depth, src: 'hand' };
+  if (B.chg) return { slot: B.chg.slot, level: clamp((performance.now() - B.chg.t0) / 1200, 0, 1), depth: 0, src: B.chg.src };
+  return null;
+}
+/** 차징 중 손 앞뒤(depth -1..1)로 사거리를 줄이고 늘려요 */
+function chargeAim(sk, tgt, depth) {
+  const P = B.player;
+  if (!tgt || sk.kind === 'whirl') return P.pos.clone().setY(1);
+  const a = aimPoint(tgt, P.pos);
+  const dir = a.clone().sub(P.pos).setY(0);
+  const d = dir.length() || 1;
+  dir.divideScalar(d);
+  const max = sk.kind === 'slam' ? sk.range : (sk.range || 60);
+  const dist = clamp(d * (1 + depth * 0.65), 2.5, max);
+  return P.pos.clone().addScaledVector(dir, dist).setY(tgt.kind === 'unit' ? 1.05 : a.y);
+}
+
+/* ── 💨 대시: 짧게 미끄러지며 0.3초 무적 — 날아오는 탄을 피해요 ── */
+function dash(who = 'player', dirOverride = null) {
+  const u = who === 'player' ? B.player : B.enemy;
+  if (!B.ready || B.over || !u.alive || u.dash) return false;
+  if (u.dashCd > 0) { if (who === 'player') toast(`💨 대시 · ${u.dashCd.toFixed(1)}초 뒤에`, 600); return false; }
+  let dx = 0, dz = 0;
+  if (dirOverride) { dx = dirOverride.x; dz = dirOverride.z; }
+  else {
+    const mv = moveInput();
+    const yaw = B.camYaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = -fz, rz = fx;
+    if (mv.moving) { dx = fx * -mv.z + rx * mv.x; dz = fz * -mv.z + rz * mv.x; }
+    else { dx = rx; dz = rz; }   // 입력이 없으면 옆으로 비켜요
+  }
+  const l = Math.hypot(dx, dz) || 1;
+  u.dash = { t: 0, dur: 0.2, vx: dx / l * 19, vz: dz / l * 19, from: u.pos.clone() };
+  u.inv = 0.32;
+  u.dashCd = who === 'player' ? 1.6 : 2.6;
+  Sfx.cast('wave');
+  if (who === 'player') buzz(10);
+  return true;
+}
+function buzz(ms) { try { if (B.lite && navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
+
+/* ── 콤보: 연속 적중이면 위력이 조금씩 올라가요(최대 +40%) ── */
+function paintCombo() {
+  const c = el('mb-combo'); if (!c) return;
+  if (B.combo < 2) { c.classList.remove('on'); return; }
+  c.innerHTML = `⚔️ ${B.combo} COMBO<small>위력 +${Math.round(comboBonus() * 100)}%</small>`;
+  c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+}
+const comboBonus = () => Math.min(0.4, Math.max(0, B.combo - 1) * 0.05);
+
+/* ── 예측 조준: 상대가 움직이는 방향으로 조금만 앞서 겨눠요(완벽하지 않게 — 대시·달리기로 피할 수 있어요) ── */
+function leadPoint(u, from, speed, acc) {
+  const p = u.pos.clone();
+  const t = p.distanceTo(from) / Math.max(1, speed);
+  p.addScaledVector(u.vel, t * acc);
+  const err = (1 - acc) * 1.4;
+  p.x += (Math.random() - 0.5) * err; p.z += (Math.random() - 0.5) * err;
+  p.y = 1.05;
+  return p;
+}
+
+/* ── 날아가는 탄: 지나가는 길에 상대에 닿으면 터지고, 결계에 닿으면 튕겨 나가요 ── */
+function fly(who, sk, from, to, onHit, o = {}) {
+  const f = foeOf(who);
+  const dir = to.clone().sub(from);
+  const len = dir.length() || 1;
+  dir.divideScalar(len);
+  // 목표를 지나쳐 계속 날아가요(상대가 비키면 뒤로 빗나가요)
+  const end = o.noExtend ? to.clone() : from.clone().addScaledVector(dir, Math.min(len + 5, sk.range || 60));
+  if (!o.noExtend) end.y = Math.max(0.3, to.y - 0.5);
+  const p = B.vfx.projectile(sk, from, end, (pos) => {
+    if (p.deflected) { safe('deflect', () => deflect(p, who, sk, pos, onHit, o)); return; }
+    onHit(pos);
+  }, {
+    style: o.style, speed: o.speed,
+    onStep: (pos) => {
+      if (!f.alive) return true;
+      const hd = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
+      const dy = Math.abs(pos.y - (f.air + 1.0));
+      const warded = f === B.player ? B.wardOn : f.ward > 0;
+      if (!o.noWard && warded && hd < 1.7 && dy < 1.9) { p.deflected = true; return false; }
+      if (hd < (o.hitR || 0.95) && dy < 1.5) {
+        if (f.inv > 0) {
+          if (!p.missed) { p.missed = true; dmgText(f.pos.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true); }
+          return true;
+        }
+        return false;
+      }
+      return true;
+    },
+  });
+  p.owner = who;
+  B.projectiles.push(p);
+  return p;
+}
+function deflect(p, who, sk, pos, onHit, o) {
+  const holder = foeOf(who);
+  const caster = unitOf(who);
+  const out = pos.clone().sub(holder.pos.clone().setY(holder.air + 1)).normalize();
+  const isP = holder === B.player;
+  B.vfx.wardDeflect(pos, out, isP ? 0xbfeaff : 0xffb0b0);
+  Sfx.ward(true);
+  dmgText(pos.clone().add(V(0, 0.6, 0)), isP ? '🛡 튕겨냄!' : '튕겨냄', isP ? '#bfeaff' : '#ffc0c0', isP);
+  if (isP) buzz(14);
+  const back = { ...sk, dmg: Math.round(sk.dmg * 0.55) };
+  if (back.dmg < 4) return;
+  const opp = who === 'player' ? 'bot' : 'player';
+  const target = caster.alive ? caster.pos.clone().add(V(0, 1.05 + caster.air, 0)) : pos.clone().addScaledVector(out, 12);
+  later(0.05, () => fly(opp, back, pos.clone().addScaledVector(out, 0.5), target, (hp) => {
+    explodeFor(back, hp, opp === 'player');
+    impact(hp, back, 1, opp, 0.6);
+  }, { style: o.style, speed: (sk.speed || 30) * 1.2, hitR: 1.1 }));
+}
+function explodeFor(sk, pos, isP, power = 1) {
+  if (sk.vis === 'fire') B.vfx.fireBurst(pos, (sk.splash > 3 ? 1.2 : 0.95) * power);
+  else if (sk.vis === 'frost') B.vfx.frostBurst(pos, sk.splash);
+  else B.vfx.explosion(pos, isP ? sk.glow : 0xff8f8f, (sk.splash > 3 ? 1.2 : 0.95) * power);
+}
+
+function castSkill(who, sk, power, tgt, o = {}) {
   const u = unitOf(who);
   const isP = who === 'player';
   u.castT = 0.35;
   const from = u.pos.clone().add(V(0, 1.15, 0));
-  const aim = aimPoint(tgt, u.pos);
+  let aim = o.aim ? o.aim.clone() : aimPoint(tgt, u.pos);
+  // 탄 계열은 '지금 위치 + 조금의 예측'만 겨눠요 — 계속 따라가는 유도는 없어요
+  if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from, sk.speed || 30, isP ? 0.6 : 0.35);
   const dir = aim.clone().sub(from).setY(0).normalize();
   if (!Number.isFinite(dir.x)) dir.set(0, 0, isP ? -1 : 1);
   from.addScaledVector(dir, 0.8);
@@ -737,22 +927,21 @@ function castSkill(who, sk, power, tgt) {
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
   Sfx.cast(sk.key);
-  const follow = () => (tgt.kind === 'unit' && tgt.u.alive ? tgt.u.pos.clone().add(V(0, 1.05, 0)) : aim);
+  const follow = () => aim.clone();   // 시전한 순간의 자리(경고 원이 보이니 피할 수 있어요)
+  const skV = { ...sk, size: sk.size * (0.8 + 0.4 * clamp(power, 0, 1)) };
 
   switch (sk.kind) {
     case 'projectile': {
-      const p = B.vfx.projectile(sk, from, aim, (pos) => {
-        B.vfx.explosion(pos, isP ? sk.glow : 0xff8f8f, sk.splash > 3 ? 1.2 : 0.95);
+      fly(who, skV, from, aim, (pos) => {
+        explodeFor(sk, pos, isP, 0.8 + 0.4 * power);
         Sfx.boom();
         impact(pos, sk, mul, who);
-      });
-      if (tgt.kind === 'unit') p.to = tgt.u.pos.clone().add(V(0, 1.05, 0));
-      B.projectiles.push(p);
-      if (tgt.kind === 'unit') p.track = tgt.u;
+      }, { noExtend: tgt.kind === 'building' });
       break;
     }
     case 'bolt':
-      later(0.26, () => {
+      B.vfx.ring(aim.clone().setY(0.1), sk.glow, sk.splash, 0.5);
+      later(0.5, () => {
         const p = follow(); p.y = 0.25;
         B.vfx.bolt(p, isP ? sk.col : 0xffd6d6);
         Sfx.boom();
@@ -774,12 +963,10 @@ function castSkill(who, sk, power, tgt) {
           if (!u.alive) return;
           const f = u.pos.clone().add(V(0, 1.2, 0)).addScaledVector(dir, 0.8);
           const a = follow().add(V((i - 1) * 0.35, 0, 0));
-          const p = B.vfx.projectile(sk, f, a, (pos) => {
+          fly(who, sk, f, a, (pos) => {
             B.vfx.burst(pos, isP ? sk.glow : 0xff9f9f, 6, 0.6);
             impact(pos, sk, mul, who, 0.6);
-          }, { style: 'arrow' });
-          if (tgt.kind === 'unit') p.track = tgt.u;
-          B.projectiles.push(p);
+          }, { style: 'arrow', noExtend: tgt.kind === 'building', hitR: 0.8 });
           if (i) Sfx.cast('volley');
         });
       }
@@ -831,9 +1018,9 @@ function castSkill(who, sk, power, tgt) {
       break;
     }
     case 'blackhole': {
-      const c = aim.clone(); c.y = 1.6;
-      const p = B.vfx.projectile(sk, from, c, (pos) => spawnHole(who, sk, mul, pos.setY(1.6)), { style: 'orb', speed: sk.speed });
-      B.projectiles.push(p);
+      // 소드 월드처럼 공중(4m 위)에 생겨요 — 씨앗이 비스듬히 날아올라 그 자리에서 열려요
+      const c = aim.clone(); c.y = HOLE_Y;
+      fly(who, sk, from, c, (pos) => spawnHole(who, sk, mul * (0.8 + 0.4 * power), pos.setY(HOLE_Y)), { style: 'orb', speed: sk.speed, noExtend: true, noWard: true, hitR: 1.2 });
       if (isP) toast('🌀 블랙홀!', 900);
       break;
     }
@@ -864,7 +1051,8 @@ function lineHit(who, sk, mul, pos, dir, wide, hit) {
   }
 }
 
-/* 🌀 블랙홀: 빨아들이다가(지속 피해) 마지막에 튕겨 날려요 */
+const HOLE_Y = 4.2;
+/* 🌀 블랙홀: 공중에서 빨아들이다가(지속 피해·공중으로 떠올라요) 마지막에 튕겨 날려요 */
 function spawnHole(who, sk, mul, c) {
   const f = foeOf(who);
   const fWho = f === B.enemy ? 'enemy' : 'player';
@@ -879,7 +1067,9 @@ function spawnHole(who, sk, mul, c) {
         const pullF = (1 - d / (sk.splash * 1.4)) * 26 * dt + 3.5 * dt;
         f.kv.x += (c.x - f.pos.x) / d * pullF * 6;
         f.kv.z += (c.z - f.pos.z) / d * pullF * 6;
-        f.air = Math.max(f.air, (1 - d / (sk.splash * 1.4)) * 0.9);
+        // 블랙홀 쪽으로 떠올라요(가까울수록 높이)
+        const lift = (1 - d / (sk.splash * 1.4)) * (HOLE_Y - 1.4);
+        f.air = Math.max(f.air, Math.min(HOLE_Y - 1.6, f.air + dt * 5, lift));
       }
     }
     tick += dt;
@@ -919,8 +1109,11 @@ function impact(pos, sk, mul, who, power = 1) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
     const dy = Math.abs(pos.y - (f.pos.y + 0.9));
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
-    if (dU < sk.splash + 1.0 + extra && dy < sk.splash + 2) {
+    if (dU < sk.splash + 1.0 + extra && dy < sk.splash + 2 && f.inv > 0) {
+      dmgText(f.pos.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true);
+    } else if (dU < sk.splash + 1.0 + extra && dy < sk.splash + 2) {
       damageUnit(f === B.enemy ? 'enemy' : 'player', dmg, who);
+      if (sk.slow) { f.slowT = sk.slow; dmgText(f.pos.clone().add(V(0, 2.5, 0)), '❄️ 느려짐', '#bfeaff'); }
       if (sk.kind === 'slam' || sk.kind === 'meteor') { f.kv.addScaledVector(V(f.pos.x - pos.x, 0, f.pos.z - pos.z).normalize(), 9); f.air = Math.max(f.air, 0.8); }
     }
   }
@@ -952,6 +1145,13 @@ function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
 }
 
 function damageUnit(side, dmg, by, quiet = false) {
+  if (side === 'enemy' && by === 'player') {
+    const t = performance.now();
+    if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
+    dmg = Math.round(dmg * (1 + comboBonus()));
+    if (dmg >= 40 && !quiet) { B.hitstop = 0.07; buzz(16); }
+  }
+  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(28); }
   if (side === 'enemy') hitBot(dmg, quiet); else hitPlayer(dmg, quiet);
 }
 
@@ -1044,7 +1244,20 @@ function botThink(dt) {
   }
   mv.add(V(-dir.z, 0, dir.x).multiplyScalar(e.strafe * 0.7));
   if (Math.random() < dt * 0.25) e.strafe *= -1;
-  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * dt);
+  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (e.slowT > 0 ? 0.55 : 1) * dt);
+  // 날아오는 내 탄을 보면 가끔 옆으로 대시해 피해요
+  if (e.dashCd <= 0 && !e.dash) {
+    for (const p of B.projectiles) {
+      if (p.owner !== 'player' || !p.core || p.dead) continue;
+      const pp = p.core.position;
+      const d = Math.hypot(pp.x - e.pos.x, pp.z - e.pos.z);
+      if (d < 7 && d > 1.2) {
+        if (Math.random() < 0.45) { const s = Math.random() < 0.5 ? 1 : -1; dash('bot', V(-dir.z * s, 0, dir.x * s)); }
+        else e.dashCd = 0.8;
+        break;
+      }
+    }
+  }
   e.pos.add(mv);
   limitPos(e.pos);
 
@@ -1081,7 +1294,7 @@ function checkEnd() {
   if (B.over) return;
   if (!B.enemy.alive) return finish('win', `AI ${CLASS_LABEL[B.enemyCls]}를 쓰러뜨렸어요`);
   if (!B.player.alive) return finish('lose', '내가 쓰러졌어요');
-  if (!aliveBuildings('enemy').length) return finish('win', '적 진영 6채를 모두 부쉈어요');
+  if (!aliveBuildings('enemy').length) return finish('win', `적 진영 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 모두 부쉈어요`);
   if (!aliveBuildings('player').length) return finish('lose', '내 진영이 모두 무너졌어요');
 }
 
@@ -1127,7 +1340,44 @@ function updateHud(force = false) {
     if (txt !== x.txt) { x.cd.textContent = txt; x.txt = txt; }
   });
   el('mb-ward').classList.toggle('off', B.gcd > 0.02 && !B.wardOn);
+  const db = el('mb-dash');
+  if (db) { const c = B.player.dashCd; db.classList.toggle('off', c > 0.02); db.querySelector('.cd').textContent = c > 0.02 ? c.toFixed(1) : ''; }
   paintWard();
+}
+
+/* 차징 표시: 게이지 + 버튼 테두리 + 발밑 마법진 + 조준 원/포물선 (매 프레임) */
+function stepCharge(dt) {
+  const cs = B.player && B.player.alive && !B.over ? chargeState() : null;
+  const box = el('mb-charge');
+  if (!cs || cs.slot < 0) {
+    if (B.chgShown) {
+      B.chgShown = false; box && box.classList.remove('on', 'full');
+      (B.skBtns || []).forEach((x) => x.b.classList.remove('chg', 'full'));
+    }
+    B.vfx && B.vfx.charge(dt, null);
+    return;
+  }
+  const sk = B.skills[cs.slot];
+  const tgt = currentTarget();
+  const to = chargeAim(sk, tgt, cs.depth);
+  const full = cs.level >= 0.999;
+  B.vfx.charge(dt, { on: true, from: B.player.pos.clone().setY(B.player.air), to, level: cs.level, col: sk.col, radius: sk.kind === 'whirl' ? sk.splash : Math.max(1.2, sk.splash * 0.8) });
+  if (full && !B.chgFull) { B.chgFull = true; buzz(12); Sfx.cast('thunder'); }
+  if (!box) return;
+  B.chgShown = true;
+  box.classList.add('on'); box.classList.toggle('full', full);
+  box.querySelector('i').style.transform = `scaleX(${cs.level.toFixed(3)})`;
+  const dist = Math.round(Math.hypot(to.x - B.player.pos.x, to.z - B.player.pos.z));
+  const dTxt = cs.src === 'hand' ? (cs.depth > 0.15 ? ' · ⬆ 멀리' : cs.depth < -0.15 ? ' · ⬇ 가까이' : '') : '';
+  const head = `${sk.em} ${sk.kr} ${full ? 'MAX!' : Math.round(cs.level * 100) + '%'}`;
+  if (box._h !== head) { box.querySelector('b').textContent = head; box._h = head; }
+  const sub = `거리 ${dist}m${dTxt} · ${cs.src === 'hand' ? '손을 펴면 발동' : '떼면 발동'}`;
+  if (box._s !== sub) { box.querySelector('small').textContent = sub; box._s = sub; }
+  (B.skBtns || []).forEach((x, i) => {
+    const on = i === cs.slot;
+    x.b.classList.toggle('chg', on); x.b.classList.toggle('full', on && full);
+    if (on) x.b.style.setProperty('--lv', cs.level.toFixed(3));
+  });
 }
 
 /* ══════════════════════ 매 프레임 ══════════════════════ */
@@ -1152,7 +1402,9 @@ function loop(now) {
   const mdt = Math.min(raw, 0.25);
   const n = Math.max(1, Math.ceil(mdt / 0.034));
   for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n));
-  safe('step', () => step(clamp(raw, 0.001, 0.05)));
+  const slow = B.hitstop > 0 ? 0.15 : 1;            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
+  B.hitstop = Math.max(0, B.hitstop - raw);
+  safe('step', () => step(clamp(raw, 0.001, 0.05) * slow));
   safe('perf', () => autoQuality(raw));
   B.renderer.render(B.scene, B.camera);
 }
@@ -1168,13 +1420,19 @@ function moveStep(dt) {
     const yaw = B.camYaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);       // 앞
     const rx = -fz, rz = fx;                              // 오른쪽
-    const sp = CFG.playerSpeed * dt;
+    const sp = CFG.playerSpeed * (P.slowT > 0 ? 0.55 : 1) * (B.chg || (B.hands && B.hands.on && B.hands.chargeInfo && B.hands.chargeInfo()) ? 0.7 : 1) * dt;
     P.pos.x += (fx * -mv.z + rx * mv.x) * sp;
     P.pos.z += (fz * -mv.z + rz * mv.x) * sp;
     P.bob += dt * 9;
     P.moveYaw = Math.atan2(fx * -mv.z + rx * mv.x, fz * -mv.z + rz * mv.x);
   } else { P.bob += dt * 1.6; P.moveYaw = null; }
   for (const u of [B.player, B.enemy]) {
+    if (u.dash) {
+      const D = u.dash;
+      D.t += dt;
+      u.pos.x += D.vx * dt; u.pos.z += D.vz * dt;
+      if (D.t >= D.dur) { u.dash = null; B.vfx.dashTrail(D.from, u.pos.clone(), u === B.player ? 0xdff6ff : 0xffc8c8); }
+    }
     if (u.kv.lengthSq() > 0.0004) {
       u.pos.addScaledVector(u.kv, dt);
       u.kv.multiplyScalar(Math.max(0, 1 - 4.2 * dt));
@@ -1201,12 +1459,36 @@ function stepLeap(L, dt, who) {
   }
 }
 
+/* 카메라가 건물 지붕 속으로 들어가지 않게: 머리 → 카메라 사이를 가리는 건물이 있으면 당겨요 */
+let _camRay = null;
+const _camNear = [];
+function camAvoid(look, camPos) {
+  if (!_camRay) _camRay = new THREE.Raycaster();
+  _camNear.length = 0;
+  for (const b of B.buildings) {
+    if (b.alive && b.mesh && Math.hypot(b.x - look.x, b.z - look.z) < b.radius + 14) _camNear.push(b.mesh);
+  }
+  if (!_camNear.length) return;
+  const head = V(look.x, look.y + 1.2, look.z);
+  const dir = camPos.clone().sub(head);
+  const full = dir.length();
+  if (full < 0.01) return;
+  dir.divideScalar(full);
+  _camRay.set(head, dir);
+  _camRay.far = full;
+  const hit = _camRay.intersectObjects(_camNear, false)[0];
+  if (!hit) return;
+  const d = Math.max(2.6, hit.distance - 0.5);
+  camPos.copy(head).addScaledVector(dir, d);
+  camPos.y += (full - d) * 0.35;   // 당긴 만큼 살짝 위로 — 위에서 내려다보게
+}
+
 /* 걸을 수 있는 곳: 투기장 + 진영 앞마당. 살아 있는 건물 안으로는 못 들어가요 */
 function limitPos(p) {
-  const R = ARENA_R + 9;
-  const r = Math.hypot(p.x, p.z);
-  if (r > R) { p.x *= R / r; p.z *= R / r; }
-  p.z = clamp(p.z, -33, 33);
+  // 울타리 안 타원
+  const e = Math.hypot(p.x / WALK_RX, p.z / WALK_RZ);
+  if (e > 1) { p.x /= e; p.z /= e; }
+  p.z = clamp(p.z, -(FIELD_Z - 2), FIELD_Z - 2);
   for (const b of B.buildings) {
     if (!b.alive) continue;
     const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), m = b.radius * 0.78 + 0.5;
@@ -1217,6 +1499,14 @@ function limitPos(p) {
 
 function step(dt) {
   if (!B.over) B.time = Math.max(0, B.time - dt);
+  for (const u of [B.player, B.enemy]) {
+    u.vel.lerp(V((u.pos.x - u.last.x) / dt, 0, (u.pos.z - u.last.z) / dt), Math.min(1, dt * 10));
+    u.last.copy(u.pos);
+    if (u.inv > 0) u.inv = Math.max(0, u.inv - dt);
+    if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dt);
+    if (u.dashCd > 0) u.dashCd = Math.max(0, u.dashCd - dt);
+  }
+  stepCharge(dt);
   for (let i = 0; i < B.cds.length; i++) if (B.cds[i] > 0) B.cds[i] = Math.max(0, B.cds[i] - dt);
   if (B.gcd > 0) B.gcd = Math.max(0, B.gcd - dt);
 
@@ -1283,16 +1573,21 @@ function step(dt) {
   // 카메라: 내 뒤에서 대상 쪽 + 시선 오프셋(🤙 손 · 👁️ 얼굴 · Z/C 키)
   const look = V(P.pos.x, 0.9 + P.air * 0.5, P.pos.z);
   const baseYaw = tgt ? Math.atan2(tgt.pos.x - look.x, tgt.pos.z - look.z) : Math.PI;
-  const wantYaw = baseYaw + B.lookYaw + B.faceYaw * 0.9;
+  // 손·얼굴 시선은 인식 간격(15~30Hz)마다 값이 바뀌어요 — 매 프레임 부드럽게 이어 줘요
+  const sm = Math.min(1, dt * 9);
+  B.lookS = lerp(B.lookS, B.lookYaw, sm); B.faceS = lerp(B.faceS, B.faceYaw, sm);
+  B.pitchS = lerp(B.pitchS, B.lookPitch + B.facePitch * 0.6, sm);
+  const wantYaw = baseYaw + B.lookS + B.faceS * 0.9;
   B.camYaw = lerpAngle(B.camYaw, wantYaw, Math.min(1, dt * 6));
   const toward = V(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
   const narrow = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
-  const pitch = clamp(B.lookPitch + B.facePitch * 0.6, -0.55, 0.7);
+  const pitch = clamp(B.pitchS, -0.55, 0.7);
   const camBack = (narrow ? 10.5 : 7.6) * (1 + pitch * 0.25);
   const camUp = (narrow ? 8.6 : 7.0) * (1 + pitch * 0.9);
   const camSide = narrow ? 0.7 : 1.6;
   const camPos = look.clone().addScaledVector(toward, -camBack).add(V(0, camUp, 0));
   camPos.x += toward.z * camSide; camPos.z -= toward.x * camSide;
+  camAvoid(look, camPos);
   if (B.shake > 0.001) {
     B.shake = Math.max(0, B.shake - dt * 2.4);
     camPos.x += (Math.random() - 0.5) * B.shake * 0.9;
@@ -1440,4 +1735,9 @@ export const BattleDebug = {
   damageBuilding: (id, dmg, who = 'player') => { const b = B.buildings.find((x) => x.id === id); if (b) hitBuilding(b, dmg, b.pos.clone(), who); },
   damageBot: (dmg) => hitBot(dmg),
   hold: () => { B.enemy.nextCast = 1e9; },
+  botCast: (i) => { const sk = B.botSkills[i]; if (sk && B.player.alive) castSkill('bot', sk, 0.8, unitTarget(B.player, 'player')); },
+  dash: (who = 'player') => dash(who),
+  charge: (slot) => beginCharge(slot, 'button', 'dbg'),
+  release: () => releaseCharge('button'),
+  place: (x, z, ex, ez) => { B.player.pos.set(x, 0, z); if (ex !== undefined) B.enemy.pos.set(ex, 0, ez); },
 };
