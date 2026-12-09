@@ -423,7 +423,16 @@ export async function open(opts = {}) {
   B.scene.fog = new THREE.Fog(0xcfe9f5, 44, 108);
   B.camera = new THREE.PerspectiveCamera(52, 1, 0.1, 400);
 
-  const canvas = el('mb-canvas');
+  // 닫을 때 문맥을 반납하므로, 다시 열 때는 새 캔버스를 써요 (같은 캔버스에는 새 WebGL 문맥을 못 만들어요)
+  const oldCanvas = el('mb-canvas');
+  const canvas = document.createElement('canvas');
+  canvas.id = 'mb-canvas';
+  if (oldCanvas) oldCanvas.replaceWith(canvas);
+  else el('mb').prepend(canvas);
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!B.ready || B.over) return;
+    pickTarget(e.clientX, e.clientY);
+  });
   B.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth > 900 ? 2 : 1.6);
   B.renderer.setPixelRatio(dpr);
@@ -547,10 +556,6 @@ function bindInput() {
   });
   window.addEventListener('keyup', (e) => { if (keyMap[e.code]) B.keys[e.code] = false; });
   window.addEventListener('resize', () => { if (B.open) resize(); });
-  el('mb-canvas').addEventListener('pointerdown', (e) => {
-    if (!B.ready || B.over) return;
-    pickTarget(e.clientX, e.clientY);
-  });
 }
 
 function pickTarget(cx, cy) {
