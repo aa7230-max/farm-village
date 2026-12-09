@@ -1,82 +1,127 @@
-/* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 (소드 월드 hands.js의 손가락·주먹·손바닥 판정을 배틀용으로 옮긴 것)
+/* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
-     · 오른손 손가락 1~4개  → 1~4번 마법 장전
+     · 오른손 손가락 1~4개  → 1~4번 기술 장전 (4번 = 🌀 블랙홀)
      · 주먹을 쥐면           → 차징 (쥔 시간이 길수록 강해요)
      · 주먹을 펴면           → 발동
-     · 왼손 다섯 손가락     → 손등이 보이면 결계 펴기 / 손바닥이 보이면 거두기
-   카메라가 없거나 거부돼도 화면 버튼이 같은 함수를 부르니 100% 똑같이 놀 수 있어요.
-   원본 손 판정 코드(EXT_ON/OFF 히스테리시스, 손 크기 기준, 손등/손바닥 법선 부호)는 소드 월드와 같아요. */
+     · 다섯 손가락          → 손등이 보이면 결계 펴기 / 손바닥이 보이면 거두기
+     · 🤙 새끼손가락만      → 시선 자유: 손을 옮긴 만큼 카메라가 좌우·상하로 돌아가요 (소드 월드와 같은 절대 매핑)
+     · 👁️ 얼굴 시선(켜면)   → 고개를 돌리면 카메라가 따라 돌아요 (워커에서 얼굴 모델을 따로 돌려요)
 
-const P21 = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 }));
+   v2에서 정밀해진 점
+     ① 원-유로(One Euro) 필터로 21점을 다듬어요 — 가만히 있을 땐 떨림을 거의 없애고, 빠르게 움직일 땐 지연이 거의 없어요.
+     ② 손가락 펴짐을 '길이 비율 + 3D 관절 각도(MCP→PIP vs DIP→TIP)' 두 가지로 봐요.
+        카메라를 비스듬히 보거나 손이 멀어도 1·2·3·4 개수가 덜 헷갈려요.
+     ③ 엄지는 '엄지 끝 ↔ 새끼 MCP 거리'를 따로 봐서 주먹/손바닥 구분이 또렷해요.
+     ④ 추론 간격을 프레임 사정에 맞춰 스스로 조절해요(폰 66ms, PC 40ms, 무거우면 더 늘림).
+
+   ⚠️ 이 모듈은 게임 이동에 절대 끼어들지 않아요. 손 결과는 '의도(intent)'만 battle.js에 넘기고,
+      battle.js가 프레임 시작에 처리해요 — 손 인식이 무거워도 조이스틱·키 이동은 그대로 돌아가요. */
+
 const EXT_ON = [0.62, 0.55, 0.53, 0.49, 0.44];
 const EXT_OFF = [0.48, 0.42, 0.40, 0.37, 0.33];
 const HAND_KR = { Right: '오른손', Left: '왼손' };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const now = () => performance.now();
+const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
+
+/* ── One Euro filter (Casiez 2012): 저속엔 강한 스무딩, 고속엔 낮은 지연 ── */
+function euro(minCutoff = 1.4, beta = 0.9, dCutoff = 1.0) {
+  let x = null, dx = 0;
+  const alpha = (cut, dt) => { const r = 2 * Math.PI * cut * dt; return r / (r + 1); };
+  return {
+    f(v, dt) {
+      if (x === null) { x = v; dx = 0; return v; }
+      const d = (v - x) / dt;
+      dx = lerp(dx, d, alpha(dCutoff, dt));
+      const cut = minCutoff + beta * Math.abs(dx);
+      x = lerp(x, v, alpha(cut, dt));
+      return x;
+    },
+    reset() { x = null; dx = 0; },
+  };
+}
 
 function newHand(side) {
   return {
     side, present: false, score: 0, seenAt: 0, prevAt: 0,
-    p: P21.map(() => ({ x: 0, y: 0, z: 0 })), warm: false,
+    p: Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 })),
+    flt: Array.from({ length: 63 }, () => euro()),
+    warm: false,
     sx: 0.5, sy: 0.5, rx: 0.5, ry: 0.5, vx: 0, vy: 0,
     size: 0.2, sizeRef: 0, sizeSum: 0, sizeN: 0,
-    ext: [false, false, false, false, false], fingers: 0, thumb: false,
+    ext: [false, false, false, false, false], fingers: 0, thumb: false, conf: [0, 0, 0, 0, 0],
     shape: 'none', raw: 'none', rawAt: 0,
     face: 0, faceRaw: 0, faceAt: 0, edge: false,
-    loaded: -1, charging: false, chargeAt: 0, lostAt: 0,
+    loaded: -1, charging: false, chargeAt: 0, lostAt: 0, rearmAt: 0,
   };
 }
 
 export function createHands(opts = {}) {
-  const onLoad = opts.onLoad || (() => {});
-  const onCharge = opts.onCharge || (() => {});
-  const onCast = opts.onCast || (() => {});
-  const onWard = opts.onWard || (() => {});
-  const onState = opts.onState || (() => {});
-  const onLog = opts.onLog || (() => {});
+  const on = (k) => opts[k] || (() => { });
+  const onLoad = on('onLoad'), onCharge = on('onCharge'), onCast = on('onCast'), onWard = on('onWard');
+  const onLook = on('onLook'), onState = on('onState'), onLog = on('onLog');
 
   const S = {
-    cam: false, stream: null, video: null, worker: null, workerReady: false * 1, workerBad: false,
-    mainDetector: null, tickTimer: 0, inferBusy: false, inferEvery: 55, on: false, loading: false,
+    cam: false, stream: null, video: null, worker: null, workerReady: false, workerBad: false,
+    mainDetector: null, tickTimer: 0, inferBusy: false, inferEvery: MOBILE ? 66 : 40, on: false, loading: false,
     hands: { Right: newHand('Right'), Left: newHand('Left') },
-    wardOn: false, wardSide: '',
-    handed: 0, detectMs: 0, disposed: false,
+    wardOn: false, wardSide: '', wardOffAt: 0,
+    handed: 0, detectMs: 0, disposed: false, busySince: 0,
+    look: { on: false, refX: 0.5, refY: 0.5, baseYaw: 0, basePitch: 0, yaw: 0, pitch: 0 },
+    face: { on: false, ready: false, bad: false, yaw: 0, pitch: 0, neutral: null, miss: 0, lastMsg: 0, lastImg: 0, busy: false },
   };
-  S.workerReady = false;
 
-  /* ── 손 21점 읽기 (소드 월드 readHand와 같은 계산) ── */
+  /* ── 손 21점 읽기 ── */
   function readHand(h, lm, t) {
-    const dt = h.prevAt ? clamp((t - h.prevAt) / 1000, 0.008, 0.2) : 0.033;
+    const dt = h.prevAt ? clamp((t - h.prevAt) / 1000, 0.008, 0.25) : 0.033;
     h.prevAt = t;
-    const a = h.warm ? clamp(dt / 0.016, 0, 1) : 1;
     const p = h.p;
+    if (!h.warm) h.flt.forEach((f) => f.reset());
     for (let i = 0; i < 21; i++) {
       const q = lm[i];
-      const x = 1 - q.x, y = q.y, z = q.z || 0;   // 거울 좌표(내 화면과 같게)
-      p[i].x = h.warm ? lerp(p[i].x, x, a) : x;
-      p[i].y = h.warm ? lerp(p[i].y, y, a) : y;
-      p[i].z = h.warm ? lerp(p[i].z, z, a) : z;
+      p[i].x = h.flt[i * 3].f(1 - q.x, dt);           // 거울 좌표(내 화면과 같게)
+      p[i].y = h.flt[i * 3 + 1].f(q.y, dt);
+      p[i].z = h.flt[i * 3 + 2].f(q.z || 0, dt);
     }
     h.warm = true;
-    const size = Math.max(0.02, Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y));
+    const size = Math.max(0.02, Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y, (p[0].z - p[9].z) * 0.6));
     h.size = size;
     if (!h.sizeRef) h.sizeRef = size;
     h.sizeSum += size; h.sizeN++;
     if (h.sizeN === 12) h.sizeRef = h.sizeSum / h.sizeN;
+    else if (h.sizeN > 12) h.sizeRef = lerp(h.sizeRef, size, 0.01);
 
     const cr0 = (p[5].x - p[0].x) * (p[17].y - p[0].y) - (p[5].y - p[0].y) * (p[17].x - p[0].x);
     const norm = Math.abs(cr0) / Math.max(0.00001, size * size);
-    h.edge = norm < 0.34;
+    h.edge = norm < 0.26;                     // v1(0.34)보다 좁혀서 비스듬한 손도 읽어요
     const ex = h.ext;
     if (!h.edge) {
-      const ratio = (tip, mcp) => Math.hypot(p[tip].x - p[mcp].x, p[tip].y - p[mcp].y) / size;
-      const pairs = [[4, 5], [8, 5], [12, 9], [16, 13], [20, 17]];
-      for (let i = 0; i < 5; i++) {
-        const r = ratio(pairs[i][0], pairs[i][1]);
-        ex[i] = ex[i] ? r > EXT_OFF[i] : r > EXT_ON[i];
+      const d3 = (a, b) => Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y, (p[a].z - p[b].z) * 0.6);
+      const straight = (mcp, pip, dip, tip) => {
+        const ax = p[pip].x - p[mcp].x, ay = p[pip].y - p[mcp].y, az = (p[pip].z - p[mcp].z) * 0.6;
+        const bx = p[tip].x - p[dip].x, by = p[tip].y - p[dip].y, bz = (p[tip].z - p[dip].z) * 0.6;
+        const la = Math.hypot(ax, ay, az) || 1e-5, lb = Math.hypot(bx, by, bz) || 1e-5;
+        return (ax * bx + ay * by + az * bz) / (la * lb);    // 1 = 곧게 폄, 0 이하 = 굽힘
+      };
+      const F = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
+      for (let i = 1; i < 5; i++) {
+        const [mcp, pip, dip, tip] = F[i - 1];
+        const r = d3(tip, mcp) / size;
+        const c = straight(mcp, pip, dip, tip);
+        // 두 신호를 합쳐 0~1 '펴짐 점수'로 — 비율이 애매해도 각도가 또렷하면 맞게 읽어요
+        const rs = clamp((r - EXT_OFF[i]) / Math.max(0.01, EXT_ON[i] - EXT_OFF[i]), 0, 1.4);
+        const cs = clamp((c - 0.1) / 0.6, 0, 1.2);
+        const score = rs * 0.55 + cs * 0.45;
+        h.conf[i] = score;
+        ex[i] = ex[i] ? score > 0.42 : score > 0.72;
       }
+      // 엄지: 엄지 끝이 검지 MCP에서 멀고, 새끼 MCP와도 멀면 펴짐
+      const tr = d3(4, 5) / size, tp = d3(4, 17) / size;
+      const ts = clamp((tr - EXT_OFF[0]) / (EXT_ON[0] - EXT_OFF[0]), 0, 1.4) * 0.6 + clamp((tp - 0.7) / 0.5, 0, 1.2) * 0.4;
+      h.conf[0] = ts;
+      ex[0] = ex[0] ? ts > 0.42 : ts > 0.72;
       h.thumb = ex[0];
       h.fingers = (ex[1] ? 1 : 0) + (ex[2] ? 1 : 0) + (ex[3] ? 1 : 0) + (ex[4] ? 1 : 0);
     }
@@ -89,10 +134,10 @@ export function createHands(opts = {}) {
     h.sx = px; h.sy = py;
 
     const sign = h.side === 'Right' ? 1 : -1;
-    const sideRaw = (h.edge || norm < 0.5) ? 0 : Math.sign(cr0 * sign);
+    const sideRaw = (h.edge || norm < 0.42) ? 0 : Math.sign(cr0 * sign);
     if (sideRaw) {
       if (sideRaw !== h.faceRaw) { h.faceRaw = sideRaw; h.faceAt = t; }
-      else if (sideRaw !== h.face && t - h.faceAt > 110) h.face = sideRaw;
+      else if (sideRaw !== h.face && t - h.faceAt > 100) h.face = sideRaw;
     }
     return h;
   }
@@ -103,52 +148,70 @@ export function createHands(opts = {}) {
     if (f === 4) return h.thumb ? 'palm' : 'four';
     if (f === 1) return h.ext[1] ? 'one' : (h.ext[4] ? 'pinky' : 'other');
     if (f === 2) return h.ext[1] && h.ext[2] ? 'two' : 'other';
-    if (f === 3) return 'three';
+    if (f === 3) return h.ext[4] && !h.ext[1] ? 'other' : 'three';
     return 'other';
   }
 
-  /* ── 손 → 마법 ── */
+  /* ── 손 → 기술 ── */
   function loadSlot(h, slot) {
     if (slot < 0 || slot > 3 || h.loaded === slot) return;
     h.loaded = slot;
     onLoad(slot, h.side);
     onLog(`${HAND_KR[h.side]} ${slot + 1}번 장전`);
-    paint();
   }
-
   function startCharge(h, t) {
-    if (h.loaded < 0) return false;
-    if (t < (h.rearmAt || 0)) return false;
-    if (h.charging) return false;
+    if (h.loaded < 0 || t < h.rearmAt || h.charging) return false;
     h.charging = true; h.chargeAt = t;
     onCharge(h.loaded, h.side);
-    onLog('차징');
-    paint();
     return true;
   }
-
   function fire(h) {
     if (!h.charging) return;
     const power = clamp((now() - h.chargeAt) / 1200, 0.12, 1);
     const slot = h.loaded;
     h.charging = false;
-    h.rearmAt = now() + 220;
+    h.rearmAt = now() + 200;
     if (slot >= 0) onCast(slot, power, h.side);
     onLog(`발동 ${Math.round(power * 100)}%`);
-    paint();
+  }
+  function setWard(v, side) {
+    if (v === S.wardOn) return;
+    S.wardOn = v; S.wardSide = v ? (side || '') : '';
+    onWard(v, S.wardSide);
   }
 
-  function setWard(on, side) {
-    if (on === S.wardOn) return;
-    S.wardOn = on; S.wardSide = on ? (side || '') : '';
-    onWard(on, S.wardSide);
-    onLog(on ? '결계 폄' : '결계 거둠');
-    paint();
+  /* ── 🤙 시선 자유 ── */
+  function setLook(onOff, h) {
+    if (onOff === S.look.on) return;
+    S.look.on = onOff;
+    if (onOff && h) {
+      S.look.refX = h.sx; S.look.refY = h.sy;
+      S.look.baseYaw = S.look.yaw; S.look.basePitch = S.look.pitch;
+      onLog('🤙 시선 자유');
+    }
+    onLook({ source: 'hand', active: onOff, yaw: S.look.yaw, pitch: S.look.pitch });
+  }
+  function applyLook() {
+    if (!S.look.on) return;
+    const h = S.hands.Right.present && S.hands.Right.shape === 'pinky' ? S.hands.Right
+      : (S.hands.Left.present && S.hands.Left.shape === 'pinky' ? S.hands.Left : null);
+    if (!h) return;
+    const dx = clamp((h.sx - S.look.refX) * 3.6, -1, 1);     // 화면 폭 1/3 이동 = 90°
+    const dy = clamp((h.sy - S.look.refY) * 3.6, -1, 1);
+    S.look.yaw = clamp(S.look.baseYaw - dx * (Math.PI / 2) * 0.98, -Math.PI, Math.PI);
+    S.look.pitch = clamp(S.look.basePitch + dy * 0.7, -0.55, 0.7);
+    onLook({ source: 'hand', active: true, yaw: S.look.yaw, pitch: S.look.pitch });
+  }
+  function resetLook() {
+    S.look.yaw = 0; S.look.pitch = 0; S.look.baseYaw = 0; S.look.basePitch = 0;
+    onLook({ source: 'hand', active: S.look.on, yaw: 0, pitch: 0 });
   }
 
   function onShape(h, shape, t) {
     const prev = h.shape;
     h.shape = shape;
+    if (shape === 'pinky') { if (h.charging) fire(h); setLook(true, h); return; }
+    if (prev === 'pinky') setLook(false);
     if (shape === 'fist') { if (h.loaded >= 0) startCharge(h, t); return; }
     if (shape === 'one' || shape === 'two' || shape === 'three' || shape === 'four') {
       if (h.charging) fire(h);
@@ -160,12 +223,11 @@ export function createHands(opts = {}) {
       if (h.face) setWard(h.face < 0, h.side);
       return;
     }
-    if (h.charging && shape === 'other') fire(h);
-    if (prev === 'fist' && (shape === 'other' || shape === 'none') && h.charging) fire(h);
+    if (h.charging && (shape === 'other' || shape === 'none')) fire(h);
   }
 
-  /* ── 추론 결과 처리 ── */
-  function onHands(list, ts) {
+  /* ── 추론 결과 ── */
+  function onHands(list) {
     if (S.disposed || !S.on) return;
     const t = now();
     const best = { Right: null, Left: null };
@@ -174,15 +236,16 @@ export function createHands(opts = {}) {
       if (!it || !it.lm || it.lm.length !== 21) continue;
       const side = it.side === 'Left' || it.side === 'Right' ? it.side : '';
       if (!side) continue;
-      valid.push({ ...it, side, score: it.score || 1 });
-      if (!best[side] || (it.score || 1) > best[side].score) best[side] = { ...it, side, score: it.score || 1 };
+      const v = { ...it, side, score: it.score || 1 };
+      valid.push(v);
+      if (!best[side] || v.score > best[side].score) best[side] = v;
     }
     if (valid.length === 2 && valid[0].side === valid[1].side) {
-      const other = valid[0].side === 'Right' ? 'Left' : 'Right';
-      const lo = valid[0].score <= valid[1].score ? valid[0] : valid[1];
-      lo.side = other;
-      best[other] = lo;
-      best[valid[0] === lo ? valid[1].side : valid[0].side] = valid[0] === lo ? valid[1] : valid[0];
+      // 두 손이 같은 쪽으로 불리면: 화면 위치로 다시 나눠요(거울 좌표에서 오른쪽 = 오른손)
+      const cx = (v) => 1 - v.lm[9].x;
+      const [a, b] = cx(valid[0]) > cx(valid[1]) ? [valid[0], valid[1]] : [valid[1], valid[0]];
+      a.side = 'Right'; b.side = 'Left';
+      best.Right = a; best.Left = b;
     }
     S.handed = valid.length;
     for (const side of ['Right', 'Left']) {
@@ -190,8 +253,11 @@ export function createHands(opts = {}) {
       const got = best[side];
       if (!got) {
         h.present = false;
-        if (h.charging && S.on) { if (t - h.seenAt > 260) fire(h); }
-        if (h.shape !== 'none' && t - h.seenAt > 300) { h.shape = 'none'; h.raw = 'none'; h.warm = false; h.loaded = -1; }
+        if (h.charging && t - h.seenAt > 260) fire(h);
+        if (h.shape !== 'none' && t - h.seenAt > 300) {
+          if (h.shape === 'pinky') setLook(false);
+          h.shape = 'none'; h.raw = 'none'; h.warm = false; h.loaded = -1;
+        }
         continue;
       }
       readHand(h, got.lm, t);
@@ -199,17 +265,73 @@ export function createHands(opts = {}) {
       const raw = h.edge ? h.raw : shapeOf(h);
       if (raw !== h.raw) { h.raw = raw; h.rawAt = t; }
       else if (raw !== h.shape) {
-        const dwell = raw === 'fist' ? 55 : 80;
+        const dwell = raw === 'fist' ? 50 : raw === 'pinky' ? 90 : 75;
         if (t - h.rawAt > dwell) onShape(h, raw, t);
       }
-      if (h.shape === 'palm' && !h.edge) onShape(h, 'palm', t);
+      if (h.shape === 'palm' && !h.edge && h.face) setWard(h.face < 0, h.side);
     }
     if (S.wardOn) {
       const w = S.hands[S.wardSide || 'Right'];
-      if (!w.present && now() - w.seenAt > 600) setWard(false);
-      else if (w.present && w.shape !== 'palm' && w.shape !== 'none') setWard(false);
+      const still = w.present && w.shape === 'palm';
+      if (!still) { if (!S.wardOffAt) S.wardOffAt = t; if (t - S.wardOffAt > (w.present ? 500 : 800)) { setWard(false); S.wardOffAt = 0; } }
+      else S.wardOffAt = 0;
     }
+    applyLook();
     paint();
+  }
+
+  /* ── 👁️ 얼굴 시선 (소드 월드 onFace와 같은 계산) ── */
+  function onFace(d) {
+    const f = S.face;
+    if (!f.on || !d) return;
+    if (!d.seen) {
+      f.miss++;
+      if (f.miss > 14) { f.yaw *= 0.88; f.pitch *= 0.88; onLook({ source: 'face', active: true, yaw: f.yaw, pitch: f.pitch }); }
+      return;
+    }
+    f.miss = 0;
+    const ySig = (Number.isFinite(d.yaw) ? d.yaw : 0) * 0.62 + (Number.isFinite(d.yaw2) ? d.yaw2 : 0) * 0.95;
+    const pSig = (Number.isFinite(d.pitch) ? d.pitch : 0) * 0.62 + (Number.isFinite(d.pitch2) ? d.pitch2 : 0) * 0.9;
+    if (!f.neutral) f.neutral = { yaw: ySig, p: pSig };
+    else { f.neutral.yaw = lerp(f.neutral.yaw, ySig, 0.0026); f.neutral.p = lerp(f.neutral.p, pSig, 0.0026); }
+    let yawW = clamp(-(ySig - f.neutral.yaw) * 2.9, -0.95, 0.95);
+    let pitchW = clamp((pSig - f.neutral.p) * 2.7, -0.52, 0.52);
+    yawW /= Math.max(0.62, Math.cos(pitchW));
+    if (Math.abs(yawW) < 0.02) yawW = 0;              // 데드존: 가만히 있을 때 흔들림 방지
+    if (Math.abs(pitchW) < 0.02) pitchW = 0;
+    const alpha = clamp((now() - (f.lastMsg || 0)) / 90, 0.35, 0.62);
+    f.lastMsg = now();
+    f.yaw += (yawW - f.yaw) * alpha;
+    f.pitch += (pitchW - f.pitch) * alpha;
+    onLook({ source: 'face', active: true, yaw: f.yaw, pitch: f.pitch });
+  }
+  function faceTick() {
+    const f = S.face;
+    if (!f.on || !f.ready || !S.worker || f.busy) return;
+    const t = now();
+    if (t - f.lastImg < (MOBILE ? 110 : 85)) return;
+    const v = S.video;
+    if (!v || v.readyState < 2 || !v.videoWidth) return;
+    f.lastImg = t; f.busy = true;
+    createImageBitmap(v, { resizeWidth: 224, resizeHeight: 168, resizeQuality: 'low' })
+      .then((bmp) => { f.busy = false; if (!S.worker) { bmp.close && bmp.close(); return; } S.worker.postMessage({ t: 'faceimg', bmp, ts: t }, [bmp]); })
+      .catch(() => { f.busy = false; });
+  }
+  async function setFace(v) {
+    const f = S.face;
+    if (v === f.on) return f.on;
+    if (v) {
+      if (!S.on) { const ok = await enable(); if (!ok) return false; }
+      if (!S.workerReady || !S.worker) { onLog('얼굴 시선은 일꾼 모드에서만 돼요 · 🤙 새끼손가락 시선을 써 주세요'); return false; }
+      f.on = true; f.neutral = null; f.yaw = 0; f.pitch = 0; f.miss = 0;
+      S.worker.postMessage({ t: 'face', on: true });
+      onLog('👁️ 얼굴 모델 준비 중…');
+      return true;
+    }
+    f.on = false; f.ready = false; f.yaw = 0; f.pitch = 0;
+    try { S.worker && S.worker.postMessage({ t: 'face', on: false }); } catch (e) { }
+    onLook({ source: 'face', active: false, yaw: 0, pitch: 0 });
+    return false;
   }
 
   /* ── 카메라 ── */
@@ -226,7 +348,7 @@ export function createHands(opts = {}) {
       if (v) { v.srcObject = S.stream; try { await v.play(); } catch (e) { } }
       S.cam = true; S.on = true; S.workerBad = false;
       await startTracking();
-      onLog('손을 보여 주세요 · 오른손 1~4 · 왼손 5손가락');
+      onLog('손을 보여 주세요 · 오른손 1~4 · 🤙 시선 · 🖐 결계');
       paint();
       return true;
     } catch (e) {
@@ -242,24 +364,29 @@ export function createHands(opts = {}) {
       try {
         const w = new Worker(new URL('handworker.js', import.meta.url), { type: 'module' });
         await new Promise((res, rej) => {
-          const to = setTimeout(() => rej(new Error('worker timeout')), 7000);
+          const to = setTimeout(() => rej(new Error('worker timeout')), 9000);
           w.onmessage = (e) => {
             if (e.data?.t === 'ready') { clearTimeout(to); res(); }
             else if (e.data?.t === 'error') { clearTimeout(to); rej(new Error(e.data.msg)); }
           };
-          w.onerror = (e) => { clearTimeout(to); rej(new Error(e.message || 'worker error')); };
+          w.onerror = (e) => { clearTimeout(to); e.preventDefault && e.preventDefault(); rej(new Error(e.message || 'worker error')); };
           w.postMessage({ t: 'init', numHands: 2, flip: true });
         });
         w.onmessage = (e) => {
           const m = e.data; if (!m) return;
-          if (m.t === 'lm') { S.inferBusy = false; if (m.ms) S.detectMs = m.ms; onHands(m.hands || [], m.ts); }
+          if (m.t === 'lm') {
+            S.inferBusy = false;
+            if (m.ms) S.detectMs = m.ms;
+            try { onHands(m.hands || []); } catch (err) { /* 손 판정 오류가 게임을 멈추지 않게 */ }
+          } else if (m.t === 'face') { try { onFace(m); } catch (err) { } }
+          else if (m.t === 'faceReady') { S.face.ready = true; onLog('👁️ 얼굴 시선 · 고개를 돌리면 시야가 따라가요'); }
+          else if (m.t === 'faceError') { S.face.bad = true; S.face.on = false; onLog('얼굴 모델을 못 받았어요 · 🤙 새끼손가락 시선을 써 주세요'); }
         };
-        w.onerror = () => { S.workerBad = true; S.workerReady = false; };
+        w.onerror = (e) => { e.preventDefault && e.preventDefault(); S.workerBad = true; S.workerReady = false; };
         S.worker = w; S.workerReady = true;
-        onLog('손 인식 · 일꾼 모드');
       } catch (e) {
         S.workerBad = true; S.worker = null; S.workerReady = false;
-        onLog('손 인식 · 본체 모드');
+        onLog('손 인식 · 본체 모드(조금 느려요)');
       }
     }
     if (!S.workerReady) await startMainDetector();
@@ -273,49 +400,60 @@ export function createHands(opts = {}) {
       const mp = await import(MP + '/vision_bundle.mjs');
       const files = await mp.FilesetResolver.forVisionTasks(MP + '/wasm');
       const opt = {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: /Android/i.test(navigator.userAgent) ? 'CPU' : 'GPU' },
-        runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.4,
+        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'CPU' },
+        runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.45,
       };
-      try { S.mainDetector = await mp.HandLandmarker.createFromOptions(files, opt); }
-      catch (e) { opt.baseOptions.delegate = opt.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU'; S.mainDetector = await mp.HandLandmarker.createFromOptions(files, opt); }
+      S.mainDetector = await mp.HandLandmarker.createFromOptions(files, opt);
     } catch (e) { onLog('손 모델을 못 받았어요'); }
   }
 
   let lastInfer = 0;
   function inferTick() {
     if (!S.cam || S.disposed || !S.on) return;
+    faceTick();
     const v = S.video;
     const t = now();
+    // 워커 답이 너무 늦으면(1.5초) 막힌 것으로 보고 다시 보내요
+    if (S.inferBusy && t - S.busySince > 1500) S.inferBusy = false;
     if (t - lastInfer < S.inferEvery) return;
     if (!v || v.readyState < 2 || !v.videoWidth) return;
+    // 화면이 무거우면(게임 프레임이 느리면) 손 추론을 늦춰 게임을 먼저 살려요
+    const frameMs = (opts.frameMs && opts.frameMs()) || 16;
+    const base = MOBILE ? 66 : 40;
+    S.inferEvery = clamp(base + Math.max(0, frameMs - 22) * 2.2, base, 140);
     lastInfer = t;
     if (S.workerReady) {
       if (S.inferBusy) return;
-      S.inferBusy = true;
+      S.inferBusy = true; S.busySince = t;
       createImageBitmap(v, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'low' })
         .catch(() => createImageBitmap(v))
-        .then((bmp) => { if (!S.worker) { S.inferBusy = false; return; } S.worker.postMessage({ t: 'img', bmp, ts: t }, [bmp]); })
+        .then((bmp) => { if (!S.worker) { S.inferBusy = false; bmp && bmp.close && bmp.close(); return; } S.worker.postMessage({ t: 'img', bmp, ts: t }, [bmp]); })
         .catch(() => { S.inferBusy = false; });
       return;
     }
     if (!S.mainDetector) return;
-    try {
-      const t0 = now();
-      const r = S.mainDetector.detectForVideo(v, t);
-      S.detectMs = Math.round(now() - t0);
-      // 본체에서 돌 때는 추론이 게임을 끌지 않게 간격을 스스로 늘려요 (55~220ms)
-      if (S.workerReady === false) S.inferEvery = clamp(S.detectMs * 2.2, 55, 220);
-      const lms = r?.landmarks || [];
-      const hd = r?.handednesses || r?.handedness || [];
-      const hands = [];
-      for (let i = 0; i < lms.length; i++) {
-        const c = hd[i]?.[0];
-        const raw = String(c?.categoryName || '').toLowerCase();
-        const side = raw.startsWith('l') ? 'Right' : raw.startsWith('r') ? 'Left' : '';
-        hands.push({ side, score: c?.score || 0, lm: lms[i].map((q) => ({ x: q.x, y: q.y, z: q.z })) });
-      }
-      onHands(hands, t);
-    } catch (e) { }
+    // 본체 모드: 게임 프레임 사이 빈틈(idle)에서만 돌려요 → 이동 루프를 막지 않아요
+    if (S.inferBusy) return;
+    S.inferBusy = true;
+    const run = () => {
+      try {
+        const t0 = now();
+        const r = S.mainDetector.detectForVideo(v, now());
+        S.detectMs = Math.round(now() - t0);
+        S.inferEvery = clamp(S.detectMs * 3, 70, 240);
+        const lms = r?.landmarks || [];
+        const hd = r?.handednesses || r?.handedness || [];
+        const hands = [];
+        for (let i = 0; i < lms.length; i++) {
+          const c = hd[i]?.[0];
+          const raw = String(c?.categoryName || '').toLowerCase();
+          const side = raw.startsWith('l') ? 'Right' : raw.startsWith('r') ? 'Left' : '';
+          hands.push({ side, score: c?.score || 0, lm: lms[i].map((q) => ({ x: q.x, y: q.y, z: q.z })) });
+        }
+        onHands(hands);
+      } catch (e) { } finally { S.inferBusy = false; }
+    };
+    if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 120 }); else setTimeout(run, 0);
   }
 
   function stop() {
@@ -328,7 +466,9 @@ export function createHands(opts = {}) {
     S.stream = null;
     if (S.video) { try { S.video.srcObject = null; } catch (e) { } }
     S.cam = false; S.on = false;
-    for (const side of ['Right', 'Left']) { S.hands[side].warm = false; S.hands[side].shape = 'none'; S.hands[side].shapeAt = 0; }
+    S.face.on = false; S.face.ready = false;
+    for (const side of ['Right', 'Left']) { const h = S.hands[side]; h.warm = false; h.shape = 'none'; h.raw = 'none'; h.charging = false; h.loaded = -1; h.present = false; }
+    if (S.look.on) setLook(false);
     setWard(false);
     paint();
   }
@@ -338,56 +478,77 @@ export function createHands(opts = {}) {
   /* ── 화면 손 상태 카드 ── */
   let card = null;
   function attach(el) { card = el; }
+  let lastPaint = 0;
   function paint() {
     onState(state());
     if (!card) return;
+    const t = now();
+    if (t - lastPaint < 90) return;     // DOM은 초당 11번까지만 고쳐요
+    lastPaint = t;
     const r = S.hands.Right, l = S.hands.Left;
     const name = (h) => {
       if (!h.present) return '—';
+      if (h.shape === 'pinky') return '🤙 시선';
       if (h.shape === 'fist') return h.charging ? '✊ 차징' : '✊';
       if (h.shape === 'palm') return h.face < 0 ? '🖐️ 결계' : '🤚 손바닥';
-      if (h.fingers >= 1 && h.fingers <= 4) return `${h.fingers}번`;
+      if (h.fingers >= 1 && h.fingers <= 4) return `${h.fingers}번${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
     };
-    card.innerHTML = `<b>✋ 손 조작</b><span>오른손 <em>${name(r)}</em></span><span>왼손 <em>${name(l)}</em></span>`;
+    const bar = (h) => h.present ? h.conf.slice(1).map((c) => (c > 0.72 ? '▮' : c > 0.42 ? '▯' : '·')).join('') : '';
+    card.innerHTML = `<b>✋ 손 조작 ${S.workerReady ? '' : '(본체)'}</b><span>오른손 <em>${name(r)}</em> <small>${bar(r)}</small></span><span>왼손 <em>${name(l)}</em> <small>${bar(l)}</small></span>${S.face.on ? `<span>👁️ 얼굴 <em>${S.face.ready ? Math.round(S.face.yaw * 57) + '°' : '준비 중'}</em></span>` : ''}`;
     card.classList.toggle('on', S.on);
   }
   function state() {
     const r = S.hands.Right, l = S.hands.Left;
+    const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, face: h.face, conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
-      on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs,
+      on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
-      right: { present: r.present, fingers: r.fingers, shape: r.shape, loaded: r.loaded, charging: r.charging, face: r.face },
-      left: { present: l.present, fingers: l.fingers, shape: l.shape, loaded: l.loaded, charging: l.charging, face: l.face },
+      look: { on: S.look.on, yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
+      face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },
+      right: hs(r), left: hs(l),
     };
   }
 
-  /* ── 카메라 없이도 손 조작 경로를 그대로 시험할 수 있는 문 (테스트·데모용) ── */
+  /* ── 카메라 없이도 손 조작 경로를 그대로 시험하는 문 (테스트·데모용) ── */
   function simulate(kind, value) {
     const h = S.hands.Right;
     const t = now();
+    h.present = true; h.seenAt = t;
     if (kind === 'fingers') {
-      h.present = true; h.seenAt = t; h.fingers = value; h.thumb = value >= 5;
+      h.fingers = value; h.thumb = value >= 5;
       h.ext = [value >= 5, value >= 1, value >= 2, value >= 3, value >= 4];
       onShape(h, shapeOf(h), t);
     } else if (kind === 'fist') {
-      h.present = true; h.seenAt = t; h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
+      h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
       onShape(h, 'fist', t);
     } else if (kind === 'palm') {
-      h.present = true; h.seenAt = t; h.fingers = 4; h.thumb = true; h.face = value === 'back' ? -1 : 1;
+      h.fingers = 4; h.thumb = true; h.face = value === 'back' ? -1 : 1;
       h.ext = [true, true, true, true, true];
       onShape(h, 'palm', t);
+    } else if (kind === 'pinky') {
+      // value: 손을 옮긴 정도 (-1..1). 처음 부르면 기준을 잡아요
+      h.fingers = 1; h.thumb = false; h.ext = [false, false, false, false, true];
+      if (h.shape !== 'pinky') { h.sx = 0.5; h.sy = 0.5; onShape(h, 'pinky', t); }
+      h.sx = 0.5 + (value || 0) / 3.6; h.sy = 0.5;
+      applyLook();
     } else if (kind === 'release') {
       if (h.charging) fire(h);
+      if (h.shape === 'pinky') onShape(h, 'other', t);
     } else if (kind === 'ward') {
       setWard(!!value, 'Right');
+    } else if (kind === 'face') {
+      // value: {yaw, pitch} 신호 — 실제 얼굴 메시지와 같은 경로
+      S.face.on = true; S.face.ready = true;
+      onFace({ seen: true, yaw: 0, yaw2: 0, pitch: 0, pitch2: 0 });
+      onFace({ seen: true, yaw: value?.yaw || 0, yaw2: value?.yaw || 0, pitch: value?.pitch || 0, pitch2: value?.pitch || 0 });
     }
     paint();
   }
 
   return {
-    S, enable, stop, toggle, attach, state, simulate,
-    get on() { return S.on; }, get ward() { return S.wardOn; },
+    S, enable, stop, toggle, attach, state, simulate, setFace, resetLook,
+    get on() { return S.on; }, get ward() { return S.wardOn; }, get faceOn() { return S.face.on; },
     video(v) { S.video = v; },
     dispose() { S.disposed = true; stop(); },
   };

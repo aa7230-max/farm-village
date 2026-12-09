@@ -36,6 +36,15 @@ button{font-family:inherit;cursor:pointer}
 .btn.leaf{background:linear-gradient(#b8ef9c,var(--leaf));color:#1f3d16;box-shadow:0 4px 0 var(--leaf2),0 8px 14px rgba(40,90,30,.25)}
 .btn.ghost{background:transparent;box-shadow:none;border:2px solid rgba(255,255,255,.7);color:#fff}
 .btn:disabled{opacity:.45}
+#bStart{display:block;width:100%;margin-top:14px;padding:22px 14px 18px;font-size:30px;line-height:1.15;letter-spacing:.5px;border-radius:22px;background:linear-gradient(170deg,#d4ffb4 0%,#8fe06a 45%,var(--leaf) 100%);box-shadow:0 6px 0 var(--leaf2),0 14px 26px rgba(40,110,30,.38),inset 0 2px 0 rgba(255,255,255,.7);animation:bsPulse 2.2s ease-in-out infinite;position:relative;overflow:hidden}
+#bStart .bs-ic{display:block;font-size:34px;margin-bottom:4px}
+#bStart b{display:block;font-size:32px;font-weight:900;text-shadow:0 2px 0 rgba(255,255,255,.55)}
+#bStart small{display:block;font-size:13px;font-weight:800;opacity:.8;margin-top:6px}
+#bStart::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:bsShine 3.2s ease-in-out infinite}
+#bStart:active{transform:translateY(4px) scale(.99);box-shadow:0 2px 0 var(--leaf2)}
+@keyframes bsPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@keyframes bsShine{0%,55%{left:-60%}100%{left:130%}}
+@media (prefers-reduced-motion:reduce){#bStart,#bStart::after{animation:none}}
 
 /* ---------- 로그인 · 시작 화면 ---------- */
 #login{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:18px;
@@ -266,12 +275,12 @@ body.btn-edit #bHit,body.btn-edit #bPadAtk,body.btn-edit #bSkill,body.btn-edit #
       <label>내 캐릭터 색 (친구와 구분)</label>
       <div class="swatches" id="colorPick"><button class="sw on" data-k="0" style="background:#ffd34d"></button><button class="sw" data-k="1" style="background:#ff8fb8"></button><button class="sw" data-k="2" style="background:#7fd0ff"></button><button class="sw" data-k="3" style="background:#8fe08a"></button><button class="sw" data-k="4" style="background:#b99cff"></button><button class="sw" data-k="5" style="background:#ff9f5a"></button></div>
       <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="endless"> ♾ 무한 밤 모드 <span id="endNote" style="opacity:.7;font-weight:600;font-size:11px"></span></label>
+      <button class="btn leaf" id="bStart"><span class="bs-ic">🌱⚔️</span><b>모험 시작</b><small>마을을 지키고 번성시키러 떠나요</small></button>
       <button class="btn primary" id="bDuel" style="display:block;width:100%;margin-top:12px;padding:16px 14px;font-size:18px;line-height:1.3"><span style="font-size:24px;vertical-align:middle">🏢🧙</span> <b>아파트 대결</b><small style="display:block;font-size:12px;font-weight:700;opacity:.85;margin-top:2px">창을 던져 상대 아파트를 맞춰요</small></button>
       <button class="btn" id="bHide" style="display:block;width:100%;margin-top:8px;padding:14px;font-size:17px;line-height:1.3;background:linear-gradient(160deg,#4a4fa8,#2a2f6a);color:#fff6dc;border-color:#2a2f6a"><span style="font-size:22px;vertical-align:middle">🕯🌙</span> <b>촛불 숨바꼭질</b><small style="display:block;font-size:12px;font-weight:700;opacity:.85;margin-top:2px">그림자 몰래 촛불 3개 끄기 · 같은 방 친구와 함께</small></button>
-      <button class="btn" id="bMagBattle" style="display:block;width:100%;margin-top:8px;padding:16px 14px;font-size:18px;line-height:1.3;background:linear-gradient(160deg,#7a4bd0,#3b2a7a);color:#fff6dc;border-color:#3b2a7a"><span style="font-size:24px;vertical-align:middle">⚔️🔮</span> <b>1:1 마법 배틀</b><small style="display:block;font-size:12px;font-weight:700;opacity:.85;margin-top:2px">AI 마법사와 마법을 주고받고 상대 건물을 부숴요 · 손동작·버튼 둘 다</small></button>
+      <button class="btn" id="bMagBattle" style="display:block;width:100%;margin-top:8px;padding:16px 14px;font-size:18px;line-height:1.3;background:linear-gradient(160deg,#7a4bd0,#3b2a7a);color:#fff6dc;border-color:#3b2a7a"><span style="font-size:24px;vertical-align:middle">⚔️🔮</span> <b>1:1 마법 배틀</b><small style="display:block;font-size:12px;font-weight:700;opacity:.85;margin-top:2px">직업별 스킬 3개 + 🌀블랙홀 · 거대한 건물을 무너뜨려요 · 손동작·버튼 둘 다</small></button>
       <div class="story" id="storyLine">촌장님이 말했어요. "보석을 지키는 것이 우리 마을을 지키는 일이야."</div>
       <div class="row">
-        <button class="btn leaf" id="bStart">모험 시작</button>
         <button class="btn" id="bContinue">이어하기</button>
       </div>
       <div class="row">
@@ -487,8 +496,8 @@ body.btn-edit #bHit,body.btn-edit #bPadAtk,body.btn-edit #bSkill,body.btn-edit #
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.10.1"></script>
-<script type="module" src="battle/boot.js?v=2026.12.10.1"></script>
+<script src="game.js?v=2026.12.10.2"></script>
+<script type="module" src="battle/boot.js?v=2026.12.10.2"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
