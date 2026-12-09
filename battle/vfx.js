@@ -190,21 +190,21 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ── 번개: 하늘에서 목표까지 내리꽂는 빛줄기 ── */
   function bolt(pos, color = 0xe8f4ff) {
-    const top = pos.clone().setY(pos.y + 26);
+    const top = pos.clone().setY(pos.y + 17);
     const group = new THREE.Group();
-    const seg = 9;
+    const seg = 6;
     let prev = top.clone();
     for (let i = 1; i <= seg; i++) {
       const k = i / seg;
       const p = new THREE.Vector3(
-        top.x + (pos.x - top.x) * k + rnd(-1.1, 1.1) * (1 - k),
+        top.x + (pos.x - top.x) * k + rnd(-0.55, 0.55) * (1 - k),
         top.y + (pos.y - top.y) * k,
-        top.z + (pos.z - top.z) * k + rnd(-1.1, 1.1) * (1 - k),
+        top.z + (pos.z - top.z) * k + rnd(-0.55, 0.55) * (1 - k),
       );
       const len = p.distanceTo(prev);
       const m = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.11, 0.11, len, 6, 1),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+        new THREE.CylinderGeometry(0.055, 0.075, len, 5, 1),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }),
       );
       m.position.copy(prev).add(p).multiplyScalar(0.5);
       m.lookAt(p);
@@ -213,7 +213,7 @@ export function createVfx(THREE, scene, opts = {}) {
       prev = p;
     }
     scene.add(group);
-    fx.push({ kind: 'bolt', m: group, t: 0, dur: 0.34 });
+    fx.push({ kind: 'bolt', m: group, t: 0, dur: 0.24 });
     const light = new THREE.PointLight(color, 14, 22, 2);
     light.position.copy(pos).add(new THREE.Vector3(0, 2, 0));
     scene.add(light);
@@ -299,7 +299,7 @@ export function createVfx(THREE, scene, opts = {}) {
         e.m.scale.setScalar(e.m.scale.x * (1 - dt * 1.6));
         if (k >= 1) { scene.remove(e.m); e.m.material.dispose(); fx.splice(i, 1); }
       } else if (e.kind === 'bolt') {
-        e.m.children.forEach((c) => { c.material.opacity = 0.95 * (1 - k); });
+        e.m.children.forEach((c) => { c.material.opacity = 0.8 * (1 - k) * (1 - k); });
         if (k >= 1) {
           e.m.children.forEach((c) => { c.geometry.dispose(); c.material.dispose(); });
           scene.remove(e.m); fx.splice(i, 1);
