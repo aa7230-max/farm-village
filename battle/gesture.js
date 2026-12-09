@@ -242,7 +242,7 @@ export function createHands(opts = {}) {
       try {
         const w = new Worker(new URL('handworker.js', import.meta.url), { type: 'module' });
         await new Promise((res, rej) => {
-          const to = setTimeout(() => rej(new Error('worker timeout')), 25000);
+          const to = setTimeout(() => rej(new Error('worker timeout')), 7000);
           w.onmessage = (e) => {
             if (e.data?.t === 'ready') { clearTimeout(to); res(); }
             else if (e.data?.t === 'error') { clearTimeout(to); rej(new Error(e.data.msg)); }
@@ -300,7 +300,11 @@ export function createHands(opts = {}) {
     }
     if (!S.mainDetector) return;
     try {
+      const t0 = now();
       const r = S.mainDetector.detectForVideo(v, t);
+      S.detectMs = Math.round(now() - t0);
+      // 본체에서 돌 때는 추론이 게임을 끌지 않게 간격을 스스로 늘려요 (55~220ms)
+      if (S.workerReady === false) S.inferEvery = clamp(S.detectMs * 2.2, 55, 220);
       const lms = r?.landmarks || [];
       const hd = r?.handednesses || r?.handedness || [];
       const hands = [];
@@ -352,6 +356,7 @@ export function createHands(opts = {}) {
     const r = S.hands.Right, l = S.hands.Left;
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs,
+      mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
       right: { present: r.present, fingers: r.fingers, shape: r.shape, loaded: r.loaded, charging: r.charging, face: r.face },
       left: { present: l.present, fingers: l.fingers, shape: l.shape, loaded: l.loaded, charging: l.charging, face: l.face },
     };
