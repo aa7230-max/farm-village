@@ -1131,6 +1131,7 @@ export function debugState() {
     hp: { player: Math.round(B.player?.hp ?? 0), enemy: Math.round(B.enemy?.hp ?? 0) },
     buildings: B.buildings.map((b) => ({ id: b.id, side: b.side, hp: Math.round(b.hp), alive: b.alive })),
     target: B.target ? B.target.id : null,
+    cls: B.cls, enemyCls: B.enemyCls,
     ward: B.wardOn, cds: B.cds.map((c) => Math.round(c * 10) / 10),
     hands: B.hands ? B.hands.state() : null,
     projectiles: B.projectiles.length,
