@@ -1,44 +1,95 @@
-/* ⚔️ 1:1 마법 배틀 — 스킬 목록 (소드 월드의 스킬 도서를 배틀용으로 옮긴 표)
+/* ⚔️ 1:1 마법 배틀 — 3직업 × 3스킬 + 공통 궁극기(블랙홀)
    ────────────────────────────────────────────────────────────────────────
-   이 파일은 '무엇을 쓸 수 있는가'만 담아요. 그리는 일은 vfx.js, 피해는 battle.js가 맡아요.
-   · kind: projectile(날아가는 탄) / bolt(하늘에서 내리꽂는 번개) / nova(발밑 폭발) / ward(방어막)
-   · dmg: 기본 피해 · splash: 착탄 반경(m) · cd: 쿨타임(초) · speed: 탄 속도(m/s)
-   · col: 마법진·광선 색 · em: 화면 버튼 그림
-   오른손 1~4번 → 칸 0~3, 왼손 5손가락 → 방어막. 화면 버튼도 같은 함수를 불러요. */
+   이 파일은 '무엇을 쓸 수 있는가'만 담아요. 그리는 일은 vfx.js, 피해·블록 파괴는 battle.js가 맡아요.
+   · 1~3번 칸 = 직업 스킬, 4번 칸 = 🌀 블랙홀(모든 직업 공통 궁극기)
+   · kind:
+       projectile  날아가는 탄(화염구)            bolt     하늘에서 내리꽂는 번개
+       meteor      떨어지는 유성                   volley   여러 발 연사(궁수)
+       rain        목표 지점에 쏟아지는 화살비      pierce   일직선으로 꿰뚫는 바람 화살
+       wave        앞으로 날아가는 초승달 검기      whirl    내 주위를 휘감는 회오리 베기
+       slam        뛰어올라 내려찍는 대지 강타      blackhole 빨아들였다가 튕겨 내는 블랙홀
+   · dmg: 기본 피해 · splash: 범위(m) · cd: 쿨타임(초) · speed: 탄 속도(m/s) · bld: 건물 피해 배율
+   오른손 1~4 → 칸 0~3, 왼손 5손가락 → 방어막, 새끼손가락만 → 시선 돌리기. 화면 버튼도 같은 함수를 불러요. */
 
-export const SKILLS = [
-  {
-    key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', dmg: 26, splash: 2.6,
-    cd: 0.9, speed: 26, size: 0.85, col: 0xffb066, glow: 0xff7a2a,
-    desc: '손끝에서 타오르는 불덩이 — 맞으면 주위까지 불이 번져요',
-  },
-  {
-    key: 'frost', kr: '서리 창', krShort: '서리', em: '❄️', kind: 'projectile', dmg: 21, splash: 1.7,
-    cd: 0.75, speed: 32, size: 0.7, col: 0xa8e8ff, glow: 0x5fc8ff,
-    desc: '얼어붙는 창 한 자루 — 빠르고 정확해요',
-  },
-  {
-    key: 'thunder', kr: '낙뢰', krShort: '낙뢰', em: '⚡', kind: 'bolt', dmg: 34, splash: 2.2,
-    cd: 2.2, speed: 0, size: 1.0, col: 0xe8f4ff, glow: 0x8fd0ff,
-    desc: '하늘에서 곧장 내리꽂는 번개 — 조준한 곳에 바로 떨어져요',
-  },
-  {
-    key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 48, splash: 4.2,
-    cd: 3.4, speed: 18, size: 1.5, col: 0xffd08a, glow: 0xff8f4a,
-    desc: '하늘에서 떨어지는 별 조각 — 건물을 부수는 큰 기술',
-  },
-];
+export const CLASS_SKILLS = {
+  mage: [
+    {
+      key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', dmg: 28, splash: 2.8, bld: 1,
+      cd: 0.9, speed: 30, size: 0.9, col: 0xffb066, glow: 0xff7a2a, range: 60,
+      desc: '타오르는 불덩이 — 맞으면 주위까지 번지고 벽돌이 튀어요',
+    },
+    {
+      key: 'thunder', kr: '낙뢰', krShort: '낙뢰', em: '⚡', kind: 'bolt', dmg: 36, splash: 2.6, bld: 0.9,
+      cd: 2.0, speed: 0, size: 1.0, col: 0xe8f4ff, glow: 0x8fd0ff, range: 60,
+      desc: '하늘에서 곧장 내리꽂는 번개 — 피할 틈이 없어요',
+    },
+    {
+      key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 52, splash: 4.6, bld: 1.6,
+      cd: 3.6, speed: 18, size: 1.7, col: 0xffd08a, glow: 0xff8f4a, range: 70,
+      desc: '하늘에서 떨어지는 별 조각 — 건물을 통째로 부숴요',
+    },
+  ],
+  archer: [
+    {
+      key: 'volley', kr: '삼연사', krShort: '연사', em: '🏹', kind: 'volley', dmg: 13, splash: 1.4, bld: 0.8, shots: 3,
+      cd: 0.8, speed: 46, size: 0.3, col: 0xfff1c8, glow: 0xffd27a, range: 64,
+      desc: '화살 세 발을 빠르게 — 정확하고 쿨이 짧아요',
+    },
+    {
+      key: 'rain', kr: '화살비', krShort: '화살비', em: '🌧️', kind: 'rain', dmg: 9, splash: 4.4, bld: 0.7, ticks: 6,
+      cd: 3.0, speed: 0, size: 0.3, col: 0xd8f0ff, glow: 0x9fd8ff, range: 64,
+      desc: '하늘에서 화살이 쏟아져요 — 넓은 범위를 여러 번 때려요',
+    },
+    {
+      key: 'pierce', kr: '바람 관통', krShort: '관통', em: '💨', kind: 'pierce', dmg: 34, splash: 1.8, bld: 1.3,
+      cd: 2.6, speed: 60, size: 0.5, col: 0xb8ffe0, glow: 0x5fe8b0, range: 70,
+      desc: '바람을 두른 화살이 일직선으로 꿰뚫어요 — 길 위의 블록을 쓸어가요',
+    },
+  ],
+  warrior: [
+    {
+      key: 'wave', kr: '검기', krShort: '검기', em: '⚔️', kind: 'wave', dmg: 30, splash: 2.6, bld: 1.2,
+      cd: 1.1, speed: 26, size: 1.0, col: 0xfff6d6, glow: 0xffc86a, range: 40,
+      desc: '초승달 모양 검기가 앞으로 날아가 길 위를 베어요',
+    },
+    {
+      key: 'whirl', kr: '회오리 베기', krShort: '회오리', em: '🌪️', kind: 'whirl', dmg: 26, splash: 5.2, bld: 1.0,
+      cd: 2.4, speed: 0, size: 1.0, col: 0xe6f6ff, glow: 0x9ad8ff, range: 6,
+      desc: '내 주위를 크게 휘감아 가까운 적과 건물을 끌어당기며 베어요',
+    },
+    {
+      key: 'slam', kr: '대지 강타', krShort: '강타', em: '💥', kind: 'slam', dmg: 46, splash: 5.0, bld: 1.7,
+      cd: 3.4, speed: 0, size: 1.4, col: 0xffd9a0, glow: 0xff9a4a, range: 16,
+      desc: '뛰어올라 목표 앞에 내려찍어요 — 땅이 갈라지고 건물이 흔들려요',
+    },
+  ],
+};
+
+export const BLACKHOLE = {
+  key: 'blackhole', kr: '블랙홀', krShort: '블랙홀', em: '🌀', kind: 'blackhole', dmg: 10, burst: 44, splash: 7.5, bld: 1.4,
+  cd: 9, speed: 22, size: 1.2, col: 0xb98cff, glow: 0x7a3cff, range: 60, hold: 2.4,
+  desc: '주변의 적·블록을 중심으로 빨아들였다가 한 번에 튕겨 날려요 (모든 직업 공통 궁극기)',
+};
 
 export const SHIELD = {
   key: 'ward', kr: '결계', em: '🛡️', cd: 1.2, reduce: 0.78, reflect: 0.22,
   desc: '손바닥/손등을 보이면 결계가 펴져요 — 닿기 직전에 펴면 반사!',
 };
 
-/* AI 봇이 쓰는 기술 — 플레이어와 같은 효과를 조금 약하게 써요 */
-export const BOT_SKILLS = ['fire', 'frost', 'thunder'];
+export const CLASS_LABEL = { mage: '마법사', archer: '궁수', warrior: '전사' };
+export const CLASS_EM = { mage: '🧙', archer: '🏹', warrior: '⚔️' };
 
-export const SKILL_BY_KEY = Object.fromEntries(SKILLS.map((s) => [s.key, s]));
+/** 직업의 4칸: 직업 스킬 3 + 블랙홀 */
+export function skillsFor(cls) {
+  return [...(CLASS_SKILLS[cls] || CLASS_SKILLS.mage), BLACKHOLE];
+}
+
+/* 예전 이름(1판)과의 호환 — 다른 파일이 SKILLS를 읽어도 깨지지 않게 */
+export const SKILLS = skillsFor('mage');
+export const SKILL_BY_KEY = Object.fromEntries(
+  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE].map((s) => [s.key, s]),
+);
 export const SLOT_NUM = [1, 2, 3, 4];
 
-/* 손가락 수 → 칸 (1~4). 5손가락은 방어막, 0(주먹)은 발동 */
+/* 손가락 수 → 칸 (1~4). 5손가락은 방어막, 0(주먹)은 발동, 새끼손가락만은 시선 */
 export const slotForFingers = (n) => (n >= 1 && n <= 4 ? n - 1 : -1);
