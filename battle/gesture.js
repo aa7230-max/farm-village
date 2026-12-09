@@ -88,6 +88,11 @@ export function createHands(opts = {}) {
     h.warm = true;
     const size = Math.max(0.02, Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y, (p[0].z - p[9].z) * 0.6));
     h.size = size;
+    if (h.charging && h.size0) {
+      // 손을 화면 쪽으로 밀면(손이 커지면) 멀리, 당기면 가까이 — 비율을 부드럽게 따라가요
+      const want = clamp((size / h.size0 - 1) * 2.6, -1, 1);
+      h.depth = lerp(h.depth || 0, Math.abs(want) < 0.06 ? 0 : want, clamp(dt * 7, 0.05, 0.6));
+    }
     if (!h.sizeRef) h.sizeRef = size;
     h.sizeSum += size; h.sizeN++;
     if (h.sizeN === 12) h.sizeRef = h.sizeSum / h.sizeN;
@@ -161,7 +166,7 @@ export function createHands(opts = {}) {
   }
   function startCharge(h, t) {
     if (h.loaded < 0 || t < h.rearmAt || h.charging) return false;
-    h.charging = true; h.chargeAt = t;
+    h.charging = true; h.chargeAt = t; h.size0 = h.size; h.depth = 0;
     onCharge(h.loaded, h.side);
     return true;
   }
@@ -169,9 +174,10 @@ export function createHands(opts = {}) {
     if (!h.charging) return;
     const power = clamp((now() - h.chargeAt) / 1200, 0.12, 1);
     const slot = h.loaded;
+    const depth = h.depth || 0;
     h.charging = false;
     h.rearmAt = now() + 200;
-    if (slot >= 0) onCast(slot, power, h.side);
+    if (slot >= 0) onCast(slot, power, h.side, depth);
     onLog(`발동 ${Math.round(power * 100)}%`);
   }
   function setWard(v, side) {
@@ -196,11 +202,23 @@ export function createHands(opts = {}) {
     const h = S.hands.Right.present && S.hands.Right.shape === 'pinky' ? S.hands.Right
       : (S.hands.Left.present && S.hands.Left.shape === 'pinky' ? S.hands.Left : null);
     if (!h) return;
-    const dx = clamp((h.sx - S.look.refX) * 3.6, -1, 1);     // 화면 폭 1/3 이동 = 90°
-    const dy = clamp((h.sy - S.look.refY) * 3.6, -1, 1);
-    S.look.yaw = clamp(S.look.baseYaw - dx * (Math.PI / 2) * 0.98, -Math.PI, Math.PI);
-    S.look.pitch = clamp(S.look.basePitch + dy * 0.7, -0.55, 0.7);
+    // 데드존 + 부드러운 곡선: 작은 떨림은 무시하고, 크게 옮길수록 더 돌아가요
+    const curve = (v) => { const a = Math.abs(v); if (a < 0.018) return 0; const k = (a - 0.018) / 0.982; return Math.sign(v) * (k * 0.55 + k * k * 0.45); };
+    const dx = clamp(curve((h.sx - S.look.refX) * 3.0), -1, 1);
+    const dy = clamp(curve((h.sy - S.look.refY) * 3.0), -1, 1);
+    const ty = clamp(S.look.baseYaw - dx * (Math.PI / 2), -Math.PI, Math.PI);
+    const tp = clamp(S.look.basePitch + dy * 0.6, -0.55, 0.7);
+    // 손 인식 간격(15~25Hz)마다 뚝뚝 끊기지 않게 한 번 더 걸러요 — 화면 쪽은 매 프레임 따라가요
+    S.look.yaw = lerp(S.look.yaw, ty, 0.55);
+    S.look.pitch = lerp(S.look.pitch, tp, 0.5);
     onLook({ source: 'hand', active: true, yaw: S.look.yaw, pitch: S.look.pitch });
+  }
+  function chargeInfo() {
+    for (const side of ['Right', 'Left']) {
+      const h = S.hands[side];
+      if (h.charging) return { slot: h.loaded, level: clamp((now() - h.chargeAt) / 1200, 0, 1), depth: h.depth || 0, side };
+    }
+    return null;
   }
   function resetLook() {
     S.look.yaw = 0; S.look.pitch = 0; S.look.baseYaw = 0; S.look.basePitch = 0;
@@ -292,14 +310,26 @@ export function createHands(opts = {}) {
     f.miss = 0;
     const ySig = (Number.isFinite(d.yaw) ? d.yaw : 0) * 0.62 + (Number.isFinite(d.yaw2) ? d.yaw2 : 0) * 0.95;
     const pSig = (Number.isFinite(d.pitch) ? d.pitch : 0) * 0.62 + (Number.isFinite(d.pitch2) ? d.pitch2 : 0) * 0.9;
-    if (!f.neutral) f.neutral = { yaw: ySig, p: pSig };
-    else { f.neutral.yaw = lerp(f.neutral.yaw, ySig, 0.0026); f.neutral.p = lerp(f.neutral.p, pSig, 0.0026); }
-    let yawW = clamp(-(ySig - f.neutral.yaw) * 2.9, -0.95, 0.95);
-    let pitchW = clamp((pSig - f.neutral.p) * 2.7, -0.52, 0.52);
-    yawW /= Math.max(0.62, Math.cos(pitchW));
-    if (Math.abs(yawW) < 0.02) yawW = 0;              // 데드존: 가만히 있을 때 흔들림 방지
-    if (Math.abs(pitchW) < 0.02) pitchW = 0;
-    const alpha = clamp((now() - (f.lastMsg || 0)) / 90, 0.35, 0.62);
+    // 보정: 켜자마자 정면을 본 8장의 평균을 '정면'으로 잡아요(첫 한 장만 쓰면 기울어진 채 굳어요)
+    if (!f.calib) f.calib = { n: 0, y: 0, p: 0 };
+    if (!f.neutral) {
+      f.calib.n++; f.calib.y += ySig; f.calib.p += pSig;
+      if (f.calib.n === 1) onLog('👁️ 정면을 봐 주세요 · 기준을 잡는 중');
+      if (f.calib.n < 8) return;
+      f.neutral = { yaw: f.calib.y / f.calib.n, p: f.calib.p / f.calib.n };
+      f.calib = null;
+      onLog('👁️ 얼굴 시선 준비 완료 · 고개를 돌려 보세요');
+    }
+    const dy0 = ySig - f.neutral.yaw, dp0 = pSig - f.neutral.p;
+    // 정면 근처에 있을 때만 기준을 아주 천천히 따라가요(고개를 돌린 채로 기준이 끌려가지 않게)
+    if (Math.abs(dy0) < 0.05 && Math.abs(dp0) < 0.05) { f.neutral.yaw = lerp(f.neutral.yaw, ySig, 0.01); f.neutral.p = lerp(f.neutral.p, pSig, 0.01); }
+    const soft = (v, dz) => { const a = Math.abs(v); return a < dz ? 0 : Math.sign(v) * (a - dz); };
+    let yawW = clamp(-soft(dy0, 0.025) * 2.5, -0.95, 0.95);
+    let pitchW = clamp(soft(dp0, 0.03) * 2.2, -0.5, 0.5);
+    yawW /= Math.max(0.7, Math.cos(pitchW));
+    // 변화가 클수록 빨리, 작을수록 천천히 따라가요(One Euro 방식) — 멈춰 있을 땐 흔들리지 않고 돌릴 땐 바로 반응
+    const big = Math.min(1, Math.abs(yawW - f.yaw) * 4 + Math.abs(pitchW - f.pitch) * 4);
+    const alpha = 0.18 + 0.5 * big;
     f.lastMsg = now();
     f.yaw += (yawW - f.yaw) * alpha;
     f.pitch += (pitchW - f.pitch) * alpha;
@@ -323,7 +353,7 @@ export function createHands(opts = {}) {
     if (v) {
       if (!S.on) { const ok = await enable(); if (!ok) return false; }
       if (!S.workerReady || !S.worker) { onLog('얼굴 시선은 일꾼 모드에서만 돼요 · 🤙 새끼손가락 시선을 써 주세요'); return false; }
-      f.on = true; f.neutral = null; f.yaw = 0; f.pitch = 0; f.miss = 0;
+      f.on = true; f.neutral = null; f.calib = null; f.yaw = 0; f.pitch = 0; f.miss = 0;
       S.worker.postMessage({ t: 'face', on: true });
       onLog('👁️ 얼굴 모델 준비 중…');
       return true;
@@ -519,6 +549,9 @@ export function createHands(opts = {}) {
       h.fingers = value; h.thumb = value >= 5;
       h.ext = [value >= 5, value >= 1, value >= 2, value >= 3, value >= 4];
       onShape(h, shapeOf(h), t);
+    } else if (kind === 'depth') {
+      // value: -1(당김)..1(밂) — 차징 중 손 앞뒤 거리 흉내
+      if (h.charging) { h.depth = clamp(value || 0, -1, 1); }
     } else if (kind === 'fist') {
       h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
       onShape(h, 'fist', t);
@@ -540,14 +573,15 @@ export function createHands(opts = {}) {
     } else if (kind === 'face') {
       // value: {yaw, pitch} 신호 — 실제 얼굴 메시지와 같은 경로
       S.face.on = true; S.face.ready = true;
-      onFace({ seen: true, yaw: 0, yaw2: 0, pitch: 0, pitch2: 0 });
-      onFace({ seen: true, yaw: value?.yaw || 0, yaw2: value?.yaw || 0, pitch: value?.pitch || 0, pitch2: value?.pitch || 0 });
+      if (!S.face.neutral) for (let i = 0; i < 8; i++) onFace({ seen: true, yaw: 0, yaw2: 0, pitch: 0, pitch2: 0 });
+      for (let i = 0; i < 6; i++) onFace({ seen: true, yaw: value?.yaw || 0, yaw2: value?.yaw || 0, pitch: value?.pitch || 0, pitch2: value?.pitch || 0 });
     }
     paint();
   }
 
   return {
-    S, enable, stop, toggle, attach, state, simulate, setFace, resetLook,
+    S, enable, stop, toggle, attach, state, simulate, setFace, resetLook, chargeInfo,
+    recalibFace() { S.face.neutral = null; S.face.calib = null; },
     get on() { return S.on; }, get ward() { return S.wardOn; }, get faceOn() { return S.face.on; },
     video(v) { S.video = v; },
     dispose() { S.disposed = true; stop(); },

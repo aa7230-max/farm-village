@@ -4,7 +4,7 @@
      마법이 닿으면 맞은 자리의 블록이 실제로 튕겨 나가고(부분 파괴), 그 위 블록은 받침을 잃고 떨어져요.
      HP가 다 닳으면 위에서부터 차례로 무너지며 잔해가 땅에 남아요.
    · 블랙홀(pull) · 폭발(blast) · 바람(gust)을 블록에 그대로 걸 수 있어요 (소드 월드와 같은 식).
-   · 양 진영 6채씩 — 이전보다 1.5~1.9배 큰 크기로 세워요.
+   · 양 진영 10채씩 (대저택·풍차·오두막·망루·결계석 탑·성벽·예배당·헛간·대장간·곡물 창고).
    · 텍스처는 파일 없이 캔버스로 그려요(벽돌·회벽·나무결·기와). 그리는 호출은 재질당 1번(인스턴스).
    · 모바일: 움직이는 블록 수 상한(budget)·그림자 끔·나무/꽃 인스턴스로 그리기 호출을 크게 줄였어요.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
@@ -13,17 +13,22 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-export const ARENA_R = 21;          // 걸어 다닐 수 있는 원
-export const FIELD_Z = 36;          // 진영 끝(성벽)까지
+export const ARENA_R = 25;          // 걸어 다닐 수 있는 원(투기장 돌바닥)
+export const FIELD_Z = 46;          // 진영 끝(성벽)까지
+export const WALK_RX = 42, WALK_RZ = 48;   // 울타리 안: 타원으로 걸을 수 있어요
 
 /* 한 진영의 건물 배치 (플레이어 쪽 z>0, 적 쪽은 z를 뒤집어요) */
 const LAYOUT = [
-  { key: 'manor', type: 'MANOR', name: '대저택', em: '🏰', x: -14, z: 27, hp: 460, s: 1.75 },
-  { key: 'mill', type: 'MILL', name: '풍차', em: '🌬️', x: 14.5, z: 27, hp: 380, s: 1.6 },
-  { key: 'hut', type: 'HUT', name: '오두막', em: '🏠', x: 0, z: 25.5, hp: 300, s: 1.55 },
-  { key: 'tower', type: 'TOWER', name: '망루', em: '🗼', x: -25, z: 13.5, hp: 320, s: 1.6 },
-  { key: 'cairn', type: 'CAIRN', name: '결계석 탑', em: '🗿', x: 25, z: 13.5, hp: 260, s: 1.9 },
-  { key: 'wall', type: 'WALL', name: '성벽', em: '🧱', x: 0, z: 35, hp: 520, s: 1.6 },
+  { key: 'manor', type: 'MANOR', name: '대저택', em: '🏰', x: -17, z: 34, hp: 460, s: 1.75 },
+  { key: 'mill', type: 'MILL', name: '풍차', em: '🌬️', x: 18, z: 34, hp: 380, s: 1.6 },
+  { key: 'hut', type: 'HUT', name: '오두막', em: '🏠', x: 0, z: 31, hp: 300, s: 1.55 },
+  { key: 'tower', type: 'TOWER', name: '망루', em: '🗼', x: -31, z: 17, hp: 320, s: 1.6 },
+  { key: 'cairn', type: 'CAIRN', name: '결계석 탑', em: '🗿', x: 31, z: 17, hp: 260, s: 1.9 },
+  { key: 'wall', type: 'WALL', name: '성벽', em: '🧱', x: 0, z: 45, hp: 520, s: 1.6 },
+  { key: 'chapel', type: 'CHAPEL', name: '종탑 예배당', em: '⛪', x: -33, z: 30, hp: 420, s: 1.45 },
+  { key: 'barn', type: 'BARN', name: '붉은 헛간', em: '🐄', x: 33, z: 30, hp: 360, s: 1.45 },
+  { key: 'forge', type: 'FORGE', name: '대장간', em: '⚒️', x: -15, z: 20, hp: 300, s: 1.45 },
+  { key: 'granary', type: 'GRANARY', name: '곡물 창고', em: '🌾', x: 15, z: 20, hp: 280, s: 1.5 },
 ];
 
 export const BUILDING_DEFS = [];
@@ -81,6 +86,17 @@ function makeTextures(THREE) {
         g.stroke();
       }
     }),
+    crate: canvasTex(THREE, (g, s) => {
+      g.fillStyle = '#f4ece2'; g.fillRect(0, 0, s, s);
+      g.strokeStyle = 'rgba(70,40,20,.55)'; g.lineWidth = 5; g.strokeRect(3, 3, s - 6, s - 6);
+      g.beginPath(); g.moveTo(5, 5); g.lineTo(s - 5, s - 5); g.stroke();
+      noise(g, s, 0.1);
+    }),
+    glow: canvasTex(THREE, (g, s) => {
+      const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }),
     tile: canvasTex(THREE, (g, s) => {
       g.fillStyle = '#fff4ee'; g.fillRect(0, 0, s, s);
       g.fillStyle = 'rgba(90,30,10,.28)';
@@ -98,6 +114,12 @@ const PALETTE = {
   tile: { player: ['#5f8fd8', '#4f7fc8', '#6a9ae0'], enemy: ['#c2643a', '#b45a34', '#cc7042'] },
   hay: ['#d8b85a', '#cfae4f'],
   banner: { player: ['#7fd0ff'], enemy: ['#ff8f8f'] },
+  glass: ['#3f5f86', '#4a6c94', '#36557a'],
+  plank: ['#b0463a', '#a23f35', '#bb5244'],
+  iron: ['#4a4d55', '#3e4148'],
+  ember: ['#ff8a2a', '#ffb347'],
+  gold: ['#f0c65a'],
+  flower: ['#ff8fb8', '#ffd34d', '#ffffff', '#b99cff'],
 };
 
 export function buildArena(THREE, opts = {}) {
@@ -132,6 +154,11 @@ export function buildArena(THREE, opts = {}) {
     clouds.push(s);
   }
 
+  const flags = [];
+  const T = makeTextures(THREE);
+  Object.values(T).forEach((t) => disposables.push(t));
+  const T0 = (k) => T[k];
+
   /* ── 땅 ── */
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), new THREE.MeshLambertMaterial({ map: tex('grass.webp', 48) }));
   ground.rotation.x = -Math.PI / 2;
@@ -162,14 +189,19 @@ export function buildArena(THREE, opts = {}) {
   /* ── 나무·꽃·바위: 전부 인스턴스로 (그리기 호출 ≈ 6번) ── */
   const dummy = new THREE.Object3D();
   const trees = [];
-  for (let i = 0; i < (lite ? 34 : 54); i++) {
-    const a = (i / (lite ? 34 : 54)) * TAU + rnd(-0.05, 0.05);
-    const r = rnd(43, 62);
-    trees.push({ x: Math.cos(a) * r, z: Math.sin(a) * r * 0.95, s: rnd(1.1, 1.9), ry: rnd(0, TAU) });
+  const ringN = lite ? 46 : 84;
+  for (let i = 0; i < ringN; i++) {   // 울타리 밖 두 겹 숲
+    const a = (i / ringN) * TAU + rnd(-0.04, 0.04);
+    const k = 1.18 + (i % 2) * 0.16 + rnd(0, 0.18);
+    trees.push({ x: Math.cos(a) * WALK_RX * k, z: Math.sin(a) * WALK_RZ * k, s: rnd(1.2, 2.1), ry: rnd(0, TAU) });
   }
-  for (let i = 0; i < 10; i++) {   // 양옆 숲
+  for (let i = 0; i < (lite ? 14 : 30); i++) {   // 멀리 흩어진 숲
+    const a = rnd(0, TAU), r = rnd(76, 110);
+    trees.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: rnd(1.6, 2.6), ry: rnd(0, TAU) });
+  }
+  for (let i = 0; i < 8; i++) {   // 투기장 옆 작은 숲 (건물 사이 빈자리)
     const sx = i % 2 ? 1 : -1;
-    trees.push({ x: sx * rnd(31, 40), z: rnd(-30, 30), s: rnd(1.1, 1.7), ry: rnd(0, TAU) });
+    trees.push({ x: sx * rnd(34, 39), z: rnd(-6, 6), s: rnd(1.0, 1.4), ry: rnd(0, TAU) });
   }
   const trunkI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x8a5f3c }), trees.length);
   const leafI = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length * 2);
@@ -187,24 +219,26 @@ export function buildArena(THREE, opts = {}) {
   trunkI.castShadow = leafI.castShadow = !lite;
   group.add(trunkI, leafI);
 
-  const flowerN = lite ? 120 : 260;
+  const flowerN = lite ? 160 : 380;
   const flowerI = new THREE.InstancedMesh(new THREE.CircleGeometry(0.16, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), flowerN);
   const flowerCols = [0xffd34d, 0xff8fb8, 0xffffff, 0xb99cff, 0xff9f5a].map((c) => new THREE.Color(c));
   for (let i = 0; i < flowerN; i++) {
     let x, z;
-    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2, 58); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-    while (Math.abs(x) < 30 && Math.abs(z) > 10 && Math.abs(z) < 40);   // 건물 자리는 비워요
+    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2, 70); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    while (BUILDING_DEFS.some((d) => Math.hypot(d.x - x, d.z - z) < 8));   // 건물 자리는 비워요
     dummy.position.set(x, 0.05, z); dummy.rotation.set(-Math.PI / 2 + rnd(-0.2, 0.2), 0, 0); dummy.scale.setScalar(rnd(0.8, 1.3)); dummy.updateMatrix();
     flowerI.setMatrixAt(i, dummy.matrix);
     flowerI.setColorAt(i, flowerCols[i % 5]);
   }
   group.add(flowerI);
 
-  const rockN = 22;
+  const rockN = 40;
   const rockI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.7, 0), new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }), rockN);
   for (let i = 0; i < rockN; i++) {
-    const a = rnd(0, TAU), r = rnd(ARENA_R + 2.5, 50);
-    dummy.position.set(Math.cos(a) * r, 0.25, Math.sin(a) * r);
+    let x, z;
+    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2.5, 72); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    while (BUILDING_DEFS.some((d) => Math.hypot(d.x - x, d.z - z) < 7));
+    dummy.position.set(x, 0.25, z);
     dummy.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
     dummy.scale.set(rnd(0.6, 1.6), rnd(0.4, 1), rnd(0.6, 1.6)); dummy.updateMatrix();
     rockI.setMatrixAt(i, dummy.matrix);
@@ -212,15 +246,149 @@ export function buildArena(THREE, opts = {}) {
   rockI.castShadow = !lite;
   group.add(rockI);
 
+  /* ── 먼 산맥 (안개에 묻혀 깊이감) ── */
+  const mtnN = lite ? 16 : 26;
+  const mtnI = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), mtnN);
+  const capI = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0xf4f8ff, flatShading: true }), mtnN);
+  const mtnCols = [0x6f8f7a, 0x7d9a86, 0x65826f, 0x8aa48f].map((c) => new THREE.Color(c));
+  for (let i = 0; i < mtnN; i++) {
+    const a = (i / mtnN) * TAU + rnd(-0.08, 0.08), r = rnd(128, 160);
+    const h = rnd(26, 52), w = rnd(22, 36);
+    dummy.position.set(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r); dummy.rotation.set(0, rnd(0, TAU), 0);
+    dummy.scale.set(w, h, w); dummy.updateMatrix();
+    mtnI.setMatrixAt(i, dummy.matrix); mtnI.setColorAt(i, mtnCols[i % 4]);
+    const ch = h * 0.3;
+    dummy.position.y = h - 1 - ch / 2 + 0.2; dummy.scale.set(w * 0.3 + 0.4, ch, w * 0.3 + 0.4); dummy.updateMatrix();
+    capI.setMatrixAt(i, dummy.matrix);
+  }
+  group.add(mtnI, capI);
+
+  /* ── 울타리: 걸을 수 있는 타원 경계 ── */
+  const fenceN = lite ? 90 : 140;
+  const postI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 1.2, 0.22), new THREE.MeshLambertMaterial({ color: 0x8a6440, map: T0('timber') }), fenceN);
+  const railI = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 0.08), new THREE.MeshLambertMaterial({ color: 0xa47a52, map: T0('timber') }), fenceN * 2);
+  const ex = (t) => [Math.cos(t) * (WALK_RX + 1.5), Math.sin(t) * (WALK_RZ + 1.5)];
+  for (let i = 0; i < fenceN; i++) {
+    const t0 = (i / fenceN) * TAU, t1 = ((i + 1) / fenceN) * TAU;
+    const [x0, z0] = ex(t0), [x1, z1] = ex(t1);
+    dummy.position.set(x0, 0.6, z0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    postI.setMatrixAt(i, dummy.matrix);
+    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(-(z1 - z0), x1 - x0);
+    for (let k = 0; k < 2; k++) {
+      dummy.position.set((x0 + x1) / 2, 0.45 + k * 0.42, (z0 + z1) / 2); dummy.rotation.set(0, ang, 0); dummy.scale.set(len, 1, 1); dummy.updateMatrix();
+      railI.setMatrixAt(i * 2 + k, dummy.matrix);
+    }
+  }
+  postI.castShadow = railI.castShadow = !lite;
+  group.add(postI, railI);
+
+  /* ── 투기장 가로등 (따뜻한 등불) ── */
+  const lampN = 12;
+  const poleI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x3e4148 }), lampN);
+  const capL = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 0.4, 4), new THREE.MeshLambertMaterial({ color: 0x3e4148 }), lampN);
+  const bulbI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.5, 0.42), new THREE.MeshBasicMaterial({ color: 0xffd58a }), lampN);
+  const glowTex = T0('glow');
+  for (let i = 0; i < lampN; i++) {
+    const a = (i / lampN) * TAU + TAU / 24, r = ARENA_R + 1.6;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    dummy.rotation.set(0, Math.PI / 4, 0); dummy.scale.set(1, 1, 1);
+    dummy.position.set(x, 1.7, z); dummy.updateMatrix(); poleI.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 3.6, z); dummy.updateMatrix(); bulbI.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 4.05, z); dummy.updateMatrix(); capL.setMatrixAt(i, dummy.matrix);
+    const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc46a, transparent: true, opacity: 0.55, depthWrite: false }));
+    g.position.set(x, 3.6, z); g.scale.set(2.2, 2.2, 1);
+    group.add(g);
+  }
+  group.add(poleI, capL, bulbI);
+
+  /* ── 마을 소품: 우물·나무통·상자·건초·덤불·수레 ── */
+  const propList = { barrel: [], crate: [], hay: [], bush: [] };
+  const near = (x, z, m) => BUILDING_DEFS.some((d) => Math.hypot(d.x - x, d.z - z) < m);
+  for (const sd of [1, -1]) {
+    for (const [x, z] of [[-6.5, 26], [6.5, 26], [-24, 26], [24, 26], [-8, 40], [8, 40], [-25, 40], [25, 40], [-40, 10], [40, 10]]) {
+      const zz = z * sd;
+      propList.barrel.push([x + rnd(-0.6, 0.6), zz + rnd(-0.6, 0.6)], [x + 0.9, zz + 0.3]);
+      propList.crate.push([x - 1.1, zz - 0.4 * sd]);
+      if (Math.random() < 0.6) propList.hay.push([x + rnd(-2, 2), zz + 2 * sd]);
+    }
+  }
+  for (let i = 0; i < (lite ? 40 : 90); i++) {
+    let x, z, tries = 0;
+    do { const a = rnd(0, TAU), k = rnd(0.62, 1.05); x = Math.cos(a) * WALK_RX * k; z = Math.sin(a) * WALK_RZ * k; tries++; }
+    while ((Math.hypot(x, z) < ARENA_R + 3 || near(x, z, 7.5)) && tries < 20);
+    propList.bush.push([x, z]);
+  }
+  const barrelI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 10), new THREE.MeshLambertMaterial({ color: 0x9a6a3e, map: T0('timber') }), propList.barrel.length);
+  const hoopI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 10), new THREE.MeshLambertMaterial({ color: 0x3e4148 }), propList.barrel.length * 2);
+  propList.barrel.forEach(([x, z], i) => {
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.position.set(x, 0.48, z); dummy.updateMatrix(); barrelI.setMatrixAt(i, dummy.matrix);
+    for (let k = 0; k < 2; k++) { dummy.position.y = 0.2 + k * 0.56; dummy.updateMatrix(); hoopI.setMatrixAt(i * 2 + k, dummy.matrix); }
+  });
+  const crateI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), new THREE.MeshLambertMaterial({ color: 0xc09062, map: T0('crate') }), propList.crate.length);
+  propList.crate.forEach(([x, z], i) => { dummy.position.set(x, 0.43, z); dummy.rotation.set(0, rnd(0, 1), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); crateI.setMatrixAt(i, dummy.matrix); });
+  const hayI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.7, 0.7, 1.1, 12), new THREE.MeshLambertMaterial({ color: 0xdcbc5e, map: T0('timber') }), Math.max(1, propList.hay.length));
+  propList.hay.forEach(([x, z], i) => { dummy.position.set(x, 0.7, z); dummy.rotation.set(Math.PI / 2, rnd(0, 3), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); hayI.setMatrixAt(i, dummy.matrix); });
+  hayI.count = propList.hay.length;
+  const bushI = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), propList.bush.length);
+  propList.bush.forEach(([x, z], i) => {
+    dummy.position.set(x, 0.4, z); dummy.rotation.set(0, rnd(0, 3), 0); dummy.scale.set(rnd(0.8, 1.6), rnd(0.6, 1.0), rnd(0.8, 1.6)); dummy.updateMatrix();
+    bushI.setMatrixAt(i, dummy.matrix); bushI.setColorAt(i, leafCols[i % 4]);
+  });
+  for (const m of [barrelI, hoopI, crateI, hayI, bushI]) { m.castShadow = !lite; m.receiveShadow = !lite; }
+  group.add(barrelI, hoopI, crateI, hayI, bushI);
+
+  // 우물 두 개 (양 진영 앞마당) + 수레
+  const stoneM = new THREE.MeshLambertMaterial({ color: 0xb0a897, map: T0('stone') });
+  const woodM = new THREE.MeshLambertMaterial({ color: 0x8a6440, map: T0('timber') });
+  for (const sd of [1, -1]) {
+    const w = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.9, 12, 1, true), stoneM);
+    ring.material.side = THREE.DoubleSide; ring.position.y = 0.45;
+    const water = new THREE.Mesh(new THREE.CircleGeometry(1.0, 12), new THREE.MeshLambertMaterial({ color: 0x3d7fb8 }));
+    water.rotation.x = -Math.PI / 2; water.position.y = 0.5;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.9, 4), new THREE.MeshLambertMaterial({ color: sd > 0 ? 0x5f8fd8 : 0xc2643a }));
+    roof.position.y = 2.75; roof.rotation.y = Math.PI / 4;
+    w.add(ring, water, roof);
+    for (const px of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.3, 0.16), woodM); post.position.set(px * 1.05, 1.4, 0); w.add(post); }
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), woodM); axle.rotation.z = Math.PI / 2; axle.position.y = 1.9; w.add(axle);
+    w.position.set(-37, 0, 4 * sd);
+    w.traverse((o) => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = !lite; } });
+    group.add(w);
+    // 수레
+    const cart = new THREE.Group();
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.3), woodM); bed.position.y = 0.85;
+    cart.add(bed);
+    for (const [wx, wz] of [[-0.7, 0.75], [0.7, 0.75], [-0.7, -0.75], [0.7, -0.75]]) {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 10), woodM); wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.45, wz); cart.add(wh);
+    }
+    const load = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 1.0), new THREE.MeshLambertMaterial({ color: 0xdcbc5e })); load.position.y = 1.3; cart.add(load);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.1), woodM); shaft.position.set(1.8, 0.7, 0); shaft.rotation.z = 0.25; cart.add(shaft);
+    cart.position.set(39, 0, -3 * sd); cart.rotation.y = sd * 0.6;
+    cart.traverse((o) => { if (o.isMesh) o.castShadow = !lite; });
+    group.add(cart);
+  }
+
+  /* ── 양 진영 깃발 기둥 (투기장 입구) ── */
+  for (const sd of [1, -1]) for (const sx of [-1, 1]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 6, 6), new THREE.MeshLambertMaterial({ color: 0xdcd6c8 }));
+    pole.position.set(sx * 7, 3, sd * (ARENA_R + 1.4));
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshLambertMaterial({ color: sd > 0 ? 0x7fd0ff : 0xff8f8f, side: THREE.DoubleSide }));
+    flag.position.set(sx * 7 + 0.95, 5.3, sd * (ARENA_R + 1.4));
+    flag.userData.flag = true; flag.userData.ph = rnd(0, TAU);
+    group.add(pole, flag);
+    flags.push(flag);
+  }
+
   /* ── 조명 ── */
   const hemi = new THREE.HemisphereLight(0xdff3ff, 0x6b8f4a, 0.95);
   group.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2d6, 1.05);
-  sun.position.set(-18, 34, -12);
+  sun.position.set(-24, 44, -16);
   sun.castShadow = !lite;
   if (!lite) {
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 120 });
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58, near: 1, far: 150 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.0008;
   }
@@ -228,8 +396,6 @@ export function buildArena(THREE, opts = {}) {
   group.add(sun.target);
 
   /* ══════════════ 블록 건물 (소드 월드 방식) ══════════════ */
-  const T = makeTextures(THREE);
-  Object.values(T).forEach((t) => disposables.push(t));
   const blocks = [];
   let curB = null;   // 지금 쌓고 있는 건물
 
@@ -268,6 +434,26 @@ export function buildArena(THREE, opts = {}) {
         add(sx / 2, y, z, 0.86, wh, wd, mat, Math.PI / 2);
       }
     }
+    // 창문: 유리 + 나무틀 + 진영색 덧문
+    const wy = 0.24 + (wh + 0.02) * Math.min(rows - 1, 3) - 0.05;
+    const win = (lx, lz, rot) => {
+      const off = 0.29, c = Math.cos(rot), sn = Math.sin(rot);
+      const px = (dx, dz) => [lx + dx * c + dz * sn, lz - dx * sn + dz * c];
+      let q = px(0, off); add(q[0], wy, q[1], 0.62, 0.62, 0.06, 'glass', rot);
+      q = px(0, off + 0.03); add(q[0], wy + 0.36, q[1], 0.86, 0.1, 0.12, 'timber', rot);
+      add(q[0], wy - 0.36, q[1], 0.86, 0.1, 0.16, 'timber', rot);
+      add(q[0], wy - 0.46, q[1] , 0.7, 0.12, 0.14, 'flower', rot);
+      for (const sd of [-1, 1]) { q = px(sd * 0.47, off + 0.02); add(q[0], wy, q[1], 0.26, 0.64, 0.05, 'tile', rot); }
+    };
+    if (rows >= 4) {
+      const fx = sx / 2 - 0.95;
+      if (fx > 1.1) { win(-fx, sz / 2, 0); win(fx, sz / 2, 0); }
+      win(0, -sz / 2, Math.PI);
+      win(-sx / 2, 0, -Math.PI / 2); win(sx / 2, 0, Math.PI / 2);
+    }
+    // 나무 문
+    add(-0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
+    add(0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
     // 창문 틀 · 문틀
     const top = 0.24 + (wh + 0.02) * rows;
     add(-0.82, 0.24 + 0.7, sz / 2, 0.16, 1.4, 0.58, 'timber');
@@ -367,6 +553,108 @@ export function buildArena(THREE, opts = {}) {
     add(0, 3.4, 0.5, 1.2, 0.8, 0.05, 'banner');
   }
 
+  function chapel() {
+    hut(4.2, 6.2, 6);   // 본당
+    // 앞쪽 종탑: 돌 기둥 → 종루 → 첨탑
+    const fz = 3.9;
+    let y = 0.3;
+    for (let lv = 0; lv < 9; lv++) {
+      for (const [dx, dz] of [[-0.75, -0.75], [0.75, -0.75], [-0.75, 0.75], [0.75, 0.75]]) add(dx, y, fz + dz, 0.8, 0.6, 0.8, 'stone', 0);
+      if (lv % 3 === 1) { add(0, y, fz + 0.75, 0.75, 0.6, 0.8, 'stone'); add(0, y, fz - 0.75, 0.75, 0.6, 0.8, 'stone'); }
+      y += 0.62;
+    }
+    add(0, y - 0.2, fz + 1.18, 0.7, 0.7, 0.06, 'glass');           // 둥근 장미창 자리
+    add(0, y + 0.1, fz, 2.4, 0.22, 2.4, 'timber');
+    for (const [dx, dz] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) add(dx, y + 0.75, fz + dz, 0.26, 1.2, 0.26, 'stone');
+    add(0, y + 0.7, fz, 0.6, 0.6, 0.6, 'gold');                    // 종
+    add(0, y + 1.42, fz, 2.5, 0.22, 2.5, 'stone');
+    for (let k = 0; k < 6; k++) add(0, y + 1.75 + k * 0.42, fz, 2.2 - k * 0.36, 0.44, 2.2 - k * 0.36, 'tile', Math.PI / 4);
+    add(0, y + 4.5, fz, 0.1, 0.9, 0.1, 'gold');
+    add(0, y + 4.65, fz, 0.5, 0.1, 0.1, 'gold');
+    // 옆 버팀벽
+    for (const sd of [-1, 1]) for (const z of [-1.8, 0.2]) {
+      add(sd * 2.4, 0.5, z, 0.45, 1.0, 0.6, 'stone');
+      add(sd * 2.3, 1.3, z, 0.35, 0.6, 0.5, 'stone');
+    }
+  }
+  function barn() {
+    const sx = 5.2, sz = 4.4, wh = 0.5;
+    for (let r = 0; r < 6; r++) {
+      const y = 0.26 + (wh + 0.02) * r, mat = r < 1 ? 'stone' : 'plank';
+      for (let x = -sx / 2; x <= sx / 2 + 0.001; x += SP) {
+        if (!(Math.abs(x) < 1.3 && r < 5)) add(x, y, sz / 2, 0.86, wh, 0.42, mat);
+        add(x, y, -sz / 2, 0.86, wh, 0.42, mat);
+      }
+      for (let z = -sz / 2 + SP; z <= sz / 2 - SP + 0.001; z += SP) {
+        add(-sx / 2, y, z, 0.86, wh, 0.42, mat, Math.PI / 2);
+        add(sx / 2, y, z, 0.86, wh, 0.42, mat, Math.PI / 2);
+      }
+    }
+    // 큰 문 (흰 X자 띠)
+    for (const sd of [-1, 1]) {
+      add(sd * 0.62, 1.35, sz / 2 + 0.06, 1.15, 2.6, 0.1, 'plank');
+      add(sd * 0.62, 1.35, sz / 2 + 0.13, 0.14, 2.8, 0.06, 'plaster', 0, 0, 0.42);
+      add(sd * 0.62, 1.35, sz / 2 + 0.13, 0.14, 2.8, 0.06, 'plaster', 0, 0, -0.42);
+    }
+    add(0, 2.82, sz / 2 + 0.1, 2.8, 0.16, 0.14, 'plaster');
+    const top = 0.26 + (wh + 0.02) * 6;
+    // 박공 삼각벽
+    for (let k = 0; k < 4; k++) for (const zz of [sz / 2, -sz / 2]) add(0, top + 0.25 + k * 0.48, zz, sx - k * 1.25, 0.46, 0.4, 'plank');
+    add(0, top + 1.0, sz / 2 + 0.22, 0.7, 0.7, 0.06, 'hay');       // 건초 다락문
+    // 지붕 (진영 색 기와)
+    for (let k = 0; k < 4; k++) {
+      const t = k / 3;
+      add(-(sx * 0.27) * (1 - t * 0.8), top + 0.3 + t * 1.55, 0, sx * 0.62, 0.16, sz + 0.9, 'tile', 0, 0, -0.62);
+      add((sx * 0.27) * (1 - t * 0.8), top + 0.3 + t * 1.55, 0, sx * 0.62, 0.16, sz + 0.9, 'tile', 0, 0, 0.62);
+    }
+    add(0, top + 2.05, 0, 0.42, 0.22, sz + 1.0, 'timber');
+    add(0, top + 2.45, 0, 0.5, 0.5, 0.5, 'gold', Math.PI / 4);      // 풍향계
+    // 문 앞 건초 더미
+    for (const [x, z] of [[-2.2, 3.2], [-1.4, 3.6], [2.3, 3.3], [-1.9, 3.3]]) add(x, 0.35 + (x === -1.9 ? 0.7 : 0), z, 0.9, 0.7, 0.7, 'hay', 0.3);
+  }
+  function forge() {
+    const sx = 4.0, sz = 3.4;
+    for (let r = 0; r < 4; r++) {
+      const y = 0.24 + 0.46 * r;
+      for (let x = -sx / 2; x <= sx / 2 + 0.001; x += SP) add(x, y, -sz / 2, 0.86, 0.44, 0.5, 'stone');
+      for (let z = -sz / 2 + SP; z <= sz / 2 + 0.001; z += SP) {
+        add(-sx / 2, y, z, 0.86, 0.44, 0.5, 'stone', Math.PI / 2);
+        add(sx / 2, y, z, 0.86, 0.44, 0.5, 'stone', Math.PI / 2);
+      }
+    }
+    // 앞이 트인 처마: 나무 기둥 + 기울어진 지붕
+    for (const sd of [-1, 1]) add(sd * (sx / 2), 1.0, sz / 2 + 0.9, 0.24, 2.0, 0.24, 'timber');
+    for (let k = 0; k < 4; k++) add(0, 2.25 + k * 0.18, sz / 2 + 0.8 - k * 1.2, sx + 0.8, 0.16, 1.3, 'tile', 0, 0.28);
+    // 큰 굴뚝 + 화덕
+    for (let i = 0; i < 9; i++) add(-1.0, 0.3 + i * 0.6, -0.9, 1.1, 0.58, 1.1, 'stone');
+    add(-1.0, 0.55, -0.3, 0.8, 0.5, 0.2, 'ember');
+    add(-1.0, 5.75, -0.9, 1.3, 0.2, 1.3, 'iron');
+    // 모루 · 숫돌 · 무기 진열
+    add(0.8, 0.35, 1.6, 0.5, 0.7, 0.4, 'timber');
+    add(0.8, 0.82, 1.6, 0.9, 0.26, 0.34, 'iron');
+    add(-0.4, 0.4, 2.3, 0.6, 0.6, 0.6, 'timber');
+    add(-0.4, 0.75, 2.3, 0.5, 0.1, 0.5, 'ember');
+    for (let k = 0; k < 4; k++) add(sx / 2 + 0.35, 0.9, -1.0 + k * 0.55, 0.06, 1.6, 0.14, 'iron', 0, 0.12);
+    add(sx / 2 + 0.35, 1.5, -0.2, 0.12, 0.12, 2.4, 'timber');
+  }
+  function granary() {
+    const n = 10, stepA = TAU / n;
+    let y = 0.3, r = 1.7;
+    for (let lv = 0; lv < 7; lv++) {
+      for (let i = 0; i < n; i++) {
+        const a = i * stepA + (lv % 2) * stepA / 2;
+        add(Math.cos(a) * r, y, Math.sin(a) * r, 1.08, 0.6, 0.4, lv < 1 ? 'stone' : (lv % 3 === 2 ? 'timber' : 'plaster'), -a + Math.PI / 2);
+      }
+      y += 0.62;
+    }
+    for (let k = 0; k < 5; k++) add(0, y + 0.1 + k * 0.36, 0, 4.0 - k * 0.8, 0.36, 4.0 - k * 0.8, 'tile', k * 0.31);
+    add(0, y + 2.0, 0, 0.2, 0.5, 0.2, 'gold');
+    // 옆 창고 + 자루 더미
+    for (let r2 = 0; r2 < 3; r2++) for (let x = -0.9; x <= 0.91; x += 0.9) add(2.7, 0.24 + r2 * 0.46, x, 1.4, 0.44, 0.86, 'timber', Math.PI / 2);
+    add(2.7, 1.7, 0, 1.9, 0.16, 2.6, 'tile', 0, 0, 0.35);
+    for (const [x, z] of [[1.4, 2.2], [0.6, 2.4], [1.0, 2.5]]) add(x, 0.3 + (z === 2.5 ? 0.5 : 0), z, 0.6, 0.55, 0.5, 'hay', 0.4);
+  }
+
   const buildings = [];
   for (const def of BUILDING_DEFS) {
     const b = {
@@ -379,6 +667,10 @@ export function buildArena(THREE, opts = {}) {
     else if (def.type === 'HUT') hut(4.2, 3.4, 4);
     else if (def.type === 'TOWER') tower();
     else if (def.type === 'CAIRN') cairn();
+    else if (def.type === 'CHAPEL') chapel();
+    else if (def.type === 'BARN') barn();
+    else if (def.type === 'FORGE') forge();
+    else if (def.type === 'GRANARY') granary();
     else wall();
     b.pos.y = Math.min(b.top * 0.5, 4.5);
     b.hpY = b.top + 0.8;
@@ -401,9 +693,11 @@ export function buildArena(THREE, opts = {}) {
   const counts = {};
   for (const k of blocks) counts[k.mat] = (counts[k.mat] || 0) + 1;
   const unit = new THREE.BoxGeometry(1, 1, 1);
-  const texFor = { stone: T.stone, plaster: T.plaster, timber: T.timber, tile: T.tile, hay: T.timber, banner: null };
+  const texFor = { stone: T.stone, plaster: T.plaster, timber: T.timber, tile: T.tile, hay: T.timber, plank: T.timber, banner: null };
   for (const key of Object.keys(counts)) {
-    const m = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texFor[key] || null });
+    const m = key === 'ember' || key === 'gold'
+      ? new THREE.MeshBasicMaterial({ color: 0xffffff })
+      : new THREE.MeshLambertMaterial({ color: 0xffffff, map: texFor[key] || null });
     const inst = new THREE.InstancedMesh(unit, m, counts[key]);
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     inst.castShadow = !lite && key !== 'banner';
@@ -632,9 +926,12 @@ export function buildArena(THREE, opts = {}) {
     for (const b of buildings) { b.hp = b.max; b.alive = true; b.hitFlash = 0; b._collapse = null; b.falling = 0; }
   }
 
+  let flagT = 0;
   /* ── 매 프레임 ── */
   function update(dt) {
     for (const c of clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 120) c.position.x = -120; }
+    flagT += dt;
+    for (const f of flags) f.rotation.y = Math.sin(flagT * 2.2 + f.userData.ph) * 0.35;
     stepCollapse(dt);
     stepBlocks(dt);
   }
@@ -653,7 +950,7 @@ export function buildArena(THREE, opts = {}) {
 
   const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length });
   return Promise.resolve({
-    group, buildings, blocks, ARENA_R, FIELD_Z,
+    group, buildings, blocks, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
     update, dispose, reset, blast, pull, gust, chip, collapse, stats, sky, sun, hemi,
   });
 }
