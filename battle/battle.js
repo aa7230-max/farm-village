@@ -989,7 +989,7 @@ function step(dt) {
       if (!B.enemyWardMesh) {
         B.enemyWardMesh = new THREE.Mesh(
           new THREE.SphereGeometry(1.5, 18, 12),
-          new THREE.MeshBasicMaterial({ color: 0xffb0b0, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
+          new THREE.MeshBasicMaterial({ color: 0xff9a9a, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide }),
         );
         B.scene.add(B.enemyWardMesh);
       }

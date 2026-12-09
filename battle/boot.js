@@ -12,11 +12,16 @@ const params = new URLSearchParams(location.search);
 const wantBattle = params.get('battle') === '1' || params.get('b') === '1';
 
 function profileInfo() {
+  // 주소에 cls=archer 처럼 적혀 있으면 그 직업으로 (시험·공유용), 아니면 시작 화면에서 고른 직업
   let cls = params.get('cls') || 'mage';
   let color = 0;
   try {
-    if (typeof profile !== 'undefined' && profile) { cls = profile.cls || cls; color = profile.color | 0; }
+    if (typeof profile !== 'undefined' && profile) {
+      cls = params.get('cls') || profile.cls || cls;
+      color = profile.color | 0;
+    }
   } catch (e) { }
+  if (!['mage', 'archer', 'warrior'].includes(cls)) cls = 'mage';
   return { cls, color };
 }
 
