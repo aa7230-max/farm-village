@@ -3548,6 +3548,7 @@ function frame(now) {
   fpsUpdate(now);
   coreAnim(now / 1000);
   requestAnimationFrame(frame);
+  if (window.__MB_ON) return;   // ⚔️ 1:1 마법 배틀 중에는 배틀 화면만 그려요 (battle/battle.js)
   if (DUEL.open) return;   // 아파트 대결 중에는 대결 화면만 그려요
   if (HS.open) return;     // 숨바꼭질 중에는 숨바꼭질 화면만 그려요
   try { tick(now); } catch (e) { frameErrors++; if (frameErrors < 5) showErr('FRAME: ' + (e.stack || e.message)); }
@@ -3965,7 +3966,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.05.1';
+const APP_VERSION = '2026.12.10.1';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 function checkUpdate() {
