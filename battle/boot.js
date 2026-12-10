@@ -7,7 +7,7 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode } from './battle.js?v=2026.12.10.10';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode } from './battle.js?v=2026.12.10.11';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -48,7 +48,7 @@ const CSS = `
 #mbSetup .sub{font-size:12px;opacity:.75;text-align:center;margin-bottom:10px}
 #mbSetup .lab{font-size:13px;font-weight:900;margin:10px 2px 6px;opacity:.9}
 #mbSetup .row{display:flex;gap:8px;flex-wrap:wrap}
-#mbSetup .opt{flex:1 1 0;min-width:0;background:rgba(255,255,255,.08);color:#fff6dc;border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:9px 6px;font-weight:900;font-size:14px;cursor:pointer;text-align:center;font-family:inherit}
+#mbSetup .opt{flex:1 1 0;min-width:0;background:rgba(255,255,255,.08);color:#fff6dc;border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:9px 6px;font-weight:900;font-size:14px;cursor:pointer;text-align:center;font-family:inherit;word-break:keep-all}
 #mbSetup .opt small{display:block;font-size:11px;font-weight:700;opacity:.7;margin-top:2px}
 #mbSetup .opt.on{background:rgba(143,116,255,.35);border-color:#ffd34d;box-shadow:0 0 0 2px rgba(255,211,77,.35)}
 #mbSetup .sw{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
@@ -87,7 +87,7 @@ function showSetup(preferNet = false) {
     <div id="mbsDiffBox"><div class="lab">AI 난이도</div>
     <div class="row" id="mbsDiff"><button class="opt" data-d="easy">🙂 쉬움<small>천천히·약하게</small></button><button class="opt" data-d="normal">😐 보통<small>기본</small></button><button class="opt" data-d="hard">😈 어려움<small>빠르고 세게</small></button></div></div>
     <div class="lab">🖐️ 손 모드 <span style="font-weight:700;opacity:.7">(조이스틱을 잡는 손)</span></div>
-    <div class="row" id="mbsHand"><button class="opt" data-h="right">🖐️ 오른손<small>조이스틱 왼쪽 · 스킬 오른쪽</small></button><button class="opt" data-h="left">🫲 왼손<small>조이스틱 오른쪽 · 스킬 왼쪽</small></button></div>
+    <div class="row" id="mbsHand"><button class="opt" data-h="right">🖐️ 오른손<small>조이스틱 왼쪽</small></button><button class="opt" data-h="left">🫲 왼손<small>조이스틱 오른쪽</small></button></div>
     <div class="note" style="margin-top:4px">배틀 중에는 화면 왼쪽 위 <b>🖐️ 버튼</b>(또는 L)으로 언제든 바꿀 수 있어요.</div>
     <div id="mbsNet"></div>
     <button class="go" id="mbsGo">▶ 시작</button>
