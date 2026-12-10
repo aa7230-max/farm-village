@@ -1535,6 +1535,7 @@ function admitMe() {
 }
 function netRecv(p) {
   if (!p || p.from === NET.me) return;
+  if (typeof p.ev === 'string' && p.ev.slice(0, 2) === 'mb') { if (window.MagBattle && window.MagBattle.onNet) window.MagBattle.onNet(p); return; }   // 🔮 마법 배틀 초대·수락
   if (p.ev === 'admit') { if (p.to === NET.me) admitMe(); return; }
   if (p.ev === 'fx') { showRemoteFx(p); return; }
   if (p.ev === 'join') {
@@ -3966,7 +3967,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.10.3';
+const APP_VERSION = '2026.12.10.4';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 function checkUpdate() {
@@ -4589,6 +4590,14 @@ function duelNext() {
 }
 
 /* ----- 친구와 대결 (같은 방 친구, Supabase 방송으로 던진 값만 주고받아요) ----- */
+// 🔮 마법 배틀(battle/)이 같은 Supabase 방을 쓰도록 열어 둔 다리
+window.FarmNet = {
+  client: () => netClient(), me: () => netId(), nick: () => nickOf() || '친구', room: () => NET.code,
+  inRoom: () => !!NET.ch, peers: () => duelPeers(), send: (ev, payload) => netSend(ev, payload),
+  peerList: () => { if (!NET.ch) return []; const st = NET.ch.presenceState(), out = []; for (const k in st) if (k !== NET.me) out.push({ id: k, nick: (st[k][0] && st[k][0].n) || '친구' }); return out; },
+  lobby: () => openLobby(), profile: () => ({ cls: profile.cls || 'mage', color: profile.color | 0, nick: nickOf() || '친구' }),
+  closeOthers: () => { try { if (DUEL.open) closeDuel(); } catch (e) {} try { if (HS.open) closeHideSeek(); } catch (e) {} try { closeLobby(); } catch (e) {} },
+};
 function duelPeers() { if (!NET.ch) return 0; return Object.keys(NET.ch.presenceState()).filter(k => k !== NET.me).length; }
 function duelMyInfo() { return { rule: DUEL.rule, cls: profile.cls || 'mage', nick: nickOf() || '친구', wins: profile.duelWin || 0, wall: duelMyWall(), color: profile.color | 0 }; }
 function lobbyDuel() {
@@ -4623,7 +4632,16 @@ function duelInvitePrompt(p) {
   const row = document.createElement('div'); row.style.marginTop = '8px';
   const ok = document.createElement('button'); ok.className = 'btn primary'; ok.textContent = '⚔ 아파트 대결';
   const adv = document.createElement('button'); adv.className = 'btn leaf'; adv.textContent = '🌿 같이 모험'; adv.style.marginLeft = '6px';
+  const mag = document.createElement('button'); mag.className = 'btn'; mag.textContent = '🔮 마법 배틀'; mag.style.marginLeft = '6px';
+  mag.style.cssText += ';background:linear-gradient(160deg,#7a4bd0,#3b2a7a);color:#fff6dc;border-color:#3b2a7a';
+  const hs = document.createElement('button'); hs.className = 'btn'; hs.textContent = '🕯 숨바꼭질'; hs.style.marginLeft = '6px';
   const no = document.createElement('button'); no.className = 'btn'; no.textContent = '거절'; no.style.marginLeft = '6px';
+  mag.onclick = () => {   // 초대한 친구도 자동으로 마법 배틀로 넘어와요
+    d.remove();
+    if (window.MagBattle && window.MagBattle.acceptFrom) window.MagBattle.acceptFrom(p.from, p);
+    else toast('마법 배틀을 불러오는 중이에요. 잠시 후 다시 시도해 주세요');
+  };
+  hs.onclick = () => { d.remove(); if (DUEL.open) closeDuel(); netSend('duel', { t: 'no', to: p.from }); openHideSeek(false); setTimeout(() => netSend('hsinv', { nick: nickOf() || '친구' }), 900); };
   adv.onclick = () => {
     d.remove();
     if (DUEL.open) closeDuel();
@@ -4640,8 +4658,9 @@ function duelInvitePrompt(p) {
     duelStartNet(p.from, p, p.seed, 'ai', p.rule === 'balloon' ? 'balloon' : 'body');
   };
   no.onclick = () => { d.remove(); netSend('duel', { t: 'no', to: p.from }); };
-  row.append(ok, adv, no); d.appendChild(row); document.body.appendChild(d);
-  setTimeout(() => { if (d.isConnected) d.remove(); }, 20000);
+  const row2 = document.createElement('div'); row2.style.marginTop = '6px'; row2.append(mag, hs);
+  row.append(ok, adv, no); d.append(row, row2); document.body.appendChild(d);
+  setTimeout(() => { if (d.isConnected) d.remove(); }, 25000);
 }
 function duelNet(p) {
   if (p.t === 'inv') {

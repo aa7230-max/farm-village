@@ -43,6 +43,28 @@ for (const side of ['player', 'enemy']) {
   }
 }
 
+/* 엄폐물: 숨고 피하는 지형. 부서지지만 승패에는 세지 않아요(side 'neutral').
+   z>0 쪽은 내 것(own 'player'), z<0 쪽은 상대 것 — 온라인에서 체력을 누가 정할지 나누려고요. */
+const COVERS = [
+  { key: 'wallL', type: 'C_WALL', name: '돌담', em: '🪨', x: -8, z: 5, hp: 240 },
+  { key: 'wallR', type: 'C_WALL', name: '돌담', em: '🪨', x: 8, z: 5, hp: 240 },
+  { key: 'rockL', type: 'C_ROCK', name: '바위', em: '🪨', x: -17, z: 3.5, hp: 320 },
+  { key: 'rockR', type: 'C_ROCK', name: '바위', em: '🪨', x: 17, z: 3.5, hp: 320 },
+  { key: 'crate', type: 'C_CRATE', name: '나무 상자', em: '📦', x: 0, z: 15.5, hp: 160 },
+  { key: 'pilL', type: 'C_PILLAR', name: '부서진 기둥', em: '🏛️', x: -11.5, z: 13, hp: 200 },
+  { key: 'pilR', type: 'C_PILLAR', name: '부서진 기둥', em: '🏛️', x: 11.5, z: 13, hp: 200 },
+];
+for (const side of ['player', 'enemy']) {
+  for (const C of COVERS) {
+    BUILDING_DEFS.push({
+      ...C, s: 1, cover: true, side: 'neutral', own: side,
+      id: `cv_${C.key}_${side === 'player' ? 'p' : 'e'}`,
+      z: side === 'player' ? C.z : -C.z,
+      ry: side === 'player' ? Math.PI : 0,
+    });
+  }
+}
+
 /* ── 캔버스 텍스처 (파일 0개) ── */
 function canvasTex(THREE, draw, size = 64) {
   const c = document.createElement('canvas');
@@ -166,7 +188,7 @@ export function buildArena(THREE, opts = {}) {
   group.add(ground);
   const plaza = new THREE.Mesh(
     new THREE.CircleGeometry(ARENA_R + 0.8, 72),
-    new THREE.MeshLambertMaterial({ map: tex('stone_path.webp', 8), color: 0xdccfb4 }),
+    new THREE.MeshLambertMaterial({ map: tex('stone_path.webp', 8), color: 0x4a5262 }),   // 캐릭터(밝은 색)가 잘 보이게 바닥은 차분한 회청색
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.y = 0.012;
@@ -655,6 +677,32 @@ export function buildArena(THREE, opts = {}) {
     for (const [x, z] of [[1.4, 2.2], [0.6, 2.4], [1.0, 2.5]]) add(x, 0.3 + (z === 2.5 ? 0.5 : 0), z, 0.6, 0.55, 0.5, 'hay', 0.4);
   }
 
+  function coverWall() {
+    for (let r = 0; r < 3; r++) {
+      for (let x = -2.4; x <= 2.41; x += 1.2) add(x + (r % 2) * 0.3 - 0.15, 0.38 + r * 0.74, 0, 1.18, 0.72, 0.9, 'stone');
+    }
+    add(-2.4, 2.45, 0, 0.9, 0.5, 0.9, 'stone', 0.2);
+    add(1.6, 2.4, 0, 1.0, 0.4, 0.9, 'stone', -0.15);
+    add(2.9, 0.3, 0.7, 0.7, 0.6, 0.7, 'stone', 0.6);
+  }
+  function coverRock() {
+    const P = [[0, 0.55, 0, 2.6, 1.1, 2.2, 0.2], [0.3, 1.5, -0.1, 2.0, 0.9, 1.7, -0.3], [-0.2, 2.3, 0.1, 1.3, 0.8, 1.2, 0.5], [1.5, 0.4, 0.9, 1.0, 0.8, 1.0, 0.8], [-1.6, 0.35, -0.6, 1.1, 0.7, 1.0, 1.2]];
+    for (const [x, y, z, w, h, d, r] of P) add(x, y, z, w, h, d, 'stone', r, 0.06, -0.05);
+  }
+  function coverCrate() {
+    for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) add(x, 0.5, z, 1.0, 1.0, 1.0, 'timber', 0.08);
+    add(-0.3, 1.5, 0, 1.0, 1.0, 1.0, 'timber', 0.3);
+    add(0.7, 1.45, 0.2, 0.9, 0.9, 0.9, 'timber', -0.2);
+    add(-1.4, 0.45, 0.6, 0.9, 0.9, 0.9, 'plank', 0.5);
+    add(0, 2.12, 0, 1.2, 0.12, 0.3, 'iron', 0.3);
+  }
+  function coverPillar() {
+    for (let i = 0; i < 5; i++) add(0, 0.38 + i * 0.72, 0, 1.0, 0.7, 1.0, 'stone', i * 0.4);
+    add(0.1, 3.95, 0, 1.3, 0.3, 1.3, 'stone', 0.2, 0.25);
+    add(1.4, 0.4, 0.3, 0.8, 0.8, 1.9, 'stone', 0.9, 0, Math.PI / 2);   // 쓰러진 토막
+    add(-0.9, 0.2, -0.7, 0.6, 0.4, 0.6, 'stone', 0.4);
+  }
+
   const buildings = [];
   for (const def of BUILDING_DEFS) {
     const b = {
@@ -671,6 +719,10 @@ export function buildArena(THREE, opts = {}) {
     else if (def.type === 'BARN') barn();
     else if (def.type === 'FORGE') forge();
     else if (def.type === 'GRANARY') granary();
+    else if (def.type === 'C_WALL') coverWall();
+    else if (def.type === 'C_ROCK') coverRock();
+    else if (def.type === 'C_CRATE') coverCrate();
+    else if (def.type === 'C_PILLAR') coverPillar();
     else wall();
     b.pos.y = Math.min(b.top * 0.5, 4.5);
     b.hpY = b.top + 0.8;

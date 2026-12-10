@@ -10,11 +10,43 @@
    보내는 것: {t:'ready', delegate} · {t:'lm', hands:[{lm:[{x,y,z}...21], side:'Right'|'Left', score, world?}], ts, id, ms}
               · {t:'error', msg} */
 
+// 모듈 워커에선 importScripts를 부르면 TypeError가 나요. 그런데 MediaPipe는 워커 안에서 wasm 로더를
+// importScripts로 불러요 → 손 인식이 아예 안 켜지던 원인. 동기 XHR + 전역 eval로 대신 실행해 줘요.
+try { importScripts(); } catch (e) {
+  self.importScripts = function (...urls) {
+    for (const u of urls) {
+      const x = new XMLHttpRequest();
+      x.open('GET', String(u), false);
+      x.send();
+      if (x.status && x.status >= 400) throw new Error('importScripts ' + x.status + ' ' + u);
+      (0, eval)(x.responseText + '\n//# sourceURL=' + u);
+    }
+  };
+}
+
 const MP_VER = '0.10.14';
 const MP_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 // 얼굴·머리 시선용 모델 — 얼굴 시선/정밀 스캔을 켰을 때만 받아요(번들 용량 0)
 const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+
+// 1순위: 저장소에 같이 올린 파일(외부 CDN이 막히거나 느려도 켜져요) · 2순위: CDN
+const LOCAL = new URL('../vendor/mediapipe/', import.meta.url).href;
+const SOURCES = [
+  { lib: LOCAL + 'vision_bundle.mjs', wasm: LOCAL + 'wasm', hand: LOCAL + 'hand_landmarker.task', face: LOCAL + 'face_landmarker.task' },
+  { lib: MP_URL + '/vision_bundle.mjs', wasm: MP_URL + '/wasm', hand: MODEL, face: FACE_MODEL },
+];
+async function create(kind, make) {
+  let last = null;
+  for (const src of SOURCES) {
+    try {
+      const mp = await import(src.lib);
+      const files = await mp.FilesetResolver.forVisionTasks(src.wasm);
+      return await make(mp, files, src[kind]);
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('mediapipe');
+}
 
 let det = null, busy = false, canvas = null, ctx = null, wantHands = 2, flip = true;
 let face = null, faceOn = false, lastFace = 0, faceTs = 0, faceLoading = null, faceBusy = false;
@@ -53,18 +85,16 @@ async function setFace(on) {
   }
   if (face) { self.postMessage({ t: 'faceReady' }); return; }
   if (faceLoading) { try { await faceLoading; } catch (e) { } return; }
-  faceLoading = (async () => {
-    const mp = await import(MP_URL + '/vision_bundle.mjs');
-    const files = await mp.FilesetResolver.forVisionTasks(MP_URL + '/wasm');
+  faceLoading = create('face', async (mp, files, model) => {
     const opt = {
-      baseOptions: { modelAssetPath: FACE_MODEL, delegate: /Android/i.test(self.navigator.userAgent) ? 'CPU' : 'GPU' },
+      baseOptions: { modelAssetPath: model, delegate: /Android/i.test(self.navigator.userAgent) ? 'CPU' : 'GPU' },
       runningMode: 'VIDEO', numFaces: 1,
       outputFaceBlendshapes: false, outputFacialTransformationMatrixes: false,
       minFaceDetectionConfidence: 0.4, minFacePresenceConfidence: 0.4, minTrackingConfidence: 0.4,
     };
     try { face = await mp.FaceLandmarker.createFromOptions(files, opt); }
     catch (e) { opt.baseOptions.delegate = opt.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU'; face = await mp.FaceLandmarker.createFromOptions(files, opt); }
-  })();
+  });
   try { await faceLoading; self.postMessage({ t: 'faceReady' }); }
   catch (err) { self.postMessage({ t: 'faceError', msg: String((err && err.message) || err).slice(0, 160) }); }
   faceLoading = null;
@@ -72,10 +102,9 @@ async function setFace(on) {
 
 async function init() {
   if (det) return;
-  const mp = await import(MP_URL + '/vision_bundle.mjs');
-  const files = await mp.FilesetResolver.forVisionTasks(MP_URL + '/wasm');
+  await create('hand', async (mp, files, model) => {
   const opts = {
-    baseOptions: { modelAssetPath: MODEL, delegate: /Android/i.test(self.navigator.userAgent) ? 'CPU' : 'GPU' },
+    baseOptions: { modelAssetPath: model, delegate: /Android/i.test(self.navigator.userAgent) ? 'CPU' : 'GPU' },
     runningMode: 'VIDEO', numHands: wantHands,
     minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.4,
   };
@@ -84,6 +113,7 @@ async function init() {
     opts.baseOptions.delegate = opts.baseOptions.delegate === 'GPU' ? 'CPU' : 'GPU';
     det = await mp.HandLandmarker.createFromOptions(files, opts);
   }
+  });
 }
 
 function sideOf(a) {
