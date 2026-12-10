@@ -74,11 +74,11 @@ const BASIC = { cd: 0.24, base: 2, per: 2, splash: 1.3, range: 26, speed: 46 };
 const BASIC_CHG = 0.9;               // 이만큼 모으면 최대
 const BASIC_KI = 6;                  // ⚡ 한 발마다 기를 조금씩 써요 (무한 난사 방지)
 // 🐾 때리기(손 할퀴기): 톡톡 연속 3타 · 꾹 모으면 강타(멀리 날려버려요)
-const MELEE = { cd: 0.26, dmg: [5, 7, 8], range: 3.6, arc: 0.15, hold: 0.4, heavy: 20, heavyRange: 4.8 };
+const MELEE = { cd: 0.26, dmg: [5, 6, 7], range: 3.6, arc: 0.15, hold: 0.4, heavy: 18, heavyRange: 4.8 };
 // 🏃 달리기
 const RUN = { mult: 1.6 };
 // ⚡🦘 내려찍기(점프 슬램)
-const SLAM = { dmg: 18, splash: 4.4, dur: 0.26, ki: 10 };
+const SLAM = { dmg: 16, splash: 4.4, dur: 0.26, ki: 10 };
 // 💥 넉백: 맞은 위력에 따라 뒤·위로 날아가요 (약한 전격은 살짝 밀림, 화염·유성·강타는 크게)
 const KNOCK = { g: 26, min: 2.4, max: 17, up: 0.62 };
 const PARRY_MS = 420;   // 🛡️ 결계를 켠 뒤 이 시간 안에 막으면 저스트 패링
@@ -220,10 +220,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb{--sk:30px;--gap:5px;--pad:7px;--btn:30px;--basic:40px;--skill:52px;--melee:36px}
   #mb-tools{top:238px}
   #mb-tools button{padding:5px 7px;font-size:10px}
-  .mb-hpwrap{max-width:43vw;padding:5px 7px}
+  .mb-hpwrap{max-width:38vw;padding:5px 7px}
   .mb-name{font-size:11px}
   .mb-sub{font-size:9.5px}
-  #mb-timer{min-width:50px;font-size:13px;padding:4px 7px}
+  #mb-timer{min-width:44px;font-size:12.5px;padding:4px 5px}
   #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:276px}
   #mb-obj{font-size:10px;max-width:70vw;padding:3px 9px;top:112px}
   #mb-video-wrap{width:104px;height:78px;top:114px}
@@ -316,7 +316,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-bchg i{display:block;height:100%;background:linear-gradient(90deg,#ffb070,#ff4a4a)}
 #mb-alt{position:absolute;right:10px;bottom:calc(var(--pad) + 94px);z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:520px){
-  #mb-lact{left:16px;bottom:150px;gap:5px}
+  #mb-lact{left:16px;bottom:162px;gap:5px}
   #mb-alt{bottom:calc(var(--pad) + 86px);font-size:10px}
   #mb-fly small,#mb-jump small,#mb-gather small,#mb-land small{font-size:6.5px;bottom:1px}
 }
@@ -332,12 +332,13 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 /* 🖐️ 왼손 모드 — 잡는 손 엄지에 맞춰 아래 조작부를 좌우로 뒤집어요(수평 미러).
    오른손 모드(기본): 조이스틱 왼쪽 · 스킬/액션 오른쪽 → 왼손 모드: 조이스틱 오른쪽 · 스킬/액션 왼쪽 */
 #mb.left #mb-stick{left:auto;right:22px}
-#mb.left #mb-lact{left:auto;right:22px}
+#mb.left #mb-lact{left:auto;right:22px;flex-direction:row-reverse}
 /* 스킬·액션 판은 2열이라 그리드 방향을 뒤집어야 한 칸 한 칸이 정확히 거울처럼 놓여요 */
 #mb.left #mb-dock{right:auto;left:var(--pad);flex-direction:row-reverse}
 #mb.left #mb-skills{direction:rtl}
 #mb.left #mb-acts{direction:rtl}
 #mb.left #mb-alt{right:auto;left:10px;text-align:left}
+#mb.left #mb-palette{right:auto;left:0}
 #mb-tools #mb-hand{border-color:rgba(255,211,77,.72);background:rgba(56,42,14,.72);color:#ffe9b0;padding:7px 10px;font-size:11px;letter-spacing:-.2px}
 #mb-tools #mb-hand.on{border-color:#ffe28a;background:rgba(96,68,20,.86);color:#fff6dc;box-shadow:0 0 12px rgba(255,211,77,.5)}
 @media (max-width:520px){
@@ -1485,11 +1486,15 @@ function currentTarget() {
   if (B.lockId === 'bot' && B.enemy.alive) return unitTarget(B.enemy, 'bot');
   const locked = B.buildings.find((b) => b.id === B.lockId && b.alive && b.side === 'enemy');
   if (locked) return buildingTarget(locked);
-  // 🎯 락온이 없으면 자동 보정이 거의 없어요 — 내가 보는 쪽으로 그냥 날아가요(수동 조준).
-  //    👁‍🗨로 초점을 잡으면 그때만 상대를 향해 약하게 앞서 겨눠요.
-  const from = B.player.pos.clone().add(V(0, 1.15 + B.player.air, 0));
-  return { kind: 'point', pos: manualAim(from, 24), id: 'aim' };
+  // 카메라·HUD가 바라볼 대상(자동 조준 보정과는 별개) — 탄은 락온이 있을 때만 따라가요
+  if (B.enemy.alive && B.enemy.pos.distanceTo(B.player.pos) < 34) return unitTarget(B.enemy, 'bot');
+  let best = null, bd = 1e9;
+  for (const b of aliveBuildings('enemy')) { const d = b.pos.distanceTo(B.player.pos); if (d < bd) { bd = d; best = b; } }
+  if (best) return buildingTarget(best);
+  return B.enemy.alive ? unitTarget(B.enemy, 'bot') : null;
 }
+/** 🎯 지금 이 발사가 '초점(락온)'된 조준인가 — 초점이 없으면 수동 조준(산포)으로 나가요 */
+function isLockedAim() { return B.lockId === 'bot' || B.fp; }
 /** 🎯 수동 조준: 시선(카메라 yaw·pitch) 쪽으로 겨눈 자리 — 락온 없이 손으로 쏜 전격이 여기로 날아가요 */
 function manualAim(from, dist) {
   const yaw = B.camYaw, p = clamp(B.pitchS, -0.55, 0.7);
@@ -1516,7 +1521,12 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   const sk = B.skills[slot];
   if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
-  const tgt = currentTarget();
+  let tgt = currentTarget();
+  if (tgt && !isLockedAim()) {
+    // 👁 초점이 없으면 수동 조준: 내가 보는 방향으로 (약한 산포) — 건물은 그 자리에 폭발로 맞아요
+    const f0 = B.player.pos.clone().add(V(0, 1.15 + B.player.air, 0));
+    tgt = { kind: 'point', pos: manualAim(f0, Math.max(14, Math.min(30, sk.range || 26))), id: 'aim' };
+  }
   if (!tgt) { toast('부술 상대 건물이 없어요', 900); return; }
   const cost = KI_COST[slot] ?? 50;
   if (B.player.ki < cost - 0.01) {
@@ -1690,7 +1700,8 @@ function meleeHit(m) {
   };
   if (foe.alive && inArc(foe)) {
     const dmg = heavy ? Math.round(MELEE.heavy * (0.9 + 0.3 * m.power)) : MELEE.dmg[m.stage - 1];
-    damageUnit('enemy', dmg, 'player');
+    // 강타는 콤보 보정을 빼고 '18~24' 범위를 그대로 지켜요
+    damageUnit('enemy', heavy ? Math.round(dmg / (1 + comboBonus())) : dmg, 'player');
     knockUnit(foe, { dmg: heavy ? 52 : dmg * 1.6 }, heavy ? 1.35 : 0.5, P.pos.clone());
     B.vfx.burst(foe.pos.clone().add(V(0, 1.2 + foe.air, 0)), heavy ? 0xffd27a : 0xffc8a0, heavy ? 16 : 8, 0.7);
     shake(heavy ? 1 : 0.22);
@@ -1906,13 +1917,18 @@ function deflect(p, who, sk, pos, onHit, o) {
     if (isP) buzz(HAPTIC.block);
   }
   const back = { ...sk, dmg: Math.round(sk.dmg * (parry ? 1.3 : 0.55)) };
+  if (parry) back.dmg = Math.max(8, back.dmg);   // ✨ 패링 반사는 확실히 아프게
   if (back.dmg < 4) return;
   const opp = who === 'player' ? 'bot' : 'player';
   const target = caster.alive ? caster.pos.clone().add(V(0, 1.05 + caster.air, 0)) : pos.clone().addScaledVector(out, 12);
-  later(0.05, () => fly(opp, back, pos.clone().addScaledVector(out, 0.5), target, (hp) => {
-    explodeFor(back, hp, opp === 'player');
-    impact(hp, back, 1, opp, 0.6);
-  }, { style: o.style, speed: (sk.speed || 30) * (parry ? 1.9 : 1.2), hitR: parry ? 1.4 : 1.1 }));
+  later(0.05, () => {
+    B.lastReflect = { parry, dmg: back.dmg, t: Date.now() };
+    const pp = fly(opp, back, pos.clone().addScaledVector(out, 0.5), target, (hp) => {
+      explodeFor(back, hp, opp === 'player');
+      impact(hp, back, 1, opp, 0.6);
+    }, { style: o.style, speed: (sk.speed || 30) * (parry ? 1.9 : 1.2), hitR: parry ? 1.4 : 1.1 });
+    B.lastReflect.made = !!pp;
+  });
 }
 function explodeFor(sk, pos, isP, power = 1) {
   if (sk.vis === 'fire') B.vfx.fireBurst(pos, (sk.splash > 3 ? 1.2 : 0.95) * power);
@@ -3169,6 +3185,7 @@ function stepHide(dt) {
   }
   const near = !P.inside && !!doorNear();
   if (near !== B.hideHint) { B.hideHint = near; paintHide(); }
+  if (B.inSmoke !== B._smokeChip) { B._smokeChip = B.inSmoke; paintHide(); }
 }
 function paintHide() {
   const c = el('mb-hide'); if (!c) return;
@@ -3557,7 +3574,7 @@ export function debugState() {
     knock: { kv: B.player ? +B.player.kv.length().toFixed(2) : 0, kvY: B.player ? +(B.player.kvY || 0).toFixed(2) : 0, stun: B.player ? +(B.player.stun || 0).toFixed(2) : 0,
       foeKv: B.enemy ? +B.enemy.kv.length().toFixed(2) : 0, foeKvY: B.enemy ? +(B.enemy.kvY || 0).toFixed(2) : 0 },
     deflected: B.deflects || 0, parries: B.parries || 0, inSmoke: !!B.inSmoke, smokes: B.smokes.length,
-    lastDmg: B.lastDmg || null,
+    lastDmg: B.lastDmg || null, reflect: B.lastReflect || null,
     floor: B.player ? +roofUnder(B.player).toFixed(2) : 0,
     craters: B.arena ? B.arena.stats().craters : 0, scorch: B.arena ? B.arena.stats().scorch : 0, debris: B.arena ? B.arena.stats().debris : 0,
   };
@@ -3629,5 +3646,9 @@ export const BattleDebug = {
   dash: (who = 'player') => dash(who),
   charge: (slot) => beginCharge(slot, 'button', 'dbg'),
   release: () => releaseCharge('button'),
-  place: (x, z, ex, ez) => { B.player.pos.set(x, 0, z); if (ex !== undefined) B.enemy.pos.set(ex, 0, ez); },
+  place: (x, z, ex, ez) => {
+    const put = (u, px, pz) => { u.pos.set(px, 0, pz); u.last.set(px, 0, pz); u.vel.set(0, 0, 0); u.kv.set(0, 0, 0); u.air = 0; u.kvY = 0; u.slam = null; u.landing = null; };
+    put(B.player, x, z);
+    if (ex !== undefined) put(B.enemy, ex, ez);
+  },
 };

@@ -43,7 +43,7 @@ const INV = { pending: null, timer: 0 };
 /* ─────────────── 준비 창 ─────────────── */
 const CSS = `
 #mbSetup{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:8px;background:rgba(18,14,40,.62);backdrop-filter:blur(3px);font-family:inherit}
-#mbSetup .card{width:min(430px,94vw);max-height:90dvh;display:flex;flex-direction:column;background:linear-gradient(170deg,#2c2160,#1b1640);color:#fff6dc;border:2.5px solid #8f74ff;border-radius:20px;padding:10px 12px 0;box-shadow:0 14px 40px rgba(0,0,0,.45);overflow:hidden}
+#mbSetup .card{width:min(430px,94vw);max-width:none;max-height:90dvh;display:flex;flex-direction:column;background:linear-gradient(170deg,#2c2160,#1b1640);color:#fff6dc;border:2.5px solid #8f74ff;border-radius:20px;padding:10px 12px 0;box-shadow:0 14px 40px rgba(0,0,0,.45);overflow:hidden}
 #mbSetup .body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
 #mbSetup .cols{display:grid;grid-template-columns:1fr;gap:0 16px}
 #mbSetup .foot{flex:0 0 auto;padding:7px 0 9px;background:linear-gradient(180deg,rgba(27,22,64,.25),#1b1640 40%)}
