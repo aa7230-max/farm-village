@@ -997,7 +997,13 @@ function showCamHelp(kind, msg) {
   const ua = navigator.userAgent || '';
   const ios = /iPhone|iPad|iPod/i.test(ua), and = /Android/i.test(ua);
   let steps = [];
-  if (kind === 'denied') {
+  if (kind === 'pwa-denied') {
+    steps = ios
+      ? ['홈 화면 앱에서는 권한 설정이 안 보일 수 있어요', '설정 → Safari → 고급 → "웹사이트 데이터" 에서 이 사이트를 찾아요', '또는 Safari에서 직접 열어서 카메라를 허용하면 앱에도 적용돼요']
+      : and
+        ? ['홈 화면 앱에서는 권한 설정이 안 보일 수 있어요', '설정 → 앱 → Chrome(또는 사용 브라우저) → 권한 → 카메라 → "허용"', '"다시 시도"를 눌러요']
+        : ['설정에서 브라우저의 카메라 권한을 허용해 주세요', '"다시 시도"를 눌러요'];
+  } else if (kind === 'denied') {
     steps = ios ? ['주소창 왼쪽 "aA" 를 눌러요', '"웹사이트 설정" → 카메라 → "허용"', '이 화면에서 "다시 시도"를 눌러요']
       : and ? ['주소창 왼쪽 자물쇠(또는 ⋮ 메뉴 → 설정) 를 눌러요', '"권한" → 카메라 → "허용"', '이 화면에서 "다시 시도"를 눌러요']
         : ['주소창 왼쪽 자물쇠를 눌러요', '카메라를 "허용"으로 바꿔요', '새로고침 후 "다시 시도"를 눌러요'];

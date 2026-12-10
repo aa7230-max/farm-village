@@ -27,6 +27,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const now = () => performance.now();
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
 export const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(navigator.userAgent);
+const STANDALONE = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 
 /* ── One Euro filter (Casiez 2012): 저속엔 강한 스무딩, 고속엔 낮은 지연 ── */
 function euro(minCutoff = 1.7, beta = 1.5, dCutoff = 1.0) {   // v3: 빠른 손짓에 덜 늦게(β↑), 멈춤 떨림은 그대로
@@ -402,12 +403,12 @@ export function createHands(opts = {}) {
     try {
       if (IN_APP) { camFail('inapp', '카카오톡·인스타 같은 앱 안 브라우저에선 카메라가 막혀요 · 크롬/사파리로 열어 주세요'); return false; }
       if (window.isSecureContext === false || !navigator.mediaDevices?.getUserMedia) { camFail('insecure', '이 화면에선 카메라를 못 써요(https 주소여야 해요) · 버튼으로 놀아 주세요'); return false; }
-      // 권한이 이미 '차단'이면 허용 창이 다시 안 떠요 — 바로 고치는 법을 보여요
+      let permDenied = false;
       try {
         const st = await navigator.permissions?.query({ name: 'camera' });
         S.perm = st && st.state;
-        if (st && st.state === 'denied') { camFail('denied', '카메라 권한이 차단돼 있어요 · 아래 방법으로 허용해 주세요'); return false; }
-      } catch (e) { /* 일부 브라우저(사파리)는 조회를 못 해요 — 그냥 요청해 봐요 */ }
+        permDenied = st && st.state === 'denied';
+      } catch (e) { /* 사파리 등 일부 브라우저는 조회 불가 — 그냥 요청 */ }
       const ask = navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30, max: 30 } },
         audio: false,
@@ -433,7 +434,7 @@ export function createHands(opts = {}) {
       S.on = false;
       const n = (e && e.name) || '';
       S.lastErr = n + ' ' + String((e && e.message) || '').slice(0, 120);
-      if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') camFail('denied', '카메라 권한이 막혀 있어요 · 아래 방법으로 허용해 주세요');
+      if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') camFail(STANDALONE ? 'pwa-denied' : 'denied', '카메라 권한이 막혀 있어요 · 아래 방법으로 허용해 주세요');
       else if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError') camFail('nocam', '이 기기에서 앞 카메라를 못 찾았어요 · 버튼으로도 다 돼요');
       else if (n === 'NotReadableError' || n === 'TrackStartError') camFail('busy', '다른 앱이 카메라를 쓰고 있어요 · 그 앱을 닫고 다시 눌러 주세요');
       else if (n === 'TimeoutError') camFail('timeout', '카메라 허용 창이 안 눌렸어요 · 다시 눌러서 "허용"을 골라 주세요');
