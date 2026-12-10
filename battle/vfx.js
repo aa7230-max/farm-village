@@ -30,7 +30,7 @@ function getGlow(THREE) {
 export function createVfx(THREE, scene, opts = {}) {
   const glow = getGlow(THREE);
   const onShake = opts.onShake || (() => { });
-  let Q = opts.quality ?? 1;               // 0 = 경량, 1 = 보통
+  let Q = opts.quality ?? 1;               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
   const owned = [];                         // dispose 대상(공유 기하·재질)
   const add = (o) => { owned.push(o); return o; };
@@ -63,7 +63,7 @@ export function createVfx(THREE, scene, opts = {}) {
   /* ── 동적 조명 상한 (폰은 1개) ── */
   let lights = 0;
   function flashLight(pos, color, peak, dist, dur) {
-    if (lights >= (Q ? 3 : 1)) return;
+    if (lights >= (Q >= 2 ? 4 : Q ? 3 : 1)) return;
     lights++;
     const l = new THREE.PointLight(color, peak, dist, 2);
     l.position.copy(pos);
@@ -75,7 +75,7 @@ export function createVfx(THREE, scene, opts = {}) {
   const pool = [];
   const live = [];
   function spark(pos, color, o = {}) {
-    if (live.length > (Q ? 420 : 160)) return null;
+    if (live.length > (Q >= 2 ? 620 : Q ? 420 : 160)) return null;
     let p = pool.pop();
     if (!p) {
       p = {
@@ -102,7 +102,7 @@ export function createVfx(THREE, scene, opts = {}) {
     return p;
   }
   function burst(pos, color, n = 16, power = 1) {
-    n = Math.round(n * (Q ? 1 : 0.5));
+    n = Math.round(n * (Q >= 2 ? 1.35 : Q ? 1 : 0.5));
     for (let i = 0; i < n; i++) {
       const a = rnd(0, TAU), e = rnd(-0.35, 1.05), sp = rnd(2.2, 7.5) * power;
       spark(pos, color, { vx: Math.cos(a) * Math.cos(e) * sp, vy: Math.sin(e) * sp + 1.6, vz: Math.sin(a) * Math.cos(e) * sp, life: rnd(0.45, 0.95), s: rnd(0.35, 0.9) });
@@ -179,6 +179,13 @@ export function createVfx(THREE, scene, opts = {}) {
   function castRing(pos, color) {
     meshFx(G.thinRing, { color, opacity: 0.85 }, pos.clone().setY(0.06), { flat: true, scale: 0.9, grow: 2.2, dur: 0.55, spin: 3 });
     if (Q) meshFx(G.disc, { color, opacity: 0.35 }, pos.clone().setY(0.05), { flat: true, scale: 1.2, grow: 0.8, dur: 0.45, spin: -2 });
+    if (Q >= 2) {
+      meshFx(G.hex, { color, opacity: 0.55 }, pos.clone().setY(0.07), { flat: true, scale: 1.6, grow: 0.6, dur: 0.6, spin: 1.5 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.4, 0.15, Math.sin(a) * 1.4)), color, { vy: rnd(2, 3.4), g: 0, life: 0.5, s: 0.3, bounce: false });
+      }
+    }
   }
   function explosion(pos, color = 0xffb066, power = 1) {
     flashLight(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), color, 9 * power, 18 * power, 0.32);
@@ -186,6 +193,16 @@ export function createVfx(THREE, scene, opts = {}) {
     burst(pos, 0xffffff, Math.round(7 * power), power * 0.8);
     meshFx(G.sphere, { color, opacity: 0.55 }, pos, { scale: 0.4 * power, grow: 2.2 * power, dur: 0.28 });
     ring(pos, color, 2.4 + 2.4 * power, 0.5);
+    if (Q >= 2) {
+      // ✨ 고화질: 하얀 충격파 고리 + 솟구치는 빛기둥 + 천천히 떠오르는 불씨
+      meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 4.2 * power, dur: 0.38 });
+      spark(pos.clone().setY(pos.y + 1.1), 0xffffff, { g: 0, life: 0.22, s: 3.4 * power, bounce: false, shrink: -0.6 });
+      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.42, s: 4.6 * power, a: 0.7, bounce: false, shrink: -0.3 });
+      for (let i = 0; i < Math.round(8 * power); i++) {
+        spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * power, rnd(0.2, 1.2), rnd(-1, 1) * power)), color,
+          { vx: rnd(-0.6, 0.6), vy: rnd(1.2, 2.6), vz: rnd(-0.6, 0.6), g: -0.4, life: rnd(0.9, 1.6), s: rnd(0.18, 0.34), bounce: false, shrink: 0.3 });
+      }
+    }
     onShake(0.35 + 0.45 * power);
   }
 
