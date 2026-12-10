@@ -1,0 +1,86 @@
+// 📱 팜 월드 전용 APK — 웹 게임을 assets/www 에 담고 WebView 로 띄우는 껍데기
+import java.util.Properties
+
+plugins {
+    id 'com.android.application'
+}
+
+// ── 버전: version.json 의 버전(2026.12.10.11)을 그대로 씀 (없으면 -PfwVersionName 으로 넘겨 줌)
+def fwVersionName = (project.findProperty('fwVersionName') ?: '2026.12.10.11').toString()
+def fwVersionCode = {
+    if (project.hasProperty('fwVersionCode')) return project.property('fwVersionCode').toString().toInteger()
+    def digits = fwVersionName.replaceAll('[^0-9]', '')
+    if (digits.isEmpty()) return 1
+    def n = digits.length() > 10 ? digits.substring(0, 10) : digits
+    // 2026.12.10.11 → 2026121011 (안드로이드 versionCode 는 21억 미만 정수)
+    return n.toInteger()
+}()
+
+// ── 서명 키: 저장소에 올리지 않아요. 환경변수(GitHub Secrets) 또는 로컬 keystore.properties 에서 읽어요.
+def ksProps = new Properties()
+def ksPropsFile = rootProject.file('keystore.properties')
+if (ksPropsFile.exists()) ksPropsFile.withInputStream { ksProps.load(it) }
+def ksFile = System.getenv('FARM_KS_FILE') ?: ksProps.getProperty('storeFile')
+def ksPass = System.getenv('FARM_KS_PASS') ?: ksProps.getProperty('storePassword')
+def ksAlias = System.getenv('FARM_KEY_ALIAS') ?: ksProps.getProperty('keyAlias')
+def keyPass = System.getenv('FARM_KEY_PASS') ?: ksProps.getProperty('keyPassword')
+
+android {
+    namespace 'com.seacat.farmvillage'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.seacat.farmvillage'
+        minSdk 24
+        targetSdk 34
+        versionCode fwVersionCode
+        versionName fwVersionName
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile) {
+                storeFile rootProject.file(ksFile)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword keyPass
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (ksFile) signingConfig signingConfigs.release
+        }
+        debug {
+            if (ksFile) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // 손 인식 모델(.task)·wasm 은 압축해서 담아 APK 용량을 줄여요 (읽을 때 풀려서 그대로 동작)
+    androidResources {
+        noCompress += ['task']
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+// 서명 키가 없으면 'release' 빌드는 일부러 실패시켜요 — 서명 안 된 APK 를 조용히 배포하지 않도록
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') && it.project == project }
+    if (wantsRelease && !ksFile && !project.hasProperty('allowUnsigned')) {
+        throw new GradleException('서명 키가 없습니다. android/keystore.properties 또는 FARM_KS_FILE/FARM_KS_PASS/FARM_KEY_ALIAS/FARM_KEY_PASS 를 설정하세요.')
+    }
+}
