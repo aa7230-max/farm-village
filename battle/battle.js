@@ -3457,7 +3457,9 @@ function step(dt) {
     }
     B.camera.position.lerp(camPos, Math.min(1, dt * 7));
     // 공중전: 내 높이를 따라가고, 상대가 더 높/낮으면 그쪽으로 살짝 고개를 들어요
-    B.camera.lookAt(look.clone().addScaledVector(toward, 6.5).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4)));
+    // (위에서 내려다볼수록 목표점을 나에게 가까이 당겨 나를 화면 가운데 둡니다)
+    const fwdOff = 6.5 * (1 - 0.62 * clamp(pitch, 0, 1.3) / 1.3);
+    B.camera.lookAt(look.clone().addScaledVector(toward, fwdOff).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4)));
     if (dizRoll) B.camera.rotateZ(dizRoll);
   }
   B.camera.updateMatrixWorld();
