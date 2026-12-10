@@ -14,51 +14,51 @@
 export const CLASS_SKILLS = {
   mage: [
     {
-      key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', vis: 'fire', dmg: 28, splash: 2.8, bld: 1,
+      key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', vis: 'fire', dmg: 20, splash: 2.8, bld: 1,
       cd: 0.9, speed: 30, size: 0.9, col: 0xffb066, glow: 0xff7a2a, range: 60,
       desc: '타오르는 불덩이 — 맞으면 주위까지 번지고 벽돌이 튀어요',
     },
     {
-      key: 'frost', kr: '서리 창', krShort: '서리', em: '❄️', kind: 'projectile', vis: 'frost', dmg: 32, splash: 2.4, bld: 0.9, slow: 1.8,
+      key: 'frost', kr: '서리 창', krShort: '서리', em: '❄️', kind: 'projectile', vis: 'frost', dmg: 22, splash: 2.4, bld: 0.9, slow: 1.8,
       cd: 1.6, speed: 34, size: 0.75, col: 0xbfeaff, glow: 0x7fd0ff, range: 60,
       desc: '고드름 창 — 맞은 자리에 얼음 가시가 솟고, 맞은 상대는 잠깐 느려져요',
     },
     {
-      key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 52, splash: 4.6, bld: 1.6,
+      key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 42, splash: 4.6, bld: 1.6,
       cd: 3.6, speed: 18, size: 1.7, col: 0xffd08a, glow: 0xff8f4a, range: 70,
       desc: '하늘에서 떨어지는 별 조각 — 건물을 통째로 부숴요',
     },
   ],
   archer: [
     {
-      key: 'volley', kr: '삼연사', krShort: '연사', em: '🏹', kind: 'volley', dmg: 13, splash: 1.4, bld: 0.8, shots: 3,
+      key: 'volley', kr: '삼연사', krShort: '연사', em: '🏹', kind: 'volley', dmg: 9, splash: 1.4, bld: 0.8, shots: 3,
       cd: 0.8, speed: 46, size: 0.3, col: 0xfff1c8, glow: 0xffd27a, range: 64,
       desc: '화살 세 발을 빠르게 — 정확하고 쿨이 짧아요',
     },
     {
-      key: 'rain', kr: '화살비', krShort: '화살비', em: '🌧️', kind: 'rain', dmg: 9, splash: 4.4, bld: 0.7, ticks: 6,
+      key: 'rain', kr: '화살비', krShort: '화살비', em: '🌧️', kind: 'rain', dmg: 6, splash: 4.4, bld: 0.7, ticks: 6,
       cd: 3.0, speed: 0, size: 0.3, col: 0xd8f0ff, glow: 0x9fd8ff, range: 64,
       desc: '하늘에서 화살이 쏟아져요 — 넓은 범위를 여러 번 때려요',
     },
     {
-      key: 'pierce', kr: '바람 관통', krShort: '관통', em: '💨', kind: 'pierce', dmg: 34, splash: 1.8, bld: 1.3,
+      key: 'pierce', kr: '바람 관통', krShort: '관통', em: '💨', kind: 'pierce', dmg: 24, splash: 1.8, bld: 1.3,
       cd: 2.6, speed: 60, size: 0.5, col: 0xb8ffe0, glow: 0x5fe8b0, range: 70,
       desc: '바람을 두른 화살이 일직선으로 꿰뚫어요 — 길 위의 블록을 쓸어가요',
     },
   ],
   warrior: [
     {
-      key: 'wave', kr: '검기', krShort: '검기', em: '⚔️', kind: 'wave', dmg: 30, splash: 2.6, bld: 1.2,
+      key: 'wave', kr: '검기', krShort: '검기', em: '⚔️', kind: 'wave', dmg: 22, splash: 2.6, bld: 1.2,
       cd: 1.1, speed: 26, size: 1.0, col: 0xfff6d6, glow: 0xffc86a, range: 40,
       desc: '초승달 모양 검기가 앞으로 날아가 길 위를 베어요',
     },
     {
-      key: 'whirl', kr: '회오리 베기', krShort: '회오리', em: '🌪️', kind: 'whirl', dmg: 26, splash: 5.2, bld: 1.0,
+      key: 'whirl', kr: '회오리 베기', krShort: '회오리', em: '🌪️', kind: 'whirl', dmg: 18, splash: 5.2, bld: 1.0,
       cd: 2.4, speed: 0, size: 1.0, col: 0xe6f6ff, glow: 0x9ad8ff, range: 6,
       desc: '내 주위를 크게 휘감아 가까운 적과 건물을 끌어당기며 베어요',
     },
     {
-      key: 'slam', kr: '대지 강타', krShort: '강타', em: '💥', kind: 'slam', dmg: 46, splash: 5.0, bld: 1.7,
+      key: 'slam', kr: '대지 강타', krShort: '강타', em: '💥', kind: 'slam', dmg: 34, splash: 5.0, bld: 1.7,
       cd: 3.4, speed: 0, size: 1.4, col: 0xffd9a0, glow: 0xff9a4a, range: 16,
       desc: '뛰어올라 목표 앞에 내려찍어요 — 땅이 갈라지고 건물이 흔들려요',
     },
@@ -66,7 +66,7 @@ export const CLASS_SKILLS = {
 };
 
 export const BLACKHOLE = {
-  key: 'blackhole', kr: '블랙홀', krShort: '블랙홀', em: '🌀', kind: 'blackhole', dmg: 10, burst: 44, splash: 7.5, bld: 1.4,
+  key: 'blackhole', kr: '블랙홀', krShort: '블랙홀', em: '🌀', kind: 'blackhole', dmg: 7, burst: 30, splash: 7.5, bld: 1.4,
   cd: 9, speed: 22, size: 1.2, col: 0xb98cff, glow: 0x7a3cff, range: 60, hold: 2.4,
   desc: '주변의 적·블록을 중심으로 빨아들였다가 한 번에 튕겨 날려요 (모든 직업 공통 궁극기)',
 };

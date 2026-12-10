@@ -7,7 +7,7 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode } from './battle.js?v=2026.12.10.11';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode } from './battle.js?v=2026.12.10.12';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -42,26 +42,42 @@ const INV = { pending: null, timer: 0 };
 
 /* ─────────────── 준비 창 ─────────────── */
 const CSS = `
-#mbSetup{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:rgba(18,14,40,.62);backdrop-filter:blur(3px);font-family:inherit}
-#mbSetup .card{width:min(440px,92vw);max-height:92vh;overflow:auto;background:linear-gradient(170deg,#2c2160,#1b1640);color:#fff6dc;border:3px solid #8f74ff;border-radius:22px;padding:16px 16px 14px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
-#mbSetup h3{margin:0 0 2px;font-size:20px;text-align:center}
-#mbSetup .sub{font-size:12px;opacity:.75;text-align:center;margin-bottom:10px}
-#mbSetup .lab{font-size:13px;font-weight:900;margin:10px 2px 6px;opacity:.9}
-#mbSetup .row{display:flex;gap:8px;flex-wrap:wrap}
-#mbSetup .opt{flex:1 1 0;min-width:0;background:rgba(255,255,255,.08);color:#fff6dc;border:2px solid rgba(255,255,255,.18);border-radius:14px;padding:9px 6px;font-weight:900;font-size:14px;cursor:pointer;text-align:center;font-family:inherit;word-break:keep-all}
-#mbSetup .opt small{display:block;font-size:11px;font-weight:700;opacity:.7;margin-top:2px}
+#mbSetup{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:8px;background:rgba(18,14,40,.62);backdrop-filter:blur(3px);font-family:inherit}
+#mbSetup .card{width:min(430px,94vw);max-height:90dvh;display:flex;flex-direction:column;background:linear-gradient(170deg,#2c2160,#1b1640);color:#fff6dc;border:2.5px solid #8f74ff;border-radius:20px;padding:10px 12px 0;box-shadow:0 14px 40px rgba(0,0,0,.45);overflow:hidden}
+#mbSetup .body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}
+#mbSetup .cols{display:grid;grid-template-columns:1fr;gap:0 16px}
+#mbSetup .foot{flex:0 0 auto;padding:7px 0 9px;background:linear-gradient(180deg,rgba(27,22,64,.25),#1b1640 40%)}
+#mbSetup h3{margin:0 0 1px;font-size:17px;text-align:center}
+#mbSetup .sub{font-size:10.5px;opacity:.75;text-align:center;margin-bottom:6px}
+#mbSetup .lab{font-size:12px;font-weight:900;margin:6px 2px 4px;opacity:.92}
+#mbSetup .row{display:flex;gap:6px;flex-wrap:wrap}
+#mbSetup .opt{flex:1 1 0;min-width:0;background:rgba(255,255,255,.08);color:#fff6dc;border:1.5px solid rgba(255,255,255,.18);border-radius:11px;padding:6px 4px;font-weight:900;font-size:12.5px;cursor:pointer;text-align:center;font-family:inherit;word-break:keep-all;line-height:1.25}
+#mbSetup .opt small{display:block;font-size:9.5px;font-weight:700;opacity:.7;margin-top:1px}
 #mbSetup .opt.on{background:rgba(143,116,255,.35);border-color:#ffd34d;box-shadow:0 0 0 2px rgba(255,211,77,.35)}
-#mbSetup .sw{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
-#mbSetup .sw.on{border-color:#fff;box-shadow:0 0 0 3px #ffd34d}
-#mbSetup .prev{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;opacity:.85}
-#mbSetup .prev i{display:inline-block;width:46px;height:46px;border-radius:12px;background:#8f949c;position:relative}
-#mbSetup .prev i b{position:absolute;left:13px;top:6px;width:20px;height:34px;border-radius:10px 10px 6px 6px}
-#mbSetup .peers{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-#mbSetup .peer{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.07);border-radius:12px;padding:6px 8px;font-weight:900;font-size:14px}
-#mbSetup .note{font-size:12px;line-height:1.45;opacity:.85;margin-top:6px;min-height:16px}
-#mbSetup .go{display:block;width:100%;margin-top:12px;padding:13px;font-size:17px;font-weight:900;border-radius:16px;border:2px solid #3b2a7a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);color:#3b2a1a;cursor:pointer;font-family:inherit}
-#mbSetup .sm{padding:7px 12px;border-radius:12px;border:2px solid #3b2a7a;background:#ffd34d;color:#3b2a1a;font-weight:900;cursor:pointer;font-family:inherit}
-#mbSetup .x{background:transparent;border:0;color:#fff6dc;opacity:.7;font-size:13px;display:block;margin:8px auto 0;cursor:pointer;font-family:inherit}
+#mbSetup .sw{width:26px;height:26px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);cursor:pointer;padding:0}
+#mbSetup .sw.on{border-color:#fff;box-shadow:0 0 0 2px #ffd34d}
+#mbSetup .prev{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;opacity:.85}
+#mbSetup .prev i{display:inline-block;width:34px;height:34px;border-radius:9px;background:#8f949c;position:relative;flex:0 0 auto}
+#mbSetup .prev i b{position:absolute;left:10px;top:4px;width:15px;height:26px;border-radius:8px 8px 5px 5px}
+#mbSetup .peers{display:flex;flex-direction:column;gap:5px;margin-top:5px}
+#mbSetup .peer{display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,.07);border-radius:10px;padding:4px 7px;font-weight:900;font-size:12.5px}
+#mbSetup .note{font-size:10.5px;line-height:1.4;opacity:.85;margin-top:5px;min-height:14px}
+#mbSetup .go{display:block;width:100%;margin-top:0;padding:10px;font-size:15.5px;font-weight:900;border-radius:13px;border:2px solid #3b2a7a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);color:#3b2a1a;cursor:pointer;font-family:inherit}
+#mbSetup .sm{padding:6px 10px;border-radius:10px;border:2px solid #3b2a7a;background:#ffd34d;color:#3b2a1a;font-weight:900;cursor:pointer;font-family:inherit;font-size:12px}
+#mbSetup .x{background:transparent;border:0;color:#fff6dc;opacity:.7;font-size:12px;display:block;margin:4px auto 0;cursor:pointer;font-family:inherit;padding:2px 8px}
+/* 화면이 넓을 때(Z 폴드 펼침·태블릿·가로)는 가로 2열로 — 높이를 절반으로 */
+@media (min-width:600px){
+  #mbSetup .card{width:min(700px,94vw)}
+  #mbSetup .cols{grid-template-columns:1fr 1fr}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #mbSetup .card{max-height:94dvh;padding:8px 12px 0}
+  #mbSetup h3{font-size:15px}
+  #mbSetup .sub{display:none}
+  #mbSetup .lab{margin:4px 2px 3px;font-size:11px}
+  #mbSetup .opt{padding:4px 4px;font-size:11.5px}
+  #mbSetup .go{padding:8px;font-size:14px}
+}
 .mbInv{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:130;background:linear-gradient(170deg,#2c2160,#1b1640);color:#fff6dc;border:3px solid #8f74ff;border-radius:16px;padding:12px 14px;font-weight:900;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:90vw;font-size:14px}
 .mbInv button{margin:8px 4px 0;padding:8px 14px;border-radius:12px;border:2px solid #3b2a7a;font-weight:900;cursor:pointer;font-family:inherit}
 `;
@@ -78,20 +94,28 @@ function showSetup(preferNet = false) {
   const w = document.createElement('div'); w.id = 'mbSetup';
   w.innerHTML = `<div class="card">
     <h3>⚔️🔮 1:1 마법 배틀</h3><div class="sub">들어가기 전에 고르세요 · 고른 것은 다음에도 기억해요</div>
-    <div class="lab">직업</div><div class="row" id="mbsCls"></div>
-    <div class="lab">캐릭터 색 <span style="font-weight:700;opacity:.7">(바닥과 잘 구분되는 색을 골라요)</span></div>
-    <div class="row" id="mbsCol"></div>
-    <div class="prev"><i><b id="mbsPrev"></b></i><span>투기장 바닥 위에서 이렇게 보여요</span></div>
-    <div class="lab">상대</div>
-    <div class="row"><button class="opt" data-m="ai">🤖 혼자<small>AI와 바로 시작</small></button><button class="opt" data-m="net">👥 친구와<small>같은 방 친구 초대</small></button></div>
-    <div id="mbsDiffBox"><div class="lab">AI 난이도</div>
-    <div class="row" id="mbsDiff"><button class="opt" data-d="easy">🙂 쉬움<small>천천히·약하게</small></button><button class="opt" data-d="normal">😐 보통<small>기본</small></button><button class="opt" data-d="hard">😈 어려움<small>빠르고 세게</small></button></div></div>
-    <div class="lab">🖐️ 손 모드 <span style="font-weight:700;opacity:.7">(조이스틱을 잡는 손)</span></div>
-    <div class="row" id="mbsHand"><button class="opt" data-h="right">🖐️ 오른손<small>조이스틱 왼쪽</small></button><button class="opt" data-h="left">🫲 왼손<small>조이스틱 오른쪽</small></button></div>
-    <div class="note" style="margin-top:4px">배틀 중에는 화면 왼쪽 위 <b>🖐️ 버튼</b>(또는 L)으로 언제든 바꿀 수 있어요.</div>
-    <div id="mbsNet"></div>
-    <button class="go" id="mbsGo">▶ 시작</button>
-    <button class="x" id="mbsX">닫기</button>
+    <div class="body"><div class="cols">
+      <div class="col">
+        <div class="lab">직업</div><div class="row" id="mbsCls"></div>
+        <div class="lab">캐릭터 색 <span style="font-weight:700;opacity:.7">(바닥과 구분되는 색)</span></div>
+        <div class="row" id="mbsCol"></div>
+        <div class="prev"><i><b id="mbsPrev"></b></i><span>투기장 바닥 위에서 이렇게 보여요</span></div>
+      </div>
+      <div class="col">
+        <div class="lab">상대</div>
+        <div class="row"><button class="opt" data-m="ai">🤖 혼자<small>AI와 바로 시작</small></button><button class="opt" data-m="net">👥 친구와<small>같은 방 친구 초대</small></button></div>
+        <div id="mbsDiffBox"><div class="lab">AI 난이도</div>
+        <div class="row" id="mbsDiff"><button class="opt" data-d="easy">🙂 쉬움<small>천천히·약하게</small></button><button class="opt" data-d="normal">😐 보통<small>기본</small></button><button class="opt" data-d="hard">😈 어려움<small>빠르고 세게</small></button></div></div>
+        <div class="lab">🖐️ 손 모드 <span style="font-weight:700;opacity:.7">(조이스틱을 잡는 손)</span></div>
+        <div class="row" id="mbsHand"><button class="opt" data-h="right">🖐️ 오른손<small>조이스틱 왼쪽</small></button><button class="opt" data-h="left">🫲 왼손<small>조이스틱 오른쪽</small></button></div>
+        <div class="note" style="margin-top:4px">배틀 중에는 왼쪽 위 <b>🖐️ 버튼</b>(또는 L)으로 언제든 바꿀 수 있어요.</div>
+        <div id="mbsNet"></div>
+      </div>
+    </div></div>
+    <div class="foot">
+      <button class="go" id="mbsGo">▶ 시작</button>
+      <button class="x" id="mbsX">닫기</button>
+    </div>
   </div>`;
   document.body.appendChild(w);
   const clsRow = w.querySelector('#mbsCls'), colRow = w.querySelector('#mbsCol');
