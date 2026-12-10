@@ -19,16 +19,17 @@ export const WALK_RX = 42, WALK_RZ = 48;   // 울타리 안: 타원으로 걸을
 
 /* 한 진영의 건물 배치 (플레이어 쪽 z>0, 적 쪽은 z를 뒤집어요) */
 const LAYOUT = [
-  { key: 'manor', type: 'MANOR', name: '대저택', em: '🏰', x: -17, z: 34, hp: 460, s: 1.75 },
-  { key: 'mill', type: 'MILL', name: '풍차', em: '🌬️', x: 18, z: 34, hp: 380, s: 1.6 },
-  { key: 'hut', type: 'HUT', name: '오두막', em: '🏠', x: 0, z: 31, hp: 300, s: 1.55 },
-  { key: 'tower', type: 'TOWER', name: '망루', em: '🗼', x: -31, z: 17, hp: 320, s: 1.6 },
-  { key: 'cairn', type: 'CAIRN', name: '결계석 탑', em: '🗿', x: 31, z: 17, hp: 260, s: 1.9 },
-  { key: 'wall', type: 'WALL', name: '성벽', em: '🧱', x: 0, z: 45, hp: 520, s: 1.6 },
-  { key: 'chapel', type: 'CHAPEL', name: '종탑 예배당', em: '⛪', x: -33, z: 30, hp: 420, s: 1.45 },
-  { key: 'barn', type: 'BARN', name: '붉은 헛간', em: '🐄', x: 33, z: 30, hp: 360, s: 1.45 },
-  { key: 'forge', type: 'FORGE', name: '대장간', em: '⚒️', x: -15, z: 20, hp: 300, s: 1.45 },
-  { key: 'granary', type: 'GRANARY', name: '곡물 창고', em: '🌾', x: 15, z: 20, hp: 280, s: 1.5 },
+  // hp: 스킬 데미지를 낮춘 만큼 건물도 함께 낮춰 목표(건물 파괴)가 210초 안에 끝나게 했어요
+  { key: 'manor', type: 'MANOR', name: '대저택', em: '🏰', x: -17, z: 34, hp: 340, s: 1.75 },
+  { key: 'mill', type: 'MILL', name: '풍차', em: '🌬️', x: 18, z: 34, hp: 280, s: 1.6 },
+  { key: 'hut', type: 'HUT', name: '오두막', em: '🏠', x: 0, z: 31, hp: 220, s: 1.55 },
+  { key: 'tower', type: 'TOWER', name: '망루', em: '🗼', x: -31, z: 17, hp: 235, s: 1.6 },
+  { key: 'cairn', type: 'CAIRN', name: '결계석 탑', em: '🗿', x: 31, z: 17, hp: 190, s: 1.9 },
+  { key: 'wall', type: 'WALL', name: '성벽', em: '🧱', x: 0, z: 45, hp: 380, s: 1.6 },
+  { key: 'chapel', type: 'CHAPEL', name: '종탑 예배당', em: '⛪', x: -33, z: 30, hp: 310, s: 1.45 },
+  { key: 'barn', type: 'BARN', name: '붉은 헛간', em: '🐄', x: 33, z: 30, hp: 265, s: 1.45 },
+  { key: 'forge', type: 'FORGE', name: '대장간', em: '⚒️', x: -15, z: 20, hp: 225, s: 1.45 },
+  { key: 'granary', type: 'GRANARY', name: '곡물 창고', em: '🌾', x: 15, z: 20, hp: 205, s: 1.5 },
 ];
 
 export const BUILDING_DEFS = [];
@@ -54,6 +55,10 @@ const COVERS = [
   { key: 'crate', type: 'C_CRATE', name: '나무 상자', em: '📦', x: 0, z: 15.5, hp: 160 },
   { key: 'pilL', type: 'C_PILLAR', name: '부서진 기둥', em: '🏛️', x: -11.5, z: 13, hp: 200 },
   { key: 'pilR', type: 'C_PILLAR', name: '부서진 기둥', em: '🏛️', x: 11.5, z: 13, hp: 200 },
+  // 🪜 단차(낮은 발판): 걸어 올라서서 고지대처럼 써요
+  { key: 'stepL', type: 'C_STEP', name: '돌 단', em: '🪨', x: -23, z: 8, hp: 420, low: true },
+  { key: 'stepR', type: 'C_STEP', name: '돌 단', em: '🪨', x: 23, z: 8, hp: 420, low: true },
+  { key: 'crate2', type: 'C_CRATE', name: '나무 상자', em: '📦', x: -4, z: 22, hp: 160 },
 ];
 for (const side of ['player', 'enemy']) {
   for (const C of COVERS) {
@@ -64,6 +69,18 @@ for (const side of ['player', 'enemy']) {
       ry: side === 'player' ? Math.PI : 0,
     });
   }
+}
+/* 🪨 맵 중앙 엄폐물 (양쪽 공통 — 한 번만) */
+const CENTER = [
+  { key: 'midL', type: 'C_ROCK', name: '바위', em: '🪨', x: -6.2, z: 0.4, hp: 340 },
+  { key: 'midR', type: 'C_ROCK', name: '바위', em: '🪨', x: 6.2, z: -0.4, hp: 340 },
+  { key: 'dais', type: 'C_STEP', name: '돌 단상', em: '🪨', x: 0, z: 0, hp: 460, low: true },
+];
+for (const C of CENTER) {
+  BUILDING_DEFS.push({
+    ...C, s: 1, cover: true, side: 'neutral', own: 'player',
+    id: `cv_${C.key}_c`, ry: 0,
+  });
 }
 
 /* ── 캔버스 텍스처 (파일 0개) ── */
@@ -458,6 +475,7 @@ export function buildArena(THREE, opts = {}) {
       pos: { x, y, z }, ry: b.ry + lry, tilt, roll,
       vel: { x: 0, y: 0, z: 0 }, spin: 0, awake: false, loose: false,
       colour: pal[Math.floor(Math.random() * pal.length)], tint: null,
+      cut: 1, cutT: 1,   // 🏠 숨을 집은 지붕·높은 벽을 숨기는 커트어웨이 값(1=보임, 0=사라짐)
     };
     blocks.push(blk);
     b.blocks.push(blk);
@@ -474,7 +492,8 @@ export function buildArena(THREE, opts = {}) {
       for (let x = -sx / 2; x <= sx / 2 + 0.001; x += SP) {
         const inDoor = Math.abs(x) < door && r >= 0 && r < 3;
         if (!inDoor) add(x, y, sz / 2, 0.86, wh, wd, mat);
-        add(x, y, -sz / 2, 0.86, wh, wd, mat);
+        const inBack = curB && curB.backDoor && Math.abs(x) < door * 0.95 && r >= 0 && r < 3;
+        if (!inBack) add(x, y, -sz / 2, 0.86, wh, wd, mat);
       }
       for (let z = -sz / 2 + SP; z <= sz / 2 - SP + 0.001; z += SP) {
         add(-sx / 2, y, z, 0.86, wh, wd, mat, Math.PI / 2);
@@ -498,9 +517,10 @@ export function buildArena(THREE, opts = {}) {
       win(0, -sz / 2, Math.PI);
       win(-sx / 2, 0, -Math.PI / 2); win(sx / 2, 0, Math.PI / 2);
     }
-    // 나무 문 — 🏠 들어가 숨을 수 있는 집은 문을 안쪽으로 활짝 열어 둬요
+    // 나무 문 — 🏠 들어가 숨을 수 있는 집은 문을 안쪽으로 활짝 열어 둬요 (+ 뒷문도 뚫어 앞/뒤 우회)
     if (curB && curB.enter) {
       add(-0.68, 0.24 + 0.5, sz / 2 - 0.34, 0.56, 1.1, 0.09, 'timber', -1.05);
+      add(0.68, 0.24 + 0.5, -sz / 2 + 0.34, 0.56, 1.1, 0.09, 'timber', 1.05);
     } else {
       add(-0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
       add(0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
@@ -731,6 +751,13 @@ export function buildArena(THREE, opts = {}) {
     add(1.4, 0.4, 0.3, 0.8, 0.8, 1.9, 'stone', 0.9, 0, Math.PI / 2);   // 쓰러진 토막
     add(-0.9, 0.2, -0.7, 0.6, 0.4, 0.6, 'stone', 0.4);
   }
+  /* 🪜 단차: 낮은 돌 단 — 걸어 올라설 수 있어요(고지대 사격·엄폐) */
+  function coverStep() {
+    add(0, 0.22, 0, 3.8, 0.44, 3.8, 'stone');
+    add(0.25, 0.6, -0.2, 3.1, 0.36, 3.1, 'stone', 0.1);
+    add(-0.2, 0.94, 0.25, 2.3, 0.32, 2.3, 'stone', -0.08);
+    add(1.9, 0.28, 1.8, 0.9, 0.56, 0.9, 'stone', 0.5);   // 옆 디딤돌
+  }
 
   const buildings = [];
   for (const def of BUILDING_DEFS) {
@@ -752,6 +779,7 @@ export function buildArena(THREE, opts = {}) {
     else if (def.type === 'C_ROCK') coverRock();
     else if (def.type === 'C_CRATE') coverCrate();
     else if (def.type === 'C_PILLAR') coverPillar();
+    else if (def.type === 'C_STEP') coverStep();
     else wall();
     b.pos.y = Math.min(b.top * 0.5, 4.5);
     b.hpY = b.top + 0.8;
@@ -759,13 +787,16 @@ export function buildArena(THREE, opts = {}) {
     let rad = 0;
     for (const k of b.blocks) rad = Math.max(rad, Math.hypot(k.home.x - b.x, k.home.z - b.z) + Math.max(k.w, k.d) * 0.5);
     b.radius = rad;
-    // 🏠 들어가 숨을 수 있는 건물: 문(투기장 쪽) 방향과 안쪽 반경을 정해 둡니다
+    // 🏠 들어가 숨을 수 있는 건물: 문(투기장 쪽) 방향과 안쪽 반경을 정해 둡니다 — 뒷문도 뚫렸어요
     if (b.enter) {
       const fx = Math.sin(b.ry), fz = Math.cos(b.ry);    // rx=π → (0,-1) 투기장 쪽
       b.front = new THREE.Vector3(fx, 0, fz);
+      b.back = new THREE.Vector3(-fx, 0, -fz);
+      b.backDoor = true;
       b.inner = Math.max(1.2, b.radius * 0.45);
       b.doorHalf = Math.max(0.8, b.radius * 0.2);      // 출입구 폭의 절반
       b.door = new THREE.Vector3(b.x + b.front.x * b.radius * 0.92, 0, b.z + b.front.z * b.radius * 0.92);
+      b.doorBack = new THREE.Vector3(b.x + b.back.x * b.radius * 0.92, 0, b.z + b.back.z * b.radius * 0.92);
     }
     // 조준(탭)용 보이지 않는 상자
     const hit = new THREE.Mesh(new THREE.BoxGeometry(rad * 1.6, b.top, rad * 1.6), new THREE.MeshBasicMaterial({ visible: false }));
@@ -804,7 +835,7 @@ export function buildArena(THREE, opts = {}) {
   function write(k) {
     e3.set(k.tilt || 0, k.ry || 0, k.roll || 0, 'YXZ');
     q4.setFromEuler(e3);
-    const sc = k.gone ? 0.0001 : 1;
+    const sc = (k.gone ? 0.0001 : 1) * (k.cut == null ? 1 : k.cut);
     s3.set(k.w * sc, k.h * sc, k.d * sc);
     m4.compose(v3.set(k.pos.x, k.pos.y, k.pos.z), q4, s3);
     k.mesh.setMatrixAt(k.index, m4);
@@ -1119,6 +1150,31 @@ export function buildArena(THREE, opts = {}) {
     return true;
   }
 
+  /* ══════════════ 🏠 커트어웨이: 숨은 집의 지붕·높은 벽만 스르르 사라져 밖이 보여요 ══════════════ */
+  const cutList = [];
+  let cutB = null;
+  const CUT_Y = 1.05;   // 이 높이보다 위의 블록(벽 상단·지붕)은 숨을 때 사라져요
+  function setCut(b) {
+    if (cutB === b) return;
+    if (cutB) for (const k of cutB.blocks) { k.cutT = 1; if (!cutList.includes(k)) cutList.push(k); }
+    cutB = b;
+    if (b) for (const k of b.blocks) { k.cutT = k.home.y > CUT_Y ? 0.001 : 1; if (!cutList.includes(k)) cutList.push(k); }
+  }
+  function stepCut(dt) {
+    if (!cutList.length) return;
+    const kk = Math.min(1, dt * 10);
+    for (let i = cutList.length - 1; i >= 0; i--) {
+      const k = cutList[i];
+      const cur = k.cut == null ? 1 : k.cut;
+      const tgt = k.cutT == null ? 1 : k.cutT;
+      const nv = cur + (tgt - cur) * kk;
+      k.cut = Math.abs(nv - tgt) < 0.012 ? tgt : nv;
+      write(k);
+      if (k.cut === tgt) cutList.splice(i, 1);
+    }
+    flush();
+  }
+
   function reset() {
     for (const c of craters) { c.m.visible = c.rim.visible = c.lip.visible = false; c.t = 99; }
     for (const c of scorches) { c.m.visible = false; c.t = 99; }
@@ -1130,9 +1186,11 @@ export function buildArena(THREE, opts = {}) {
       k.ry = k.home.ry; k.tilt = k.home.tilt; k.roll = k.home.roll;
       k.vel.x = k.vel.y = k.vel.z = 0; k.spin = 0;
       k.awake = false; k.loose = false; k.gone = false; k._pending = false;
+      k.cut = 1; k.cutT = 1;
       if (k.tint) { k.tint = null; repaint(k); }
       write(k);
     }
+    cutList.length = 0; cutB = null;
     awakeN = 0;
     flush();
     for (const b of buildings) { b.hp = b.max; b.alive = true; b.hitFlash = 0; b._collapse = null; b.falling = 0; }
@@ -1148,6 +1206,7 @@ export function buildArena(THREE, opts = {}) {
     for (const c of scorches) c.t += dt;
     stepCollapse(dt);
     stepBlocks(dt);
+    stepCut(dt);
     stepDebris(dt);
   }
 
@@ -1163,10 +1222,11 @@ export function buildArena(THREE, opts = {}) {
     disposables.forEach((t) => t.dispose && t.dispose());
   }
 
-  const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length, craters: craters.filter((c) => c.m.visible).length, scorch: scorches.filter((c) => c.m.visible).length, debris: debrisOn });
+  const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length, craters: craters.filter((c) => c.m.visible).length, scorch: scorches.filter((c) => c.m.visible).length, debris: debrisOn,
+    cut: { id: cutB ? cutB.id : null, anim: cutList.length, hidden: cutB ? cutB.blocks.filter((k) => (k.cut == null ? 1 : k.cut) < 0.5).length : 0, total: cutB ? cutB.blocks.length : 0 } });
   return Promise.resolve({
     group, buildings, blocks, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
-    update, dispose, reset, blast, pull, gust, chip, collapse, stats, sky, sun, hemi,
+    update, dispose, reset, blast, pull, gust, chip, collapse, stats, sky, sun, hemi, setCut,
     crater, scorch, groundHit, debrisBurst, enterables: () => buildings.filter((b) => b.enter),
   });
 }

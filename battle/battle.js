@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.11';
-import { createVfx } from './vfx.js?v=2026.12.10.11';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.11';
-import { createHands } from './gesture.js?v=2026.12.10.11';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.12';
+import { createVfx } from './vfx.js?v=2026.12.10.12';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.12';
+import { createHands } from './gesture.js?v=2026.12.10.12';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -62,16 +62,26 @@ const CFG = { playerHp: 420, botHp: 420, playerSpeed: 6.2, botSpeed: 3.4, timeLi
 // 🪽 하늘 날기: 누르는 동안 RISE m/s로 오르고(최대 MAX m), 떼면 GLIDE m/s로 천천히 내려와요.
 //    기운(energy 0~1)이 닳으면 더 못 올라가요 — 땅에서 다시 차요.
 //    버튼을 톡 누르면 '비행 모드'(순항 고도까지 빠르게 올라 머물러요), 한 번 더 누르면 착륙해요.
-const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.03, regen: 0.3, airRegen: 0.04 };
+const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.03, regen: 0.3, airRegen: 0.04, land: 15 };
 // 🦘 점프: 땅에서만, 가볍게 1.4m쯤
 const HOVER = 8;   // 날고 손을 떼도 이 시간(초) 동안은 그 자리에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
 const KI = { max: 100, start: 50, gather: 25, passive: 3 };
 const KI_COST = [20, 35, 50, 80];   // 1·2·3·4번 스킬
-// ⚡ 기본 전격 공격(모험 모드의 손끝 전기와 같은 결) — 약하게 톡톡, 차징하면 세게
-const BASIC = { cd: 0.24, base: 6, per: 22, splash: 1.5, range: 26, speed: 46 };
+// ⚡ 기본 전격 공격(모험 모드의 손끝 전기와 같은 결) — 아주 약한 견제용 (차징해도 최대 4)
+const BASIC = { cd: 0.24, base: 2, per: 2, splash: 1.3, range: 26, speed: 46 };
 const BASIC_CHG = 0.9;               // 이만큼 모으면 최대
+const BASIC_KI = 6;                  // ⚡ 한 발마다 기를 조금씩 써요 (무한 난사 방지)
+// 🐾 때리기(손 할퀴기): 톡톡 연속 3타 · 꾹 모으면 강타(멀리 날려버려요)
+const MELEE = { cd: 0.26, dmg: [5, 6, 7], range: 3.6, arc: 0.15, hold: 0.4, heavy: 18, heavyRange: 4.8 };
+// 🏃 달리기
+const RUN = { mult: 1.6 };
+// ⚡🦘 내려찍기(점프 슬램)
+const SLAM = { dmg: 16, splash: 4.4, dur: 0.26, ki: 10 };
+// 💥 넉백: 맞은 위력에 따라 뒤·위로 날아가요 (약한 전격은 살짝 밀림, 화염·유성·강타는 크게)
+const KNOCK = { g: 26, min: 2.4, max: 17, up: 0.62 };
+const PARRY_MS = 420;   // 🛡️ 결계를 켠 뒤 이 시간 안에 막으면 저스트 패링
 // 🥊 주먹 깊이 → 사거리·탄속·크기 (손을 앞으로 뻗을수록 더 멀리 도달)
 const DEPTH = { range: 0.55, speed: 0.45, size: 0.3, aim: 0.85 };
 const FIND_HOLD = 700;               // 👁 상대 찾기: 이만큼 눌러야 락온 (짧게 누르면 안내)
@@ -83,7 +93,7 @@ const DIFFS = {
 };
 
 const STYLE = `
-#mb{position:fixed;inset:0;z-index:80;overflow:hidden;font-family:-apple-system,'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#fff8ea;-webkit-user-select:none;user-select:none;touch-action:none;background:#8fd0ee;--sk:40px;--gap:6px;--pad:10px;--col2:112px;--btn:44px;--basic:52px}
+#mb{position:fixed;inset:0;z-index:80;overflow:hidden;font-family:-apple-system,'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#fff8ea;-webkit-user-select:none;user-select:none;touch-action:none;background:#8fd0ee;--sk:34px;--gap:5px;--pad:8px;--btn:32px;--basic:44px;--skill:56px;--melee:40px}
 #mb.hidden{display:none!important}
 #mb-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 body.mb-open #c,body.mb-open #hud,body.mb-open #topR,body.mb-open #actions,body.mb-open #pad,
@@ -129,7 +139,30 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-stick{position:absolute;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.2),rgba(255,255,255,.06));border:2px solid rgba(255,255,255,.35);z-index:7;touch-action:none;box-shadow:0 6px 18px rgba(0,20,40,.3)}
 #mb-stick>i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffdf5,#bfe6ff);box-shadow:0 3px 10px rgba(0,0,0,.35);pointer-events:none}
 #mb-stick.hide{display:none}
-#mb-skills{position:absolute;right:var(--pad);bottom:var(--pad);display:grid;grid-template-columns:repeat(2,var(--sk));gap:var(--gap);z-index:8;padding:5px;border-radius:20px;background:linear-gradient(160deg,rgba(255,253,246,.34),rgba(120,160,190,.22));border:1.5px solid rgba(255,255,255,.42);backdrop-filter:blur(9px);box-shadow:0 8px 20px rgba(0,10,25,.28),inset 0 1px 0 rgba(255,255,255,.5)}
+/* 🎮 오른엄지 조작부 — 세로로 길게 쌓지 않고 '가로 한 줄'로 묶었어요 (오른손 모드: 오른쪽 아래 / 왼손 모드: 왼쪽 아래)
+   [액션 2×2(날기·점프·결계·대시)] [전격+찾기] [스킬 2×2]  ← 엄지가 가로로 한 번에 닿는 폭 */
+#mb-dock{position:absolute;right:var(--pad);bottom:var(--pad);z-index:8;display:flex;flex-direction:row;align-items:flex-end;gap:6px}
+#mb-acts{display:grid;grid-template-columns:repeat(3,var(--btn));grid-template-rows:repeat(2,var(--btn));gap:5px;padding:4px;border-radius:17px;background:linear-gradient(160deg,rgba(255,253,246,.26),rgba(120,160,190,.16));border:1.5px solid rgba(255,255,255,.34);backdrop-filter:blur(8px);box-shadow:0 5px 14px rgba(0,10,25,.2)}
+#mb-cast{display:flex;flex-direction:column;align-items:center;gap:5px}
+#mb-skillwrap{position:relative;flex:none;align-self:flex-end}
+#mb-palette{position:absolute;right:0;bottom:calc(100% + 6px);display:none;gap:5px;padding:5px;border-radius:16px;background:rgba(12,20,32,.78);border:1.5px solid rgba(255,255,255,.45);box-shadow:0 8px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px);z-index:9}
+#mb-palette.on{display:flex}
+#mb-palette .ps{position:relative;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.62);background:linear-gradient(160deg,rgba(255,253,245,.96),rgba(255,230,200,.9));color:#5a3a1e;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0;touch-action:none}
+#mb-palette .ps small{position:absolute;right:-2px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:#6a4be0;color:#fff;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+#mb-palette .ps.on{border-color:#ffe28a;box-shadow:0 0 0 2px rgba(255,226,138,.6),0 0 14px rgba(255,211,77,.7)}
+#mb-palette .ps.hov{transform:scale(1.14);background:linear-gradient(160deg,#fff8d8,#ffe6a0)}
+#mb-skill{position:relative;width:var(--skill);height:var(--skill);border-radius:50%;border:2px solid rgba(255,255,255,.92);background:linear-gradient(160deg,rgba(255,253,245,.97),rgba(255,226,190,.92));color:#5a3a1e;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:none;padding:0;z-index:8}
+#mb-skill .em{font-size:22px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+#mb-skill .nm{font-size:8px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.92}
+#mb-skill .kc{position:absolute;right:-4px;top:-4px;min-width:18px;height:15px;padding:0 4px;border-radius:8px;background:linear-gradient(180deg,#8f6bff,#6a4be0);color:#fff;border:1.5px solid rgba(255,255,255,.95);font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px #0007}
+#mb-skill .cd{position:absolute;inset:-2px;border-radius:50%;background:rgba(10,20,35,.68);color:#fff;font-size:14px;display:none;align-items:center;justify-content:center;font-weight:900}
+#mb-skill.off .cd{display:flex}
+#mb-skill.low{filter:grayscale(.6) brightness(.85)}
+#mb-skill.low .kc{background:#c24a4a}
+#mb-skill.ult{background:linear-gradient(160deg,rgba(243,232,255,.97),rgba(201,166,255,.92));color:#3a1f6a}
+#mb-skill.ult .em{filter:drop-shadow(0 0 6px #a070ff)}
+#mb-skill.chg{box-shadow:0 0 0 3px rgba(255,243,176,.6),0 0 22px rgba(255,220,120,.85)}
+#mb-skills{display:none}
 .mb-sk{position:relative;width:var(--sk);height:var(--sk);border-radius:13px;border:1.5px solid rgba(255,255,255,.86);background:linear-gradient(160deg,rgba(255,253,245,.96),rgba(255,230,200,.88));color:#5a3a1e;font-weight:900;font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 2px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0}
 .mb-sk:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(120,80,30,.5)}
 .mb-sk .em{font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.16))}
@@ -137,11 +170,11 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 .mb-sk .cd{position:absolute;inset:-1px;border-radius:13px;background:rgba(10,20,35,.66);color:#fff;font-size:13px;display:none;align-items:center;justify-content:center;font-weight:900}
 .mb-sk.off .cd{display:flex}
 .mb-sk.armed{outline:3px solid #ffe28a;outline-offset:2px}
-#mb-ward{position:absolute;right:var(--col2);bottom:var(--pad);width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:18px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.45),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.24);touch-action:manipulation;padding:0;backdrop-filter:blur(5px)}
+#mb-ward{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.45),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center}
 #mb-ward.on{background:radial-gradient(circle at 36% 30%,#ffffff,#57b6ff 70%);box-shadow:0 0 0 3px rgba(159,228,255,.55),0 0 22px rgba(120,210,255,.9)}
 #mb-ward.off{filter:grayscale(.45) brightness(.85)}
 /* ⚡ 기본 전격 — 오른염지 바로 위 */
-#mb-basic{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 2*var(--sk) + var(--gap) + 12px);width:var(--basic);height:var(--basic);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:21px;z-index:8;touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#e4f8ff 52%,#7fd0ff);box-shadow:0 3px 0 rgba(30,90,140,.45),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.26);backdrop-filter:blur(6px)}
+#mb-basic{position:relative;width:var(--basic);height:var(--basic);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:18px;z-index:8;touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#e4f8ff 52%,#7fd0ff);box-shadow:0 3px 0 rgba(30,90,140,.45),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.22);backdrop-filter:blur(6px)}
 #mb-basic .en2{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none;transition:opacity .1s}
 #mb-basic.chg .en2{opacity:1}
 #mb-basic.chg{box-shadow:0 0 0 3px rgba(255,243,176,.55),0 0 22px rgba(150,230,255,.85)}
@@ -184,26 +217,26 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 .mb-sk.ult .em{filter:drop-shadow(0 0 6px #a070ff)}
 #mb-handcard small{opacity:.8;letter-spacing:1px}
 @media (max-width:520px){
-  #mb{--sk:36px;--gap:6px;--pad:8px;--col2:100px;--btn:40px;--basic:48px}
+  #mb{--sk:30px;--gap:5px;--pad:7px;--btn:30px;--basic:40px;--skill:52px;--melee:36px}
   #mb-tools{top:238px}
   #mb-tools button{padding:5px 7px;font-size:10px}
-  .mb-hpwrap{max-width:43vw;padding:5px 7px}
+  .mb-hpwrap{max-width:38vw;padding:5px 7px}
   .mb-name{font-size:11px}
   .mb-sub{font-size:9.5px}
-  #mb-timer{min-width:50px;font-size:13px;padding:4px 7px}
+  #mb-timer{min-width:44px;font-size:12.5px;padding:4px 5px}
   #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:276px}
   #mb-obj{font-size:10px;max-width:70vw;padding:3px 9px;top:112px}
   #mb-video-wrap{width:104px;height:78px;top:114px}
   #mb-handtoggle{top:198px}
   .mb-num{font-size:17px}
   .mb-sk{font-size:9px}
-  .mb-sk .em{font-size:13px}
+  .mb-sk .em{font-size:12px}
   .mb-sk .nm{font-size:6.8px}
   #mb-charge{top:166px;min-width:180px;max-width:74vw}
   #mb-combo{top:198px;font-size:16px}
 }
 
-#mb-dash{position:absolute;right:var(--col2);bottom:calc(var(--pad) + var(--btn) + 8px);width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:17px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.42),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:manipulation;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-dash{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.42),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-dash .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,20,35,.6);color:#fff;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
 #mb-dash.off .cd{display:flex}
 .mb-sk .lv{position:absolute;inset:-6px;border-radius:24px;pointer-events:none;opacity:0;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
@@ -221,17 +254,33 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-combo small{display:block;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
 #mb-combo.on{animation:mbCombo 2.4s ease-out forwards}
 @keyframes mbCombo{0%{opacity:1;transform:scale(1.35)}12%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
-#mb-ract{position:absolute;right:var(--col2);bottom:calc(var(--pad) + (var(--btn) + 8px)*2);z-index:8;display:flex;flex-direction:column-reverse;gap:8px;align-items:center}
-#mb-ract>button{position:relative;flex:none}
-#mb-lact{position:absolute;left:26px;bottom:162px;z-index:8;display:flex;gap:10px;align-items:flex-end}
+#mb-lact{position:absolute;left:22px;bottom:162px;z-index:8;display:flex;gap:6px;align-items:flex-end}
 #mb-lact>button{position:relative;flex:none}
-#mb-jump,#mb-gather{width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);font-size:17px;box-shadow:0 3px 0 rgba(30,80,40,.45),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:none;padding:0;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#c6f5c0 55%,#6fd36a);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-jump,#mb-gather,#mb-land,#mb-run{width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);font-size:14px;box-shadow:0 3px 0 rgba(30,80,40,.45),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.2);touch-action:none;padding:0;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#c6f5c0 55%,#6fd36a);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-run{background:radial-gradient(circle at 36% 30%,#ffffff,#d8f0ff 55%,#5fb6e8)}
+#mb-run.on{transform:scale(1.1);box-shadow:0 0 0 3px rgba(127,224,255,.75),0 0 20px #7fe0ff}
+#mb-melee{position:relative;width:var(--melee);height:var(--melee);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:16px;touch-action:none;padding:0;color:#4a2410;background:radial-gradient(circle at 36% 30%,#ffffff,#ffe2c2 52%,#ff9f5a);box-shadow:0 3px 0 rgba(150,70,20,.45),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-melee small{position:absolute;left:0;right:0;bottom:2px;font-size:7px;font-weight:900;pointer-events:none}
+#mb-melee:active{transform:translateY(2px)}
+#mb-melee.tap{animation:mbTap .26s ease-out}
+#mb-melee.off{filter:grayscale(.5) brightness(.85)}
+#mb-melee .chg{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(#ffd27a calc(var(--ch,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));transition:opacity .1s}
+#mb-melee.chg .chg{opacity:1}
+#mb-melee.chg{box-shadow:0 0 0 3px rgba(255,210,122,.55),0 0 20px rgba(255,160,60,.85)}
+#mb-melee.full{box-shadow:0 0 0 4px #fff,0 0 26px #ffd27a}
+#mb-skill.armed{outline:3px solid #ffe28a;outline-offset:3px}
+#mb-acts button{position:relative}
+#mb-acts button small{position:absolute;left:0;right:0;bottom:1px;font-size:6px;font-weight:900;pointer-events:none;opacity:.82;line-height:1}
+#mb-find small{font-size:6px}
+#mb-land{background:radial-gradient(circle at 36% 30%,#ffffff,#ffe6b0 55%,#ffb64a);box-shadow:0 3px 0 rgba(150,90,20,.5),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.2)}
+#mb-land:active{transform:translateY(2px)}
+#mb-land small,#mb-gather small,#mb-jump small{position:absolute;left:0;right:0;bottom:2px;font-size:7px;font-weight:900;pointer-events:none}
 #mb-gather{background:radial-gradient(circle at 36% 30%,#ffffff,#e4d4ff 55%,#9b78ff);box-shadow:0 3px 0 rgba(70,40,150,.5),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22)}
 #mb-jump small,#mb-gather small{position:absolute;left:0;right:0;bottom:3px;font-size:7.5px;font-weight:900;pointer-events:none}
 #mb-jump:active{transform:translateY(2px)}
 #mb-gather.on{transform:scale(1.08);box-shadow:0 0 0 3px rgba(190,150,255,.7),0 0 22px #b98cff}
 #mb-fly.mode{background:radial-gradient(circle at 36% 30%,#ffffff,#9fe0ff 55%,#3f9bff)}
-#mb-fly{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#bfe6ff 55%,#7fb8ff);font-size:17px;z-index:8;box-shadow:0 3px 0 rgba(40,90,160,.45),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:none;padding:0;color:#123;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-fly{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#bfe6ff 55%,#7fb8ff);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,160,.45),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.2);touch-action:none;padding:0;color:#123;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-fly small{position:absolute;left:0;right:0;bottom:3px;font-size:7.5px;font-weight:900;pointer-events:none}
 #mb-fly.gesture{animation:mbWing .5s ease-out}
 @keyframes mbWing{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-4px)}100%{transform:scale(1)}}
@@ -250,13 +299,13 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-camhelp .b.ghost{background:#fff1d4;color:#4a3424;box-shadow:0 4px 0 #ecd3a2}
 #mb-fly .en{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#7fe0ff calc(var(--en,1)*1turn),rgba(255,255,255,.15) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
 #mb-fly.on{transform:scale(1.06);box-shadow:0 0 0 3px rgba(127,224,255,.7),0 0 22px #7fe0ff}
-#mb-find{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 2*var(--sk) + var(--gap) + 12px + var(--basic) + 10px);z-index:8;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#fff0f0,#ffb3b3 72%);font-size:18px;box-shadow:0 3px 0 rgba(140,40,40,.45),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:manipulation;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-find{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#fff0f0,#ffb3b3 72%);font-size:13px;z-index:8;box-shadow:0 3px 0 rgba(140,40,40,.45),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-find::after{content:'';position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ff5a5a calc(var(--hold,0)*1turn),rgba(255,255,255,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none;transition:opacity .1s}
 #mb-find.hold::after{opacity:1}
 #mb-find.on{background:radial-gradient(circle at 36% 30%,#ffffff,#ff8a8a 72%);box-shadow:0 0 0 3px rgba(255,120,120,.55),0 0 22px rgba(255,90,90,.8)}
 #mb-find.on::before{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid rgba(255,120,120,.9);animation:mbLock 1.7s ease-out infinite;pointer-events:none}
 @keyframes mbLock{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.3);opacity:0}}
-#mb-hide{position:absolute;left:50%;bottom:calc(var(--pad) + 6px);transform:translateX(-50%);z-index:8;display:none;align-items:center;gap:5px;border-radius:12px;padding:5px 10px;font-size:11px;font-weight:900;background:rgba(20,40,26,.62);border:1.5px solid rgba(160,255,190,.6);color:#dfffe8;backdrop-filter:blur(6px);pointer-events:none}
+#mb-hide{position:absolute;left:50%;top:calc(96px + 36px);transform:translateX(-50%);z-index:8;display:none;align-items:center;gap:5px;border-radius:12px;padding:4px 9px;font-size:10.5px;font-weight:900;background:rgba(20,40,26,.62);border:1.5px solid rgba(160,255,190,.6);color:#dfffe8;backdrop-filter:blur(6px);pointer-events:none}
 #mb-hide.on{display:flex;box-shadow:0 0 16px rgba(120,255,170,.45)}
 #mb-arrow{position:absolute;z-index:9;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,90,90,.85);border:2px solid #fff;display:none;align-items:center;justify-content:center;font-size:20px;color:#fff;box-shadow:0 0 14px rgba(255,80,80,.8);pointer-events:auto}
 #mb-arrow.on{display:flex}
@@ -265,24 +314,31 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-bchg.on{display:block}
 #mb-bchg div{width:64px;height:6px;margin:3px auto 0;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden}
 #mb-bchg i{display:block;height:100%;background:linear-gradient(90deg,#ffb070,#ff4a4a)}
-#mb-alt{position:absolute;right:10px;bottom:calc(var(--pad) + (var(--btn) + 8px)*2 + var(--btn) + 10px);z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
+#mb-alt{position:absolute;right:10px;bottom:calc(var(--pad) + 94px);z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:520px){
-  #mb-lact{left:16px;bottom:152px;gap:6px}
-  #mb-alt{bottom:calc(var(--pad) + (var(--btn) + 8px)*2 + var(--btn) + 8px);font-size:10px}
-  #mb-fly small,#mb-jump small,#mb-gather small{font-size:7px;bottom:2px}
+  #mb-lact{left:16px;bottom:162px;gap:5px}
+  #mb-alt{bottom:calc(var(--pad) + 86px);font-size:10px}
+  #mb-fly small,#mb-jump small,#mb-gather small,#mb-land small{font-size:6.5px;bottom:1px}
 }
+/* 아주 좁은 폰(360px 이하): 한 단계 더 줄여 조이스틱과 겹치지 않게 */
+@media (max-width:400px){
+  #mb{--btn:27px;--basic:36px;--skill:48px;--melee:33px;--pad:6px}
+  #mb-acts button small{display:none}
+  #mb-stick{width:100px;height:100px}
+  #mb-lact{bottom:132px;left:14px;gap:4px}
+}
+/* 💥 피격 연출: 화면 가장자리 섬광·비네트 (강한 타격·피폭) */
+#mb-hitv{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 24px rgba(255,236,180,.75);transition:opacity .18s}
 /* 🖐️ 왼손 모드 — 잡는 손 엄지에 맞춰 아래 조작부를 좌우로 뒤집어요(수평 미러).
    오른손 모드(기본): 조이스틱 왼쪽 · 스킬/액션 오른쪽 → 왼손 모드: 조이스틱 오른쪽 · 스킬/액션 왼쪽 */
 #mb.left #mb-stick{left:auto;right:22px}
-#mb.left #mb-lact{left:auto;right:26px}
-/* 스킬판은 2열이라 그리드 방향을 뒤집어야 한 칸 한 칸이 정확히 거울처럼 놓여요 */
-#mb.left #mb-skills{right:auto;left:var(--pad);direction:rtl}
-#mb.left #mb-basic{right:auto;left:var(--pad)}
-#mb.left #mb-find{right:auto;left:var(--pad)}
-#mb.left #mb-ward{right:auto;left:var(--col2)}
-#mb.left #mb-dash{right:auto;left:var(--col2)}
-#mb.left #mb-ract{right:auto;left:var(--col2)}
+#mb.left #mb-lact{left:auto;right:22px;flex-direction:row-reverse}
+/* 스킬·액션 판은 2열이라 그리드 방향을 뒤집어야 한 칸 한 칸이 정확히 거울처럼 놓여요 */
+#mb.left #mb-dock{right:auto;left:var(--pad);flex-direction:row-reverse}
+#mb.left #mb-skills{direction:rtl}
+#mb.left #mb-acts{direction:rtl}
 #mb.left #mb-alt{right:auto;left:10px;text-align:left}
+#mb.left #mb-palette{right:auto;left:0}
 #mb-tools #mb-hand{border-color:rgba(255,211,77,.72);background:rgba(56,42,14,.72);color:#ffe9b0;padding:7px 10px;font-size:11px;letter-spacing:-.2px}
 #mb-tools #mb-hand.on{border-color:#ffe28a;background:rgba(96,68,20,.86);color:#fff6dc;box-shadow:0 0 12px rgba(255,211,77,.5)}
 @media (max-width:520px){
@@ -312,12 +368,17 @@ const B = {
   lookS: 0, faceS: 0, pitchS: 0,
   basicCd: 0, basicChg: null, lastBasic: null, insideCam: false, depthOverride: null,
   lockDmg: 0, lockHits: 0, lockDmgAt: 0, handDepth: 0,
+  skillSlot: 0, melee: null, meleeStage: 0, meleeCd: 0, meleeChg: null,
+  runBtn: false, runKey: false, slam: null,
+  smokes: [], wardAt: 0, parries: 0, inSmoke: false,
 };
 
 // 0~5는 팜게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
 export const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a, 0x2f6fe0, 0xd23a4a, 0x22995a, 0x2a2f3d];
 // 👁 찾기 버튼의 길게 누르기 상태 (DOM 핸들러와 키보드가 같이 써요)
 const findHold = { at: 0, raf: 0, down: null, up: null };
+/* ✨ 통합 스킬 슬롯의 길게 누르기 상태 */
+const skillHold = { t0: 0, pid: null, open: false, timer: 0, hover: -1 };
 function foeName() { return netOn() ? (B.net.peerNick || '친구') : `AI ${CLASS_LABEL[B.enemyCls]}`; }
 function foeIcon() { return netOn() ? '👥' : '🤖'; }
 function netOn() { return !!(B.net && !B.net.fallback); }
@@ -420,23 +481,34 @@ function ensureDom() {
     <div id="mb-nums"></div>
     <div id="mb-foeplate"><b>🤖 AI</b><div><i></i></div></div>
     <div id="mb-flash"></div>
+    <div id="mb-hitv"></div>
     <div id="mb-stick"><i></i></div>
-    <div id="mb-skills"></div>
-    <button id="mb-ward">🛡️</button>
-    <button id="mb-dash" title="대시 (Space)">💨<span class="cd"></span></button>
-    <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
-    <div id="mb-combo"></div>
-    <button id="mb-find" title="길게 누르면 상대를 찾아요 (F)">👁‍🗨</button>
-    <button id="mb-basic" title="⚡ 기본 전격 — 꾹 누르면 차징 (B)"><span class="en2"></span>⚡<small>전격</small></button>
-    <div id="mb-arrow" title="상대 쪽"><i></i>⚔</div>
-    <div id="mb-bchg"><span></span><div><i></i></div></div>
-    <div id="mb-ract">
-      <button id="mb-fly" title="톡 누르면 비행 모드 · 다시 누르면 착륙 · 꾹 누르면 더 높이, 떼면 8초 머물러요 (E)"><span class="en"></span>🪽<small>날기</small></button>
-      <button id="mb-jump" title="점프 (Space)">🦘<small>점프</small></button>
+    <div id="mb-dock">
+      <div id="mb-acts">
+        <button id="mb-run" title="달리기 — 누르고 있는 동안 빠르게 (Shift)">🏃<small>달리기</small></button>
+        <button id="mb-jump" title="점프 (Space) — 공중에서 ⚡를 누르면 내려찍기!">🦘<small>점프</small></button>
+        <button id="mb-fly" title="톡 누르면 비행 모드 · 다시 누르면 착륙 · 꾹 누르면 더 높이 (E)"><span class="en"></span>🪽<small>날기</small></button>
+        <button id="mb-ward" title="결계 (Q)">🛡️<small>결계</small></button>
+        <button id="mb-dash" title="대시 (V)">💨<small>대시</small><span class="cd"></span></button>
+        <button id="mb-find" title="길게 누르면 상대를 찾아요 (F)">👁‍🗨<small>초점</small></button>
+      </div>
+      <div id="mb-cast">
+        <button id="mb-melee" title="🐾 때리기 — 톡 누르면 연속 할퀴기 · 꾹 누르면 강타 (R)"><span class="chg"></span>🐾<small>때리기</small></button>
+        <button id="mb-basic" title="⚡ 전격 — 톡톡 연사 · 공중에서 누르면 내려찍기 (B)"><span class="en2"></span>⚡<small>전격</small></button>
+      </div>
+      <div id="mb-skillwrap">
+        <div id="mb-palette"></div>
+        <button id="mb-skill" title="스킬 — 톡 누르면 발동 · 길게 누르면 4개 중 골라요 (1~4)"><span class="em">🔥</span><span class="nm">화염</span><span class="kc">⚡20</span><span class="cd"></span></button>
+      </div>
     </div>
     <div id="mb-lact">
-      <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기 모으기</small></button>
+      <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
+      <button id="mb-land" title="빠른 착륙 — 공중에서 누르면 바로 내려와요 (H)">🛬<small>착륙</small></button>
     </div>
+    <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
+    <div id="mb-combo"></div>
+    <div id="mb-arrow" title="상대 쪽"><i></i>⚔</div>
+    <div id="mb-bchg"><span></span><div><i></i></div></div>
     <div id="mb-alt"></div>
     <div id="mb-hide">🏠 은신 중</div>
     <div id="mb-xh"></div>
@@ -522,6 +594,10 @@ function ensureDom() {
   const jb = el('mb-jump');
   jb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); jump('player'); });
   jb.addEventListener('contextmenu', (e) => e.preventDefault());
+  // 🛬 빠른 착륙 — 조이스틱 쪽 엄지 옆(기 모으기 바로 옆)
+  const lb = el('mb-land');
+  lb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); quickLand('button'); });
+  lb.addEventListener('contextmenu', (e) => e.preventDefault());
   const gb = el('mb-gather');
   const gOn = (e) => { e.preventDefault(); e.stopPropagation(); B.gatherBtn = true; try { gb.setPointerCapture(e.pointerId); } catch (err) { } };
   const gOff = (e) => { B.gatherBtn = false; try { gb.releasePointerCapture(e.pointerId); } catch (err) { } };
@@ -530,6 +606,81 @@ function ensureDom() {
   gb.addEventListener('pointercancel', gOff);
   gb.addEventListener('lostpointercapture', () => { B.gatherBtn = false; });
   gb.addEventListener('contextmenu', (e) => e.preventDefault());
+  // ✨ 통합 스킬 슬롯: 톡 = 지금 스킬 발동 · 0.3초 길게 = 4개 팔레트 펼침 → 떼면 그 스킬 선택·발동
+  const skb = el('mb-skill');
+  skb.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    try { skb.setPointerCapture(e.pointerId); } catch (err) { }
+    skillHold.t0 = performance.now(); skillHold.pid = e.pointerId; skillHold.hover = -1;
+    clearTimeout(skillHold.timer);
+    skillHold.timer = setTimeout(() => {
+      if (skillHold.pid !== e.pointerId) return;
+      openPalette(); paintPaletteHover(B.skillSlot); buzz(HAPTIC.tap);
+    }, 300);
+  });
+  skb.addEventListener('pointermove', (e) => {
+    if (!skillHold.open || e.pointerId !== skillHold.pid) return;
+    const k = paletteHit(e.clientX, e.clientY);
+    if (k !== skillHold.hover) { skillHold.hover = k; paintPaletteHover(k); }
+  });
+  const skbUp = (e) => {
+    if (skillHold.pid !== e.pointerId) return;
+    clearTimeout(skillHold.timer);
+    const wasOpen = skillHold.open;
+    const k = wasOpen ? paletteHit(e.clientX, e.clientY) : -1;
+    skillHold.pid = null;
+    closePalette();
+    if (e.type === 'pointercancel') return;
+    if (wasOpen) {
+      if (k >= 0) { setSkillSlot(k); cast(k, 0.85, 'button'); }
+      return;
+    }
+    cast(B.skillSlot, 0.8, 'button');
+  };
+  skb.addEventListener('pointerup', skbUp);
+  skb.addEventListener('pointercancel', skbUp);
+  skb.addEventListener('lostpointercapture', (e) => { if (skillHold.pid === e.pointerId) skbUp(e); });
+  skb.addEventListener('contextmenu', (e) => e.preventDefault());
+  // 🐾 때리기: 톡 = 1~3타 연속 할퀴기 · 꾹(0.4초) = 차징 강타(멀리 날려버려요)
+  const mbtn = el('mb-melee');
+  const meleeTick = () => {
+    if (!B.meleeChg) return;
+    const lv = clamp((performance.now() - B.meleeChg.t0) / 900, 0, 1);
+    mbtn.style.setProperty('--ch', lv.toFixed(3));
+    mbtn.classList.toggle('full', lv >= 1);
+    B.meleeChg.raf = requestAnimationFrame(meleeTick);
+  };
+  mbtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (B.meleeCd > 0.02 || !B.ready || B.over) return;
+    try { mbtn.setPointerCapture(e.pointerId); } catch (err) { }
+    B.meleeChg = { t0: performance.now(), pid: e.pointerId, raf: 0 };
+    mbtn.classList.add('chg');
+    meleeTick();
+  });
+  const mbUp = (e) => {
+    const c = B.meleeChg;
+    if (!c || c.pid !== e.pointerId) return;
+    const held = performance.now() - c.t0;
+    B.meleeChg = null; cancelAnimationFrame(c.raf);
+    mbtn.classList.remove('chg', 'full'); mbtn.style.setProperty('--ch', '0');
+    if (e.type === 'pointercancel') return;
+    if (held >= MELEE.hold * 1000) meleeAttack('charge', clamp(held / 1200, 0.5, 1));
+    else meleeAttack('tap');
+  };
+  mbtn.addEventListener('pointerup', mbUp);
+  mbtn.addEventListener('pointercancel', mbUp);
+  mbtn.addEventListener('lostpointercapture', (e) => { if (B.meleeChg && B.meleeChg.pid === e.pointerId) mbUp(e); });
+  mbtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  // 🏃 달리기: 누르고 있는 동안 빠르게
+  const rb = el('mb-run');
+  const runOn = (e) => { e.preventDefault(); e.stopPropagation(); B.runBtn = true; try { rb.setPointerCapture(e.pointerId); } catch (err) { } };
+  const runOff = () => { B.runBtn = false; };
+  rb.addEventListener('pointerdown', runOn);
+  rb.addEventListener('pointerup', runOff);
+  rb.addEventListener('pointercancel', runOff);
+  rb.addEventListener('lostpointercapture', runOff);
+  rb.addEventListener('contextmenu', (e) => e.preventDefault());
   el('mb-fp').addEventListener('click', () => setFp(!B.fp));
   el('mb-hand').addEventListener('click', () => toggleHandMode());
   el('mb-camretry').addEventListener('click', async () => { el('mb-camhelp').classList.remove('on'); el('mb-handtoggle').click(); });
@@ -591,23 +742,52 @@ function ensureDom() {
   stick.addEventListener('lostpointercapture', stickEnd);
 }
 
-function renderSkillButtons() {
-  const box = el('mb-skills');
-  box.innerHTML = B.skills.map((s, i) => `<button class="mb-sk${s.kind === 'blackhole' ? ' ult' : ''}" data-slot="${i}" title="${s.desc}"><span class="em">${s.em}</span><span class="nm">${i + 1} ${s.krShort || s.kr}</span><span class="cd"></span><span class="lv"></span><span class="kc">⚡${KI_COST[i] ?? 50}</span></button>`).join('');
-  box.querySelectorAll('.mb-sk').forEach((btn) => {
-    // 버튼은 누른 손가락만 쓰고(stopPropagation) 조이스틱 손가락을 건드리지 않아요
-    // 누르고 있으면 차징(최대 1.2초), 떼면 발동 — 짧게 톡 누르면 바로 쏴요
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      try { btn.setPointerCapture(e.pointerId); } catch (err) { }
-      beginCharge(Number(btn.dataset.slot), 'button', e.pointerId);
+/* ✨ 스킬 슬롯 1칸 — 톡 누르면 지금 스킬 발동 · 길게(0.3초) 누르면 위로 4개 팔레트가 펼쳐져 골라요 */
+function renderSkillSlot() {
+  const btn = el('mb-skill');
+  if (!btn) return;
+  const i = clamp(B.skillSlot | 0, 0, B.skills.length - 1);
+  const s = B.skills[i];
+  btn.querySelector('.em').textContent = s.em;
+  btn.querySelector('.nm').textContent = s.krShort || s.kr;
+  btn.querySelector('.kc').textContent = `⚡${KI_COST[i] ?? 50}`;
+  btn.classList.toggle('ult', s.kind === 'blackhole');
+  const pal = el('mb-palette');
+  if (pal) {
+    pal.innerHTML = B.skills.map((sk, k) => `<button class="ps${k === i ? ' on' : ''}" data-slot="${k}" title="${sk.desc}"><span>${sk.em}</span><small>${k + 1}</small></button>`).join('');
+    pal.querySelectorAll('.ps').forEach((b) => {
+      b.addEventListener('pointerdown', (e) => e.preventDefault());
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setSkillSlot(+b.dataset.slot); closePalette(); });
     });
-    const up = (e) => { if (B.chg && B.chg.pid === e.pointerId) releaseCharge('button', e.type === 'pointercancel'); };
-    btn.addEventListener('pointerup', up);
-    btn.addEventListener('pointercancel', up);
-    btn.addEventListener('lostpointercapture', up);
-  });
-  B.skBtns = [...box.querySelectorAll('.mb-sk')].map((b) => ({ b, cd: b.querySelector('.cd'), off: null, txt: '' }));
+  }
+}
+function renderSkillButtons() { renderSkillSlot(); }
+export function setSkillSlot(k) {
+  const i = clamp(k | 0, 0, B.skills.length - 1);
+  if (i === B.skillSlot) { renderSkillSlot(); return i; }
+  B.skillSlot = i;
+  try { localStorage.setItem('mb-skill', String(i)); } catch (e) { }
+  renderSkillSlot();
+  const s = B.skills[i];
+  toast(`${s.em} ${s.kr} 선택 · 톡 누르면 발동`, 900);
+  return i;
+}
+function openPalette() { const p = el('mb-palette'); if (p) p.classList.add('on'); skillHold.open = true; }
+function closePalette() {
+  const p = el('mb-palette'); if (p) p.classList.remove('on');
+  skillHold.open = false; skillHold.hover = -1;
+  el('mb-palette')?.querySelectorAll('.ps').forEach((b) => b.classList.remove('hov'));
+}
+function paintPaletteHover(k) {
+  el('mb-palette')?.querySelectorAll('.ps').forEach((b) => b.classList.toggle('hov', +b.dataset.slot === k));
+}
+function paletteHit(x, y) {
+  const p = el('mb-palette'); if (!p) return -1;
+  for (const b of p.querySelectorAll('.ps')) {
+    const r = b.getBoundingClientRect();
+    if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 14 && y <= r.bottom + 10) return +b.dataset.slot;
+  }
+  return -1;
 }
 
 /* ══════════════════════ 유틸 ══════════════════════ */
@@ -791,10 +971,11 @@ function mkUnit(obj, x, z, hp, cls) {
     obj, pos: V(x, 0, z), hp, max: hp, cls,
     face: z > 0 ? Math.PI : 0, castT: 0, bob: 0, alive: true, air: 0,
     kv: V(), ward: 0, nextCast: 1.6, strafe: 1, aim: null,
-    vel: V(), last: V(x, 0, z), inv: 0, slowT: 0, dash: null, dashCd: 0,
+    vel: V(), last: V(x, 0, z), inv: 0, slowT: 0, dash: null, dashCd: 0, stun: 0, kvY: 0, landing: null,
     flyHold: false, flying: false, energy: 1, flyT: 0, flyMode: false,
     jumping: false, jv: 0, ki: KI.start, gather: false, rest: 0,
     inside: null, seen: true, aimErr: 0, searchT: 0, scan: 0, scanYaw: 0,
+    foundIn: null, foundT: 0, peek: 0,
     chg: null,   // AI가 기를 모으는 중 { i, tgt, t, dur }
   };
 }
@@ -814,6 +995,9 @@ export async function open(opts = {}) {
   B.colorIdx = typeof opts.color === 'number' ? opts.color : 0;
   B.dc = DIFFS[opts.diff] || DIFFS[new URLSearchParams(location.search).get('diff')] || DIFFS.normal;
   B.fp = false;
+  let sk0 = 0;
+  try { sk0 = Number(localStorage.getItem('mb-skill') || 0) || 0; } catch (e) { sk0 = 0; }
+  B.skillSlot = clamp(sk0, 0, (B.skills.length || 4) - 1);
   B.lite = isLite();
   window.__MB_ON = true;
   document.body.classList.add('mb-open');
@@ -934,8 +1118,10 @@ function resetMatch() {
   for (const [u, x, z] of [[B.player, 0, 9], [B.enemy, 0.5, -9]]) {
     u.pos.set(x, 0, z); u.hp = u.max; u.alive = true; u.kv.set(0, 0, 0); u.air = 0; u.ward = 0;
     u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
+    u.stun = 0; u.kvY = 0; u.landing = null;
     u.flyHold = false; u.flying = false; u.energy = 1; u.flyT = 0; u.chg = null;
     u.flyMode = false; u.hoverT = 0; u.jumping = false; u.jv = 0; u.ki = KI.start; u.gather = false; u.rest = 0;
+    u.foundIn = null; u.foundT = 0; u.peek = 0;
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
   }
   B.enemy.nextCast = 1.8;
@@ -945,9 +1131,14 @@ function resetMatch() {
   B.chg = null; B.dashCd = 0; B.combo = 0; B.hitstop = 0;
   B.basicCd = 0; B.basicChg = null; B.lastBasic = null;
   B.lockDmg = 0; B.lockHits = 0; B.lockDmgAt = 0; B.handDepth = 0; B.depthInfo = null;
-  B.insideCam = false; B.hideHint = false;
+  B.melee = null; B.meleeStage = 0; B.meleeCd = 0; B.meleeChg = null; B.runBtn = false; B.runKey = false;
+  B.smokes.forEach((s) => { try { s.fx && s.fx.dispose && s.fx.dispose(); } catch (e) { } }); B.smokes = [];
+  B.wardAt = 0; B.parries = 0; B.inSmoke = false;
+  if (B.player) { B.player.slam = null; B.player.running = false; }
+  B.insideCam = false; B.hideHint = false; B.deflects = 0;
   if (B.player) B.player.inside = null;
-  if (B.enemy) { B.enemy.seen = true; B.enemy.aimErr = 0; B.enemy.searchT = 0; B.enemy.scan = 0; B.enemy.wander = null; }
+  if (B.arena && B.arena.setCut) B.arena.setCut(null);
+  if (B.enemy) { B.enemy.seen = true; B.enemy.aimErr = 0; B.enemy.searchT = 0; B.enemy.scan = 0; B.enemy.wander = null; B.enemy.foundIn = null; B.enemy.foundT = 0; B.enemy.peek = 0; }
   paintHide(); el('mb-basic')?.classList.remove('chg'); el('mb-find')?.classList.remove('on', 'hold');
   B.gatherBtn = false; B.gatherKey = false; B.flyBtn = false; B.flyKey = false; B.flyDownAt = 0; B.fpTgt = null;
   paintCombo();
@@ -974,7 +1165,7 @@ function bindInput() {
     if (!B.open) return;
     if (keyMap[e.code]) { B.keys[e.code] = true; e.preventDefault(); }
     if (e.repeat) return;
-    if (/^Digit[1-4]$/.test(e.code)) beginCharge(Number(e.code.slice(5)) - 1, 'key', e.code);
+    if (/^Digit[1-4]$/.test(e.code)) { const i = Number(e.code.slice(5)) - 1; setSkillSlot(i); beginCharge(i, 'key', e.code); }
     if (e.code === 'Space') { jump('player'); e.preventDefault(); }
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
@@ -984,7 +1175,11 @@ function bindInput() {
     if (e.code === 'Tab' || e.code === 'KeyT') { cycleTarget(); e.preventDefault(); }
     if (e.code === 'KeyF') { if (findHold.down) findHold.down(); e.preventDefault(); }
     if (e.code === 'KeyB') { beginBasic('key', 'KeyB'); e.preventDefault(); }
+    if (e.code === 'KeyR') { meleeAttack('tap'); e.preventDefault(); }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { B.runKey = true; }
+    if (e.code === 'KeyJ') { airSlam('player'); e.preventDefault(); }
     if (e.code === 'KeyE' || e.code === 'KeyR') { flyPress(true, 'key'); e.preventDefault(); }
+    if (e.code === 'KeyH') { quickLand('key'); e.preventDefault(); }
     if (e.code === 'KeyZ') B.lookYaw += 0.35;
     if (e.code === 'KeyC') B.lookYaw -= 0.35;
     if (e.code === 'KeyX') { B.lookYaw = 0; B.lookPitch = 0; }
@@ -994,6 +1189,7 @@ function bindInput() {
     if (keyMap[e.code]) B.keys[e.code] = false;
     if (e.code === 'KeyE' || e.code === 'KeyR') flyPress(false, 'key');
     if (e.code === 'KeyG') B.gatherKey = false;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') B.runKey = false;
     if (e.code === 'KeyF' && findHold.up) findHold.up();
     if (e.code === 'KeyB' && B.basicChg && B.basicChg.src === 'key') releaseBasic('key');
     if (B.chg && B.chg.pid === e.code) releaseCharge('key');
@@ -1034,10 +1230,26 @@ function cycleTarget() {
   toast(`🎯 ${b ? b.name : foeName()}`, 800);
 }
 
+/* 🛬 빠른 착륙 — 공중이면 누르는 즉시 빠른 속도로 내려와 착지해요 (조이스틱 옆 버튼) */
+function quickLand(from = 'button') {
+  const P = B.player;
+  if (!P || !B.ready || B.over || !P.alive) return false;
+  const ground = roofUnder(P);
+  if (P.air <= ground + 0.05 && !P.flyMode && !P.flyHold) { toast('🛬 이미 땅에 있어요', 700); return false; }
+  P.flyMode = false; P.flyHold = false; P.hoverT = 0; P.jumping = false; P.jv = 0;
+  B.flyBtn = false; B.flyKey = false; B.handFly = false;
+  P.landing = true;
+  el('mb-fly')?.classList.remove('on', 'mode');
+  toast('🛬 빠른 착륙!', 900);
+  buzz(HAPTIC.tap);
+  if (from === 'key') B.vfx && B.vfx.burst(P.pos.clone().add(V(0, P.air + 0.4, 0)), 0xdff6ff, 4, 0.4);
+  return true;
+}
 /* 🪽 비행 버튼/키: 톡(0.28초 미만) = 비행 모드 켜기/끄기, 꾹 = 누르는 동안 더 높이 */
 function flyPress(down, src = 'btn') {
   const P = B.player; if (!P) return;
   if (down) {
+    P.landing = null;                       // 착륙 중에 다시 날면 취소
     if (src === 'key') { if (B.flyKey) return; B.flyKey = true; } else B.flyBtn = true;
     B.flyDownAt = performance.now();
   } else {
@@ -1063,7 +1275,7 @@ function flyByGesture(src, on) {
 function jump(who = 'player') {
   const u = unitOf(who);
   if (!B.ready || B.over || !u.alive) return false;
-  if (u.air > 0.15 || u.jumping || u.flying || u.flyMode || u.dash || (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u)) return false;
+  if (u.air - roofUnder(u) > 0.15 || u.jumping || u.flying || u.flyMode || u.dash || (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u)) return false;
   u.jumping = true; u.jv = JUMP.v;
   B.vfx.burst(u.pos.clone().add(V(0, 0.15, 0)), 0xe8e2d0, 5, 0.4);
   if (who === 'player') buzz(8);
@@ -1231,18 +1443,33 @@ function markLook(on) { el('mb-look')?.classList.toggle('on', !!on); }
 /* ══════════════════════ 조준·대상 ══════════════════════ */
 function aliveBuildings(side) { return B.buildings.filter((b) => b.side === side && b.alive); }
 function aliveCovers() { return B.buildings.filter((b) => b.cover && b.alive); }
-/** 날아가는 탄이 엄폐물 안에 들어왔나 — 쏜 사람 바로 옆(1.6m) 엄폐물은 넘겨요(엄폐물 뒤에서 쏠 수 있게) */
-function coverAt(pos, who) {
+/** 날아가는 탄이 엄폐물 안에 들어왔나 — 쏜 사람 바로 옆(1.6m) 엄폐물은 넘겨요(엄폐물 뒤에서 쏠 수 있게)
+   🪨 돌담·바위·건물 벽/모서리가 실제로 탄을 막아요. 이번 프레임에 지나간 '선분'으로 판정해서
+   빠른 탄도 벽을 뛰어넘지 못해요. 숨은 집의 벽도 밖에서 들어오는 탄을 막아 줍니다. */
+function coverAt(pos, who, prev) {
   const u = unitOf(who);
   for (const b of B.buildings) {
-    if (!b.cover || !b.alive) continue;
-    if (pos.y > b.top + 0.2) continue;
-    const r = b.radius * 0.72;
-    if (Math.hypot(pos.x - b.x, pos.z - b.z) > r) continue;
-    if (Math.hypot(u.pos.x - b.x, u.pos.z - b.z) < r + 1.6) continue;
-    return b;
+    if (!b.alive) continue;
+    const isCover = !!b.cover, isHouse = !!b.enter;
+    if (!isCover && !isHouse) continue;
+    if (isHouse && u.inside && u.inside.id === b.id) continue;         // 내가 안에 있으면 내 벽은 통과(밖으로 쏘기)
+    if (b.low) continue;                                               // 🪜 낮은 단차는 탄을 막지 않아요(올라서는 발판)
+    if (b.top && Math.min(pos.y, prev ? prev.y : pos.y) > b.top + 0.2) continue;   // 지붕 위로 지나가면 안 막혀요
+    const r = (b.radius || 1) * (isCover ? 0.8 : 0.86);
+    if (Math.hypot(u.pos.x - b.x, u.pos.z - b.z) < r + 1.6) continue;   // 쏜 사람 바로 앞 엄폐물은 넘겨요
+    if (segHitsCircle(prev, pos, b.x, b.z, r)) return b;
   }
   return null;
+}
+/** 선분(prev→pos)이 원(cx,cz,r)을 스치나 — 빠른 탄의 '터널링' 방지 */
+function segHitsCircle(prev, pos, cx, cz, r) {
+  if (!prev) return Math.hypot(pos.x - cx, pos.z - cz) < r;
+  const dx = pos.x - prev.x, dz = pos.z - prev.z;
+  const L2 = dx * dx + dz * dz;
+  let t = L2 > 1e-6 ? ((cx - prev.x) * dx + (cz - prev.z) * dz) / L2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const px = prev.x + dx * t, pz = prev.z + dz * t;
+  return Math.hypot(px - cx, pz - cz) < r;
 }
 /** 온라인: 이 건물 체력은 내가 정해요? (내 진영 + 내 쪽 엄폐물) */
 function mineAuth(b) { return b.side === 'player' || (b.cover && b.own === 'player'); }
@@ -1259,17 +1486,25 @@ function currentTarget() {
   if (B.lockId === 'bot' && B.enemy.alive) return unitTarget(B.enemy, 'bot');
   const locked = B.buildings.find((b) => b.id === B.lockId && b.alive && b.side === 'enemy');
   if (locked) return buildingTarget(locked);
-  if (B.enemy.alive && B.enemy.pos.distanceTo(B.player.pos) < 30) return unitTarget(B.enemy, 'bot');
+  // 카메라·HUD가 바라볼 대상(자동 조준 보정과는 별개) — 탄은 락온이 있을 때만 따라가요
+  if (B.enemy.alive && B.enemy.pos.distanceTo(B.player.pos) < 34) return unitTarget(B.enemy, 'bot');
   let best = null, bd = 1e9;
   for (const b of aliveBuildings('enemy')) { const d = b.pos.distanceTo(B.player.pos); if (d < bd) { bd = d; best = b; } }
   if (best) return buildingTarget(best);
-  if (B.enemy.alive) return unitTarget(B.enemy, 'bot');
-  return null;
+  return B.enemy.alive ? unitTarget(B.enemy, 'bot') : null;
+}
+/** 🎯 지금 이 발사가 '초점(락온)'된 조준인가 — 초점이 없으면 수동 조준(산포)으로 나가요 */
+function isLockedAim() { return B.lockId === 'bot' || B.fp; }
+/** 🎯 수동 조준: 시선(카메라 yaw·pitch) 쪽으로 겨눈 자리 — 락온 없이 손으로 쏜 전격이 여기로 날아가요 */
+function manualAim(from, dist) {
+  const yaw = B.camYaw, p = clamp(B.pitchS, -0.55, 0.7);
+  return from.clone().add(V(Math.sin(yaw) * Math.cos(p) * dist, -Math.sin(p) * dist * 0.8, Math.cos(yaw) * Math.cos(p) * dist));
 }
 
 /* 건물을 노릴 때는 쏜 사람 쪽 벽면을 노려요 (속이 빈 집도 앞벽이 부서지게) */
 function aimPoint(tgt, from) {
   if (tgt.kind === 'unit') return tgt.u.pos.clone().add(V(0, 1.05 + tgt.u.air, 0));
+  if (tgt.kind === 'point') return tgt.pos.clone();
   const b = tgt.b;
   const dx = from.x - b.x, dz = from.z - b.z, d = Math.hypot(dx, dz) || 1;
   return V(b.x + dx / d * b.radius * 0.75, Math.min(b.top * 0.45, 3.2), b.z + dz / d * b.radius * 0.75);
@@ -1277,7 +1512,7 @@ function aimPoint(tgt, from) {
 
 /* ══════════════════════ 기술 ══════════════════════ */
 function markArmed(slot) {
-  (B.skBtns || []).forEach((x, i) => x.b.classList.toggle('armed', i === slot));
+  el('mb-skill')?.classList.toggle('armed', slot === (B.skillSlot | 0));
 }
 
 function cast(slot, power = 0.8, from = 'button', depth = null) {
@@ -1286,7 +1521,12 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   const sk = B.skills[slot];
   if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
-  const tgt = currentTarget();
+  let tgt = currentTarget();
+  if (tgt && !isLockedAim()) {
+    // 👁 초점이 없으면 수동 조준: 내가 보는 방향으로 (약한 산포) — 건물은 그 자리에 폭발로 맞아요
+    const f0 = B.player.pos.clone().add(V(0, 1.15 + B.player.air, 0));
+    tgt = { kind: 'point', pos: manualAim(f0, Math.max(14, Math.min(30, sk.range || 26))), id: 'aim' };
+  }
   if (!tgt) { toast('부술 상대 건물이 없어요', 900); return; }
   const cost = KI_COST[slot] ?? 50;
   if (B.player.ki < cost - 0.01) {
@@ -1302,7 +1542,7 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   B.handDepth = dp;
   const o = { depth: dp };
   if (Math.abs(dp) > 0.06) o.aim = chargeAim(sk, tgt, dp);
-  if (power >= 0.98) { dmgText(B.player.pos.clone().add(V(0, 2.4, 0)), 'MAX!', '#fff3b0', true); buzz(18); }
+  if (power >= 0.98) { dmgText(B.player.pos.clone().add(V(0, 2.4, 0)), 'MAX!', '#fff3b0', true); buzz(HAPTIC.charge); }
   safe('cast', () => castSkill('player', sk, power, tgt, o));
   B.hudDirty = true;
 }
@@ -1352,6 +1592,8 @@ function handDepth() {
 function beginBasic(src, pid) {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (B.basicCd > 0.02) return false;
+  // ⚡🦘 공중에서 ⚡ → 내려찍기 (점프·비행 중 연속키)
+  if (B.player.air - roofUnder(B.player) > 0.9 && !B.player.slam) { airSlam('player'); return false; }
   B.basicChg = { t0: performance.now(), src, pid };
   el('mb-basic')?.classList.add('chg');
   return true;
@@ -1366,41 +1608,143 @@ function releaseBasic(src, cancel = false) {
   const pw = held < 0.16 ? 0.3 : clamp(held / BASIC_CHG, 0.2, 1);
   basicAttack(pw, src, handDepth());
 }
-function basicAttack(power = 0.3, src = 'button', depth = 0) {
-  if (!B.ready || B.over || !B.player.alive) return;
-  if (B.basicCd > 0.02) return;
-  const P = B.player;
+function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player') {
+  if (!B.ready || B.over) return;
+  const P = unitOf(who);
+  if (!P || !P.alive) return;
+  const isP = who === 'player';
+  if (isP && B.basicCd > 0.02) return;
+  // ⚡ 기를 조금씩 써요 — 아무리 눌러도 무한 난사는 안 돼요
+  if (isP && P.ki < BASIC_KI - 0.01) { toast('⚡ 기가 모자라요 · 기 모으기(G)로 충전', 1000); kiWarn(); buzz(20); return; }
+  if (isP) { P.ki = Math.max(0, P.ki - BASIC_KI); B.hudDirty = true; }
   const pw = clamp(power, 0.12, 1);
   const dpt = clamp(depth || 0, -1, 1);
-  const tgt = currentTarget();
+  const foe = foeOf(who);
   const from = P.pos.clone().add(V(0, 1.12 + P.air, 0));
-  let aim = tgt ? aimPoint(tgt, P.pos) : from.clone().add(V(Math.sin(P.face), 0, Math.cos(P.face)).multiplyScalar(12));
-  if (!tgt) aim.y = 1.0;
   const reach = 1 + dpt * DEPTH.range;
   const maxD = BASIC.range * reach;
+  // 🎯 락온이 없으면 '내가 보는 쪽'으로 그냥 날아가요(수동 조준). 락온 중에도 예측 보정은 아주 약해요.
+  const locked = isP ? (B.lockId === 'bot' || B.fp) && foe.alive : foe.alive;
+  let aim;
+  if (locked) aim = leadPoint(foe, from, BASIC.speed, isP ? 0.42 : 0.32);
+  else if (isP) {
+    aim = manualAim(from, maxD);
+    aim.x += (Math.random() - 0.5) * 1.4;   // 초점 없이 쏘면 흔들려요 — 예측 사격이 필요해요
+    aim.z += (Math.random() - 0.5) * 1.4;
+  } else {
+    aim = foe.pos.clone().add(V(0, 1.05 + foe.air, 0));
+    aim.x += (Math.random() - 0.5) * 2.4; aim.z += (Math.random() - 0.5) * 2.4;
+  }
   const dist = from.distanceTo(aim);
   if (dist > maxD) aim = from.clone().add(aim.clone().sub(from).setLength(maxD));
   const sk = {
-    key: 'zap', kr: '기본 전격', kind: 'zap', vis: 'orb',
-    dmg: Math.round(BASIC.base + BASIC.per * pw), splash: BASIC.splash + 1.1 * pw, bld: 0.35,
+    key: 'zap', kr: '기본 전격', kind: 'zap', zap: true, vis: 'orb',
+    dmg: Math.round(BASIC.base + BASIC.per * pw), splash: BASIC.splash + 0.6 * pw, bld: 0.35,
     col: 0xbfe9ff, glow: 0x7fd0ff, size: 0.32 + 0.2 * pw,
     speed: BASIC.speed * (1 + dpt * DEPTH.speed), range: maxD,
   };
-  B.basicCd = BASIC.cd;
-  B.lastBasic = { power: +pw.toFixed(2), depth: +dpt.toFixed(2), reach: +reach.toFixed(2), dist: Math.round(dist), src, t: Math.round(B.time) };
+  if (isP) {
+    B.basicCd = BASIC.cd;
+    B.lastBasic = { power: +pw.toFixed(2), dmg: sk.dmg, depth: +dpt.toFixed(2), reach: +reach.toFixed(2), dist: Math.round(dist), src, t: Math.round(B.time) };
+  }
   P.castT = 0.18;
-  B.vfx.castRing(P.pos.clone(), 0x9fe4ff);
+  B.vfx.castRing(P.pos.clone(), isP ? 0x9fe4ff : 0xffc0c0);
   Sfx.cast('thunder');
-  if (src !== 'bot') buzz(6);
-  el('mb-basic')?.classList.remove('tap'); void el('mb-basic')?.offsetWidth; el('mb-basic')?.classList.add('tap');
-  const p = fly('player', sk, from, aim, (pos) => {
-    B.vfx.zap(pos, 0x9fe6ff, 0.4 + pw);
+  if (isP) { buzz(HAPTIC.cast); el('mb-basic')?.classList.remove('tap'); void el('mb-basic')?.offsetWidth; el('mb-basic')?.classList.add('tap'); }
+  const p = fly(who, sk, from, aim, (pos) => {
+    B.vfx.zap(pos, isP ? 0x9fe6ff : 0xffd0d0, 0.4 + pw);
     B.arena.groundHit(pos.x, pos.z, 0.9 + pw * 0.8, 0.35 + pw * 0.5);
-    impact(pos.setY(1), sk, 1, 'player', 0.45 + pw * 0.55);
+    impact(pos.setY(1), sk, 1, who, 0.45 + pw * 0.55);
   }, { style: 'orb', noExtend: true, hitR: 0.8 + 0.35 * pw, speed: sk.speed });
-  if (p) p.owner = 'player';
-  if (netOn()) netSend({ k: 'zap', p: +pw.toFixed(2), a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)] });
+  if (p) p.owner = who;
+  if (isP && netOn()) netSend({ k: 'zap', p: +pw.toFixed(2), a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)] });
   B.hudDirty = true;
+}
+/* 🐾 때리기 — 톡: 1→2→3타 연속 할퀴기 / 꾹: 차징 강타(맞은 상대를 멀리 날려버려요) */
+function meleeAttack(mode = 'tap', power = 0.4) {
+  const P = B.player;
+  if (!B.ready || B.over || !P.alive) return false;
+  if (B.meleeCd > 0.02) return false;
+  const heavy = mode === 'charge';
+  const stage = heavy ? 3 : ((B.meleeStage || 0) % 3) + 1;
+  B.meleeStage = heavy ? 0 : stage;
+  B.melee = { t: 0, dur: heavy ? 0.42 : 0.22, stage, heavy, power: clamp(power, 0.4, 1), done: false };
+  B.meleeCd = heavy ? 0.8 : MELEE.cd;
+  P.castT = heavy ? 0.4 : 0.18;
+  Sfx.cast(heavy ? 'slam' : 'wave');
+  buzz(heavy ? HAPTIC.charge : HAPTIC.tap);
+  const b = el('mb-melee');
+  if (b) { b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap'); }
+  if (B.vfx) B.vfx.castRing(P.pos.clone(), heavy ? 0xffd27a : 0xffc0a0);
+  return true;
+}
+function meleeHit(m) {
+  const P = B.player;
+  const dir = V(Math.sin(P.face), 0, Math.cos(P.face));
+  const heavy = m.heavy;
+  const reach = heavy ? MELEE.heavyRange : MELEE.range;
+  // 할퀴기 궤적 — 초승달 슬래시 (강타는 두 줄)
+  const n = heavy ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    const d2 = dir.clone().applyAxisAngle(UP, (i ? 1 : -1) * 0.34 * (heavy ? 1 : 0.6));
+    B.projectiles.push(B.vfx.slashWave(P.pos.clone().addScaledVector(dir, 0.3).setY(P.air), d2,
+      { col: 0xfff4e0, glow: heavy ? 0xffb04a : 0xffd27a, size: 1, speed: heavy ? 30 : 24, range: reach + 0.6 }, null));
+  }
+  const foe = B.enemy;
+  const inArc = (u) => {
+    const to = V(u.pos.x - P.pos.x, 0, u.pos.z - P.pos.z);
+    const d = to.length();
+    const cos = d > 0.01 ? to.clone().normalize().dot(dir) : 1;
+    if (d > reach + 1.1 || cos < MELEE.arc || Math.abs((u.air || 0) - P.air) > 2.4) return false;
+    return true;
+  };
+  if (foe.alive && inArc(foe)) {
+    const dmg = heavy ? Math.round(MELEE.heavy * (0.9 + 0.3 * m.power)) : MELEE.dmg[m.stage - 1];
+    // 강타는 콤보 보정을 빼고 '18~24' 범위를 그대로 지켜요
+    damageUnit('enemy', heavy ? Math.round(dmg / (1 + comboBonus())) : dmg, 'player');
+    knockUnit(foe, { dmg: heavy ? 52 : dmg * 1.6 }, heavy ? 1.35 : 0.5, P.pos.clone());
+    B.vfx.burst(foe.pos.clone().add(V(0, 1.2 + foe.air, 0)), heavy ? 0xffd27a : 0xffc8a0, heavy ? 16 : 8, 0.7);
+    shake(heavy ? 1 : 0.22);
+    buzz(heavy ? HAPTIC.heavy : HAPTIC.hit);
+    if (heavy) { B.hitstop = 0.08; dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
+  }
+  // 가까운 적 건물·엄폐물도 할퀴어요
+  for (const b of [...aliveBuildings('enemy'), ...aliveCovers()]) {
+    const d = Math.hypot(b.x - P.pos.x, b.z - P.pos.z);
+    if (d - b.radius > reach || d < b.radius) continue;
+    hitBuilding(b, heavy ? 18 : 6, b.pos.clone(), 'player', heavy ? 1.2 : 0.5, !!b.cover);
+  }
+  if (heavy) {
+    const c = V(P.pos.x + dir.x * 1.7, 0.8, P.pos.z + dir.z * 1.7);
+    B.arena.blast(c.x, c.y, c.z, 2.3, 0.75, null, 40);
+    B.arena.groundHit(c.x, c.z, 1.3, 0.85);
+  }
+}
+/* ⚡🦘 공중에서 전격 → 지면으로 내리꽂는 내려찍기 (강한 충격파·지형 파편·큰 넉백) */
+function airSlam(who = 'player') {
+  const u = unitOf(who);
+  if (!u || !u.alive || !B.ready || B.over) return false;
+  const floor = roofUnder(u);
+  if (u.air - floor < 0.8) return false;
+  if (u.slam) return false;
+  u.slam = { t: 0, air0: u.air, floor };
+  u.flyMode = false; u.flyHold = false; u.hoverT = false; u.jumping = false; u.jv = 0; u.kvY = 0; u.landing = null;
+  if (who === 'player') { P_KI(); buzz(HAPTIC.cast); toast('⚡🦘 내려찍기!', 800); }
+  Sfx.cast('slam');
+  return true;
+}
+function P_KI() { const P = B.player; if (P) P.ki = Math.max(0, P.ki - SLAM.ki); }
+function slamImpact(u) {
+  const isP = u === B.player;
+  const who = isP ? 'player' : 'bot';
+  const sk = { key: 'slamdown', kr: '내려찍기', kind: 'slamdown', dmg: SLAM.dmg, splash: SLAM.splash, bld: 1.1, col: 0xfff1c8, glow: 0xffb04a };
+  const c = u.pos.clone();
+  B.vfx.slam(c.clone().setY(c.y), SLAM.splash, sk);
+  Sfx.crash(); shake(isP ? 1.05 : 0.85); buzz(HAPTIC.boom);
+  B.arena.blast(c.x, 0.6, c.z, SLAM.splash * 1.15, 1.35, null, 170);
+  B.arena.groundHit(c.x, c.z, SLAM.splash * 0.75, 1.15);
+  addSmoke(c.x, c.z, SLAM.splash * 0.95, 4.2);        // 🌫️ 내려찍기 먼지 구름
+  impact(c.clone().setY(0.8), sk, 1.15, who, 1.45, true);
 }
 /** 차징 중 손 앞뒤(depth -1..1)로 사거리를 줄이고 늘려요 — 상대 너머까지 노릴 수 있게 */
 function chargeAim(sk, tgt, depth) {
@@ -1437,7 +1781,12 @@ function dash(who = 'player', dirOverride = null) {
   if (who === 'player') buzz(10);
   return true;
 }
-function buzz(ms) { try { if (B.lite && navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
+/* 📳 햅틱 — navigator.vibrate를 안전하게 감싸요(없는 기기·막힌 브라우저에서도 조용히 넘어감)
+   tap  버튼톡 / hit  적중 / heavy  강한 피격 / cast  스킬 발사 / charge  차징 완료 / block  결계 방어 / boom  파괴·폭발 */
+const HAPTIC = { tap: 8, hit: 14, heavy: [0, 26, 18, 34], cast: 10, charge: [0, 9, 26, 9], block: 16, boom: [0, 28, 18, 24] };
+function buzz(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { }
+}
 
 /* ── 콤보: 연속 적중이면 위력이 조금씩 올라가요(최대 +40%) ── */
 function paintCombo() {
@@ -1448,16 +1797,67 @@ function paintCombo() {
 }
 const comboBonus = () => Math.min(0.4, Math.max(0, B.combo - 1) * 0.05);
 
-/* ── 예측 조준: 상대가 움직이는 방향으로 조금만 앞서 겨눠요(완벽하지 않게 — 대시·달리기로 피할 수 있어요) ── */
+/* ── 예측 조준: 상대가 움직이는 방향으로 '아주 조금만' 앞서 겨눠요(자동 보정 약화 — 직접 예측해야 잘 맞아요) ── */
 function leadPoint(u, from, speed, acc) {
   const p = u.pos.clone();
   const t = p.distanceTo(from) / Math.max(1, speed);
-  p.addScaledVector(u.vel, t * acc);
-  const err = (1 - acc) * 1.4;
+  p.addScaledVector(u.vel, t * acc * 0.55);
+  const err = (1 - acc) * 1.6;
   p.x += (Math.random() - 0.5) * err; p.z += (Math.random() - 0.5) * err;
-  // 오르내리는 중이면 그 높이 변화도 예측해요(공중전)
-  p.y = 1.05 + clamp(u.air + (u.airV || 0) * t * acc, 0, FLY.max);
+  // 오르내리는 중이면 그 높이 변화도 약하게 예측해요(공중전)
+  p.y = 1.05 + clamp(u.air + (u.airV || 0) * t * acc * 0.5, 0, FLY.max);
   return p;
+}
+
+/* 🌫️ 연막 은신: 슬램·유성처럼 큰 폭발이 터진 자리에 먼지 구름이 3.5~4.5초 남아요.
+   그 안에 있는 쪽은 상대의 초점에서 사라져요(내가 있으면 AI가 못 보고, 상대가 있으면 내 락온이 풀려요). */
+function addSmoke(x, z, r = 4.6, dur = 4) {
+  if (!B.vfx || !B.vfx.smoke) return null;
+  const fx = B.vfx.smoke(x, z, r, dur);
+  const s = { x, z, r, dur, t: 0, fx };
+  B.smokes.push(s);
+  return s;
+}
+function smokeAt(u) {
+  if (!u || !u.alive) return null;
+  for (const s of B.smokes) {
+    if (s.t > s.dur) continue;
+    if ((u.air || 0) > 4.2) continue;                       // 연기 위로 날면 보여요
+    if (Math.hypot(u.pos.x - s.x, u.pos.z - s.z) < s.r) return s;
+  }
+  return null;
+}
+/* ⤴💥 넉백 — 맞은 위력(dmg)에 따라 뒤·위로 날아가고, 착지할 때 푹 떨어져요.
+   약한 전격은 살짝 밀리는 정도, 화염·유성·강타는 크게 날아가요. 결계로 만 것은 부르지 않아요. */
+function knockUnit(f, sk, power = 1, pos = null) {
+  if (!f || !f.alive) return;
+  const kp = clamp(((sk.dmg || 0) / 40) * clamp(power, 0, 1.6), 0, 1.4);
+  const dir = pos ? V(f.pos.x - pos.x, 0, f.pos.z - pos.z) : V(Math.random() - 0.5, 0, Math.random() - 0.5);
+  if (dir.lengthSq() < 0.0001) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+  dir.normalize();
+  f.kv.addScaledVector(dir, KNOCK.min + (KNOCK.max - KNOCK.min) * kp);
+  f.kvY = Math.max(f.kvY || 0, Math.min(8, 1.1 + 9.5 * kp));
+  f.stun = Math.max(f.stun || 0, 0.1 + 0.36 * kp);
+  f.jumping = false; f.jv = 0; f.flyMode = false; f.flyHold = false; f.hoverT = 0; f.landing = null;
+  if (f === B.player) { shake(0.3 + 0.8 * kp); hitVignette(kp); }
+  else { shake(0.1 + 0.28 * kp); }
+}
+/** 💥 맞은 순간 화면 가장자리 섬광·비네트 */
+function hitVignette(kp = 0.6) {
+  const v = el('mb-hitv'); if (!v) return;
+  v.style.opacity = String(clamp(0.3 + 0.5 * kp, 0, 0.85));
+  clearTimeout(hitVignette._t);
+  hitVignette._t = setTimeout(() => { v.style.opacity = '0'; }, 130);
+}
+/** 🛡 결계 방어 — 피해 0, 불꽃만 튕겨 나가요 */
+function wardSpark(pos, f, sk) {
+  const isP = f === B.player;
+  B.vfx.wardDeflect(pos.clone(), V(0, 0.4, 0).normalize(), isP ? 0xbfeaff : 0xffb0b0);
+  B.vfx.burst(pos.clone(), 0xbfeaff, 6, 0.5);
+  dmgText(f.pos.clone().add(V(0, 2.0, 0)), '🛡 튕겨냄!', '#bfeaff', isP);
+  Sfx.ward(true);
+  if (isP) buzz(HAPTIC.block);
+  B.deflects = (B.deflects || 0) + 1;
 }
 
 /* ── 날아가는 탄: 지나가는 길에 상대에 닿으면 터지고, 결계에 닿으면 튕겨 나가요 ── */
@@ -1474,8 +1874,8 @@ function fly(who, sk, from, to, onHit, o = {}) {
     onHit(pos);
   }, {
     style: o.style, speed: o.speed,
-    onStep: (pos) => {
-      if (!o.noCover && coverAt(pos, who)) return false;   // 엄폐물에 막혀요
+    onStep: (pos, d, dt, prev) => {
+      if (!o.noCover && coverAt(pos, who, prev)) return false;   // 엄폐물에 막혀요
       if (!f.alive) return true;
       const hd = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
       const dy = Math.abs(pos.y - (f.air + 1.0));
@@ -1500,18 +1900,35 @@ function deflect(p, who, sk, pos, onHit, o) {
   const caster = unitOf(who);
   const out = pos.clone().sub(holder.pos.clone().setY(holder.air + 1)).normalize();
   const isP = holder === B.player;
-  B.vfx.wardDeflect(pos, out, isP ? 0xbfeaff : 0xffb0b0);
+  // ⚡🛡️ 저스트 패링: 결계를 켜고 0.42초 안에 맞으면 완전 방어 + 강한 반사
+  const parry = isP && B.wardAt > 0 && (performance.now() - B.wardAt) <= PARRY_MS;
+  B.vfx.wardDeflect(pos, out, isP ? (parry ? 0xfff3b0 : 0xbfeaff) : 0xffb0b0);
   Sfx.ward(true);
-  dmgText(pos.clone().add(V(0, 0.6, 0)), isP ? '🛡 튕겨냄!' : '튕겨냄', isP ? '#bfeaff' : '#ffc0c0', isP);
-  if (isP) buzz(14);
-  const back = { ...sk, dmg: Math.round(sk.dmg * 0.55) };
+  B.deflects = (B.deflects || 0) + 1;
+  if (parry) {
+    B.parries++; B.wardAt = 0; B.hitstop = 0.06;
+    B.vfx.explosion(pos.clone(), 0xbfeaff, 1.15);
+    B.vfx.ring(pos.clone(), 0xdff6ff, 2.8, 0.42);
+    shake(0.9); buzz(HAPTIC.heavy); hitVignette(0.25);
+    dmgText(pos.clone().add(V(0, 1.2, 0)), '✨ 저스트 패링!', '#fff3b0', true);
+    toast('✨ 저스트 패링! 완전 방어 + 상대에게 되돌려 보냈어요', 1500);
+  } else {
+    dmgText(pos.clone().add(V(0, 0.6, 0)), isP ? '🛡 튕겨냄!' : '튕겨냄', isP ? '#bfeaff' : '#ffc0c0', isP);
+    if (isP) buzz(HAPTIC.block);
+  }
+  const back = { ...sk, dmg: Math.round(sk.dmg * (parry ? 1.3 : 0.55)) };
+  if (parry) back.dmg = Math.max(8, back.dmg);   // ✨ 패링 반사는 확실히 아프게
   if (back.dmg < 4) return;
   const opp = who === 'player' ? 'bot' : 'player';
   const target = caster.alive ? caster.pos.clone().add(V(0, 1.05 + caster.air, 0)) : pos.clone().addScaledVector(out, 12);
-  later(0.05, () => fly(opp, back, pos.clone().addScaledVector(out, 0.5), target, (hp) => {
-    explodeFor(back, hp, opp === 'player');
-    impact(hp, back, 1, opp, 0.6);
-  }, { style: o.style, speed: (sk.speed || 30) * 1.2, hitR: 1.1 }));
+  later(0.05, () => {
+    B.lastReflect = { parry, dmg: back.dmg, t: Date.now() };
+    const pp = fly(opp, back, pos.clone().addScaledVector(out, 0.5), target, (hp) => {
+      explodeFor(back, hp, opp === 'player');
+      impact(hp, back, 1, opp, 0.6);
+    }, { style: o.style, speed: (sk.speed || 30) * (parry ? 1.9 : 1.2), hitR: parry ? 1.4 : 1.1 });
+    B.lastReflect.made = !!pp;
+  });
 }
 function explodeFor(sk, pos, isP, power = 1) {
   if (sk.vis === 'fire') B.vfx.fireBurst(pos, (sk.splash > 3 ? 1.2 : 0.95) * power);
@@ -1525,8 +1942,12 @@ function castSkill(who, sk, power, tgt, o = {}) {
   u.castT = 0.35;
   const from = u.pos.clone().add(V(0, 1.15 + u.air, 0));
   let aim = o.aim ? o.aim.clone() : aimPoint(tgt, u.pos);
-  // 탄 계열은 '지금 위치 + 조금의 예측'만 겨눠요 — 계속 따라가는 유도는 없어요
-  if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from, sk.speed || 30, isP ? 0.6 : 0.35);
+  // 🎯 초점(락온)이 있으면 조준이 정렬돼 정확도가 확실히 올라가요 / 없으면 수동 조준(산포 있음)
+  const manual = tgt.kind === 'point';
+  if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from, sk.speed || 30, isP ? 0.52 : 0.34);
+  if (manual) {
+    aim.x += (Math.random() - 0.5) * 1.5; aim.z += (Math.random() - 0.5) * 1.5;   // 초점 없음 = 손 조준 산포
+  }
   // 👀 AI가 방금 나를 찾았거나 집에서 나온 직후엔 조준이 흔들려요
   if (!isP && !o.aim) {
     const err = B.enemy.aimErr || 0;
@@ -1544,11 +1965,12 @@ function castSkill(who, sk, power, tgt, o = {}) {
   // 🥊 주먹을 뻗은 깊이만큼 사거리·탄속·크기가 커져요 (입체감 · 공간감)
   const dpt = clamp(o.depth || 0, -1, 1);
   const reach = 1 + dpt * DEPTH.range;
+  const precise = isP && !manual;   // 🎯 초점을 잡았을 때만 정밀·정렬 보정
   const skV = {
     ...sk,
-    size: sk.size * (0.8 + 0.4 * clamp(power, 0, 1)) * (1 + dpt * DEPTH.size),
+    size: sk.size * (0.8 + 0.4 * clamp(power, 0, 1)) * (1 + dpt * DEPTH.size) * (precise ? 1.08 : 1),
     range: (sk.range || 60) * reach,
-    speed: (sk.speed || 30) * (1 + dpt * DEPTH.speed),
+    speed: (sk.speed || 30) * (1 + dpt * DEPTH.speed) * (precise ? 1.08 : 1),
   };
   if (isP) B.depthInfo = { depth: +dpt.toFixed(2), reach: +reach.toFixed(2), range: Math.round(skV.range) };
 
@@ -1577,6 +1999,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
         Sfx.crash();
         impact(p.setY(1), sk, mul, who, 1, true);
         B.arena.blast(p.x, 0.5, p.z, sk.splash, 0.9, null, 60, true);
+        addSmoke(p.x, p.z, sk.splash * 0.95, 4.4);        // 🌫️ 유성 먼지 구름
       }));
       break;
     case 'volley':
@@ -1655,10 +2078,11 @@ function castSkill(who, sk, power, tgt, o = {}) {
 /* 일직선 공격(관통 화살·검기): 지나가는 길의 적·건물을 한 번씩 때리고 블록을 밀어요 */
 function lineHit(who, sk, mul, pos, dir, wide, hit) {
   const f = foeOf(who);
-  if (f.alive && !hit.has('u') && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) < wide && Math.abs(pos.y - (f.air + 1)) < Math.max(1.8, wide)) {
+  const blocked = coverAt(pos, who);   // 🪨 돌담·바위·건물 벽에 가로막히면 그 뒤는 맞지 않아요
+  if (f.alive && !blocked && !hit.has('u') && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) < wide && Math.abs(pos.y - (f.air + 1)) < Math.max(1.8, wide)) {
     hit.add('u');
     damageUnit(foeOf(who) === B.enemy ? 'enemy' : 'player', Math.round(sk.dmg * mul), who);
-    f.kv.addScaledVector(V(dir.x, 0, dir.z), 7);
+    knockUnit(f, sk, 0.9, pos.clone().addScaledVector(V(dir.x, 0, dir.z), -1));
     B.vfx.burst(f.pos.clone().add(V(0, 1, 0)), sk.glow, 8, 0.7);
   }
   for (const b of aliveBuildings(foeSide(who))) {
@@ -1678,6 +2102,59 @@ function lineHit(who, sk, mul, pos, dir, wide, hit) {
   }
 }
 
+/* 🌀 블랙홀 포획: 잡힌 쪽을 소용돌이 중심에 묶어 2초 가까이 빙글빙글 돌리며 흔들어요.
+   · 잡히면 방향감각이 흐트러져요(플레이어=카메라 흔들·회전, AI=시선·조준이 엉뚱해짐)
+   · 끝나면 바깥으로 튕겨 나가 착지해요 */
+function startCapture(u, c) {
+  const isP = u === B.player;
+  const dur = 1.8 + Math.random() * 0.4;
+  const cap = { u, c: c.clone(), t: 0, dur, ang: Math.atan2(u.pos.z - c.z, u.pos.x - c.x), dir: Math.random() < 0.5 ? 1 : -1 };
+  B.capture = cap; u.capture = cap;
+  u.stun = dur; u.flyMode = false; u.flyHold = false; u.slam = null; u.kvY = 0; u.landing = null; u.jumping = false;
+  if (isP) {
+    B.dizzy = { t: 0, dur: dur + 2.6, spin: 3.6 };
+    breakLock(true);
+    toast('🌀 블랙홀에 잡혔어요! 정신을 차려요…', 1500);
+    buzz(HAPTIC.heavy); shake(1);
+  } else {
+    u.dizzy = dur + 2.8;
+    u.seen = false; u.searchT = 5.5; u.foundIn = null; u.peek = 0; u.chg = null; u.scan = 0; u.wander = null;
+    B.lastSeen = u.pos.clone();
+    toast('🌀 상대를 블랙홀로 잡았어요! 상대가 방향을 잃었어요', 1300);
+    buzz(HAPTIC.hit);
+  }
+  B.vfx.ring(c.clone(), 0xb98cff, 2.4, 0.55);
+}
+function stepCapture(dt) {
+  const cap = B.capture; if (!cap) return;
+  const u = cap.u, c = cap.c;
+  cap.t += dt;
+  cap.ang += dt * 5.2 * cap.dir;
+  const rr = 1.5 + Math.sin(cap.t * 3.2) * 0.45;
+  const tx = c.x + Math.cos(cap.ang) * rr, tz = c.z + Math.sin(cap.ang) * rr;
+  const ty = Math.min(HOLE_Y - 1.2, 1.5 + Math.sin(cap.t * 6.1) * 0.85 + (cap.t / cap.dur) * 1.1);
+  const k = Math.min(1, dt * 12);
+  u.pos.x = lerp(u.pos.x, tx, k) + (Math.random() - 0.5) * 0.16;
+  u.pos.z = lerp(u.pos.z, tz, k) + (Math.random() - 0.5) * 0.16;
+  u.air = lerp(u.air, Math.max(0.8, ty), Math.min(1, dt * 9));
+  u.vel.set(0, 0, 0); u.kv.set(0, 0, 0);
+  if (cap.t >= cap.dur) endCapture('🌀 튕겨 나갔어요!');
+}
+function endCapture(msg) {
+  const cap = B.capture; if (!cap) return;
+  const u = cap.u, c = cap.c;
+  B.capture = null; u.capture = null;
+  const out = V(u.pos.x - c.x, 0, u.pos.z - c.z);
+  if (out.lengthSq() < 0.01) out.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+  out.normalize();
+  u.kv.addScaledVector(out, 17);
+  u.kvY = 7.4; u.stun = 0.5;
+  if (u === B.player) { B.dizzy = { t: 0, dur: 2.8, spin: 2.6 }; shake(1.1); breakLock(true); }
+  else u.dizzy = Math.max(u.dizzy || 0, 2.6);
+  if (msg) toast(msg, 1000);
+  buzz(HAPTIC.boom);
+}
+
 const HOLE_Y = 4.2;
 /* 🌀 블랙홀: 공중에서 빨아들이다가(지속 피해·공중으로 떠올라요) 마지막에 튕겨 날려요 */
 function spawnHole(who, sk, mul, c) {
@@ -1690,6 +2167,7 @@ function spawnHole(who, sk, mul, c) {
     // 적을 중심으로 끌어당겨요 (이동 입력보다 세게)
     if (f.alive) {
       const d = Math.hypot(c.x - f.pos.x, c.z - f.pos.z);
+      if (!B.capture && d < sk.splash * 0.95) startCapture(f, c);
       if (d < sk.splash * 1.4 && d > 0.3) {
         const pullF = (1 - d / (sk.splash * 1.4)) * 26 * dt + 3.5 * dt;
         f.kv.x += (c.x - f.pos.x) / d * pullF * 6;
@@ -1711,13 +2189,13 @@ function spawnHole(who, sk, mul, c) {
     Sfx.crash();
     B.arena.blast(center.x, center.y, center.z, sk.splash * 1.5, 1.9, null, 260);
     if (f.alive) {
+      if (B.capture && B.capture.u === f) endCapture('🌀 튕겨 나갔어요!');
       const d = Math.hypot(f.pos.x - center.x, f.pos.z - center.z);
       if (d < sk.splash * 1.2) {
-        damageUnit(fWho, Math.round(sk.burst * mul), who);
-        const out = V(f.pos.x - center.x, 0, f.pos.z - center.z);
-        if (out.lengthSq() < 0.01) out.set(Math.random() - 0.5, 0, Math.random() - 0.5);
-        f.kv.addScaledVector(out.normalize(), 22);
-        f.air = 1.6;
+            damageUnit(fWho, Math.round(sk.burst * mul), who);
+        addSmoke(center.x, center.z, sk.splash * 0.8, 3.8);   // 🌫️ 블랙홀 폭발 먼지
+        // 🌀 마지막에 바깥으로 크게 튕겨 날려요
+        knockUnit(f, { dmg: sk.burst }, 1.3, center.clone());
       }
     }
     for (const b of aliveBuildings(foeSide(who))) {
@@ -1735,13 +2213,19 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
   if (f.alive) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
     const dy = vertical ? 0 : Math.abs(pos.y - (f.air + 0.9));
+    const warded = f === B.player ? B.wardOn : (f.ward || 0) > 0;
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
-    if (dU < sk.splash + 1.0 + extra && dy < sk.splash + 2 && f.inv > 0) {
+    const inR = dU < sk.splash + 1.0 + extra && dy < sk.splash + 2;
+    if (inR && warded && sk.kind === 'zap') {
+      // 🛡 결계가 켜져 있으면 기본 전격은 완전히 막혀요 — 피해 0, 스파크만 튕겨요
+      wardSpark(pos, f, sk);
+    } else if (inR && f.inv > 0) {
       dmgText(f.pos.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true);
-    } else if (dU < sk.splash + 1.0 + extra && dy < sk.splash + 2) {
+    } else if (inR) {
       damageUnit(f === B.enemy ? 'enemy' : 'player', dmg, who);
       if (sk.slow) { f.slowT = sk.slow; dmgText(f.pos.clone().add(V(0, 2.5, 0)), '❄️ 느려짐', '#bfeaff'); }
-      if (sk.kind === 'slam' || sk.kind === 'meteor') { f.kv.addScaledVector(V(f.pos.x - pos.x, 0, f.pos.z - pos.z).normalize(), 9); f.air = Math.max(f.air, 0.8); }
+      // ⤴ 넉백: 결계로 막았으면 밀리지 않아요(방어 반동만)
+      if (!warded) knockUnit(f, sk, power, pos);
     }
   }
   for (const b of aliveBuildings(foeSide(who))) {
@@ -1779,6 +2263,7 @@ function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
     B.vfx.debris(V(b.x, 1, b.z), 0xc7b299, 26);
     Sfx.crash();
     shake(1);
+    buzz(HAPTIC.boom);
     if (!b.cover) toast(`${who === 'player' ? '💥' : '💔'} ${b.name} ${who === 'player' ? '무너뜨렸어요!' : '무너졌어요!'}`, 1500);
     if (B.lockId === b.id) B.lockId = '';
     checkEnd();
@@ -1793,7 +2278,8 @@ function damageUnit(side, dmg, by, quiet = false) {
     dmg = Math.round(dmg * (1 + comboBonus()));
     if (dmg >= 40 && !quiet) { B.hitstop = 0.07; buzz(16); }
   }
-  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(28); }
+  B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
+  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); }
   if (side === 'enemy') hitBot(dmg, quiet); else hitPlayer(dmg, quiet);
 }
 
@@ -1810,7 +2296,7 @@ function hitBot(dmg, quiet = false) {
   if (!quiet || Math.random() < 0.5) dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', !quiet);
   B.enemy.hitT = 0.13;
   // 크게 맞으면 AI가 잠깐 멈칫해요(모으던 기도 끊겨요) — 연타로 몰아붙일 틈
-  if (d >= 10 && !quiet) { B.enemy.rest = Math.max(B.enemy.rest || 0, B.dc.rest); B.enemy.chg = null; }
+  if (d >= 10 && !quiet) { B.enemy.rest = Math.max(B.enemy.rest || 0, B.dc.rest); B.enemy.chg = null; buzz(HAPTIC.hit); }
   if (B.enemy.hp <= 0) {
     B.enemy.alive = false;
     B.vfx.explosion(B.enemy.pos.clone().add(V(0, 1, 0)), 0xff9a9a, 1.6);
@@ -1865,6 +2351,7 @@ function setWard(on, from) {
   const next = !!on;
   if (next === B.wardOn && from !== 'reset') { paintWard(); return; }
   B.wardOn = next;
+  B.wardAt = next ? performance.now() : 0;   // 🛡️ 저스트 패링 판정 시작점
   if (B.vfx) B.vfx.setWard(next);
   if (from === 'hand' || from === 'button') {
     Sfx.ward(next);
@@ -1891,47 +2378,79 @@ function botThink(dt) {
   if (!e.alive) return;
   e.nextCast -= dt;
   e.ward = Math.max(0, (e.ward || 0) - dt);
+  // 🌀 블랙홀에서 풀려난 뒤엔 잠시 방향감각이 엉망이에요 — 조준이 크게 흔들리고 두리번거려요
+  if (e.dizzy > 0) {
+    e.dizzy = Math.max(0, e.dizzy - dt);
+    e.aimErr = Math.max(e.aimErr || 0, 1.8);
+    if (Math.random() < dt * 4) e.scanYaw = (e.scanYaw || 0) + (Math.random() - 0.5) * 3.2;
+    if (e.rest < 0.3) e.rest = 0.3;
+  }
   for (let i = 0; i < B.botCds.length; i++) if (B.botCds[i] > 0) B.botCds[i] = Math.max(0, B.botCds[i] - dt);
   if (B.botLeap) return;   // 뛰어오른 중엔 생각을 쉬어요
   // ⚡ AI의 기: 가만히 있어도 조금씩, 모으는 중엔 빠르게 차요
   e.ki = Math.min(KI.max, (e.ki ?? KI.start) + (e.gather ? B.dc.gather : B.dc.ki) * dt);
   if (e.rest > 0) { e.rest -= dt; return; }   // 맞은 직후 잠깐 쉬어요
 
-  // 🏠 나(플레이어)가 집 안에 숨었으면 AI는 날 못 찾아요 — 마지막 본 자리로 두리번거려요
-  const hidden = !!B.player.inside;
-  if (hidden && e.seen !== false) { e.seen = false; e.searchT = 6.5; B.lastSeen = B.player.pos.clone(); }
+  // 🏠 나(플레이어)가 집 안에 숨었으면 AI는 즉시 시야를 잃고, 그 집 앞/주변을 직접 찾아 나서요
+  const house = B.player.inside || null;
+  const smoke = smokeAt(B.player);
+  const hidden = (!!house && e.foundIn !== house.id) || (!!smoke && !house);
+  if (hidden && e.seen !== false) { e.seen = false; e.searchT = SEARCH_T; B.lastSeen = B.player.pos.clone(); }
   else if (!hidden && e.seen === false) { e.seen = true; e.aimErr = 1; }
+  if (!house) { e.foundIn = null; e.foundT = 0; e.peek = 0; }
+  if (e.foundT > 0) {
+    e.foundT -= dt;
+    if (e.foundT <= 0) { e.foundIn = null; e.foundT = 0; if (house) { e.seen = false; e.searchT = SEARCH_T * 0.7; } }
+  }
   if (e.seen === false) {
     e.searchT = Math.max(0, (e.searchT || 0) - dt);
-    e.scan = (e.scan || 0) - dt;
-    if (e.scan <= 0) {
-      e.scan = 0.8 + Math.random() * 1.1;
-      e.scanYaw = Math.random() * TAU;             // 두리번두리번
-      if (B.lastSeen) {
-        const a = Math.random() * TAU, r = 3 + Math.random() * 6;
-        e.wander = V(B.lastSeen.x + Math.cos(a) * r, 0, B.lastSeen.z + Math.sin(a) * r);
+    if (house) {
+      // 🚶 문 앞까지 달려가서 문·창문을 들여다봐요 — 시간이 지나면 결국 발견돼요
+      const door = house.door || house.pos;
+      const dd = Math.hypot(e.pos.x - door.x, e.pos.z - door.z);
+      e.peek = Math.max(0, (e.peek || 0) + (dd < 5.0 ? dt : -dt * 0.7));
+      e.scanYaw = Math.atan2(door.x - e.pos.x, door.z - e.pos.z);
+      if (e.peek > 2.2) {
+        e.seen = true; e.foundIn = house.id; e.foundT = 7; e.aimErr = 1.3; e.peek = 0;
+        toast('👀 AI가 문 앞에서 날 찾았어요!', 1500);
+        B.vfx.burst(e.pos.clone().add(V(0, 1.6, 0)), 0xffe28a, 8, 0.6);
+        buzz(HAPTIC.tap);
       }
-    }
-    // 가까이 와서 집 안을 들여다보면 다시 발견될 수도 있어요 (은신의 긴장감)
-    if (hidden && Math.random() < dt * 0.22) {
-      const hb = B.player.inside;
-      if (Math.hypot(e.pos.x - hb.x, e.pos.z - hb.z) < hb.radius + 3) {
-        e.seen = true; e.aimErr = 1.4;
-        toast('👀 AI가 집을 들여다봐요!', 1300);
+    } else {
+      e.scan = (e.scan || 0) - dt;
+      if (e.scan <= 0) {
+        e.scan = 0.8 + Math.random() * 1.1;
+        e.scanYaw = Math.random() * TAU;             // 두리번두리번
+        if (B.lastSeen) {
+          const a = Math.random() * TAU, r = 3 + Math.random() * 6;
+          e.wander = V(B.lastSeen.x + Math.cos(a) * r, 0, B.lastSeen.z + Math.sin(a) * r);
+        }
       }
     }
   }
 
   const want = BOT_RANGE[B.enemyCls] || 10;
-  const seenPos = e.seen === false ? (e.wander || B.lastSeen || B.player.pos) : B.player.pos;
+  // 찾는 중: 숨은 집의 문 앞으로 직접 가서 살펴봐요 / 아니면 마지막 본 자리 주변
+  let seenPos;
+  if (e.seen === false) {
+    if (house) {
+      const door = house.door || house.pos;
+      const dd = Math.hypot(e.pos.x - door.x, e.pos.z - door.z);
+      if (dd > 3.4) seenPos = V(door.x, 0, door.z);
+      else seenPos = V(door.x + Math.sin(performance.now() / 900) * 2.2, 0, door.z + Math.cos(performance.now() / 900) * 2.2);
+    } else seenPos = e.wander || B.lastSeen || B.player.pos;
+  } else seenPos = B.player.pos;
   const toP = seenPos.clone().sub(e.pos).setY(0);
   const dist = toP.length() || 1;
   const dir = toP.clone().normalize();
   const mv = V();
   if (B.player.alive) {
     if (e.seen === false) {
-      // 찾는 중: 마지막 본 자리 주변을 천천히 살펴요
-      if (dist > 1.6) mv.add(dir.clone().multiplyScalar(0.75));
+      // 찾는 중: 문 앞으로 다가가고, 문 앞에서는 서성이며 들여다봐요 (도망가는 상대는 놓치지 않게)
+      if (house) {
+        if (dist > 1.2) mv.add(dir.clone().multiplyScalar(1.05));
+        else mv.add(dir.clone().multiplyScalar(-0.3));
+      } else if (dist > 1.6) mv.add(dir.clone().multiplyScalar(0.75));
       else if (dist < 0.8) mv.add(dir.clone().multiplyScalar(-0.4));
     } else if (dist > want + 1.2) mv.add(dir.clone().multiplyScalar(1));
     else if (dist < want - 1.6) mv.add(dir.clone().multiplyScalar(-0.8));
@@ -2301,17 +2820,22 @@ function updateHud(force = false) {
   ew.querySelector('.mb-sub').textContent = `❤ ${Math.max(0, Math.round(B.enemy.hp))}/${B.enemy.max} · 🏠 ${aliveBuildings('enemy').length}/${nB}`;
   const mm = Math.floor(Math.max(0, B.time) / 60), ss = Math.max(0, Math.floor(B.time % 60));
   el('mb-timer').textContent = `${mm}:${String(ss).padStart(2, '0')}`;
-  const tn = B.target ? (B.target.kind === 'unit' ? foeName() : B.target.b.name) : '—';
+  const tn = B.target ? (B.target.kind === 'unit' ? foeName() : B.target.kind === 'point' ? '🎯 수동 조준 (👁 초점 없음)' : B.target.b.name) : '—';
   el('mb-obj').textContent = `🎯 ${tn} · 적 건물을 모두 부수거나 적을 쓰러뜨리면 승리 · ${B.wardOn ? '🛡️ 결계 펴짐' : '🛡️ 대기'}`;
-  (B.skBtns || []).forEach((x, i) => {
-    const cd = B.cds[i] || 0;
-    const off = cd > 0.02;
-    if (off !== x.off) { x.b.classList.toggle('off', off); x.off = off; }
-    const low = B.player.ki < (KI_COST[i] ?? 50) - 0.01;
-    if (low !== x.low) { x.b.classList.toggle('low', low); x.low = low; }
-    const txt = off ? cd.toFixed(1) : '';
-    if (txt !== x.txt) { x.cd.textContent = txt; x.txt = txt; }
-  });
+  // ✨ 통합 스킬 슬롯: 지금 고른 스킬의 쿨타임·기가 모자람만 보여 줘요
+  const sl = el('mb-skill');
+  if (sl) {
+    const i = clamp(B.skillSlot | 0, 0, B.cds.length - 1);
+    const cd = B.cds[i] || 0, off = cd > 0.02;
+    sl.classList.toggle('off', off);
+    const cdEl = sl.querySelector('.cd'); const txt = off ? cd.toFixed(1) : '';
+    if (cdEl && cdEl.textContent !== txt) cdEl.textContent = txt;
+    sl.classList.toggle('low', B.player.ki < (KI_COST[i] ?? 50) - 0.01);
+    if (B.skBtns && B.skBtns._txt !== `${i}`) { renderSkillSlot(); B.skBtns._txt = `${i}`; }
+  }
+  const ml = el('mb-melee');
+  if (ml) ml.classList.toggle('off', B.meleeCd > 0.02);
+  el('mb-run')?.classList.toggle('on', !!B.player.running);
   el('mb-ward').classList.toggle('off', B.gcd > 0.02 && !B.wardOn);
   el('mb-find')?.classList.toggle('on', B.lockId === 'bot');
   const db = el('mb-dash');
@@ -2338,7 +2862,7 @@ function stepCharge(dt) {
   if (!cs || cs.slot < 0) {
     if (B.chgShown) {
       B.chgShown = false; box && box.classList.remove('on', 'full');
-      (B.skBtns || []).forEach((x) => x.b.classList.remove('chg', 'full'));
+      el('mb-skill')?.classList.remove('chg', 'full');
     }
     B.vfx && B.vfx.charge(dt, null);
     return;
@@ -2359,11 +2883,11 @@ function stepCharge(dt) {
   if (box._h !== head) { box.querySelector('b').textContent = head; box._h = head; }
   const sub = `거리 ${dist}m${dTxt} · ${cs.src === 'hand' ? '손을 펴면 발동' : '떼면 발동'}`;
   if (box._s !== sub) { box.querySelector('small').textContent = sub; box._s = sub; }
-  (B.skBtns || []).forEach((x, i) => {
-    const on = i === cs.slot;
-    x.b.classList.toggle('chg', on); x.b.classList.toggle('full', on && full);
-    if (on) x.b.style.setProperty('--lv', cs.level.toFixed(3));
-  });
+  const slb = el('mb-skill');
+  if (slb) {
+    const on = cs.slot === (B.skillSlot | 0);
+    slb.classList.toggle('chg', on); slb.classList.toggle('full', on && full);
+  }
 }
 
 /* ══════════════════════ 매 프레임 ══════════════════════ */
@@ -2410,13 +2934,17 @@ function moveStep(dt) {
     const yaw = B.camYaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);       // 앞
     const rx = -fz, rz = fx;                              // 오른쪽
-    const sp = CFG.playerSpeed * (P.slowT > 0 ? 0.55 : 1) * (P.gather ? 0.5 : 1) * (B.chg || (B.hands && B.hands.on && B.hands.chargeInfo && B.hands.chargeInfo()) ? 0.7 : 1) * dt;
+    const chgOn = !!(B.chg || (B.hands && B.hands.on && B.hands.chargeInfo && B.hands.chargeInfo()) || B.meleeChg);
+    P.running = !!((B.runBtn || B.runKey) && !chgOn && !P.gather && P.air <= roofUnder(P) + 0.05);
+    const sp = CFG.playerSpeed * (P.slowT > 0 ? 0.55 : 1) * (P.gather ? 0.5 : 1) * (chgOn ? 0.7 : 1) * (P.running ? RUN.mult : 1) * dt;
+    if (P.running && Math.random() < dt * 14) B.vfx.burst(P.pos.clone().add(V((Math.random() - 0.5) * 0.6, 0.12, (Math.random() - 0.5) * 0.6)), 0xe8e2d0, 1, 0.35);
     P.pos.x += (fx * -mv.z + rx * mv.x) * sp;
     P.pos.z += (fz * -mv.z + rz * mv.x) * sp;
     P.bob += dt * 9;
     P.moveYaw = Math.atan2(fx * -mv.z + rx * mv.x, fz * -mv.z + rz * mv.x);
   } else { P.bob += dt * 1.6; P.moveYaw = null; }
   for (const u of [B.player, B.enemy]) {
+    if (u.capture) continue;   // 🌀 블랙홀에 잡힌 동안은 궤도를 따라 움직여요
     if (u.dash) {
       const D = u.dash;
       D.t += dt;
@@ -2425,49 +2953,119 @@ function moveStep(dt) {
     }
     if (u.kv.lengthSq() > 0.0004) {
       u.pos.addScaledVector(u.kv, dt);
-      u.kv.multiplyScalar(Math.max(0, 1 - 4.2 * dt));
+      u.kv.multiplyScalar(Math.max(0, 1 - (u.stun > 0 ? 2.2 : 4.2) * dt));
     }
     const leaping = (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u);
     if (!leaping && !(u === B.enemy && netOn())) stepFly(u, dt);
     limitPos(u.pos, u.air);
+    // 🪜 단차 오르기: 낮은 발판은 걸어서 올라서요
+    const led = ledgeUnder(u);
+    if (led > u.air + 0.02 && led - u.air <= 0.95 && !u.flying && !u.flyHold && !u.kvY) u.air = led;
   }
 }
 
+/* 발밑 지지면(지붕·높은 구조물 꼭대기) 높이 — 이 위에 서면 그 높이로 착지해요 */
+function roofUnder(u) {
+  if (!u) return 0;
+  let best = 0;
+  for (const b of B.buildings) {
+    if (!b.alive || !b.top || b.top < 0.4) continue;
+    if (u.air < b.top - 0.5) continue;                    // 지붕보다 낮게 있으면 관계없어요
+    if (Math.hypot(u.pos.x - b.x, u.pos.z - b.z) > (b.radius || 1) * 0.82) continue;
+    if (b.top > best) best = b.top;
+  }
+  return best;
+}
+/** 단차: 걸어서 올라설 수 있는 낮은 발판의 높이 (1m 이하 턱) */
+function ledgeUnder(u) {
+  if (!u) return 0;
+  let best = 0;
+  for (const b of B.buildings) {
+    if (!b.alive || !b.low || !b.top) continue;
+    if (Math.hypot(u.pos.x - b.x, u.pos.z - b.z) > (b.radius || 1) * 0.8) continue;
+    if (b.top > u.air + 0.95) continue;
+    if (b.top > best) best = b.top;
+  }
+  return best;
+}
+
 /* 🪽 날기·🦘 점프
-   · 점프: 위로 튀었다가 중력으로 내려와요(땅에서만 시작)
-   · 비행 모드(톡): 순항 고도(FLY.cruise)까지 빠르게 올라 머물러요 · 꾹 누르면(flyHold) 최대 고도까지
-   · 끄면 천천히 내려와 착륙해요 · 기력이 다하면 저절로 내려와요 */
+   · 점프: 위로 튀었다가 중력으로 내려와요(땅·지붕에서만 시작)
+   · 비행 모드(톡): 순항 고도까지 올라 머물러요 · 꾹 누르면(flyHold) 최대 고도까지
+   · 끄면 천천히 내려와요 · 기력이 다하면 저절로 내려와요
+   · 🛬 착륙 버튼(landing): 빠른 속도로 곤바로 내려와 착지해요
+   · 지붕·구조물 꼭대기(roofUnder)는 바닥처럼 딛고 설 수 있어요 — 고지대 점령!
+   · 💥 넉백(kvY): 위로 떴다가 중력으로 떨어져 착지해요 */
 function stepFly(u, dt) {
+  // 💥 넉백 중: 비행 제어를 잠깐 놓고 중력에 맡겨요
+  if (u.kvY && Math.abs(u.kvY) > 0.001) {
+    const floor = roofUnder(u);
+    u.air = Math.max(floor, u.air + u.kvY * dt);
+    u.kvY -= KNOCK.g * dt;
+    if (u.air <= floor + 0.001 && u.kvY < 0) {
+      u.air = floor;
+      if (u.kvY < -5.5) { u.kvY = -u.kvY * 0.22; B.vfx.burst(u.pos.clone().add(V(0, floor + 0.1, 0)), 0xe8e2d0, 5, 0.4); }
+      else { u.kvY = 0; u.flying = false; u.flyT = 0; }
+    }
+    return;
+  }
+  // ⚡🦘 내려찍기: 빠르게 내리꽂다가 바닥에서 충격파
+  if (u.slam) {
+    const S = u.slam;
+    S.t += dt;
+    const k = Math.min(1, S.t / SLAM.dur);
+    u.air = Math.max(S.floor, S.air0 * (1 - k * k));
+    u.flying = false;
+    if (Math.random() < dt * 30) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.2, 0)), 0xffd27a, 1, 0.35);
+    if (k >= 1) { u.slam = null; u.air = S.floor; slamImpact(u); }
+    return;
+  }
   if (u.jumping) {
+    const floor = roofUnder(u);
     if (u.flyHold && u.energy > 0.02) u.jumping = false;   // 점프 중에 날기를 누르면 그대로 날아올라요
     else {
       u.air += u.jv * dt; u.jv -= JUMP.g * dt;
-      if (u.air <= 0 && u.jv < 0) {
-        u.air = 0; u.jv = 0; u.jumping = false;
-        B.vfx.burst(u.pos.clone().add(V(0, 0.1, 0)), 0xe8e2d0, 4, 0.35);
+      if (u.air <= floor && u.jv < 0) {
+        u.air = floor; u.jv = 0; u.jumping = false;
+        B.vfx.burst(u.pos.clone().add(V(0, floor + 0.1, 0)), 0xe8e2d0, 4, 0.35);
       }
       return;
     }
   }
+  // 🛬 빠른 착륙 — 누르면 즉시 빠른 속도로 내려와요
+  if (u.landing) {
+    const floor = roofUnder(u);
+    u.air = Math.max(floor, u.air - FLY.land * dt);
+    u.flying = true;
+    if (Math.random() < dt * 20) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.3, 0)), 0xdff6ff, 1, 0.3);
+    if (u.air <= floor + 0.001) {
+      u.air = floor; u.landing = null; u.flying = false; u.flyT = 0;
+      B.vfx.burst(u.pos.clone().add(V(0, floor + 0.1, 0)), 0xe8e2d0, 7, 0.55);
+      if (u === B.player) { buzz(HAPTIC.tap); toast('🛬 착륙!', 700); }
+    }
+    return;
+  }
+  const sup = roofUnder(u);
   const can = u.alive && !B.over && u.energy > 0.02;
   if (u.flyHold && can) u.hoverT = HOVER;
-  else if (u.hoverT > 0 && (u.air < 0.3 || !can)) u.hoverT = 0;
-  let target = !can ? 0 : u.flyHold ? FLY.max : u.flyMode ? FLY.cruise : 0;
+  else if (u.hoverT > 0 && (u.air <= sup + 0.3 || !can)) u.hoverT = 0;
+  let target = !can ? sup : u.flyHold ? FLY.max : u.flyMode ? Math.max(FLY.cruise, sup) : sup;
   if (can && !u.flyHold && !u.flyMode && u.hoverT > 0) { u.hoverT = Math.max(0, u.hoverT - dt); target = u.air; }   // 8초 정지 체공
-  if (target > 0 && u.air < target - 0.05) {
+  if (target > sup + 0.05 && u.air < target - 0.05) {
     u.air = Math.min(target, u.air + FLY.rise * dt * (u.air > target - 1.5 ? 0.45 : 1));
     u.energy = Math.max(0, u.energy - FLY.drain * dt);
     u.flying = true; u.flyT += dt;
     if (Math.random() < dt * 16) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.2, 0)), u === B.player ? 0xdff6ff : 0xffd0d0, 2, 0.35);
   } else if (u.air > target + 0.05) {
     u.air = Math.max(target, u.air - (u.flying ? FLY.glide : 2.6) * dt);
-    if (u.flying && target === 0) u.energy = Math.min(1, u.energy + FLY.airRegen * dt);
-  } else if (target > 0) {
+    if (u.flying && target <= sup + 0.05) u.energy = Math.min(1, u.energy + FLY.airRegen * dt);
+  } else if (target > sup + 0.05) {
     u.energy = Math.max(0, u.energy - FLY.hover * dt);   // 떠 있는 동안 아주 조금씩
     u.flying = true;
   }
-  if (u.air <= 0.001 && target === 0) {
-    u.air = 0; u.flying = false; u.flyT = 0;
+  // 바닥(또는 지붕)에 닿았어요
+  if (u.air <= sup + 0.001 && target <= sup + 0.05) {
+    u.air = sup; u.flying = false; u.flyT = 0;
     u.energy = Math.min(1, u.energy + FLY.regen * dt);
   }
   if (u.flyMode && u.energy <= 0.02) {
@@ -2526,14 +3124,18 @@ function limitPos(p, air = 0) {
   p.z = clamp(p.z, -(FIELD_Z - 2), FIELD_Z - 2);
   for (const b of B.buildings) {
     if (!b.alive) continue;
-    if (air > (b.top || 0) + 0.3) continue;   // 지붕보다 높이 날면 위로 지나가요
+    if (air > (b.top || 0) - 0.3) continue;        // 지붕위(그 높이)면 올라서서 지나가요 — 고지대 점령
+    if (b.low && air > b.top - 0.95) continue;     // 낮은 단차는 걸어서 올라가요
     const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), m = b.radius * 0.78 + 0.5;
     if (d >= m || d < 0.001) continue;
     if (b.enter) {
       if (d < (b.inner || 1.4)) continue;                                  // 🏠 안쪽은 자유롭게
       const along = dx * b.front.x + dz * b.front.z;                        // + = 문 쪽
       const side = Math.abs(dx * -b.front.z + dz * b.front.x);              // 문 폭 방향
-      if (along > 0 && side < (b.doorHalf || 1)) continue;                  // 출입구 복도
+      if (side < (b.doorHalf || 1)) {
+        if (along > 0) continue;                                            // 앞문
+        if (b.backDoor) continue;                                           // 뒷문 — 앞/뒤로 돌아 피해요
+      }
     }
     p.x = b.x + dx / d * m; p.z = b.z + dz / d * m;
   }
@@ -2568,24 +3170,28 @@ function stepHide(dt) {
     const prev = P.inside;
     P.inside = b || null;
     B.insideCam = !!P.inside;
+    // 🏠 숨어 있는 동안 내 화면에서는 지붕·높은 벽이 사라져(커트어웨이) 밖이 환히 보여요
+    if (B.arena && B.arena.setCut) B.arena.setCut(P.inside || null);
     if (P.inside) {
-      toast(`🏠 ${P.inside.name} 안으로 숨었어요 · AI가 날 못 찾아요`, 1800);
-      if (B.enemy) { B.enemy.seen = false; B.lastSeen = B.player.pos.clone(); B.enemy.searchT = 6.5; }
+      toast(`🏠 ${P.inside.name} 안으로 숨었어요 · 지붕이 열려 밖이 보여요`, 2000);
+      if (B.enemy) { B.enemy.seen = false; B.lastSeen = B.player.pos.clone(); B.enemy.searchT = SEARCH_T; B.enemy.peek = 0; B.enemy.foundIn = null; B.enemy.foundT = 0; }
       if (B.vfx) B.vfx.burst(P.pos.clone().add(V(0, 1.2, 0)), 0xbfe8ff, 8, 0.4);
-      buzz(10);
+      buzz(HAPTIC.tap);
     } else if (prev) {
       toast('🏠 밖으로 나왔어요 — 다시 눈에 띄어요', 1200);
-      if (B.enemy) { B.enemy.seen = true; B.enemy.aimErr = 1; }
+      if (B.enemy) { B.enemy.seen = true; B.enemy.aimErr = 1; B.enemy.foundIn = null; B.enemy.foundT = 0; B.enemy.peek = 0; }
     }
     paintHide(); B.hudDirty = true;
   }
   const near = !P.inside && !!doorNear();
   if (near !== B.hideHint) { B.hideHint = near; paintHide(); }
+  if (B.inSmoke !== B._smokeChip) { B._smokeChip = B.inSmoke; paintHide(); }
 }
 function paintHide() {
   const c = el('mb-hide'); if (!c) return;
   const P = B.player;
   if (P && P.inside) { c.textContent = '🏠 은신 중'; c.classList.add('on'); }
+  else if (B.inSmoke) { c.textContent = '🌫️ 연막 속'; c.classList.add('on'); }
   else if (B.hideHint) { c.textContent = '🏠 들어가 숨기'; c.classList.add('on'); }
   else c.classList.remove('on');
 }
@@ -2601,8 +3207,28 @@ function step(dt) {
     if (u.inv > 0) u.inv = Math.max(0, u.inv - dt);
     if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dt);
     if (u.dashCd > 0) u.dashCd = Math.max(0, u.dashCd - dt);
+    if (u.stun > 0) u.stun = Math.max(0, u.stun - dt);
   }
   stepCharge(dt);
+  safe('capture', () => stepCapture(dt));
+  // 🌫️ 연막: 시간이 다하면 사라지고, 안에 있으면 초점이 풀려요
+  for (let i = B.smokes.length - 1; i >= 0; i--) {
+    const s = B.smokes[i];
+    s.t += dt;
+    if (s.t >= s.dur + 0.05) { try { s.fx && s.fx.dispose && s.fx.dispose(); } catch (e) { } B.smokes.splice(i, 1); }
+  }
+  B.inSmoke = !!smokeAt(B.player);
+  if (B.lockId === 'bot' && B.enemy.alive && smokeAt(B.enemy)) breakLock();
+  if (B.dizzy) { B.dizzy.t += dt; if (B.dizzy.t > B.dizzy.dur) B.dizzy = null; }
+  // 🐾 때리기 모션: 스윙이 정점에 닿을 때 판정
+  if (B.meleeCd > 0) B.meleeCd = Math.max(0, B.meleeCd - dt);
+  if (B.melee) {
+    const m = B.melee;
+    m.t += dt;
+    const at = m.dur * (m.heavy ? 0.55 : 0.45);
+    if (!m.done && m.t >= at) { m.done = true; safe('melee', () => meleeHit(m)); }
+    if (m.t >= m.dur) B.melee = null;
+  }
   safe('hide', () => stepHide(dt));
   safe('basic', () => stepBasicGauge());
   safe('ki', () => stepKi(dt));
@@ -2623,16 +3249,21 @@ function step(dt) {
   P.face = lerpAngle(P.face, P.castT > 0 || P.moveYaw == null ? faceTarget : P.moveYaw, Math.min(1, dt * 10));
 
   B.hero.position.set(P.pos.x, P.air + Math.abs(Math.sin(P.bob)) * 0.06, P.pos.z);
-  B.hero.rotation.y = P.face;
-  if (P.castT > 0) { P.castT = Math.max(0, P.castT - dt); B.hero.rotation.x = -0.18 * (P.castT / 0.35); }
-  else B.hero.rotation.x = lerp(B.hero.rotation.x, 0, dt * 8);
+  B.hero.rotation.y = P.face + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
+  // 💥 넉백 자세: 위로 뜨면 뒤로 젖혀지고, 착지하면 자세를 되찾아요
+  const heroTilt = clamp((P.kvY || 0) * 0.055, -0.6, 0.6) - (P.running ? 0.12 : 0);
+  if (P.castT > 0) { P.castT = Math.max(0, P.castT - dt); B.hero.rotation.x = -0.18 * (P.castT / 0.35); B.hero.rotation.z = lerp(B.hero.rotation.z, 0, dt * 8); }
+  else if (P.stun > 0 || Math.abs(heroTilt) > 0.03) { B.hero.rotation.x = lerp(B.hero.rotation.x, heroTilt, Math.min(1, dt * 12)); B.hero.rotation.z = lerp(B.hero.rotation.z, clamp(-P.kv.x * 0.02, -0.25, 0.25), Math.min(1, dt * 10)); }
+  else { B.hero.rotation.x = lerp(B.hero.rotation.x, 0, dt * 8); B.hero.rotation.z = lerp(B.hero.rotation.z, 0, dt * 8); }
 
   const E = B.enemy;
   B.bot.position.set(E.pos.x, E.air + Math.abs(Math.sin(performance.now() / 320)) * 0.05, E.pos.z);
-  const eFace = (E.seen === false && E.scanYaw !== undefined) ? E.scanYaw : Math.atan2(P.pos.x - E.pos.x, P.pos.z - E.pos.z);
+  const eBase = (E.seen === false && E.scanYaw !== undefined) ? E.scanYaw : Math.atan2(P.pos.x - E.pos.x, P.pos.z - E.pos.z);
+  const eFace = eBase + ((E.dizzy || 0) > 0 ? Math.sin(performance.now() / 140) * 0.9 : 0);
   E.face = lerpAngle(E.face, eFace, Math.min(1, dt * (E.seen === false ? 3 : 6)));
   B.bot.rotation.y = E.face;
-  if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16; } else B.bot.rotation.z = 0;
+  if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16 + clamp(-E.kv.x * 0.02, -0.2, 0.2); B.bot.rotation.x = clamp((E.kvY || 0) * 0.05, -0.5, 0.5); }
+  else { B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); B.bot.rotation.x = lerp(B.bot.rotation.x, clamp((E.kvY || 0) * 0.05, -0.5, 0.5), dt * 8); }
 
   if (!B.over && !netOn()) safe('bot', () => botThink(dt));
   // 날 때도 그림자·발밑 고리는 땅에 남겨요 (높이를 눈으로 알 수 있게)
@@ -2686,7 +3317,11 @@ function step(dt) {
   const sm = Math.min(1, dt * 9);
   B.lookS = lerp(B.lookS, B.lookYaw, sm); B.faceS = lerp(B.faceS, B.faceYaw, sm);
   B.pitchS = lerp(B.pitchS, B.lookPitch + B.facePitch * 0.6, sm);
-  const wantYaw = baseYaw + B.lookS + B.faceS * 0.9;
+  const dz = B.dizzy;
+  const dzK = dz ? Math.max(0, 1 - dz.t / dz.dur) : 0;
+  const dizYaw = dz ? Math.sin(dz.t * (dz.spin || 3)) * 0.85 * dzK + Math.sin(dz.t * 1.7) * 0.35 * dzK : 0;
+  const dizRoll = dz ? Math.sin(dz.t * 4.3) * 0.3 * dzK : 0;
+  const wantYaw = baseYaw + B.lookS + B.faceS * 0.9 + dizYaw;
   // 👁‍🗨 찾기를 누르면 잠깐 빠르게 상대 쪽으로 돌려요
   const yawRate = B.camSnap > 0 ? 16 : 6;
   if (B.camSnap > 0) B.camSnap = Math.max(0, B.camSnap - dt);
@@ -2716,6 +3351,7 @@ function step(dt) {
     if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 2.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
     B.camera.position.copy(cpos);
     B.camera.lookAt(cpos.clone().addScaledVector(fwd, 10));
+    if (dizRoll) B.camera.rotateZ(dizRoll);
     const xh = el('mb-xh'); if (xh) xh.classList.toggle('lock', !!B.fpTgt);
   } else {
     camAvoid(look, camPos);
@@ -2727,6 +3363,7 @@ function step(dt) {
     B.camera.position.lerp(camPos, Math.min(1, dt * 7));
     // 공중전: 내 높이를 따라가고, 상대가 더 높/낮으면 그쪽으로 살짝 고개를 들어요
     B.camera.lookAt(look.clone().addScaledVector(toward, 6.5).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 - pitch * 2.5));
+    if (dizRoll) B.camera.rotateZ(dizRoll);
   }
   B.camera.updateMatrixWorld();
 
@@ -2927,8 +3564,18 @@ export function debugState() {
     lockId: B.lockId || null, camSnap: +(B.camSnap || 0).toFixed(2),
     lock: { id: B.lockId || null, dmg: Math.round(B.lockDmg || 0), hits: B.lockHits || 0 },
     basic: { last: B.lastBasic, cd: +(B.basicCd || 0).toFixed(2), charging: !!B.basicChg || !!(B.hands && B.hands.basicInfo && B.hands.basicInfo()), handLevel: B.hands && B.hands.basicInfo ? (B.hands.basicInfo() || {}).level ?? null : null },
+    skillSlot: B.skillSlot | 0,
+    melee: { cd: +(B.meleeCd || 0).toFixed(2), stage: B.meleeStage | 0, active: !!B.melee, charging: !!B.meleeChg },
+    run: !!B.player.running, slam: !!B.player.slam,
+    capture: { on: !!B.capture, who: B.capture ? (B.capture.u === B.player ? 'player' : 'enemy') : null, t: B.capture ? +B.capture.t.toFixed(2) : 0 },
+    dizzy: B.dizzy ? +(B.dizzy.t).toFixed(2) : 0, camRoll: +(B.camera ? B.camera.rotation.z : 0).toFixed(3),
     depth: { hand: +handDepth().toFixed(2), info: B.depthInfo || null, cfg: DEPTH, override: B.depthOverride },
-    hide: { inside: B.player && B.player.inside ? B.player.inside.id : null, doorHint: !!B.hideHint, insideCam: !!B.insideCam, enemySeen: B.enemy ? B.enemy.seen !== false : null, searchT: B.enemy ? +(B.enemy.searchT || 0).toFixed(1) : 0 },
+    hide: { inside: B.player && B.player.inside ? B.player.inside.id : null, doorHint: !!B.hideHint, insideCam: !!B.insideCam, enemySeen: B.enemy ? B.enemy.seen !== false : null, searchT: B.enemy ? +(B.enemy.searchT || 0).toFixed(1) : 0, foundIn: B.enemy ? B.enemy.foundIn || null : null, peek: B.enemy ? +(B.enemy.peek || 0).toFixed(2) : 0 },
+    knock: { kv: B.player ? +B.player.kv.length().toFixed(2) : 0, kvY: B.player ? +(B.player.kvY || 0).toFixed(2) : 0, stun: B.player ? +(B.player.stun || 0).toFixed(2) : 0,
+      foeKv: B.enemy ? +B.enemy.kv.length().toFixed(2) : 0, foeKvY: B.enemy ? +(B.enemy.kvY || 0).toFixed(2) : 0 },
+    deflected: B.deflects || 0, parries: B.parries || 0, inSmoke: !!B.inSmoke, smokes: B.smokes.length,
+    lastDmg: B.lastDmg || null, reflect: B.lastReflect || null,
+    floor: B.player ? +roofUnder(B.player).toFixed(2) : 0,
     craters: B.arena ? B.arena.stats().craters : 0, scorch: B.arena ? B.arena.stats().scorch : 0, debris: B.arena ? B.arena.stats().debris : 0,
   };
 }
@@ -2936,6 +3583,23 @@ export function debugState() {
 export const BattleDebug = {
   cast, toggleWard, setWard, finish, cycleTarget,
   basic: (pw = 0.6, d = 0) => basicAttack(pw, 'button', d),
+  botZap: (pw = 0.3) => basicAttack(pw, 'bot', 0, 'bot'),
+  melee: (mode = 'tap') => meleeAttack(mode, 1),
+  slam: () => airSlam('player'),
+  skillSlot: (i) => setSkillSlot(i),
+  palOpen: () => { openPalette(); return !!skillHold.open; },
+  palHit: (x, y) => paletteHit(x, y),
+  run: (on) => { B.runBtn = !!on; return B.runBtn; },
+  bubbleSet: (slot, pw = 0.8) => cast(slot, pw, 'button'),
+  captureInfo: () => (B.capture ? { who: B.capture.u === B.player ? 'player' : 'enemy', t: +B.capture.t.toFixed(2), dur: +B.capture.dur.toFixed(2) } : null),
+  addSmoke: (x, z, r = 4, d = 4) => !!addSmoke(x, z, r, d),
+  smokeAt: (who = 'player') => !!smokeAt(unitOf(who)),
+  wardAge: () => (B.wardAt ? Math.round(performance.now() - B.wardAt) : -1),
+  setAir: (h, who = 'player') => { const u = unitOf(who); if (u) { u.air = Math.max(0, +h || 0); u.kvY = 0; u.flying = false; } return u ? u.air : null; },
+  quickLand: () => quickLand('debug'),
+  enemyWard: (on) => { if (B.enemy) B.enemy.ward = on ? 999 : 0; return B.enemy ? B.enemy.ward : 0; },
+  floors: () => B.buildings.filter((b) => b.alive && b.top > 0.4).map((b) => ({ id: b.id, top: +b.top.toFixed(2), r: +b.radius.toFixed(2), x: b.x, z: b.z, low: !!b.low })),
+  cutArena: () => B.arena && B.arena.stats().cut,
   setDepth: (v) => { B.depthOverride = (v === null || v === undefined) ? null : clamp(+v, -1, 1); return B.depthOverride; },
   handDepth, breakLock: () => breakLock(false),
   enterHouse: (side = 'player') => {
@@ -2982,5 +3646,9 @@ export const BattleDebug = {
   dash: (who = 'player') => dash(who),
   charge: (slot) => beginCharge(slot, 'button', 'dbg'),
   release: () => releaseCharge('button'),
-  place: (x, z, ex, ez) => { B.player.pos.set(x, 0, z); if (ex !== undefined) B.enemy.pos.set(ex, 0, ez); },
+  place: (x, z, ex, ez) => {
+    const put = (u, px, pz) => { u.pos.set(px, 0, pz); u.last.set(px, 0, pz); u.vel.set(0, 0, 0); u.kv.set(0, 0, 0); u.air = 0; u.kvY = 0; u.slam = null; u.landing = null; };
+    put(B.player, x, z);
+    if (ex !== undefined) put(B.enemy, ex, ez);
+  },
 };

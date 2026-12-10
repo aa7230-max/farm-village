@@ -143,6 +143,36 @@ export function createVfx(THREE, scene, opts = {}) {
     fx.push(e);
     return e;
   }
+  /** 🌫️ 연막(먼지 구름): 3.5~4.5초 동안 자리를 지키는 반투명 연기 — 안에 있으면 상대가 날 못 봐요 */
+  function smoke(x, z, r = 4.6, dur = 4) {
+    const g = new THREE.Group();
+    const mats = [];
+    const n = Q ? 10 : 6;
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.SpriteMaterial({ map: glow, color: i % 3 ? 0xe6dfd2 : 0xfff6e8, transparent: true, opacity: 0.42, depthWrite: false });
+      const sp = new THREE.Sprite(m);
+      const a = Math.random() * TAU, rr = Math.random() * r * 0.72;
+      sp.position.set(Math.cos(a) * rr, 0.7 + Math.random() * 2.4, Math.sin(a) * rr);
+      sp.scale.setScalar(r * (0.95 + Math.random() * 0.9));
+      g.add(sp); mats.push(m);
+    }
+    g.position.set(x, 0, z);
+    scene.add(g);
+    const L = { t: 0, dur, r, x, z, group: g };
+    L.update = (dt) => {
+      L.t += dt;
+      const k = L.t / L.dur;
+      const fade = k < 0.12 ? k / 0.12 : Math.max(0, 1 - (k - 0.12) / 0.88);
+      for (const m of mats) m.opacity = 0.46 * fade;
+      g.rotation.y += dt * 0.3;
+      g.scale.setScalar(1 + k * 0.06);
+      if (L.t >= L.dur) { L.dispose(); return false; }
+      return true;
+    };
+    L.dispose = () => { if (g.parent) scene.remove(g); mats.forEach((m) => m.dispose()); mats.length = 0; };
+    return L;
+  }
+
   function ring(pos, color, maxR = 3, dur = 0.5) {
     return meshFx(G.ring, { color, opacity: 0.9 }, pos.clone().setY(0.08), { flat: true, scale: 0.75, grow: maxR - 0.75, dur });
   }
@@ -254,7 +284,7 @@ export function createVfx(THREE, scene, opts = {}) {
       if (v.length() > d) v.setLength(d);
       L.last.copy(core.position);
       core.position.add(v);
-      if (o.onStep && o.onStep(core.position, dir, dt) === false) { L.dead = true; onArrive(core.position.clone()); return false; }
+      if (o.onStep && o.onStep(core.position, dir, dt, L.last) === false) { L.dead = true; onArrive(core.position.clone()); return false; }
       // 꼬리: 풀 입자
       const tailN = Q ? 2 : 1;
       if (style === 'fire') {
@@ -762,7 +792,7 @@ export function createVfx(THREE, scene, opts = {}) {
   }
 
   return {
-    projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap,
+    projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
     explosion, castRing, debris, burst, ring, spark, makeWard, setWard, wardPulse, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },
