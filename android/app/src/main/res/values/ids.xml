@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 게임 WebView 는 레이아웃 XML 이 아니라 MainActivity 가 코드로 만들어 이 id 를 붙입니다.
+     예전 레이아웃(layout/activity_main.xml)에 남아 있던 웹뷰를 찾아 지울 때도 같은 id 를 써요. -->
+<resources>
+    <item name="web" type="id" />
+</resources>

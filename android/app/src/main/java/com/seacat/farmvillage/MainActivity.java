@@ -84,10 +84,31 @@ public class MainActivity extends Activity {
         if (web != null) {
             root.removeView(web);
             web.destroy();
+            web = null;
+        }
+        // 🛡️ 방어 정리 — root 안에 웹뷰(id=web)가 이미 남아 있으면 지워요.
+        //    예전 레이아웃(activity_main.xml)에 빈 WebView 가 id=web 으로 있어서,
+        //    여기서 새로 만든 게임 웹뷰(0번)를 덮어 버려 실행하면 검정 화면만 보였어요.
+        //    이제 root 에는 MainActivity 가 만든 웹뷰 딱 하나만 있어요.
+        for (int i = root.getChildCount() - 1; i >= 0; i--) {
+            View child = root.getChildAt(i);
+            if (child == null) continue;
+            if (child instanceof WebView || child.getId() == R.id.web) {
+                root.removeView(child);
+                if (child instanceof WebView) {
+                    try {
+                        ((WebView) child).destroy();
+                    } catch (Exception ignored) {
+                    }
+                }
+                Log.i(TAG, "남아 있던 웹뷰를 지웠어요 (자리 " + i + ")");
+            }
         }
         web = new WebView(this);
+        web.setId(R.id.web);
         web.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // 0번(맨 아래)에 넣어요 — 로딩 화면(splash)과 오류 화면(errorBox)이 그 위에 남습니다.
         root.addView(web, 0);
 
         WebSettings s = web.getSettings();
