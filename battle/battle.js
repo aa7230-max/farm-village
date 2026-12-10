@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.12';
-import { createVfx } from './vfx.js?v=2026.12.10.12';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.12';
-import { createHands } from './gesture.js?v=2026.12.10.12';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.13';
+import { createVfx } from './vfx.js?v=2026.12.10.13';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.13';
+import { createHands } from './gesture.js?v=2026.12.10.13';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1171,14 +1171,14 @@ function bindInput() {
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
     if (e.code === 'KeyP') { setFp(!B.fp); e.preventDefault(); }
     if (e.code === 'KeyL') { toggleHandMode(); e.preventDefault(); }
-    if (e.code === 'KeyQ' || e.code === 'ShiftLeft') { toggleWard('key'); e.preventDefault(); }
+    if (e.code === 'KeyQ') { toggleWard('key'); e.preventDefault(); }
     if (e.code === 'Tab' || e.code === 'KeyT') { cycleTarget(); e.preventDefault(); }
     if (e.code === 'KeyF') { if (findHold.down) findHold.down(); e.preventDefault(); }
     if (e.code === 'KeyB') { beginBasic('key', 'KeyB'); e.preventDefault(); }
     if (e.code === 'KeyR') { meleeAttack('tap'); e.preventDefault(); }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { B.runKey = true; }
     if (e.code === 'KeyJ') { airSlam('player'); e.preventDefault(); }
-    if (e.code === 'KeyE' || e.code === 'KeyR') { flyPress(true, 'key'); e.preventDefault(); }
+    if (e.code === 'KeyE') { flyPress(true, 'key'); e.preventDefault(); }
     if (e.code === 'KeyH') { quickLand('key'); e.preventDefault(); }
     if (e.code === 'KeyZ') B.lookYaw += 0.35;
     if (e.code === 'KeyC') B.lookYaw -= 0.35;
@@ -1187,7 +1187,7 @@ function bindInput() {
   });
   window.addEventListener('keyup', (e) => {
     if (keyMap[e.code]) B.keys[e.code] = false;
-    if (e.code === 'KeyE' || e.code === 'KeyR') flyPress(false, 'key');
+    if (e.code === 'KeyE') flyPress(false, 'key');
     if (e.code === 'KeyG') B.gatherKey = false;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') B.runKey = false;
     if (e.code === 'KeyF' && findHold.up) findHold.up();
