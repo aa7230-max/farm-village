@@ -76,7 +76,8 @@ function zoomLabel(z) {
 }
 function applyZoom(z, opts = {}) {
   B.zoom = clamp(z, ZOOM.min, ZOOM.max);
-  try { localStorage.setItem(ZOOM_KEY, String(+B.zoom.toFixed(3))); } catch (e) { }
+  // 핀치 중에는 매 프레임 저장하지 않아요(손을 뗄 때 한 번만) — 저장은 가볍게
+  if (opts.save !== false) { try { localStorage.setItem(ZOOM_KEY, String(+B.zoom.toFixed(3))); } catch (e) { } }
   const lv = el('mb-zoomlv'); if (lv) lv.textContent = zoomLabel(B.zoom);
   const zi = el('mb-zoomin'), zo = el('mb-zoomout');
   if (zi) zi.classList.toggle('off', B.zoom <= ZOOM.min + 0.01);
@@ -1067,7 +1068,7 @@ export async function open(opts = {}) {
     if (B.pinch && B.ptrs && B.ptrs.size >= 2) {
       const [a, b] = [...B.ptrs.values()];
       const d = Math.max(12, Math.hypot(a.x - b.x, a.y - b.y));
-      applyZoom(B.pinch.z0 * (B.pinch.d0 / d));   // 벌리면 확대(가까이), 오므리면 축소(멀리)
+      applyZoom(B.pinch.z0 * (B.pinch.d0 / d), { save: false });   // 벌리면 확대(가까이), 오므리면 축소(멀리)
       return;
     }
     const d = B.drag;
@@ -1082,7 +1083,7 @@ export async function open(opts = {}) {
   // 끌지 않고 톡 누른 것만 '상대·건물 조준'으로 (끌어서 둘러볼 땐 조준이 바뀌지 않아요)
   const dragEnd = (e) => {
     if (B.ptrs) B.ptrs.delete(e.pointerId);
-    if (B.pinch && (!B.ptrs || B.ptrs.size < 2)) { B.pinch = null; B.drag = null; return; }
+    if (B.pinch && (!B.ptrs || B.ptrs.size < 2)) { B.pinch = null; B.drag = null; applyZoom(B.zoom); return; }   // 핀치 끝 — 여기서 한 번 저장
     const d = B.drag;
     if (!d || d.id !== e.pointerId) return;
     if (e.type === 'pointerup' && d.moved < 8 && !d.fp) safe('pick', () => pickTarget(e.clientX, e.clientY));
