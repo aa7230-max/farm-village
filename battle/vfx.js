@@ -290,6 +290,27 @@ export function createVfx(THREE, scene, opts = {}) {
     return L;
   }
 
+  /** ⚡ 전격 기본 공격 적중: 하늘에서 내리꽂는 번개 + 사방으로 튀는 전기 아크 + 작은 충격파 */
+  function zap(pos, color = 0x9fe6ff, power = 1) {
+    const p = pos.clone();
+    p.y = Math.max(0.5, Math.min(p.y, 2.2));
+    bolt(p, color);
+    const n = Math.round((Q ? 7 : 3) * Math.max(0.5, power));
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, TAU), len = rnd(0.5, 2.0) * (0.6 + power);
+      const mat = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffffff : color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+      const m = new THREE.Mesh(G.cyl, mat);
+      m.scale.set(0.035, len, 0.035);
+      m.position.copy(p).addScaledVector(new THREE.Vector3(Math.cos(a), rnd(0.1, 0.6), Math.sin(a)).normalize(), len * 0.5);
+      m.lookAt(p.clone().addScaledVector(new THREE.Vector3(Math.cos(a), 0.25, Math.sin(a)), len));
+      m.rotateX(Math.PI / 2);
+      scene.add(m);
+      fx.push({ kind: 'bolt', m, mat, t: 0, dur: rnd(0.12, 0.24) });
+    }
+    meshFx(G.thinRing, { color, opacity: 0.85 }, p.clone().setY(0.1), { flat: true, scale: 0.4, grow: 1.6 + 2.0 * power, dur: 0.3 });
+    for (let i = 0; i < (Q ? 10 : 4); i++) spark(p, i % 2 ? color : 0xffffff, { vx: rnd(-7, 7), vy: rnd(2, 8), vz: rnd(-7, 7), g: 14, life: rnd(0.2, 0.45), s: rnd(0.12, 0.3), a: 1, shrink: 0.4 });
+  }
+
   /** 낙뢰: 갈라지는 빛줄기(가지 포함) */
   function bolt(pos, color = 0xe8f4ff) {
     const grp = new THREE.Group();
@@ -741,7 +762,7 @@ export function createVfx(THREE, scene, opts = {}) {
   }
 
   return {
-    projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole,
+    projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
     explosion, castRing, debris, burst, ring, spark, makeWard, setWard, wardPulse, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },

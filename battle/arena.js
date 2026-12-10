@@ -39,6 +39,7 @@ for (const side of ['player', 'enemy']) {
       name: (side === 'player' ? '내 ' : '적의 ') + L.name,
       z: side === 'player' ? L.z : -L.z,
       ry: side === 'player' ? Math.PI : 0,      // 문이 투기장 쪽을 보게
+      enter: L.type === 'HUT' || L.type === 'FORGE',   // 🏠 안에 들어가 숨을 수 있는 건물
     });
   }
 }
@@ -126,6 +127,30 @@ function makeTextures(THREE) {
         g.beginPath(); g.arc(x + s / 8 + ((y / (s / 4)) % 2) * s / 8, y + s / 4, s / 8, Math.PI, 0); g.fill();
       }
     }),
+    /* 🕳 크레이터 한 장 — 가운데가 까맣게 꺼지고 테두리로 갈수록 퍼지는 자국 */
+    crater: canvasTex(THREE, (g, s) => {
+      const c = s / 2;
+      const gr = g.createRadialGradient(c, c, 0, c, c, c);
+      gr.addColorStop(0, 'rgba(6,5,4,1)');
+      gr.addColorStop(0.45, 'rgba(16,11,7,.98)');
+      gr.addColorStop(0.7, 'rgba(42,30,20,.92)');
+      gr.addColorStop(0.86, 'rgba(96,74,50,.55)');
+      gr.addColorStop(1, 'rgba(120,96,66,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+      for (let i = 0; i < 90; i++) {   // 부서진 바닥의 결
+        const a = Math.random() * Math.PI * 2, r = Math.random() * c * 0.92;
+        g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '150,124,90'},${Math.random() * 0.35})`;
+        g.beginPath(); g.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, Math.random() * 2.6 + 0.5, 0, Math.PI * 2); g.fill();
+      }
+    }, 128),
+    scorch: canvasTex(THREE, (g, s) => {
+      const c = s / 2;
+      const gr = g.createRadialGradient(c, c, 0, c, c, c);
+      gr.addColorStop(0, 'rgba(10,8,6,.85)');
+      gr.addColorStop(0.6, 'rgba(24,18,12,.55)');
+      gr.addColorStop(1, 'rgba(30,22,14,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    }, 96),
   };
 }
 
@@ -473,9 +498,13 @@ export function buildArena(THREE, opts = {}) {
       win(0, -sz / 2, Math.PI);
       win(-sx / 2, 0, -Math.PI / 2); win(sx / 2, 0, Math.PI / 2);
     }
-    // 나무 문
-    add(-0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
-    add(0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
+    // 나무 문 — 🏠 들어가 숨을 수 있는 집은 문을 안쪽으로 활짝 열어 둬요
+    if (curB && curB.enter) {
+      add(-0.68, 0.24 + 0.5, sz / 2 - 0.34, 0.56, 1.1, 0.09, 'timber', -1.05);
+    } else {
+      add(-0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
+      add(0.3, 0.24 + 0.5, sz / 2 - 0.05, 0.56, 1.1, 0.1, 'timber', 0);
+    }
     // 창문 틀 · 문틀
     const top = 0.24 + (wh + 0.02) * rows;
     add(-0.82, 0.24 + 0.7, sz / 2, 0.16, 1.4, 0.58, 'timber');
@@ -730,6 +759,14 @@ export function buildArena(THREE, opts = {}) {
     let rad = 0;
     for (const k of b.blocks) rad = Math.max(rad, Math.hypot(k.home.x - b.x, k.home.z - b.z) + Math.max(k.w, k.d) * 0.5);
     b.radius = rad;
+    // 🏠 들어가 숨을 수 있는 건물: 문(투기장 쪽) 방향과 안쪽 반경을 정해 둡니다
+    if (b.enter) {
+      const fx = Math.sin(b.ry), fz = Math.cos(b.ry);    // rx=π → (0,-1) 투기장 쪽
+      b.front = new THREE.Vector3(fx, 0, fz);
+      b.inner = Math.max(1.2, b.radius * 0.45);
+      b.doorHalf = Math.max(0.8, b.radius * 0.2);      // 출입구 폭의 절반
+      b.door = new THREE.Vector3(b.x + b.front.x * b.radius * 0.92, 0, b.z + b.front.z * b.radius * 0.92);
+    }
     // 조준(탭)용 보이지 않는 상자
     const hit = new THREE.Mesh(new THREE.BoxGeometry(rad * 1.6, b.top, rad * 1.6), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(b.x, b.top / 2, b.z);
@@ -964,7 +1001,130 @@ export function buildArena(THREE, opts = {}) {
     }
   }
 
+  /* ══════════════ 지형 파괴 흔적: 크레이터 · 그을림 · 바닥 파편 ══════════════
+     폭발이 땅에 닿으면 ①꾸륵 패인 자국(검은 바닥 + 돌려진테두리) ②그을림 ③튀어오른 바닥 조각이 남아요.
+     그리는 호출을 아끼려고 흔적은 고정 개수만 만들고 가장 오래된 것부터 다시 써요. */
+  const craterGeo = new THREE.CircleGeometry(1, 22);
+  const craterRim = new THREE.RingGeometry(0.7, 1, 24);
+  const decalGroup = new THREE.Group();
+  decalGroup.renderOrder = 1;
+  group.add(decalGroup);
+  const craterMax = lite ? 8 : 18, scorchMax = lite ? 9 : 20;
+  const craters = [], scorches = [];
+  function newCrater() {
+    const m = new THREE.Mesh(craterGeo, new THREE.MeshBasicMaterial({ map: T0('crater'), transparent: true, opacity: 1, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    const rim = new THREE.Mesh(craterRim, new THREE.MeshBasicMaterial({ color: 0x8a7458, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+    rim.rotation.x = -Math.PI / 2;
+    const lip = new THREE.Mesh(craterRim, new THREE.MeshBasicMaterial({ map: T0('scorch'), color: 0x0a0705, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+    lip.rotation.x = -Math.PI / 2;
+    decalGroup.add(m, rim, lip);
+    return { m, rim, lip, t: 0, seed: rnd(0, 6.28) };
+  }
+  function newScorch() {
+    const m = new THREE.Mesh(craterGeo, new THREE.MeshBasicMaterial({ map: T0('scorch'), transparent: true, opacity: 0.9, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    decalGroup.add(m);
+    return { m, t: 0, seed: rnd(0, 6.28) };
+  }
+  /** ⚡ 크레이터: 땅이 패이고 테두리가 부푸는 자국 (+ 바닥 파편) */
+  function crater(x, z, r = 1.4, power = 1) {
+    const r0 = clamp(r, 0.4, 6.5);
+    let c = craters.find((q) => !q.m.visible);
+    if (!c) {
+      if (craters.length < craterMax) { c = newCrater(); craters.push(c); }
+      else c = craters.reduce((a, q) => (a.t > q.t ? a : q), craters[0]);
+    }
+    const s = r0 * rnd(0.82, 1.16);
+    c.t = 0;
+    c.m.visible = c.rim.visible = c.lip.visible = true;
+    c.m.position.set(x, 0.036, z); c.rim.position.set(x, 0.05, z); c.lip.position.set(x, 0.033, z);
+    c.m.scale.setScalar(s); c.rim.scale.setScalar(s * 1.14); c.lip.scale.setScalar(s * 0.74);
+    c.m.rotation.z = c.rim.rotation.z = c.lip.rotation.z = c.seed;
+    c.m.material.opacity = 0.8 + 0.2 * clamp(power, 0, 1);
+    debrisBurst(x, z, Math.round(2 + 5 * clamp(power, 0, 1.4)), s);
+    return c;
+  }
+  /** 그을림: 검은 자국 (불·전격이 스친 자리) */
+  function scorch(x, z, r = 0.8, power = 1) {
+    let c = scorches.find((q) => !q.m.visible);
+    if (!c) {
+      if (scorches.length < scorchMax) { c = newScorch(); scorches.push(c); }
+      else c = scorches.reduce((a, q) => (a.t > q.t ? a : q), scorches[0]);
+    }
+    c.t = 0;
+    c.m.visible = true;
+    c.m.position.set(x, 0.03, z);
+    c.m.scale.setScalar(clamp(r, 0.3, 5) * rnd(0.8, 1.2));
+    c.m.rotation.z = c.seed;
+    c.m.material.opacity = 0.7 + 0.3 * clamp(power, 0, 1);
+    return c;
+  }
+
+  /* 바닥 파편: 한 InstancedMesh로 굴러떨어지는 돌조각 */
+  const debrisMax = lite ? 26 : 64;
+  const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
+  const debrisMesh = new THREE.InstancedMesh(debrisGeo, new THREE.MeshLambertMaterial({ color: 0x7a6a56 }), debrisMax);
+  debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  debrisMesh.frustumCulled = false;
+  debrisMesh.castShadow = !lite;
+  group.add(debrisMesh);
+  const debrisPool = [];
+  for (let i = 0; i < debrisMax; i++) debrisPool.push({ on: false, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, s: 0.2, rx: 0, ry: 0, rz: 0, spin: 0, life: 0 });
+  const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _be = new THREE.Euler(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3();
+  _bm.makeScale(0, 0, 0);
+  for (let i = 0; i < debrisMax; i++) debrisMesh.setMatrixAt(i, _bm);
+  debrisMesh.instanceMatrix.needsUpdate = true;
+  let debrisOn = 0;
+  function debrisBurst(x, z, n = 4, spread = 1) {
+    for (let i = 0; i < n; i++) {
+      const p = debrisPool.find((q) => !q.on);
+      if (!p) return;
+      const a = rnd(0, TAU), rr = rnd(0, spread * 0.7);
+      p.on = true; debrisOn++;
+      p.x = x + Math.cos(a) * rr; p.z = z + Math.sin(a) * rr; p.y = rnd(0.1, 0.5);
+      p.vx = Math.cos(a) * rnd(1.5, 5.5); p.vz = Math.sin(a) * rnd(1.5, 5.5); p.vy = rnd(3, 9);
+      p.s = rnd(0.12, 0.32) * Math.min(1.5, 0.7 + spread * 0.4);
+      p.rx = rnd(0, 6.28); p.ry = rnd(0, 6.28); p.rz = rnd(0, 6.28); p.spin = rnd(-8, 8);
+      p.life = rnd(6, 12);
+    }
+  }
+  function stepDebris(dt) {
+    if (!debrisOn) return;
+    for (let i = 0; i < debrisMax; i++) {
+      const p = debrisPool[i];
+      if (!p.on) { _bm.makeScale(0, 0, 0); debrisMesh.setMatrixAt(i, _bm); continue; }
+      p.life -= dt;
+      p.vy -= 20 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.rx += p.spin * dt; p.rz += p.spin * 0.7 * dt;
+      if (p.y <= p.s * 0.5) {
+        p.y = p.s * 0.5;
+        if (Math.abs(p.vy) > 1.2) { p.vy = -p.vy * 0.32; p.vx *= 0.6; p.vz *= 0.6; p.spin *= 0.5; }
+        else { p.vy = 0; p.vx *= Math.max(0, 1 - 6 * dt); p.vz *= Math.max(0, 1 - 6 * dt); p.spin *= Math.max(0, 1 - 8 * dt); }
+      }
+      const k = Math.min(1, p.life / 1.2);
+      if (p.life <= 0) { p.on = false; debrisOn--; _bm.makeScale(0, 0, 0); debrisMesh.setMatrixAt(i, _bm); continue; }
+      _be.set(p.rx, p.ry, p.rz); _bq.setFromEuler(_be);
+      _bs.set(p.s * k, p.s * k, p.s * k);
+      _bm.compose(_bp.set(p.x, p.y, p.z), _bq, _bs);
+      debrisMesh.setMatrixAt(i, _bm);
+    }
+    debrisMesh.instanceMatrix.needsUpdate = true;
+  }
+  /** 폭발 한 번에 흔적을 다 남기는 편의 함수 (지면 적중) */
+  function groundHit(x, z, r = 1.4, power = 1) {
+    crater(x, z, r, power);
+    if (power > 0.7) scorch(x + rnd(-0.6, 0.6), z + rnd(-0.6, 0.6), r * 1.5, power * 0.8);
+    return true;
+  }
+
   function reset() {
+    for (const c of craters) { c.m.visible = c.rim.visible = c.lip.visible = false; c.t = 99; }
+    for (const c of scorches) { c.m.visible = false; c.t = 99; }
+    for (let i = 0; i < debrisMax; i++) { debrisPool[i].on = false; _bm.makeScale(0, 0, 0); debrisMesh.setMatrixAt(i, _bm); }
+    debrisMesh.instanceMatrix.needsUpdate = true;
+    debrisOn = 0;
     for (const k of blocks) {
       k.pos.x = k.home.x; k.pos.y = k.home.y; k.pos.z = k.home.z;
       k.ry = k.home.ry; k.tilt = k.home.tilt; k.roll = k.home.roll;
@@ -984,8 +1144,11 @@ export function buildArena(THREE, opts = {}) {
     for (const c of clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 120) c.position.x = -120; }
     flagT += dt;
     for (const f of flags) f.rotation.y = Math.sin(flagT * 2.2 + f.userData.ph) * 0.35;
+    for (const c of craters) c.t += dt;
+    for (const c of scorches) c.t += dt;
     stepCollapse(dt);
     stepBlocks(dt);
+    stepDebris(dt);
   }
 
   function dispose() {
@@ -1000,9 +1163,10 @@ export function buildArena(THREE, opts = {}) {
     disposables.forEach((t) => t.dispose && t.dispose());
   }
 
-  const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length });
+  const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length, craters: craters.filter((c) => c.m.visible).length, scorch: scorches.filter((c) => c.m.visible).length, debris: debrisOn });
   return Promise.resolve({
     group, buildings, blocks, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
     update, dispose, reset, blast, pull, gust, chip, collapse, stats, sky, sun, hemi,
+    crater, scorch, groundHit, debrisBurst, enterables: () => buildings.filter((b) => b.enter),
   });
 }

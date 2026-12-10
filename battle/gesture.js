@@ -6,6 +6,9 @@
      · 주먹을 펴면           → 발동
      · 다섯 손가락          → 손등이 보이면 결계 펴기 / 손바닥이 보이면 거두기
      · 👍 엄지 척(어느 손이든) → 누르고 있는 동안 하늘로 날아올라요 (떼면 천천히 내려와요)
+     · ✌️ 브이(검지·중지만 V로 벌리고 엄지는 접음) → 날개가 펴지며 그대로 상승·비행해요 (v3 추가)
+     · 👌 엄지끝+검지끝을 맞대고 유지 → 그동안 기가 모여요 (v3 추가)
+     · 🖐️ 다 편 손바닥 → ✊ 주먹 : 차징되는 전격 기본 공격 (v3 추가)
      · 🤙 새끼손가락만      → 시선 자유: 손을 옮긴 만큼 카메라가 좌우·상하로 돌아가요 (소드 월드와 같은 절대 매핑)
      · 👁️ 얼굴 시선(켜면)   → 고개를 돌리면 카메라가 따라 돌아요 (워커에서 얼굴 모델을 따로 돌려요)
 
@@ -27,6 +30,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const now = () => performance.now();
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
 export const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(navigator.userAgent);
+// 홈 화면에 설치한 앱(PWA)인지 — 이때는 사이트 설정 화면이 잘 안 보여서 안내를 따로 해요
+export const STANDALONE = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 
 /* ── One Euro filter (Casiez 2012): 저속엔 강한 스무딩, 고속엔 낮은 지연 ── */
 function euro(minCutoff = 1.7, beta = 1.5, dCutoff = 1.0) {   // v3: 빠른 손짓에 덜 늦게(β↑), 멈춤 떨림은 그대로
@@ -64,12 +69,14 @@ export function createHands(opts = {}) {
   const on = (k) => opts[k] || (() => { });
   const onLoad = on('onLoad'), onCharge = on('onCharge'), onCast = on('onCast'), onWard = on('onWard');
   const onLook = on('onLook'), onState = on('onState'), onLog = on('onLog'), onFly = on('onFly'), onCam = on('onCam');
+  const onBasic = on('onBasic'), onBasicCast = on('onBasicCast'), onGather = on('onGather');
 
   const S = {
     cam: false, stream: null, video: null, worker: null, workerReady: false, workerBad: false,
     mainDetector: null, tickTimer: 0, inferBusy: false, inferEvery: MOBILE ? 50 : 33, on: false, loading: false,
     hands: { Right: newHand('Right'), Left: newHand('Left') },
     wardOn: false, wardSide: '', wardOffAt: 0,
+    gather: false, fly: false, flySrc: '',
     handed: 0, detectMs: 0, disposed: false, busySince: 0,
     look: { on: false, refX: 0.5, refY: 0.5, baseYaw: 0, basePitch: 0, yaw: 0, pitch: 0 },
     face: { on: false, ready: false, bad: false, yaw: 0, pitch: 0, neutral: null, miss: 0, lastMsg: 0, lastImg: 0, busy: false },
@@ -90,8 +97,8 @@ export function createHands(opts = {}) {
     h.warm = true;
     const size = Math.max(0.02, Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y, (p[0].z - p[9].z) * 0.6));
     h.size = size;
-    if (h.charging && h.size0) {
-      // 손을 화면 쪽으로 밀면(손이 커지면) 멀리, 당기면 가까이 — 비율을 부드럽게 따라가요
+    // 주먹을 뻗은 깊이: 기준(가슴 앞)보다 손이 커지면 앞으로 뻗은 것 → 더 멀리까지
+    if ((h.charging || h.basic) && h.size0) {
       const want = clamp((size / h.size0 - 1) * 2.6, -1, 1);
       h.depth = lerp(h.depth || 0, Math.abs(want) < 0.06 ? 0 : want, clamp(dt * 7, 0.05, 0.6));
     }
@@ -99,6 +106,8 @@ export function createHands(opts = {}) {
     h.sizeSum += size; h.sizeN++;
     if (h.sizeN === 12) h.sizeRef = h.sizeSum / h.sizeN;
     else if (h.sizeN > 12) h.sizeRef = lerp(h.sizeRef, size, 0.01);
+    // 지금 손을 얼마나 앞으로 뻗었는지 (0 = 기준, +1 = 앞으로 뻗음(손이 커짐) · -1 = 당김)
+    h.reach = clamp(size / Math.max(0.02, h.sizeRef) - 1, -1, 1);
 
     const cr0 = (p[5].x - p[0].x) * (p[17].y - p[0].y) - (p[5].y - p[0].y) * (p[17].x - p[0].x);
     const norm = Math.abs(cr0) / Math.max(0.00001, size * size);
@@ -131,6 +140,14 @@ export function createHands(opts = {}) {
       ex[0] = ex[0] ? ts > 0.42 : ts > 0.72;
       h.thumb = ex[0];
       h.fingers = (ex[1] ? 1 : 0) + (ex[2] ? 1 : 0) + (ex[3] ? 1 : 0) + (ex[4] ? 1 : 0);
+      // 👌 엄지끝 ↔ 검지끝 거리(손 크기 대비) — 맞대고 있으면 아주 가까워요
+      h.pinch = d3(4, 8) / size;
+      // ✌️ 검지·중지가 V자로 벌어졌는지(각도) — 붙어 있으면 '2'로 읽어요
+      const ia = Math.atan2(p[8].y - p[5].y, p[8].x - p[5].x);
+      const ma = Math.atan2(p[12].y - p[9].y, p[12].x - p[9].x);
+      let sp = Math.abs(ia - ma);
+      if (sp > Math.PI) sp = Math.PI * 2 - sp;
+      h.spread = sp;
     }
 
     const px = (p[0].x + p[5].x + p[9].x + p[13].x + p[17].x) / 5;
@@ -151,6 +168,8 @@ export function createHands(opts = {}) {
 
   function shapeOf(h) {
     const f = h.fingers;
+    // 👌 (엄지+검지 맞대기): 나머지 세 손가락이 펴져 있고 엄지끝·검지끝이 붙어 있어요
+    if (!h.edge && h.pinch !== undefined && h.pinch < 0.42 && h.ext[2] && h.ext[3]) return 'ok';
     if (f === 0) {
       // 👍 엄지 척: 엄지만 펴고 끝이 손 위쪽(화면 위)을 가리켜요 — 그냥 주먹과 헷갈리지 않게 높이까지 봐요
       const p = h.p;
@@ -159,7 +178,11 @@ export function createHands(opts = {}) {
     }
     if (f === 4) return h.thumb ? 'palm' : 'four';
     if (f === 1) return h.ext[1] ? 'one' : (h.ext[4] ? 'pinky' : 'other');
-    if (f === 2) return h.ext[1] && h.ext[2] ? 'two' : 'other';
+    if (f === 2) {
+      // ✌️(브이) = 검지·중지를 벌리고 엄지는 접음 → 날개 · 붙어 있으면 '2'(2번 기술 장전)
+      if (h.ext[1] && h.ext[2]) return (!h.thumb && h.spread > 0.30) ? 'peace' : 'two';
+      return 'other';
+    }
     if (f === 3) return h.ext[4] && !h.ext[1] ? 'other' : 'three';
     return 'other';
   }
@@ -186,6 +209,24 @@ export function createHands(opts = {}) {
     h.rearmAt = now() + 200;
     if (slot >= 0) onCast(slot, power, h.side, depth);
     onLog(`발동 ${Math.round(power * 100)}%`);
+  }
+  /* ── ⚡ 기본 전격: 🖐️ 다 핀 손바닥 → ✊ 주먹(또는 기술을 장전하지 않은 빈 주먹)으로 차징하고,
+        손을 펴면 그만큼 세게 나가요. 기술이 장전돼 있어도 🖐️→✊ 는 기본 전격이에요. ── */
+  function startBasic(h, t) {
+    if (t < h.rearmAt || h.basic) return false;
+    h.basic = { t0: t, palm: prevWasPalm(h, t) };
+    h.size0 = h.size; h.depth = 0;
+    onBasic(true, h.side);
+    return true;
+  }
+  function prevWasPalm(h, t) { return !!h.palmAt && t - h.palmAt < 900; }
+  function fireBasic(h, cancel = false) {
+    if (!h.basic) return;
+    const held = clamp((now() - h.basic.t0) / 900, 0.12, 1);
+    h.basic = null;
+    h.rearmAt = now() + 160;
+    onBasic(false, h.side);
+    if (!cancel) onBasicCast(held, h.side, h.depth || 0);
   }
   function setWard(v, side) {
     if (v === S.wardOn) return;
@@ -238,16 +279,43 @@ export function createHands(opts = {}) {
   }
 
   function flyState() {
-    const v = (S.hands.Right.present && S.hands.Right.shape === 'thumbup') || (S.hands.Left.present && S.hands.Left.shape === 'thumbup');
-    if (v !== S.fly) { S.fly = v; onFly(v); if (v) onLog('👍 날아올라요'); }
+    const th = (S.hands.Right.present && S.hands.Right.shape === 'thumbup') || (S.hands.Left.present && S.hands.Left.shape === 'thumbup');
+    const pc = (S.hands.Right.present && S.hands.Right.shape === 'peace') || (S.hands.Left.present && S.hands.Left.shape === 'peace');
+    const v = th || pc;
+    const src = pc && !th ? 'peace' : 'thumbup';
+    if (v !== S.fly) {
+      S.fly = v; S.flySrc = v ? src : '';
+      onFly(v, S.flySrc);
+      if (v) onLog(src === 'peace' ? '✌️ 날개 — 위로 떠올라요' : '👍 날아올라요');
+    }
+  }
+  /* 👌 — 맞대고 있는 동안만 기 모으기 */
+  function setGather(v) {
+    if (v === S.gather) return;
+    S.gather = v;
+    onGather(v);
+    if (v) onLog('👌 기를 모아요');
   }
   function onShape(h, shape, t) {
     const prev = h.shape;
     h.shape = shape;
-    if (shape === 'thumbup' || prev === 'thumbup') { if (h.charging && shape === 'thumbup') fire(h); flyState(); if (shape === 'thumbup') return; }
-    if (shape === 'pinky') { if (h.charging) fire(h); setLook(true, h); return; }
+    if (shape === 'palm') h.palmAt = t;
+    flyState();
+    // 👌 그립 유지 → 기 모으기
+    if (shape === 'ok') { if (h.charging) fire(h); fireBasic(h); setGather(true); return; }
+    if (prev === 'ok') setGather(false);
+    // ✌️ 날개
+    if (shape === 'peace') { if (h.charging) fire(h); fireBasic(h); return; }
+    if (shape === 'thumbup') { if (h.charging) fire(h); fireBasic(h); return; }
+    if (shape === 'pinky') { if (h.charging) fire(h); fireBasic(h); setLook(true, h); return; }
     if (prev === 'pinky') setLook(false);
-    if (shape === 'fist') { if (h.loaded >= 0) startCharge(h, t); return; }
+    // ✊ 주먹: 기술이 장전돼 있고 바로 앞이 손바닥이 아니면 기술 차징, 그 외는 기본 전격 차징
+    if (shape === 'fist') {
+      if (h.loaded >= 0 && prev !== 'palm' && !prevWasPalm(h, t)) { startCharge(h, t); return; }
+      startBasic(h, t);
+      return;
+    }
+    if (prev === 'fist') { fireBasic(h); if (h.charging) fire(h); }
     if (shape === 'one' || shape === 'two' || shape === 'three' || shape === 'four') {
       if (h.charging) fire(h);
       loadSlot(h, h.fingers - 1);
@@ -289,11 +357,12 @@ export function createHands(opts = {}) {
       if (!got) {
         h.present = false;
         if (h.charging && t - h.seenAt > 260) fire(h);
+        if (h.basic && t - h.seenAt > 260) fireBasic(h);
+        if (h.shape === 'ok' && t - h.seenAt > 220) setGather(false);
         if (h.shape !== 'none' && t - h.seenAt > 300) {
           if (h.shape === 'pinky') setLook(false);
-          const wasFly = h.shape === 'thumbup';
           h.shape = 'none'; h.raw = 'none'; h.warm = false; h.loaded = -1;
-          if (wasFly) flyState();
+          flyState();
         }
         continue;
       }
@@ -302,7 +371,7 @@ export function createHands(opts = {}) {
       const raw = h.edge ? h.raw : shapeOf(h);
       if (raw !== h.raw) { h.raw = raw; h.rawAt = t; }
       else if (raw !== h.shape) {
-        const dwell = raw === 'fist' ? 50 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 110 : 65;
+        const dwell = raw === 'fist' ? 50 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 110 : raw === 'peace' ? 90 : raw === 'ok' ? 130 : 65;
         if (t - h.rawAt > dwell) onShape(h, raw, t);
       }
       if (h.shape === 'palm' && !h.edge && h.face) setWard(h.face < 0, h.side);
@@ -402,12 +471,11 @@ export function createHands(opts = {}) {
     try {
       if (IN_APP) { camFail('inapp', '카카오톡·인스타 같은 앱 안 브라우저에선 카메라가 막혀요 · 크롬/사파리로 열어 주세요'); return false; }
       if (window.isSecureContext === false || !navigator.mediaDevices?.getUserMedia) { camFail('insecure', '이 화면에선 카메라를 못 써요(https 주소여야 해요) · 버튼으로 놀아 주세요'); return false; }
-      // 권한이 이미 '차단'이면 허용 창이 다시 안 떠요 — 바로 고치는 법을 보여요
+      // 권한이 이미 '차단'이어도 getUserMedia를 꼭 불러요 — 그래야 브라우저 사이트 설정에 카메라 항목이 생겨요
       try {
         const st = await navigator.permissions?.query({ name: 'camera' });
         S.perm = st && st.state;
-        if (st && st.state === 'denied') { camFail('denied', '카메라 권한이 차단돼 있어요 · 아래 방법으로 허용해 주세요'); return false; }
-      } catch (e) { /* 일부 브라우저(사파리)는 조회를 못 해요 — 그냥 요청해 봐요 */ }
+      } catch (e) { /* 사파리 등 일부 브라우저는 조회 불가 — 그냥 요청 */ }
       const ask = navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30, max: 30 } },
         audio: false,
@@ -425,7 +493,7 @@ export function createHands(opts = {}) {
         stop();
         return false;
       }
-      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · 🤙 시선 · 👍 날기 · 🖐 결계');
+      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · ✌️ 날개 · 👌 기 · 🖐️ 결계');
       onCam('ok', '');
       paint();
       return true;
@@ -433,7 +501,7 @@ export function createHands(opts = {}) {
       S.on = false;
       const n = (e && e.name) || '';
       S.lastErr = n + ' ' + String((e && e.message) || '').slice(0, 120);
-      if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') camFail('denied', '카메라 권한이 막혀 있어요 · 아래 방법으로 허용해 주세요');
+      if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') camFail(STANDALONE ? 'pwa-denied' : 'denied', '카메라 권한이 막혀 있어요 · 아래 방법으로 허용해 주세요');
       else if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError') camFail('nocam', '이 기기에서 앞 카메라를 못 찾았어요 · 버튼으로도 다 돼요');
       else if (n === 'NotReadableError' || n === 'TrackStartError') camFail('busy', '다른 앱이 카메라를 쓰고 있어요 · 그 앱을 닫고 다시 눌러 주세요');
       else if (n === 'TimeoutError') camFail('timeout', '카메라 허용 창이 안 눌렸어요 · 다시 눌러서 "허용"을 골라 주세요');
@@ -446,7 +514,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.10.8', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.10.9', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -567,10 +635,11 @@ export function createHands(opts = {}) {
     if (S.video) { try { S.video.srcObject = null; } catch (e) { } }
     S.cam = false; S.on = false;
     S.face.on = false; S.face.ready = false;
-    for (const side of ['Right', 'Left']) { const h = S.hands[side]; h.warm = false; h.shape = 'none'; h.raw = 'none'; h.charging = false; h.loaded = -1; h.present = false; }
+    for (const side of ['Right', 'Left']) { const h = S.hands[side]; h.warm = false; h.shape = 'none'; h.raw = 'none'; h.charging = false; h.loaded = -1; h.present = false; h.basic = null; }
+    setGather(false);
     if (S.look.on) setLook(false);
     setWard(false);
-    if (S.fly) { S.fly = false; onFly(false); }
+    if (S.fly) { S.fly = false; onFly(false, ''); }
     paint();
   }
 
@@ -612,7 +681,9 @@ export function createHands(opts = {}) {
       if (!h.present) return '—';
       if (h.shape === 'pinky') return '🤙 시선';
       if (h.shape === 'thumbup') return '👍 날기';
-      if (h.shape === 'fist') return h.charging ? '✊ 차징' : '✊';
+      if (h.shape === 'peace') return '✌️ 날개';
+      if (h.shape === 'ok') return '👌 기 모으기';
+      if (h.shape === 'fist') return h.basic ? '✊ 전격' : h.charging ? '✊ 차징' : '✊';
       if (h.shape === 'palm') return h.face < 0 ? '🖐️ 결계' : '🤚 손바닥';
       if (h.fingers >= 1 && h.fingers <= 4) return `${h.fingers}번${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
@@ -623,10 +694,11 @@ export function createHands(opts = {}) {
   }
   function state() {
     const r = S.hands.Right, l = S.hands.Left;
-    const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, face: h.face, conf: h.conf.map((c) => Math.round(c * 100) / 100) });
+    const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
+      fly: S.fly, flySrc: S.flySrc, gather: S.gather, standalone: STANDALONE,
       look: { on: S.look.on, yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },
       right: hs(r), left: hs(l),
@@ -638,9 +710,11 @@ export function createHands(opts = {}) {
     const h = S.hands.Right;
     const t = now();
     h.present = true; h.seenAt = t;
+    h.pinch = 0.9;   // 기본은 '안 맞댐' — ok 시험에서만 덮어써요
     if (kind === 'fingers') {
       h.fingers = value; h.thumb = value >= 5;
       h.ext = [value >= 5, value >= 1, value >= 2, value >= 3, value >= 4];
+      h.spread = value === 2 ? 0.1 : 0;   // 붙인 '2' — V자(✌️)와 구분
       onShape(h, shapeOf(h), t);
     } else if (kind === 'depth') {
       // value: -1(당김)..1(밂) — 차징 중 손 앞뒤 거리 흉내
@@ -658,12 +732,32 @@ export function createHands(opts = {}) {
       if (h.shape !== 'pinky') { h.sx = 0.5; h.sy = 0.5; onShape(h, 'pinky', t); }
       h.sx = 0.5 + (value || 0) / 3.6; h.sy = 0.5;
       applyLook();
+    } else if (kind === 'peace') {
+      h.fingers = 2; h.thumb = false; h.ext = [false, true, true, false, false]; h.spread = 0.55;
+      onShape(h, value === false ? 'other' : 'peace', t);
+    } else if (kind === 'ok') {
+      h.fingers = 3; h.thumb = false; h.ext = [false, false, true, true, true]; h.pinch = value === false ? 0.9 : 0.2;
+      onShape(h, value === false ? 'other' : 'ok', t);
+    } else if (kind === 'basic') {
+      // 기본 전격 차징 → 발동 (value = 유지 시간(ms))
+      h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
+      onShape(h, 'fist', t);
+      if (value) { h.basic = { t0: now() - value, palm: true }; }
+    } else if (kind === 'palmfist') {
+      // 🖐️ 다 폈다가 → ✊ 쥐기 (value = 쥐고 있는 시간 ms, 0이면 펴서 발동)
+      h.fingers = 4; h.thumb = true; h.ext = [true, true, true, true, true]; h.face = 1;
+      onShape(h, 'palm', t);
+      if (value === undefined) return;
+      h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
+      if (value > 0) { onShape(h, 'fist', t); h.basic = { t0: now() - value, palm: true }; }
+      else { onShape(h, 'fist', t); onShape(h, 'other', t); }
     } else if (kind === 'thumbup') {
       h.fingers = 0; h.thumb = true; h.ext = [true, false, false, false, false];
       onShape(h, value === false ? 'fist' : 'thumbup', t);
       if (value === false) onShape(h, 'other', t);
     } else if (kind === 'release') {
       if (h.charging) fire(h);
+      if (h.basic) { onShape(h, 'other', t); }
       if (h.shape === 'pinky') onShape(h, 'other', t);
     } else if (kind === 'ward') {
       setWard(!!value, 'Right');
@@ -679,6 +773,17 @@ export function createHands(opts = {}) {
   return {
     S, enable, stop, toggle, attach, state, simulate, setFace, resetLook, chargeInfo, overlay,
     get flying() { return !!S.fly; },
+    get gather() { return !!S.gather; },
+    // 지금 손이 카메라에서 얼마나 멀리 있는지 (0 기준, + 멀리 · - 가까이)
+    reach() { return Math.max(S.hands.Right.present ? S.hands.Right.reach || 0 : 0, S.hands.Left.present ? S.hands.Left.reach || 0 : 0); },
+    // 기본 전격 차징 상태 (화면 게이지용)
+    basicInfo() {
+      for (const side of ['Right', 'Left']) {
+        const h = S.hands[side];
+        if (h.basic) return { level: clamp((now() - h.basic.t0) / 900, 0, 1), depth: h.depth || 0, side };
+      }
+      return null;
+    },
     recalibFace() { S.face.neutral = null; S.face.calib = null; },
     get on() { return S.on; }, get ward() { return S.wardOn; }, get faceOn() { return S.face.on; },
     video(v) { S.video = v; },
