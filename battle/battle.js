@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.5';
-import { createVfx } from './vfx.js?v=2026.12.10.5';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.5';
-import { createHands } from './gesture.js?v=2026.12.10.5';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.6';
+import { createVfx } from './vfx.js?v=2026.12.10.6';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.6';
+import { createHands } from './gesture.js?v=2026.12.10.6';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,7 +20,19 @@ const el = (id) => document.getElementById(id);
 const CFG = { playerHp: 420, botHp: 420, playerSpeed: 6.2, botSpeed: 3.4, timeLimit: 210 };
 // 🪽 하늘 날기: 누르는 동안 RISE m/s로 오르고(최대 MAX m), 떼면 GLIDE m/s로 천천히 내려와요.
 //    기운(energy 0~1)이 닳으면 더 못 올라가요 — 땅에서 다시 차요.
-const FLY = { rise: 2.6, max: 9, glide: 1.5, drain: 0.16, regen: 0.22, airRegen: 0.05 };
+//    버튼을 톡 누르면 '비행 모드'(순항 고도까지 빠르게 올라 머물러요), 한 번 더 누르면 착륙해요.
+const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.03, regen: 0.3, airRegen: 0.04 };
+// 🦘 점프: 땅에서만, 가볍게 1.4m쯤
+const JUMP = { v: 8.4, g: 24 };
+// ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
+const KI = { max: 100, start: 50, gather: 25, passive: 3 };
+const KI_COST = [20, 35, 50, 80];   // 1·2·3·4번 스킬
+// 난이도: 상대 AI의 세기
+const DIFFS = {
+  easy:   { key: 'easy',   label: '쉬움',   dmg: 0.42, think: 1.7, dodge: 0.12, ki: 3,   gather: 15, rest: 0.8, jump: 0.05 },
+  normal: { key: 'normal', label: '보통',   dmg: 0.62, think: 1.0, dodge: 0.45, ki: 5,   gather: 22, rest: 0.5, jump: 0.2 },
+  hard:   { key: 'hard',   label: '어려움', dmg: 0.85, think: 0.7, dodge: 0.7,  ki: 7.5, gather: 28, rest: 0.3, jump: 0.38 },
+};
 
 const STYLE = `
 #mb{position:fixed;inset:0;z-index:80;overflow:hidden;font-family:-apple-system,'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#fff8ea;-webkit-user-select:none;user-select:none;touch-action:none;background:#8fd0ee}
@@ -34,13 +46,24 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 .mb-hpwrap.p{border-color:rgba(127,208,255,.8)}
 .mb-hpwrap.e{border-color:rgba(255,143,143,.8);text-align:right}
 .mb-name{font-size:12px;font-weight:900;letter-spacing:.2px;text-shadow:0 1px 2px #0008;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mb-hp{height:11px;border-radius:8px;background:rgba(0,0,0,.42);overflow:hidden;margin-top:4px;box-shadow:inset 0 1px 3px #0006}
+.mb-hp{position:relative;height:18px;border-radius:9px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:4px;box-shadow:inset 0 1px 3px #0006}
+.mb-hp>b,.mb-ki>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000d,0 0 4px #0008;letter-spacing:.3px;pointer-events:none}
+.mb-ki{position:relative;height:10px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:3px;box-shadow:inset 0 1px 3px #0006}
+.mb-ki>b{font-size:8.5px}
+.mb-ki>i{display:block;height:100%;width:50%;border-radius:6px;background:linear-gradient(90deg,#7a5cff,#d6a8ff);transition:width .08s linear}
+.mb-hpwrap.e .mb-ki>i{background:linear-gradient(90deg,#ff7a5c,#ffc09a);margin-left:auto}
+.mb-ki.warn{animation:mbWarn .4s ease-out}
+@keyframes mbWarn{0%,60%{box-shadow:0 0 0 2px #ff5a5a,0 0 12px #ff5a5a}100%{box-shadow:inset 0 1px 3px #0006}}
+.mb-ki.hide{display:none}
+.mb-sk .kc{position:absolute;right:-3px;top:-6px;min-width:22px;height:18px;padding:0 5px;border-radius:9px;background:#7a5cff;color:#fff;border:2px solid #fff;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px #0006}
+.mb-sk.low{filter:grayscale(.7) brightness(.82)}
+.mb-sk.low .kc{background:#c24a4a}
 .mb-hp>i{display:block;height:100%;width:100%;border-radius:8px;transition:width .18s ease}
 .mb-hpwrap.p .mb-hp>i{background:linear-gradient(90deg,#4fb0ff,#9fe4ff)}
 .mb-hpwrap.e .mb-hp>i{background:linear-gradient(90deg,#ff9a7a,#ff6b6b);margin-left:auto}
 .mb-sub{font-size:10.5px;font-weight:800;opacity:.85;margin-top:3px;white-space:nowrap;overflow:hidden}
 #mb-timer{align-self:center;background:rgba(12,20,32,.6);border:2px solid rgba(255,255,255,.28);border-radius:12px;padding:5px 10px;font-weight:900;font-size:15px;min-width:64px;text-align:center;text-shadow:0 1px 3px #000a}
-#mb-obj{position:absolute;top:74px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(12,20,32,.5);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:4px 12px;font-size:11.5px;font-weight:800;pointer-events:none;text-align:center;line-height:1.45}
+#mb-obj{position:absolute;top:98px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(12,20,32,.5);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:4px 12px;font-size:11.5px;font-weight:800;pointer-events:none;text-align:center;line-height:1.45}
 #mb-bars{position:absolute;inset:0;pointer-events:none;z-index:4}
 .mb-bbar{position:absolute;left:0;top:0;will-change:transform;width:86px;text-align:center;font-size:9.5px;font-weight:900;text-shadow:0 1px 2px #000c;transition:opacity .2s}
 .mb-bbar>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
@@ -69,16 +92,16 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-ward{position:absolute;right:152px;bottom:26px;width:76px;height:76px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:30px;z-index:8;box-shadow:0 5px 0 rgba(40,90,140,.5),0 10px 18px rgba(0,0,0,.28);touch-action:manipulation}
 #mb-ward.on{background:radial-gradient(circle at 36% 30%,#ffffff,#57b6ff 70%);box-shadow:0 0 0 4px rgba(159,228,255,.55),0 0 26px rgba(120,210,255,.9)}
 #mb-ward.off{filter:grayscale(.45) brightness(.85)}
-#mb-handcard{position:absolute;left:12px;top:240px;z-index:8;background:rgba(12,20,32,.6);border:1.5px solid rgba(255,255,255,.25);border-radius:12px;padding:6px 10px;font-size:10.5px;font-weight:800;display:flex;flex-direction:column;gap:3px;min-width:104px;max-width:44vw;backdrop-filter:blur(6px);white-space:nowrap}
+#mb-handcard{position:absolute;left:12px;top:286px;z-index:8;background:rgba(12,20,32,.6);border:1.5px solid rgba(255,255,255,.25);border-radius:12px;padding:6px 10px;font-size:10.5px;font-weight:800;display:flex;flex-direction:column;gap:3px;min-width:104px;max-width:44vw;backdrop-filter:blur(6px);white-space:nowrap}
 #mb-handcard.on{border-color:#8fe0ff;box-shadow:0 0 16px rgba(120,210,255,.45)}
 #mb-handcard em{font-style:normal;color:#ffe28a}
-#mb-video-wrap{position:absolute;left:12px;top:78px;width:128px;height:96px;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.35);background:#0b1420;z-index:8;display:none}
+#mb-video-wrap{position:absolute;left:12px;top:100px;width:128px;height:96px;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.35);background:#0b1420;z-index:8;display:none}
 #mb-video-wrap.on{display:block}
 #mb-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 #mb-handdraw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#mb-handtoggle{position:absolute;left:12px;top:156px;z-index:8;border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:7px 10px;font-size:11.5px;font-weight:900;touch-action:manipulation}
+#mb-handtoggle{position:absolute;left:12px;top:202px;z-index:8;border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:7px 10px;font-size:11.5px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
-#mb-exit{position:absolute;right:12px;top:78px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
+#mb-exit{position:absolute;right:12px;top:100px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
 #mb-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,32,.78);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 18px;font-size:14px;font-weight:900;opacity:0;transition:opacity .18s;pointer-events:none;text-align:center;max-width:76vw;line-height:1.4}
 #mb-toast.on{opacity:1}
 #mb-wait{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:rgba(59,42,122,.88);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:8px 16px;font-size:14px;font-weight:900;display:none;pointer-events:none;white-space:nowrap}
@@ -96,7 +119,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-load .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#8fe0ff;animation:mb-spin .9s linear infinite}
 @keyframes mb-spin{to{transform:rotate(360deg)}}
 #mb-load.hide{display:none}
-#mb-tools{position:absolute;left:12px;top:198px;z-index:8;display:flex;gap:6px}
+#mb-tools{position:absolute;left:12px;top:244px;z-index:8;display:flex;gap:6px}
 #mb-tools button{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:6px 9px;font-size:11px;font-weight:900;touch-action:manipulation}
 #mb-tools button.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
 #mb-tools button.hide{display:none}
@@ -106,7 +129,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-handcard small{opacity:.8;letter-spacing:1px}
 @media (max-width:520px){
   #mb-cycle{right:140px;bottom:98px;width:46px;height:46px;font-size:19px}
-  #mb-tools{top:186px}
+  #mb-tools{top:238px}
   #mb-tools button{padding:5px 7px;font-size:10px}
   .mb-hpwrap{max-width:43vw;padding:5px 7px}
   .mb-name{font-size:11px}
@@ -116,10 +139,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-skills{grid-template-columns:repeat(2,58px);right:10px;bottom:18px}
   #mb-ward{right:136px;bottom:20px;width:68px;height:68px;font-size:26px}
   #mb-stick{width:112px;height:112px;left:16px;bottom:20px}
-  #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:222px}
-  #mb-obj{font-size:10px;max-width:74vw;padding:3px 9px}
-  #mb-video-wrap{width:104px;height:78px}
-  #mb-handtoggle{top:146px}
+  #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:276px}
+  #mb-obj{font-size:10px;max-width:74vw;padding:3px 9px;top:112px}
+  #mb-video-wrap{width:104px;height:78px;top:114px}
+  #mb-handtoggle{top:198px}
   .mb-num{font-size:17px}
 }
 
@@ -137,12 +160,33 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-charge i{display:block;height:100%;width:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#ffd27a,#ff8a3a,#fff3b0);border-radius:6px}
 #mb-charge.full i{background:linear-gradient(90deg,#fff3b0,#ffffff);box-shadow:0 0 12px #fff}
 #mb-charge small{display:block;font-size:10.5px;font-weight:800;opacity:.85;margin-top:4px}
-#mb-combo{position:absolute;right:16px;top:118px;z-index:9;color:#fff3b0;font-weight:900;font-size:20px;text-shadow:0 2px 0 #7a3a10,0 0 10px rgba(255,160,60,.8);opacity:0;pointer-events:none;text-align:right}
+#mb-combo{position:absolute;right:16px;top:140px;z-index:9;color:#fff3b0;font-weight:900;font-size:20px;text-shadow:0 2px 0 #7a3a10,0 0 10px rgba(255,160,60,.8);opacity:0;pointer-events:none;text-align:right}
 #mb-combo small{display:block;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
 #mb-combo.on{animation:mbCombo 2.4s ease-out forwards}
 @keyframes mbCombo{0%{opacity:1;transform:scale(1.35)}12%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
-#mb-fly{position:absolute;left:34px;bottom:170px;width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#bfe6ff 55%,#7fb8ff);font-size:26px;z-index:8;box-shadow:0 5px 0 rgba(40,90,160,.5),0 10px 18px rgba(0,0,0,.28);touch-action:none;padding:0;color:#123}
+#mb-lact{position:absolute;left:34px;bottom:170px;z-index:8;display:flex;gap:10px;align-items:flex-end}
+#mb-lact>button{position:relative;flex:none}
+#mb-jump,#mb-gather{width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.9);font-size:24px;box-shadow:0 5px 0 rgba(30,80,40,.5),0 10px 18px rgba(0,0,0,.28);touch-action:none;padding:0;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#c6f5c0 55%,#6fd36a)}
+#mb-gather{background:radial-gradient(circle at 36% 30%,#ffffff,#e4d4ff 55%,#9b78ff);box-shadow:0 5px 0 rgba(70,40,150,.5),0 10px 18px rgba(0,0,0,.28)}
+#mb-jump small,#mb-gather small{position:absolute;left:0;right:0;bottom:6px;font-size:10px;font-weight:900}
+#mb-jump:active{transform:translateY(3px)}
+#mb-gather.on{transform:scale(1.08);box-shadow:0 0 0 4px rgba(190,150,255,.75),0 0 28px #b98cff}
+#mb-fly.mode{background:radial-gradient(circle at 36% 30%,#ffffff,#9fe0ff 55%,#3f9bff)}
+#mb-fly{width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#bfe6ff 55%,#7fb8ff);font-size:26px;z-index:8;box-shadow:0 5px 0 rgba(40,90,160,.5),0 10px 18px rgba(0,0,0,.28);touch-action:none;padding:0;color:#123}
 #mb-fly small{position:absolute;left:0;right:0;bottom:7px;font-size:10px;font-weight:900}
+#mb-xh{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(255,255,255,.92);border-radius:50%;display:none;z-index:6;pointer-events:none;box-shadow:0 0 6px #000a,inset 0 0 6px #0005}
+#mb-xh::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;background:#fff;border-radius:50%;box-shadow:0 0 4px #000}
+#mb-xh.on{display:block}
+#mb-xh.lock{border-color:#ff5a5a;box-shadow:0 0 10px #ff5a5a,inset 0 0 6px #ff5a5a88}
+#mb-xh.lock::after{background:#ff5a5a}
+#mb-camhelp{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(6,12,20,.72);backdrop-filter:blur(3px)}
+#mb-camhelp.on{display:flex}
+#mb-camhelp .card{background:#fff8ea;color:#4a3424;border-radius:20px;padding:18px 18px 16px;width:min(90vw,360px);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#mb-camhelp h3{margin:0 0 6px;font-size:18px}
+#mb-camhelp p{margin:0 0 8px;font-size:13px;font-weight:800;line-height:1.5}
+#mb-camhelp ol{margin:0 0 10px;padding-left:20px;font-size:12.5px;font-weight:700;line-height:1.6}
+#mb-camhelp .b{display:block;width:100%;border:0;border-radius:13px;padding:12px;margin-top:7px;font-size:14.5px;font-weight:900;background:linear-gradient(160deg,#8fe08a,#4f9243);color:#fff;box-shadow:0 4px 0 #3a6c31}
+#mb-camhelp .b.ghost{background:#fff1d4;color:#4a3424;box-shadow:0 4px 0 #ecd3a2}
 #mb-fly .en{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#7fe0ff calc(var(--en,1)*1turn),rgba(255,255,255,.15) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
 #mb-fly.on{transform:scale(1.08);box-shadow:0 0 0 4px rgba(127,224,255,.7),0 0 26px #7fe0ff}
 #mb-find{position:absolute;right:222px;bottom:112px;z-index:8;width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 36% 30%,#ffe0e0,#ff8a8a 75%);font-size:20px;box-shadow:0 4px 0 rgba(140,40,40,.5);touch-action:manipulation;padding:0}
@@ -155,12 +199,15 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-bchg i{display:block;height:100%;background:linear-gradient(90deg,#ffb070,#ff4a4a)}
 #mb-alt{position:absolute;left:34px;bottom:250px;z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:520px){
-  #mb-fly{left:24px;bottom:146px;width:60px;height:60px;font-size:22px}
+  #mb-lact{left:20px;bottom:146px;gap:8px}
+  #mb-fly,#mb-jump,#mb-gather{width:52px;height:52px;font-size:20px}
+  #mb-lact{gap:6px}
+  #mb-fly small,#mb-jump small,#mb-gather small{font-size:8.5px;bottom:4px}
   #mb-alt{left:24px;bottom:214px}
   #mb-find{right:192px;bottom:98px;width:46px;height:46px;font-size:18px}
   #mb-dash{right:140px;bottom:154px;width:50px;height:50px;font-size:21px}
   #mb-charge{bottom:96px;min-width:200px}
-  #mb-combo{top:160px;font-size:17px}
+  #mb-combo{top:176px;font-size:17px}
 }
 `;
 
@@ -280,9 +327,9 @@ function ensureDom() {
   root.innerHTML = `
     <canvas id="mb-canvas"></canvas>
     <div id="mb-top">
-      <div class="mb-hpwrap p"><div class="mb-name"></div><div class="mb-hp"><i></i></div><div class="mb-sub"></div></div>
+      <div class="mb-hpwrap p"><div class="mb-name"></div><div class="mb-hp"><i></i><b></b></div><div class="mb-ki"><i></i><b></b></div><div class="mb-sub"></div></div>
       <div id="mb-timer">3:30</div>
-      <div class="mb-hpwrap e"><div class="mb-name">🤖 AI</div><div class="mb-hp"><i></i></div><div class="mb-sub"></div></div>
+      <div class="mb-hpwrap e"><div class="mb-name">🤖 AI</div><div class="mb-hp"><i></i><b></b></div><div class="mb-ki"><i></i><b></b></div><div class="mb-sub"></div></div>
     </div>
     <div id="mb-obj"></div>
     <div id="mb-bars"></div>
@@ -299,11 +346,21 @@ function ensureDom() {
     <button id="mb-find" title="상대 찾기·조준 (F)">👁‍🗨</button>
     <div id="mb-arrow" title="상대 쪽"><i></i>⚔</div>
     <div id="mb-bchg"><span></span><div><i></i></div></div>
-    <button id="mb-fly" title="누르고 있으면 날아올라요 (E)"><span class="en"></span>🪽<small>날기</small></button>
+    <div id="mb-lact">
+      <button id="mb-fly" title="톡 누르면 비행 모드 · 다시 누르면 착륙 · 꾹 누르면 더 높이 (E)"><span class="en"></span>🪽<small>날기</small></button>
+      <button id="mb-jump" title="점프 (Space)">🦘<small>점프</small></button>
+      <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기 모으기</small></button>
+    </div>
     <div id="mb-alt"></div>
+    <div id="mb-xh"></div>
+    <div id="mb-camhelp"><div class="card">
+      <h3>📷 카메라 허용이 필요해요</h3><p id="mb-camhelp-msg"></p><ol id="mb-camhelp-steps"></ol>
+      <button class="b" id="mb-camretry">다시 시도</button>
+      <button class="b ghost" id="mb-camclose">카메라 없이 버튼으로 놀게요</button>
+    </div></div>
     <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="256" height="192"></canvas></div>
     <button id="mb-handtoggle">✋ 손 조작 켜기</button>
-    <div id="mb-tools"><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button></div>
+    <div id="mb-tools"><button id="mb-fp" title="1인칭 시점 (P)">👤 1인칭</button><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button></div>
     <div id="mb-handcard"></div>
     <button id="mb-exit">✕</button>
     <div id="mb-toast"></div>
@@ -324,13 +381,27 @@ function ensureDom() {
   el('mb-arrow').addEventListener('pointerdown', (e) => { e.preventDefault(); findFoe(); });
   // 🪽 날기: 누르고 있는 동안 서서히 올라가요(왼손 엄지로 누르기 좋게 조이스틱 위)
   const fly = el('mb-fly');
-  const flyOn = (e) => { e.preventDefault(); e.stopPropagation(); B.flyBtn = true; try { fly.setPointerCapture(e.pointerId); } catch (err) { } };
-  const flyOff = (e) => { B.flyBtn = false; try { fly.releasePointerCapture(e.pointerId); } catch (err) { } };
+  const flyOn = (e) => { e.preventDefault(); e.stopPropagation(); flyPress(true); try { fly.setPointerCapture(e.pointerId); } catch (err) { } };
+  const flyOff = (e) => { flyPress(false); try { fly.releasePointerCapture(e.pointerId); } catch (err) { } };
   fly.addEventListener('pointerdown', flyOn);
   fly.addEventListener('pointerup', flyOff);
   fly.addEventListener('pointercancel', flyOff);
-  fly.addEventListener('lostpointercapture', () => { B.flyBtn = false; });
+  fly.addEventListener('lostpointercapture', () => flyPress(false));
   fly.addEventListener('contextmenu', (e) => e.preventDefault());
+  const jb = el('mb-jump');
+  jb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); jump('player'); });
+  jb.addEventListener('contextmenu', (e) => e.preventDefault());
+  const gb = el('mb-gather');
+  const gOn = (e) => { e.preventDefault(); e.stopPropagation(); B.gatherBtn = true; try { gb.setPointerCapture(e.pointerId); } catch (err) { } };
+  const gOff = (e) => { B.gatherBtn = false; try { gb.releasePointerCapture(e.pointerId); } catch (err) { } };
+  gb.addEventListener('pointerdown', gOn);
+  gb.addEventListener('pointerup', gOff);
+  gb.addEventListener('pointercancel', gOff);
+  gb.addEventListener('lostpointercapture', () => { B.gatherBtn = false; });
+  gb.addEventListener('contextmenu', (e) => e.preventDefault());
+  el('mb-fp').addEventListener('click', () => setFp(!B.fp));
+  el('mb-camretry').addEventListener('click', async () => { el('mb-camhelp').classList.remove('on'); el('mb-handtoggle').click(); });
+  el('mb-camclose').addEventListener('click', () => el('mb-camhelp').classList.remove('on'));
   el('mb-dash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dash(); });
   el('mb-exit').addEventListener('click', () => close());
   el('mb-look').addEventListener('click', () => { B.lookYaw = 0; B.lookPitch = 0; B.hands && B.hands.resetLook(); toast('🎥 시선을 처음대로', 800); });
@@ -390,7 +461,7 @@ function ensureDom() {
 
 function renderSkillButtons() {
   const box = el('mb-skills');
-  box.innerHTML = B.skills.map((s, i) => `<button class="mb-sk${s.kind === 'blackhole' ? ' ult' : ''}" data-slot="${i}" title="${s.desc}"><span class="em">${s.em}</span><span class="nm">${i + 1} ${s.krShort || s.kr}</span><span class="cd"></span><span class="lv"></span></button>`).join('');
+  box.innerHTML = B.skills.map((s, i) => `<button class="mb-sk${s.kind === 'blackhole' ? ' ult' : ''}" data-slot="${i}" title="${s.desc}"><span class="em">${s.em}</span><span class="nm">${i + 1} ${s.krShort || s.kr}</span><span class="cd"></span><span class="lv"></span><span class="kc">⚡${KI_COST[i] ?? 50}</span></button>`).join('');
   box.querySelectorAll('.mb-sk').forEach((btn) => {
     // 버튼은 누른 손가락만 쓰고(stopPropagation) 조이스틱 손가락을 건드리지 않아요
     // 누르고 있으면 차징(최대 1.2초), 떼면 발동 — 짧게 톡 누르면 바로 쏴요
@@ -524,7 +595,15 @@ function loadHeroModel() {
   return null;
 }
 
+/* 연한 색(노랑·분홍…)을 골라도 밝은 바닥에서 묻히지 않게 채도를 올리고 밝기를 낮춰요 */
+function deepen(c) {
+  const col = new THREE.Color(c), hsl = {};
+  col.getHSL(hsl);
+  col.setHSL(hsl.h, Math.max(hsl.s, 0.72), Math.min(hsl.l, 0.46));
+  return col;
+}
 function tintHero(root, color, accent, amount = 0.16) {
+  const deep = deepen(color), deepAcc = deepen(accent);
   root.traverse((o) => {
     if (!o.isMesh) return;
     // 복제본끼리 재질을 공유하지 않게 따로 만들어 색을 입혀요
@@ -533,14 +612,14 @@ function tintHero(root, color, accent, amount = 0.16) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     mats.forEach((m) => {
       if (!m) return;
-      if (m.color) m.color.lerp(new THREE.Color(color), amount);
-      // 은은하게 스스로 빛나게 해서 그늘진 바닥 위에서도 고른 색이 또렷해요
-      if (m.emissive) { m.emissive.copy(new THREE.Color(color)).multiplyScalar(0.22); }
+      // 연한 원본 색이 비치지 않게 고른 색으로 거의 덮고, 살짝 어둡게 해서 밝은 바닥과 확실히 구분돼요
+      if (m.color) m.color.copy(deep);
+      if (m.emissive) { m.emissive.copy(deep).multiplyScalar(0.12); }
     });
   });
   const ringM = new THREE.Mesh(
     new THREE.RingGeometry(0.52, 0.72, 32),
-    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: deepAcc, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
   );
   ringM.rotation.x = -Math.PI / 2;
   ringM.position.y = 0.04;
@@ -553,7 +632,26 @@ function tintHero(root, color, accent, amount = 0.16) {
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.03;
   root.add(blob);
-  root.userData.ground = [[ringM, 0.04], [blob, 0.03]];   // 날 때도 땅에 남는 그림자·고리
+  // 어두운 바깥 테두리 — 색 고리가 밝은 바닥에 묻히지 않게
+  const rim = new THREE.Mesh(
+    new THREE.RingGeometry(0.72, 0.9, 32),
+    new THREE.MeshBasicMaterial({ color: 0x10141c, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.035;
+  root.add(rim);
+  blob.material.opacity = 0.55; blob.scale.setScalar(1.15); blob.userData.s0 = 1.15;
+  // 머리 위 ▼ 표시: 멀리서도, 밝은 바닥 위에서도 누가 누군지 한눈에
+  const mk = new THREE.Group();
+  const darkCone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 4), new THREE.MeshBasicMaterial({ color: 0x10141c, side: THREE.BackSide }));
+  const colCone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 4), new THREE.MeshBasicMaterial({ color: deepAcc }));
+  darkCone.scale.set(1.45, 1.3, 1.45);
+  darkCone.rotation.x = Math.PI; colCone.rotation.x = Math.PI;
+  mk.add(darkCone, colCone);
+  mk.position.y = 2.65;
+  root.add(mk);
+  root.userData.marker = mk;
+  root.userData.ground = [[ringM, 0.04], [blob, 0.03], [rim, 0.035]];   // 날 때도 땅에 남는 그림자·고리
 }
 
 function mkUnit(obj, x, z, hp, cls) {
@@ -562,7 +660,8 @@ function mkUnit(obj, x, z, hp, cls) {
     face: z > 0 ? Math.PI : 0, castT: 0, bob: 0, alive: true, air: 0,
     kv: V(), ward: 0, nextCast: 1.6, strafe: 1, aim: null,
     vel: V(), last: V(x, 0, z), inv: 0, slowT: 0, dash: null, dashCd: 0,
-    flyHold: false, flying: false, energy: 1, flyT: 0,
+    flyHold: false, flying: false, energy: 1, flyT: 0, flyMode: false,
+    jumping: false, jv: 0, ki: KI.start, gather: false, rest: 0,
     chg: null,   // AI가 기를 모으는 중 { i, tgt, t, dur }
   };
 }
@@ -580,6 +679,8 @@ export async function open(opts = {}) {
   B.skills = skillsFor(B.cls);
   B.botSkills = skillsFor(B.enemyCls);
   B.colorIdx = typeof opts.color === 'number' ? opts.color : 0;
+  B.dc = DIFFS[opts.diff] || DIFFS[new URLSearchParams(location.search).get('diff')] || DIFFS.normal;
+  B.fp = false;
   B.lite = isLite();
   window.__MB_ON = true;
   document.body.classList.add('mb-open');
@@ -602,8 +703,22 @@ export async function open(opts = {}) {
   else el('mb').prepend(canvas);
   canvas.addEventListener('pointerdown', (e) => {
     if (!B.ready || B.over) return;
-    safe('pick', () => pickTarget(e.clientX, e.clientY));
+    B.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 };
+    if (!B.fp) safe('pick', () => pickTarget(e.clientX, e.clientY));
   });
+  // 1인칭: 화면을 끌면 그쪽으로 둘러봐요 (새끼손가락 시선과 같은 값을 써요)
+  canvas.addEventListener('pointermove', (e) => {
+    const d = B.drag;
+    if (!d || d.id !== e.pointerId || !B.fp) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
+    B.lookYaw = clamp(B.lookYaw - dx * 0.0065, -Math.PI * 1.6, Math.PI * 1.6);
+    B.lookPitch = clamp(B.lookPitch + dy * 0.004, -0.55, 0.7);
+    markLook(true);
+  });
+  const dragEnd = (e) => { if (B.drag && B.drag.id === e.pointerId) B.drag = null; };
+  canvas.addEventListener('pointerup', dragEnd);
+  canvas.addEventListener('pointercancel', dragEnd);
   B.renderer = new THREE.WebGLRenderer({ canvas, antialias: !B.lite, powerPreference: 'high-performance' });
   B.dprMax = Math.min(window.devicePixelRatio || 1, B.lite ? 1.25 : 2);
   B.dpr = B.dprMax;
@@ -648,6 +763,7 @@ export async function open(opts = {}) {
     onWard: (on) => B.intents.push({ k: 'ward', on }),
     onLook: (d) => B.intents.push({ k: 'look', d }),
     onFly: (v) => { B.handFly = !!v; },
+    onCam: (kind, msg) => showCamHelp(kind, msg),
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
     frameMs: () => B.frameMs,
   });
@@ -682,6 +798,7 @@ function resetMatch() {
     u.pos.set(x, 0, z); u.hp = u.max; u.alive = true; u.kv.set(0, 0, 0); u.air = 0; u.ward = 0;
     u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
     u.flyHold = false; u.flying = false; u.energy = 1; u.flyT = 0; u.chg = null;
+    u.flyMode = false; u.jumping = false; u.jv = 0; u.ki = KI.start; u.gather = false; u.rest = 0;
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
   }
   B.enemy.nextCast = 1.8;
@@ -689,6 +806,7 @@ function resetMatch() {
   B.lockId = ''; B.target = null;
   B.shake = 0; B.lookYaw = 0; B.lookPitch = 0;
   B.chg = null; B.dashCd = 0; B.combo = 0; B.hitstop = 0;
+  B.gatherBtn = false; B.gatherKey = false; B.flyBtn = false; B.flyKey = false; B.flyDownAt = 0; B.fpTgt = null;
   paintCombo();
   el('mb-over').classList.remove('on');
   el('mb-bars').innerHTML = '';
@@ -714,11 +832,14 @@ function bindInput() {
     if (keyMap[e.code]) { B.keys[e.code] = true; e.preventDefault(); }
     if (e.repeat) return;
     if (/^Digit[1-4]$/.test(e.code)) beginCharge(Number(e.code.slice(5)) - 1, 'key', e.code);
-    if (e.code === 'Space') { dash(); e.preventDefault(); }
+    if (e.code === 'Space') { jump('player'); e.preventDefault(); }
+    if (e.code === 'KeyV') { dash(); e.preventDefault(); }
+    if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
+    if (e.code === 'KeyP') { setFp(!B.fp); e.preventDefault(); }
     if (e.code === 'KeyQ' || e.code === 'ShiftLeft') { toggleWard('key'); e.preventDefault(); }
     if (e.code === 'Tab' || e.code === 'KeyT') { cycleTarget(); e.preventDefault(); }
     if (e.code === 'KeyF') { findFoe(); e.preventDefault(); }
-    if (e.code === 'KeyE' || e.code === 'KeyR') { B.flyKey = true; e.preventDefault(); }
+    if (e.code === 'KeyE' || e.code === 'KeyR') { flyPress(true, 'key'); e.preventDefault(); }
     if (e.code === 'KeyZ') B.lookYaw += 0.35;
     if (e.code === 'KeyC') B.lookYaw -= 0.35;
     if (e.code === 'KeyX') { B.lookYaw = 0; B.lookPitch = 0; }
@@ -726,11 +847,12 @@ function bindInput() {
   });
   window.addEventListener('keyup', (e) => {
     if (keyMap[e.code]) B.keys[e.code] = false;
-    if (e.code === 'KeyE' || e.code === 'KeyR') B.flyKey = false;
+    if (e.code === 'KeyE' || e.code === 'KeyR') flyPress(false, 'key');
+    if (e.code === 'KeyG') B.gatherKey = false;
     if (B.chg && B.chg.pid === e.code) releaseCharge('key');
   });
   // 창이 포커스를 잃으면 눌린 키를 풀어요 (키가 '눌린 채' 남아 이동이 꼬이는 일 방지)
-  window.addEventListener('blur', () => { B.keys = {}; B.flyKey = false; B.flyBtn = false; if (B.chg) releaseCharge(B.chg.src, true); });
+  window.addEventListener('blur', () => { B.keys = {}; B.flyKey = false; B.flyBtn = false; B.gatherKey = false; B.gatherBtn = false; if (B.chg) releaseCharge(B.chg.src, true); });
   window.addEventListener('resize', () => { if (B.open) resize(); });
 }
 
@@ -763,6 +885,126 @@ function cycleTarget() {
   B.lockId = list[(i + 1) % list.length];
   const b = B.buildings.find((x) => x.id === B.lockId);
   toast(`🎯 ${b ? b.name : foeName()}`, 800);
+}
+
+/* 🪽 비행 버튼/키: 톡(0.28초 미만) = 비행 모드 켜기/끄기, 꾹 = 누르는 동안 더 높이 */
+function flyPress(down, src = 'btn') {
+  const P = B.player; if (!P) return;
+  if (down) {
+    if (src === 'key') { if (B.flyKey) return; B.flyKey = true; } else B.flyBtn = true;
+    B.flyDownAt = performance.now();
+  } else {
+    const was = src === 'key' ? B.flyKey : B.flyBtn;
+    if (src === 'key') B.flyKey = false; else B.flyBtn = false;
+    if (was && performance.now() - (B.flyDownAt || 0) < 280 && B.ready && !B.over) {
+      P.flyMode = !P.flyMode;
+      if (P.flyMode && P.energy < 0.12) { P.flyMode = false; toast('🪽 날 기력이 모자라요 · 땅에서 잠깐 쉬면 차요', 1100); }
+      else toast(P.flyMode ? '🪽 비행 모드 · 공중전! 다시 누르면 착륙해요' : '🪽 착륙해요', 1100);
+    }
+  }
+}
+
+/* 🦘 점프 (땅에서만) */
+function jump(who = 'player') {
+  const u = unitOf(who);
+  if (!B.ready || B.over || !u.alive) return false;
+  if (u.air > 0.15 || u.jumping || u.flying || u.flyMode || u.dash || (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u)) return false;
+  u.jumping = true; u.jv = JUMP.v;
+  B.vfx.burst(u.pos.clone().add(V(0, 0.15, 0)), 0xe8e2d0, 5, 0.4);
+  if (who === 'player') buzz(8);
+  return true;
+}
+
+/* ⚡ 기 */
+function kiWarn() {
+  const k = document.querySelector('#mb-top .mb-hpwrap.p .mb-ki');
+  if (k) { k.classList.remove('warn'); void k.offsetWidth; k.classList.add('warn'); }
+}
+function stepKi(dt) {
+  const P = B.player; if (!P) return;
+  const g = P.alive && !B.over && (B.gatherBtn || B.gatherKey || B.handGather);
+  P.gather = !!g;
+  const before = P.ki;
+  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive) * dt);
+  if (P.ki !== before) B.hudDirty = true;
+  if (g && P.ki < KI.max) {
+    B.gT = (B.gT || 0) - dt;
+    if (B.gT <= 0) {
+      B.gT = 0.07;
+      const a = Math.random() * TAU, r = 1.1 + Math.random() * 0.8;
+      B.vfx.burst(P.pos.clone().add(V(Math.cos(a) * r, P.air + 0.2 + Math.random() * 0.4, Math.sin(a) * r)), 0xe2c8ff, 1, 0.45);
+    }
+    B.gR = (B.gR || 0) - dt;
+    if (B.gR <= 0) { B.gR = 0.55; B.vfx.ring(P.pos.clone().setY(P.air + 0.08), 0xc9a6ff, 1.9, 0.55); }
+  }
+}
+
+/* 👤 1인칭 시점 */
+function setFp(on) {
+  if (!B.ready) return;
+  B.fp = !!on;
+  el('mb-fp').classList.toggle('on', B.fp);
+  el('mb-fp').textContent = B.fp ? '🎥 3인칭' : '👤 1인칭';
+  el('mb-xh').classList.toggle('on', B.fp);
+  if (!B.fp && B.hero) B.hero.visible = B.player.alive;
+  toast(B.fp ? '👤 1인칭 · 십자선에 맞춘 대상을 노려요 · 화면을 끌거나 🤙 새끼손가락으로 둘러봐요' : '🎥 3인칭으로 돌아왔어요', 1800);
+}
+/** 1인칭에서 십자선이 가리키는 대상 (상대 캐릭터 → 적 건물 순) */
+const _fpRay = new THREE.Raycaster();
+function fpTarget() {
+  if (!B.fp || !B.camera || !B.enemy) return null;
+  B.fpT = (B.fpT || 0) + 1;
+  if (B.fpT % 3 === 0) {
+    let res = null;
+    const E = B.enemy;
+    if (E.alive) {
+      const c = E.pos.clone().add(V(0, 1.05 + E.air, 0));
+      const to = c.clone().sub(B.camera.position);
+      const d = to.length();
+      const fwd = V(); B.camera.getWorldDirection(fwd);
+      const ang = Math.acos(clamp(fwd.dot(to.normalize()), -1, 1));
+      if (ang < Math.max(0.1, Math.asin(Math.min(1, 1.4 / Math.max(d, 1.5))))) res = { t: 'bot', d };
+    }
+    if (!res) {
+      _fpRay.setFromCamera(new THREE.Vector2(0, 0), B.camera);
+      let bd = 1e9, best = null;
+      for (const b of B.buildings) {
+        if (b.side !== 'enemy' || !b.alive || !b.mesh) continue;
+        const h = _fpRay.intersectObject(b.mesh, false);
+        if (h.length && h[0].distance < bd) { bd = h[0].distance; best = b; }
+      }
+      if (best) res = { t: 'b', b: best };
+    }
+    B.fpTgt = res;
+  }
+  const r = B.fpTgt;
+  if (!r) return null;
+  if (r.t === 'bot') return B.enemy.alive ? unitTarget(B.enemy, 'bot') : null;
+  return r.b.alive ? buildingTarget(r.b) : null;
+}
+
+/* 📷 카메라 허용 안내 */
+function showCamHelp(kind, msg) {
+  const box = el('mb-camhelp'); if (!box) return;
+  if (kind === 'ok') { box.classList.remove('on'); return; }
+  if (kind === 'wait') { toast(msg, 1800); return; }
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/i.test(ua), and = /Android/i.test(ua);
+  let steps = [];
+  if (kind === 'denied') {
+    steps = ios ? ['주소창 왼쪽 "aA" 를 눌러요', '"웹사이트 설정" → 카메라 → "허용"', '이 화면에서 "다시 시도"를 눌러요']
+      : and ? ['주소창 왼쪽 자물쇠(또는 ⋮ 메뉴 → 설정) 를 눌러요', '"권한" → 카메라 → "허용"', '이 화면에서 "다시 시도"를 눌러요']
+        : ['주소창 왼쪽 자물쇠를 눌러요', '카메라를 "허용"으로 바꿔요', '새로고침 후 "다시 시도"를 눌러요'];
+  } else if (kind === 'inapp') steps = ['카카오톡·인스타 안에서는 카메라가 막혀요', '오른쪽 위/아래 메뉴 → "다른 브라우저로 열기"', '크롬이나 사파리에서 다시 열어 주세요'];
+  else if (kind === 'insecure') steps = ['주소가 https:// 로 시작해야 카메라를 쓸 수 있어요', '팜게임 정식 주소로 다시 열어 주세요'];
+  else if (kind === 'busy') steps = ['화상 통화·카메라 앱을 닫아요', '"다시 시도"를 눌러요'];
+  else if (kind === 'timeout') steps = ['카메라 허용 창에서 "허용"을 골라 주세요', '"다시 시도"를 눌러요'];
+  else if (kind === 'model') steps = ['인터넷에 연결돼 있는지 확인해요', '"다시 시도"를 눌러요'];
+  el('mb-camhelp-msg').textContent = msg;
+  el('mb-camhelp-steps').innerHTML = steps.map((t) => `<li>${t}</li>`).join('');
+  el('mb-camretry').style.display = kind === 'nocam' || kind === 'inapp' || kind === 'insecure' ? 'none' : '';
+  box.classList.add('on');
+  const hc = el('mb-handcard'); if (hc) hc.textContent = '✋ 카메라 없이 — 버튼으로 다 놀 수 있어요';
 }
 
 /* 👁 상대 찾기: 상대를 조준으로 고정하고, 카메라 시선(손·키로 돌린 것)을 처음대로 돌려 상대를 화면 가운데로 */
@@ -835,6 +1077,8 @@ function unitTarget(u, id) { return { kind: 'unit', u, pos: u.pos.clone().add(V(
 function buildingTarget(b) { return { kind: 'building', b, pos: b.pos.clone(), id: b.id }; }
 
 function currentTarget() {
+  const fp = B.fp ? fpTarget() : null;
+  if (fp) return fp;
   if (B.lockId === 'bot' && B.enemy.alive) return unitTarget(B.enemy, 'bot');
   const locked = B.buildings.find((b) => b.id === B.lockId && b.alive && b.side === 'enemy');
   if (locked) return buildingTarget(locked);
@@ -867,6 +1111,12 @@ function cast(slot, power = 0.8, from = 'button', depth = 0) {
   if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
   const tgt = currentTarget();
   if (!tgt) { toast('부술 상대 건물이 없어요', 900); return; }
+  const cost = KI_COST[slot] ?? 50;
+  if (B.player.ki < cost - 0.01) {
+    toast(`⚡ 기가 모자라요 · ${cost} 필요 (지금 ${Math.floor(B.player.ki)}) — ⚡ 버튼을 꾹 눌러 모아요`, 1200);
+    kiWarn(); buzz(20); return;
+  }
+  B.player.ki -= cost; B.hudDirty = true;
   B.cds[slot] = sk.cd;
   B.pressed = slot;
   B.target = tgt;
@@ -882,6 +1132,8 @@ function beginCharge(slot, src, pid) {
   if (!B.ready || B.over || !B.player.alive) return;
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   if (B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
+  const need = KI_COST[slot] ?? 50;
+  if (B.player.ki < need - 0.01) { toast(`⚡ 기가 모자라요 · ${need} 필요 (지금 ${Math.floor(B.player.ki)})`, 1000); kiWarn(); return; }
   B.chg = { slot, src, pid, t0: performance.now() };
   B.chgFull = false;
   markArmed(slot);
@@ -1029,7 +1281,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const dir = aim.clone().sub(from).setY(0).normalize();
   if (!Number.isFinite(dir.x)) dir.set(0, 0, isP ? -1 : 1);
   from.addScaledVector(dir, 0.8);
-  const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : 0.62);
+  const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : B.dc.dmg);
   if (isP && netOn()) netCast(sk, power, aim, tgt);
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
@@ -1291,6 +1543,8 @@ function hitBot(dmg, quiet = false) {
   B.enemy.hp = Math.max(0, B.enemy.hp - d);
   if (!quiet || Math.random() < 0.5) dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', !quiet);
   B.enemy.hitT = 0.13;
+  // 크게 맞으면 AI가 잠깐 멈칫해요(모으던 기도 끊겨요) — 연타로 몰아붙일 틈
+  if (d >= 10 && !quiet) { B.enemy.rest = Math.max(B.enemy.rest || 0, B.dc.rest); B.enemy.chg = null; }
   if (B.enemy.hp <= 0) {
     B.enemy.alive = false;
     B.vfx.explosion(B.enemy.pos.clone().add(V(0, 1, 0)), 0xff9a9a, 1.6);
@@ -1364,6 +1618,9 @@ function botThink(dt) {
   e.ward = Math.max(0, (e.ward || 0) - dt);
   for (let i = 0; i < B.botCds.length; i++) if (B.botCds[i] > 0) B.botCds[i] = Math.max(0, B.botCds[i] - dt);
   if (B.botLeap) return;   // 뛰어오른 중엔 생각을 쉬어요
+  // ⚡ AI의 기: 가만히 있어도 조금씩, 모으는 중엔 빠르게 차요
+  e.ki = Math.min(KI.max, (e.ki ?? KI.start) + (e.gather ? B.dc.gather : B.dc.ki) * dt);
+  if (e.rest > 0) { e.rest -= dt; return; }   // 맞은 직후 잠깐 쉬어요
 
   const want = BOT_RANGE[B.enemyCls] || 10;
   const toP = B.player.pos.clone().sub(e.pos).setY(0);
@@ -1376,7 +1633,7 @@ function botThink(dt) {
   }
   mv.add(V(-dir.z, 0, dir.x).multiplyScalar(e.strafe * 0.7));
   if (Math.random() < dt * 0.25) e.strafe *= -1;
-  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (e.slowT > 0 ? 0.55 : 1) * (e.chg ? 0.6 : 1) * dt);
+  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (e.slowT > 0 ? 0.55 : 1) * (e.chg ? 0.6 : 1) * (e.gather ? 0.5 : 1) * dt);
   // 날아오는 내 탄을 보면 가끔 옆으로 대시해 피해요
   if (e.dashCd <= 0 && !e.dash) {
     for (const p of B.projectiles) {
@@ -1384,7 +1641,9 @@ function botThink(dt) {
       const pp = p.core.position;
       const d = Math.hypot(pp.x - e.pos.x, pp.z - e.pos.z);
       if (d < 7 && d > 1.2) {
-        if (Math.random() < 0.45) { const s = Math.random() < 0.5 ? 1 : -1; dash('bot', V(-dir.z * s, 0, dir.x * s)); }
+        const r = Math.random();
+        if (r < B.dc.dodge) { const s = Math.random() < 0.5 ? 1 : -1; dash('bot', V(-dir.z * s, 0, dir.x * s)); }
+        else if (r < B.dc.dodge + B.dc.jump) { jump('bot'); e.dashCd = 0.8; }
         else e.dashCd = 0.8;
         break;
       }
@@ -1419,8 +1678,14 @@ function botThink(dt) {
     if (c.sk.kind === 'blackhole') toast('⚠️ AI의 블랙홀! 멀리 피하세요', 1200);
     return;
   }
+  // ⚡ 기가 모자라면 서서 기를 모아요(그 사이 공격하면 끊을 수 있어요)
+  if (e.gather) {
+    if (Math.random() < dt * 18) B.vfx.burst(e.pos.clone().add(V((Math.random() - 0.5) * 2.6, e.air + 0.3 + Math.random() * 1.2, (Math.random() - 0.5) * 2.6)), 0xffc0a0, 1, 0.4);
+    if (e.ki >= 62) e.gather = false;
+    return;
+  }
   if (e.nextCast > 0) return;
-  e.nextCast = 1.25 + Math.random() * 1.15;
+  e.nextCast = (1.25 + Math.random() * 1.15) * B.dc.think;
   // 목표: 플레이어 70% · 내 건물 30%
   const myB = aliveBuildings('player');
   let tgt = B.player.alive ? unitTarget(B.player, 'player') : null;
@@ -1430,15 +1695,22 @@ function botThink(dt) {
   const usable = [];
   B.botSkills.forEach((sk, i) => {
     if (B.botCds[i] > 0) return;
+    if (e.ki < (KI_COST[i] ?? 50)) return;
     if (sk.kind === 'blackhole' && (B.time > CFG.timeLimit - 20 || Math.random() > 0.35)) return;
     if (sk.kind === 'whirl' && td > sk.splash + (tgt.kind === 'building' ? tgt.b.radius : 0.5)) return;
     if (sk.kind === 'slam' && td > sk.range + (tgt.kind === 'building' ? tgt.b.radius : 2)) return;
     if (td > (sk.range || 60)) return;
     usable.push(i);
   });
-  if (!usable.length) return;
+  if (!usable.length) {
+    // 쿨타임이 아니라 기 때문에 못 쓰는 거면 기를 모아요
+    const lowKi = B.botSkills.some((sk, i) => B.botCds[i] <= 0 && e.ki < (KI_COST[i] ?? 50) && (sk.kind !== 'whirl' && sk.kind !== 'slam' || td < (sk.range || 8) + 4));
+    if (lowKi && e.ki < 55) { e.gather = true; B.vfx.ring(e.pos.clone().setY(0.08), 0xffc0a0, 2.0, 0.6); }
+    return;
+  }
   const i = usable[Math.floor(Math.random() * usable.length)];
   const sk = B.botSkills[i];
+  e.ki -= KI_COST[i] ?? 50;
   B.botCds[i] = sk.cd * 1.25;
   // 기 모으는 시간: 큰 기술일수록 길어요(0.7~1.6초)
   const dur = sk.kind === 'blackhole' ? 1.6 : sk.kind === 'meteor' || sk.kind === 'slam' ? 1.2 : 0.7 + Math.random() * 0.5;
@@ -1696,9 +1968,16 @@ function updateHud(force = false) {
   const pw = el('mb-top').querySelector('.mb-hpwrap.p');
   pw.querySelector('.mb-name').textContent = `${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} (나)`;
   pw.querySelector('.mb-hp>i').style.width = (B.player.hp / B.player.max * 100) + '%';
+  pw.querySelector('.mb-hp>b').textContent = `${Math.max(0, Math.round(B.player.hp))} / ${B.player.max}`;
+  pw.querySelector('.mb-ki>i').style.width = (B.player.ki / KI.max * 100) + '%';
+  pw.querySelector('.mb-ki>b').textContent = `⚡ 기 ${Math.floor(B.player.ki)}`;
   pw.querySelector('.mb-sub').textContent = `❤ ${Math.max(0, Math.round(B.player.hp))}/${B.player.max} · 🏠 ${aliveBuildings('player').length}/${nB}`;
   const ew = el('mb-top').querySelector('.mb-hpwrap.e');
   ew.querySelector('.mb-hp>i').style.width = (B.enemy.hp / B.enemy.max * 100) + '%';
+  ew.querySelector('.mb-hp>b').textContent = `${Math.max(0, Math.round(B.enemy.hp))} / ${B.enemy.max}`;
+  const ek = ew.querySelector('.mb-ki'); ek.classList.toggle('hide', netOn());
+  ek.querySelector('i').style.width = ((B.enemy.ki ?? 0) / KI.max * 100) + '%';
+  ek.querySelector('b').textContent = `⚡ 기 ${Math.floor(B.enemy.ki ?? 0)}`;
   ew.querySelector('.mb-sub').textContent = `❤ ${Math.max(0, Math.round(B.enemy.hp))}/${B.enemy.max} · 🏠 ${aliveBuildings('enemy').length}/${nB}`;
   const mm = Math.floor(Math.max(0, B.time) / 60), ss = Math.max(0, Math.floor(B.time % 60));
   el('mb-timer').textContent = `${mm}:${String(ss).padStart(2, '0')}`;
@@ -1708,6 +1987,8 @@ function updateHud(force = false) {
     const cd = B.cds[i] || 0;
     const off = cd > 0.02;
     if (off !== x.off) { x.b.classList.toggle('off', off); x.off = off; }
+    const low = B.player.ki < (KI_COST[i] ?? 50) - 0.01;
+    if (low !== x.low) { x.b.classList.toggle('low', low); x.low = low; }
     const txt = off ? cd.toFixed(1) : '';
     if (txt !== x.txt) { x.cd.textContent = txt; x.txt = txt; }
   });
@@ -1785,7 +2066,8 @@ function loop(now) {
 function moveStep(dt) {
   const P = B.player;
   if (!P) return;
-  P.flyHold = !!(B.flyBtn || B.flyKey || B.handFly);
+  // 꾹 누를 때만 '더 높이' — 톡 눌러서 켠 비행 모드는 flyMode가 맡아요
+  P.flyHold = !!((B.flyBtn || B.flyKey) && performance.now() - (B.flyDownAt || 0) >= 280) || !!B.handFly;
   if (B.leap) stepLeap(B.leap, dt, 'player');
   if (B.botLeap) stepLeap(B.botLeap, dt, 'bot');
   const mv = moveInput();
@@ -1793,7 +2075,7 @@ function moveStep(dt) {
     const yaw = B.camYaw;
     const fx = Math.sin(yaw), fz = Math.cos(yaw);       // 앞
     const rx = -fz, rz = fx;                              // 오른쪽
-    const sp = CFG.playerSpeed * (P.slowT > 0 ? 0.55 : 1) * (B.chg || (B.hands && B.hands.on && B.hands.chargeInfo && B.hands.chargeInfo()) ? 0.7 : 1) * dt;
+    const sp = CFG.playerSpeed * (P.slowT > 0 ? 0.55 : 1) * (P.gather ? 0.5 : 1) * (B.chg || (B.hands && B.hands.on && B.hands.chargeInfo && B.hands.chargeInfo()) ? 0.7 : 1) * dt;
     P.pos.x += (fx * -mv.z + rx * mv.x) * sp;
     P.pos.z += (fz * -mv.z + rz * mv.x) * sp;
     P.bob += dt * 9;
@@ -1811,26 +2093,48 @@ function moveStep(dt) {
       u.kv.multiplyScalar(Math.max(0, 1 - 4.2 * dt));
     }
     const leaping = (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u);
-    if (!leaping) stepFly(u, dt);
+    if (!leaping && !(u === B.enemy && netOn())) stepFly(u, dt);
     limitPos(u.pos, u.air);
   }
 }
 
-/* 🪽 날기: 누르는 동안 서서히 올라가고, 떼면 천천히 내려와요 */
+/* 🪽 날기·🦘 점프
+   · 점프: 위로 튀었다가 중력으로 내려와요(땅에서만 시작)
+   · 비행 모드(톡): 순항 고도(FLY.cruise)까지 빠르게 올라 머물러요 · 꾹 누르면(flyHold) 최대 고도까지
+   · 끄면 천천히 내려와 착륙해요 · 기력이 다하면 저절로 내려와요 */
 function stepFly(u, dt) {
-  const hold = u.flyHold && u.alive && !B.over && u.energy > 0.02;
-  if (hold) {
-    u.air = Math.min(FLY.max, u.air + FLY.rise * dt * (u.air > FLY.max - 1.5 ? 0.4 : 1));
+  if (u.jumping) {
+    if (u.flyHold && u.energy > 0.02) u.jumping = false;   // 점프 중에 날기를 누르면 그대로 날아올라요
+    else {
+      u.air += u.jv * dt; u.jv -= JUMP.g * dt;
+      if (u.air <= 0 && u.jv < 0) {
+        u.air = 0; u.jv = 0; u.jumping = false;
+        B.vfx.burst(u.pos.clone().add(V(0, 0.1, 0)), 0xe8e2d0, 4, 0.35);
+      }
+      return;
+    }
+  }
+  const can = u.alive && !B.over && u.energy > 0.02;
+  const target = !can ? 0 : u.flyHold ? FLY.max : u.flyMode ? FLY.cruise : 0;
+  if (target > 0 && u.air < target - 0.05) {
+    u.air = Math.min(target, u.air + FLY.rise * dt * (u.air > target - 1.5 ? 0.45 : 1));
     u.energy = Math.max(0, u.energy - FLY.drain * dt);
     u.flying = true; u.flyT += dt;
-    if (Math.random() < dt * 14) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.2, 0)), u === B.player ? 0xdff6ff : 0xffd0d0, 2, 0.35);
-  } else if (u.air > 0) {
-    u.air = Math.max(0, u.air - (u.flying ? FLY.glide : 2.2) * dt);
-    if (u.flying) u.energy = Math.min(1, u.energy + FLY.airRegen * dt);
-    if (u.air <= 0) { u.flying = false; u.flyT = 0; }
-  } else {
-    u.flying = false; u.flyT = 0;
+    if (Math.random() < dt * 16) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.2, 0)), u === B.player ? 0xdff6ff : 0xffd0d0, 2, 0.35);
+  } else if (u.air > target + 0.05) {
+    u.air = Math.max(target, u.air - (u.flying ? FLY.glide : 2.6) * dt);
+    if (u.flying && target === 0) u.energy = Math.min(1, u.energy + FLY.airRegen * dt);
+  } else if (target > 0) {
+    u.energy = Math.max(0, u.energy - FLY.hover * dt);   // 떠 있는 동안 아주 조금씩
+    u.flying = true;
+  }
+  if (u.air <= 0.001 && target === 0) {
+    u.air = 0; u.flying = false; u.flyT = 0;
     u.energy = Math.min(1, u.energy + FLY.regen * dt);
+  }
+  if (u.flyMode && u.energy <= 0.02) {
+    u.flyMode = false;
+    if (u === B.player) toast('🪽 기력이 다해서 내려와요', 1200);
   }
 }
 
@@ -1903,6 +2207,7 @@ function step(dt) {
     if (u.dashCd > 0) u.dashCd = Math.max(0, u.dashCd - dt);
   }
   stepCharge(dt);
+  safe('ki', () => stepKi(dt));
   for (let i = 0; i < B.cds.length; i++) if (B.cds[i] > 0) B.cds[i] = Math.max(0, B.cds[i] - dt);
   if (B.gcd > 0) B.gcd = Math.max(0, B.gcd - dt);
 
@@ -1935,7 +2240,9 @@ function step(dt) {
   // 날 때도 그림자·발밑 고리는 땅에 남겨요 (높이를 눈으로 알 수 있게)
   for (const r of [B.hero, B.bot]) {
     const g = r && r.userData.ground;
-    if (g) for (const [o, base] of g) { o.position.y = base - r.position.y; o.scale.setScalar(1 / (1 + Math.max(0, r.position.y) * 0.08)); }
+    if (g) for (const [o, base] of g) { o.position.y = base - r.position.y; o.scale.setScalar((o.userData.s0 || 1) / (1 + Math.max(0, r.position.y) * 0.08)); }
+    const mk = r && r.userData.marker;
+    if (mk) mk.position.y = 2.65 + Math.sin(performance.now() / 260) * 0.09;
   }
 
   // 결계
@@ -1992,15 +2299,35 @@ function step(dt) {
   const camSide = narrow ? 0.7 : 1.6;
   const camPos = look.clone().addScaledVector(toward, -camBack).add(V(0, camUp, 0));
   camPos.x += toward.z * camSide; camPos.z -= toward.x * camSide;
-  camAvoid(look, camPos);
-  if (B.shake > 0.001) {
-    B.shake = Math.max(0, B.shake - dt * 2.4);
-    camPos.x += (Math.random() - 0.5) * B.shake * 0.9;
-    camPos.y += (Math.random() - 0.5) * B.shake * 0.6;
+  if (B.hero) B.hero.visible = P.alive && !B.fp;
+  const wantFov = B.fp ? 74 : 55;
+  if (Math.abs(B.camera.fov - wantFov) > 0.3) { B.camera.fov = lerp(B.camera.fov, wantFov, Math.min(1, dt * 9)); B.camera.updateProjectionMatrix(); }
+  if (B.fp) {
+    // 👤 1인칭: 내 눈높이에서 보고 십자선으로 노려요. 대상이 높이 있으면 시선이 그쪽으로 따라 올라가요
+    const eye = V(P.pos.x, 1.5 + P.air, P.pos.z);
+    let autoP = 0;
+    if (tgt) {
+      const hd = Math.hypot(tgt.pos.x - P.pos.x, tgt.pos.z - P.pos.z) || 1;
+      autoP = Math.atan2(tgt.pos.y - eye.y, hd);
+    }
+    const cp = clamp(autoP - clamp(B.pitchS, -0.7, 0.9) * 0.9, -1.2, 1.1);
+    const fwd = V(Math.sin(B.camYaw) * Math.cos(cp), Math.sin(cp), Math.cos(B.camYaw) * Math.cos(cp));
+    const cpos = eye.clone().addScaledVector(V(fwd.x, 0, fwd.z).normalize(), 0.3);
+    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 2.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
+    B.camera.position.copy(cpos);
+    B.camera.lookAt(cpos.clone().addScaledVector(fwd, 10));
+    const xh = el('mb-xh'); if (xh) xh.classList.toggle('lock', !!B.fpTgt);
+  } else {
+    camAvoid(look, camPos);
+    if (B.shake > 0.001) {
+      B.shake = Math.max(0, B.shake - dt * 2.4);
+      camPos.x += (Math.random() - 0.5) * B.shake * 0.9;
+      camPos.y += (Math.random() - 0.5) * B.shake * 0.6;
+    }
+    B.camera.position.lerp(camPos, Math.min(1, dt * 7));
+    // 공중전: 내 높이를 따라가고, 상대가 더 높/낮으면 그쪽으로 살짝 고개를 들어요
+    B.camera.lookAt(look.clone().addScaledVector(toward, 6.5).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 - pitch * 2.5));
   }
-  B.camera.position.lerp(camPos, Math.min(1, dt * 7));
-  // 공중전: 내 높이를 따라가고, 상대가 더 높/낮으면 그쪽으로 살짝 고개를 들어요
-  B.camera.lookAt(look.clone().addScaledVector(toward, 6.5).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 - pitch * 2.5));
   B.camera.updateMatrixWorld();
 
   // 건물 HP 바: transform만 바꾸고, 화면 밖이면 감춰요 (두 프레임에 한 번)
@@ -2048,7 +2375,11 @@ function airHud(P, E) {
   if (fly) {
     fly.style.setProperty('--en', P.energy.toFixed(3));
     fly.classList.toggle('on', !!(P.flyHold && P.energy > 0.02));
+    fly.classList.toggle('mode', !!P.flyMode);
+    const sm = fly.querySelector('small'); const tx = P.flyMode ? '착륙' : '날기';
+    if (sm && sm.textContent !== tx) sm.textContent = tx;
   }
+  el('mb-gather')?.classList.toggle('on', !!P.gather);
   const alt = el('mb-alt');
   if (alt) {
     const t = P.air > 0.5 ? '🪽 고도 ' + P.air.toFixed(1) + 'm' : (P.energy < 0.2 ? '🪽 기력 충전 중' : '');
@@ -2080,14 +2411,14 @@ function airHud(P, E) {
   const bc = el('mb-bchg');
   if (bc) {
     let on = false;
-    if (E.chg && E.alive) {
+    if ((E.chg || E.gather) && E.alive) {
       const p = project(E.pos.clone().add(V(0, 3.3 + E.air, 0)));
       if (p.z < 1) {
         on = true;
         bc.style.left = p.x + 'px'; bc.style.top = p.y + 'px';
-        const nm = '⚡' + (E.chg.sk.em || '') + ' ' + (E.chg.sk.kr || '기술') + ' 기 모으는 중';
+        const nm = E.chg ? '⚡' + (E.chg.sk.em || '') + ' ' + (E.chg.sk.kr || '기술') + ' 기 모으는 중' : '⚡ 기 충전 중…';
         const sp = bc.querySelector('span'); if (sp.textContent !== nm) sp.textContent = nm;
-        bc.querySelector('i').style.width = Math.min(100, E.chg.t / E.chg.dur * 100) + '%';
+        bc.querySelector('i').style.width = (E.chg ? Math.min(100, E.chg.t / E.chg.dur * 100) : Math.min(100, E.ki / 62 * 100)) + '%';
       }
     }
     bc.classList.toggle('on', on);
@@ -2183,6 +2514,9 @@ export function debugState() {
     errors: B.errors, lastErr: B.lastErr,
     net: B.net ? { host: !!B.net.host, started: !!B.net.started, fallback: !!B.net.fallback, peer: B.net.peer || '', peerNick: B.net.peerNick || '' } : null,
     foe: B.enemy ? foeName() : '',
+    ki: B.player ? { me: +B.player.ki.toFixed(1), foe: +(B.enemy.ki ?? 0).toFixed(1), gather: !!B.player.gather, foeGather: !!B.enemy.gather } : null,
+    diff: B.dc ? B.dc.key : '', fp: !!B.fp, flyMode: !!(B.player && B.player.flyMode), jumping: !!(B.player && B.player.jumping),
+    fpTgt: B.fpTgt ? B.fpTgt.t : null,
     air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
     botChg: B.enemy && B.enemy.chg ? { key: B.enemy.chg.sk.key, t: +B.enemy.chg.t.toFixed(2), dur: B.enemy.chg.dur } : null,
     lockId: B.lockId || null, camSnap: +(B.camSnap || 0).toFixed(2),
@@ -2195,7 +2529,13 @@ export const BattleDebug = {
   state: debugState, targetInfo: () => (B.target ? { id: B.target.id, kind: B.target.kind } : null),
   setTime: (t) => { B.time = t; },
   lock: (id) => { B.lockId = id; },
-  fly: (on) => { B.flyKey = !!on; },
+  fly: (on) => { B.flyKey = !!on; B.flyDownAt = on ? 0 : B.flyDownAt; },
+  flyToggle: () => { B.flyDownAt = performance.now(); B.flyBtn = true; flyPress(false); },
+  jump: (who) => jump(who),
+  gather: (on) => { B.gatherKey = !!on; },
+  setKi: (v, f) => { B.player.ki = v; if (f !== undefined) B.enemy.ki = f; },
+  setFp: (on) => setFp(on),
+  setLook: (y, p) => { B.lookYaw = y; B.lookPitch = p || 0; },
   findFoe: () => findFoe(),
   enemyAir: (h, hold = true) => { const e = B.enemy; if (!e) return; e.air = h; e.energy = 1; e.flyHold = hold; e.flyFor = hold ? 30 : 0; },
   unhold: () => { B.enemy.nextCast = 0; },

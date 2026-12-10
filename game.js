@@ -624,8 +624,8 @@ function initScene() {
   const ct = sl.load('assets/world/cloud.webp'); ct.encoding = THREE.sRGBEncoding;
   window.clouds = [];
   for (let i = 0; i < 16; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, opacity: .92 }));
-    const w = rnd(16, 30); s.scale.set(w, w * .45, 1); s.position.set(rnd(-75, 75), rnd(18, 26), rnd(-70, 70)); s.userData.v = rnd(.4, 1.1);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ct, transparent: true, depthWrite: false, opacity: .55 }));
+    const w = rnd(16, 30); s.scale.set(w, w * .45, 1); s.position.set(rnd(-75, 75), rnd(30, 42), rnd(-70, 70)); s.userData.v = rnd(.4, 1.1);
     scene.add(s); clouds.push(s);
   }
 
@@ -2701,7 +2701,7 @@ function updateCycle(dt) {
   scene.fog.color.copy(snowOn ? SNOW_FOG : DAY_FOG).lerp(NIGHT_FOG, nf);
   const fk = 1 - Math.pow(.05, Math.max(dt, .0001));
   scene.fog.near = lerp(scene.fog.near, weather === 'fog' ? 8 : 42, fk);
-  scene.fog.far = lerp(scene.fog.far, weather === 'fog' ? 34 : 92, fk);
+  scene.fog.far = lerp(scene.fog.far, weather === 'fog' ? 60 : 92, fk);
   starMat.opacity = nf * .9;
   sunMesh.position.copy(sunPos.clone().normalize().multiplyScalar(120)); sunMesh.visible = sunUp > .05;
   moonMesh.position.copy(sunPos.clone().normalize().multiplyScalar(-120)); moonMesh.visible = nf > .25;
@@ -2875,7 +2875,7 @@ app.addEventListener('pointerdown', e => {
     if (!ptr || e.pointerId !== ptr.id) return;
     const dx = e.clientX - ptr.lx, dy = e.clientY - ptr.ly;
     if (Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 8) ptr.mv = true;
-    if (ptr.mv) { camYawT = null; camYaw -= dx * .0065; camPitch = clamp(camPitch - dy * .0045, -.9, 1.5); lastDrag = gameT; }
+    if (ptr.mv) { camYawT = null; camYaw -= dx * .0065; camPitch = clamp(camPitch - dy * .0045, -.5, 1.25); lastDrag = gameT; }
     if (buildMode && !fpMode && e.pointerType === 'mouse') { const p = pickGround(e.clientX, e.clientY); if (p) setBuildTarget(p.x, p.z); }
     ptr.lx = e.clientX; ptr.ly = e.clientY;
   });
@@ -3747,7 +3747,7 @@ function tick(now) {
   const lookMode = scopeOn() || sniper;
   if (lookMode) {
     camYaw -= ((keys.arrowright ? 1 : 0) - (keys.arrowleft ? 1 : 0)) * dt * 1.6;
-    camPitch = clamp(camPitch + ((keys.arrowup ? 1 : 0) - (keys.arrowdown ? 1 : 0)) * dt * 1.2, -.9, 1.5);
+    camPitch = clamp(camPitch + ((keys.arrowup ? 1 : 0) - (keys.arrowdown ? 1 : 0)) * dt * 1.2, -.5, 1.25);
     lastDrag = gameT;
   }
   let ix = joy.x + (!lookMode && keys.arrowright ? 1 : 0) - (!lookMode && keys.arrowleft ? 1 : 0);
@@ -3967,7 +3967,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.10.5';
+const APP_VERSION = '2026.12.10.6';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 function checkUpdate() {

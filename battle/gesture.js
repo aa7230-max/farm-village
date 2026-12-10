@@ -63,7 +63,7 @@ function newHand(side) {
 export function createHands(opts = {}) {
   const on = (k) => opts[k] || (() => { });
   const onLoad = on('onLoad'), onCharge = on('onCharge'), onCast = on('onCast'), onWard = on('onWard');
-  const onLook = on('onLook'), onState = on('onState'), onLog = on('onLog'), onFly = on('onFly');
+  const onLook = on('onLook'), onState = on('onState'), onLog = on('onLog'), onFly = on('onFly'), onCam = on('onCam');
 
   const S = {
     cam: false, stream: null, video: null, worker: null, workerReady: false, workerBad: false,
@@ -385,37 +385,59 @@ export function createHands(opts = {}) {
   }
 
   /* ── 카메라 ── */
+  /* 카메라 켜기. 실패하면 '왜' 안 되는지를 꼭 화면에 알려요(onCam) — 권한이 꺼져 있어도 조용히 넘어가지 않게 */
+  function camFail(kind, msg) {
+    S.lastErr = kind;
+    onLog(msg);
+    onCam(kind, msg);
+  }
   async function enable() {
-    if (S.on || S.loading) return S.on;
-    S.loading = true;
+    if (S.on) return true;
+    if (S.loading) {
+      // 권한 창을 그냥 두고 있으면 계속 '불러오는 중'이라 버튼이 먹통처럼 보여요 — 20초 지나면 풀어요
+      if (performance.now() - (S.loadAt || 0) < 20000) { onCam('wait', '카메라 허용 창이 떠 있어요 · "허용"을 눌러 주세요'); return false; }
+      S.loading = false;
+    }
+    S.loading = true; S.loadAt = performance.now();
     try {
-      if (IN_APP) { onLog('카카오톡·인스타 같은 앱 안 브라우저에선 카메라가 막혀요 · 크롬/사파리로 열어 주세요'); return false; }
-      if (!navigator.mediaDevices?.getUserMedia) { onLog('이 화면에선 카메라를 못 써요 · 버튼으로 놀아 주세요'); return false; }
-      S.stream = await navigator.mediaDevices.getUserMedia({
+      if (IN_APP) { camFail('inapp', '카카오톡·인스타 같은 앱 안 브라우저에선 카메라가 막혀요 · 크롬/사파리로 열어 주세요'); return false; }
+      if (window.isSecureContext === false || !navigator.mediaDevices?.getUserMedia) { camFail('insecure', '이 화면에선 카메라를 못 써요(https 주소여야 해요) · 버튼으로 놀아 주세요'); return false; }
+      // 권한이 이미 '차단'이면 허용 창이 다시 안 떠요 — 바로 고치는 법을 보여요
+      try {
+        const st = await navigator.permissions?.query({ name: 'camera' });
+        S.perm = st && st.state;
+        if (st && st.state === 'denied') { camFail('denied', '카메라 권한이 차단돼 있어요 · 아래 방법으로 허용해 주세요'); return false; }
+      } catch (e) { /* 일부 브라우저(사파리)는 조회를 못 해요 — 그냥 요청해 봐요 */ }
+      const ask = navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30, max: 30 } },
         audio: false,
       });
+      let timer = 0;
+      const lim = new Promise((_, rej) => { timer = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 20000); });
+      try { S.stream = await Promise.race([ask, lim]); } finally { clearTimeout(timer); }
+      if (S.disposed) { try { S.stream.getTracks().forEach((t) => t.stop()); } catch (e) { } return false; }
       const v = S.video;
       if (v) { v.srcObject = S.stream; try { await v.play(); } catch (e) { } }
       S.cam = true; S.on = true; S.workerBad = false;
       await startTracking();
       if (!S.workerReady && !S.mainDetector) {
-        onLog('손 모델을 못 받아서 껐어요 · 인터넷을 확인하고 다시 켜 주세요');
+        camFail('model', '손 모델을 못 받아서 껐어요 · 인터넷을 확인하고 다시 켜 주세요');
         stop();
         return false;
       }
       onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · 🤙 시선 · 👍 날기 · 🖐 결계');
+      onCam('ok', '');
       paint();
       return true;
     } catch (e) {
       S.on = false;
       const n = (e && e.name) || '';
       S.lastErr = n + ' ' + String((e && e.message) || '').slice(0, 120);
-      onLog(n === 'NotAllowedError' || n === 'SecurityError'
-        ? '카메라 권한이 막혀 있어요 · 주소창 왼쪽 🔒 → 카메라 허용 후 다시 눌러 주세요'
-        : n === 'NotFoundError' || n === 'OverconstrainedError' ? '이 기기에서 앞 카메라를 못 찾았어요 · 버튼으로도 다 돼요'
-          : n === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요 · 그 앱을 닫고 다시 눌러 주세요'
-            : '카메라를 못 켰어요 · 버튼으로도 다 돼요');
+      if (n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError') camFail('denied', '카메라 권한이 막혀 있어요 · 아래 방법으로 허용해 주세요');
+      else if (n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError') camFail('nocam', '이 기기에서 앞 카메라를 못 찾았어요 · 버튼으로도 다 돼요');
+      else if (n === 'NotReadableError' || n === 'TrackStartError') camFail('busy', '다른 앱이 카메라를 쓰고 있어요 · 그 앱을 닫고 다시 눌러 주세요');
+      else if (n === 'TimeoutError') camFail('timeout', '카메라 허용 창이 안 눌렸어요 · 다시 눌러서 "허용"을 골라 주세요');
+      else camFail('fail', '카메라를 못 켰어요 · 버튼으로도 다 돼요');
       stop();
       return false;
     } finally { S.loading = false; }
@@ -424,7 +446,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.10.5', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.10.6', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
