@@ -7,7 +7,7 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL } from './battle.js?v=2026.12.10.9';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode } from './battle.js?v=2026.12.10.10';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -30,7 +30,7 @@ function loadPref() {
   if (typeof color !== 'number' || color < 0 || color >= PLAYER_COL.length) color = 6;   // 기본은 바닥과 잘 구분되는 진한 파랑
   let diff = params.get('diff') || p.diff;
   if (!['easy', 'normal', 'hard'].includes(diff)) diff = 'normal';
-  return { cls, color, mode: p.mode === 'net' ? 'net' : 'ai', diff };
+  return { cls, color, mode: p.mode === 'net' ? 'net' : 'ai', diff, hand: getHandMode() };
 }
 function savePref(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) { } }
 
@@ -86,6 +86,9 @@ function showSetup(preferNet = false) {
     <div class="row"><button class="opt" data-m="ai">🤖 혼자<small>AI와 바로 시작</small></button><button class="opt" data-m="net">👥 친구와<small>같은 방 친구 초대</small></button></div>
     <div id="mbsDiffBox"><div class="lab">AI 난이도</div>
     <div class="row" id="mbsDiff"><button class="opt" data-d="easy">🙂 쉬움<small>천천히·약하게</small></button><button class="opt" data-d="normal">😐 보통<small>기본</small></button><button class="opt" data-d="hard">😈 어려움<small>빠르고 세게</small></button></div></div>
+    <div class="lab">🖐️ 손 모드 <span style="font-weight:700;opacity:.7">(조이스틱을 잡는 손)</span></div>
+    <div class="row" id="mbsHand"><button class="opt" data-h="right">🖐️ 오른손<small>조이스틱 왼쪽 · 스킬 오른쪽</small></button><button class="opt" data-h="left">🫲 왼손<small>조이스틱 오른쪽 · 스킬 왼쪽</small></button></div>
+    <div class="note" style="margin-top:4px">배틀 중에는 화면 왼쪽 위 <b>🖐️ 버튼</b>(또는 L)으로 언제든 바꿀 수 있어요.</div>
     <div id="mbsNet"></div>
     <button class="go" id="mbsGo">▶ 시작</button>
     <button class="x" id="mbsX">닫기</button>
@@ -106,6 +109,7 @@ function showSetup(preferNet = false) {
   });
   w.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pref.mode = b.dataset.m; paint(); }; });
   w.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { pref.diff = b.dataset.d; paint(); }; });
+  w.querySelectorAll('[data-h]').forEach((b) => { b.onclick = () => { pref.hand = b.dataset.h; setHandMode(pref.hand); paint(); }; });
   w.querySelector('#mbsX').onclick = () => { cancelInvite(); closeSetup(); };
   w.querySelector('#mbsGo').onclick = () => {
     savePref(pref);
@@ -117,6 +121,7 @@ function showSetup(preferNet = false) {
     colRow.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', +b.dataset.i === pref.color));
     w.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === pref.mode));
     w.querySelectorAll('[data-d]').forEach((b) => b.classList.toggle('on', b.dataset.d === pref.diff));
+    w.querySelectorAll('[data-h]').forEach((b) => b.classList.toggle('on', b.dataset.h === (pref.hand || 'right')));
     w.querySelector('#mbsDiffBox').style.display = pref.mode === 'ai' ? '' : 'none';
     w.querySelector('#mbsPrev').style.background = hex(PLAYER_COL[pref.color]);
     w.querySelector('#mbsGo').style.display = pref.mode === 'ai' ? '' : 'none';

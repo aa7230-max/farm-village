@@ -6,16 +6,57 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.9';
-import { createVfx } from './vfx.js?v=2026.12.10.9';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.9';
-import { createHands } from './gesture.js?v=2026.12.10.9';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.10';
+import { createVfx } from './vfx.js?v=2026.12.10.10';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.10';
+import { createHands } from './gesture.js?v=2026.12.10.10';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
+
+/* 🖐️ 왼손·오른손 모드 — 조이스틱을 어느 손 엄지로 잡는지에 맞춰 조작부를 좌우로 뒤집어요(수평 미러).
+   기본은 오른손 모드(조이스틱 왼쪽 · 스킬·액션 오른쪽). 고른 것은 이 기기에 저장돼 다음에도 그대로예요. */
+const HAND_KEY = 'mb-hand';
+export function getHandMode() {
+  let m = '';
+  try { m = localStorage.getItem(HAND_KEY) || ''; } catch (e) { }
+  if (m !== 'left' && m !== 'right') {
+    const q = new URLSearchParams(location.search).get('hand');
+    m = q === 'left' ? 'left' : 'right';
+  }
+  return m;
+}
+export function setHandMode(mode, opts = {}) {
+  const m = mode === 'left' ? 'left' : 'right';
+  try { localStorage.setItem(HAND_KEY, m); } catch (e) { }
+  applyHandMode(m, opts);
+  return m;
+}
+function applyHandMode(mode, opts = {}) {
+  const m = mode === 'left' ? 'left' : 'right';
+  B.handMode = m;
+  const root = el('mb');
+  if (root) { root.classList.toggle('left', m === 'left'); root.dataset.hand = m; }
+  const btn = el('mb-hand');
+  if (btn) {
+    btn.textContent = m === 'left' ? '🫲 왼손 모드' : '🖐️ 오른손 모드';
+    btn.classList.toggle('on', m === 'left');
+    btn.setAttribute('aria-pressed', m === 'left' ? 'true' : 'false');
+    btn.title = m === 'left'
+      ? '왼손 모드 — 조이스틱 오른쪽 · 스킬은 왼쪽 (누르면 오른손 모드로) (L)'
+      : '오른손 모드 — 조이스틱 왼쪽 · 스킬은 오른쪽 (누르면 왼손 모드로) (L)';
+  }
+  if (opts.announce) toast(m === 'left' ? '🫲 왼손 모드 — 조이스틱은 오른쪽, 스킬·액션은 왼쪽 엄지로' : '🖐️ 오른손 모드 — 조이스틱은 왼쪽, 스킬·액션은 오른쪽 엄지로', 1700);
+  return m;
+}
+function toggleHandMode() {
+  const m = setHandMode(B.handMode === 'left' ? 'right' : 'left', { announce: true });
+  buzz(6);
+  return m;
+}
 
 const CFG = { playerHp: 420, botHp: 420, playerSpeed: 6.2, botSpeed: 3.4, timeLimit: 210 };
 // 🪽 하늘 날기: 누르는 동안 RISE m/s로 오르고(최대 MAX m), 떼면 GLIDE m/s로 천천히 내려와요.
@@ -230,6 +271,24 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-alt{bottom:calc(var(--pad) + (var(--btn) + 8px)*2 + var(--btn) + 8px);font-size:10px}
   #mb-fly small,#mb-jump small,#mb-gather small{font-size:7px;bottom:2px}
 }
+/* 🖐️ 왼손 모드 — 잡는 손 엄지에 맞춰 아래 조작부를 좌우로 뒤집어요(수평 미러).
+   오른손 모드(기본): 조이스틱 왼쪽 · 스킬/액션 오른쪽 → 왼손 모드: 조이스틱 오른쪽 · 스킬/액션 왼쪽 */
+#mb.left #mb-stick{left:auto;right:22px}
+#mb.left #mb-lact{left:auto;right:26px}
+/* 스킬판은 2열이라 그리드 방향을 뒤집어야 한 칸 한 칸이 정확히 거울처럼 놓여요 */
+#mb.left #mb-skills{right:auto;left:var(--pad);direction:rtl}
+#mb.left #mb-basic{right:auto;left:var(--pad)}
+#mb.left #mb-find{right:auto;left:var(--pad)}
+#mb.left #mb-ward{right:auto;left:var(--col2)}
+#mb.left #mb-dash{right:auto;left:var(--col2)}
+#mb.left #mb-ract{right:auto;left:var(--col2)}
+#mb.left #mb-alt{right:auto;left:10px;text-align:left}
+#mb-tools #mb-hand{border-color:rgba(255,211,77,.72);background:rgba(56,42,14,.72);color:#ffe9b0;padding:7px 10px;font-size:11px;letter-spacing:-.2px}
+#mb-tools #mb-hand.on{border-color:#ffe28a;background:rgba(96,68,20,.86);color:#fff6dc;box-shadow:0 0 12px rgba(255,211,77,.5)}
+@media (max-width:520px){
+  #mb.left #mb-lact{right:16px}
+  #mb-tools #mb-hand{padding:6px 8px;font-size:10px}
+}
 `;
 
 /* ══════════════════════ 상태 ══════════════════════ */
@@ -248,7 +307,7 @@ const B = {
   cls: 'mage', enemyCls: 'warrior', colorIdx: 0, result: '',
   pressed: -1, handOn: false, hitFlash: 0,
   lite: false, dpr: 1, dprMax: 1.6, frameMs: 16, perfT: 0, hudT: 0, barT: 0, hudDirty: true,
-  errors: 0, lastErr: '', leap: null,
+  errors: 0, lastErr: '', leap: null, handMode: 'right',
   chg: null, chgFull: false, dashCd: 0, combo: 0, comboAt: 0, hitstop: 0,
   lookS: 0, faceS: 0, pitchS: 0,
   basicCd: 0, basicChg: null, lastBasic: null, insideCam: false, depthOverride: null,
@@ -388,7 +447,7 @@ function ensureDom() {
     </div></div>
     <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="256" height="192"></canvas></div>
     <button id="mb-handtoggle">✋ 손 조작 켜기</button>
-    <div id="mb-tools"><button id="mb-fp" title="1인칭 시점 (P)">👤 1인칭</button><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button></div>
+    <div id="mb-tools"><button id="mb-fp" title="1인칭 시점 (P)">👤 1인칭</button><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button><button id="mb-hand" title="누르면 왼손·오른손 모드를 바꿔요 (L)" aria-pressed="false">🖐️ 오른손 모드</button></div>
     <div id="mb-handcard"></div>
     <button id="mb-exit">✕</button>
     <div id="mb-toast"></div>
@@ -472,6 +531,7 @@ function ensureDom() {
   gb.addEventListener('lostpointercapture', () => { B.gatherBtn = false; });
   gb.addEventListener('contextmenu', (e) => e.preventDefault());
   el('mb-fp').addEventListener('click', () => setFp(!B.fp));
+  el('mb-hand').addEventListener('click', () => toggleHandMode());
   el('mb-camretry').addEventListener('click', async () => { el('mb-camhelp').classList.remove('on'); el('mb-handtoggle').click(); });
   el('mb-camclose').addEventListener('click', () => el('mb-camhelp').classList.remove('on'));
   el('mb-dash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dash(); });
@@ -761,6 +821,7 @@ export async function open(opts = {}) {
   el('mb-load').classList.remove('hide');
   el('mb-over').classList.remove('on');
   el('mb-toast').classList.remove('on');
+  applyHandMode(getHandMode());
   renderSkillButtons();
 
   if (!THREE) { el('mb-load').textContent = '3D 라이브러리를 못 찾았어요'; return; }
@@ -918,6 +979,7 @@ function bindInput() {
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
     if (e.code === 'KeyP') { setFp(!B.fp); e.preventDefault(); }
+    if (e.code === 'KeyL') { toggleHandMode(); e.preventDefault(); }
     if (e.code === 'KeyQ' || e.code === 'ShiftLeft') { toggleWard('key'); e.preventDefault(); }
     if (e.code === 'Tab' || e.code === 'KeyT') { cycleTarget(); e.preventDefault(); }
     if (e.code === 'KeyF') { if (findHold.down) findHold.down(); e.preventDefault(); }
@@ -2859,7 +2921,7 @@ export function debugState() {
     foe: B.enemy ? foeName() : '',
     ki: B.player ? { me: +B.player.ki.toFixed(1), foe: +(B.enemy.ki ?? 0).toFixed(1), gather: !!B.player.gather, foeGather: !!B.enemy.gather } : null,
     diff: B.dc ? B.dc.key : '', fp: !!B.fp, flyMode: !!(B.player && B.player.flyMode), jumping: !!(B.player && B.player.jumping),
-    fpTgt: B.fpTgt ? B.fpTgt.t : null,
+    fpTgt: B.fpTgt ? B.fpTgt.t : null, handMode: B.handMode,
     air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
     botChg: B.enemy && B.enemy.chg ? { key: B.enemy.chg.sk.key, t: +B.enemy.chg.t.toFixed(2), dur: B.enemy.chg.dur } : null,
     lockId: B.lockId || null, camSnap: +(B.camSnap || 0).toFixed(2),
@@ -2903,6 +2965,9 @@ export const BattleDebug = {
   gather: (on) => { B.gatherKey = !!on; },
   setKi: (v, f) => { B.player.ki = v; if (f !== undefined) B.enemy.ki = f; },
   setFp: (on) => setFp(on),
+  setHand: (m) => setHandMode(m),
+  toggleHand: () => toggleHandMode(),
+  handMode: () => B.handMode,
   setLook: (y, p) => { B.lookYaw = y; B.lookPitch = p || 0; },
   findFoe: () => findFoe(),
   enemyAir: (h, hold = true) => { const e = B.enemy; if (!e) return; e.air = h; e.energy = 1; e.flyHold = hold; e.flyFor = hold ? 30 : 0; },
