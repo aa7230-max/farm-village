@@ -32,7 +32,7 @@ Play 스토어를 거치지 않고 Releases 에서 내려받아 설치해요.
    `http://127.0.0.1:<포트>/index.html` 로 내보냅니다. `file://` 에서는 브라우저가
    Web Worker·모듈 동적 import·getUserMedia 를 막지만, 127.0.0.1(localhost)은 https 처럼
    '안전한 출처'로 인정돼요. 그래서 손 인식(MediaPipe, wasm+워커)도 웹과 똑같이 돌아갑니다.
-   (`res/xml/network_security_config.xml` 은 127.0.0.1 평문만 허용, 바깥은 https 만)
+   (`res/xml/network_security_config.xml` 에서 앱 안 평문을 허용 — 게임 파일은 127.0.0.1 로만 오고 바깥 서비스는 모두 https)
 
 ## 빌드 (자동)
 

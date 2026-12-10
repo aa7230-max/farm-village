@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 127.0.0.1(내 폰 안)에서만 평문(http)을 허용해요.
-     게임 파일을 앱 안 로컬 서버로 내보내면 Web Worker·동적 import·getUserMedia 가
-     '안전한 출처'(localhost)로 인정돼 카메라·손 인식이 브라우저와 똑같이 동작해요.
-     바깥 인터넷 주소는 그대로 https 만 허용해요. -->
+<!-- 🔓 앱 안에서만 쓰는 평문(http) 허용 설정
+     게임 파일은 앱이 직접 띄우는 로컬 서버(http://127.0.0.1:포트)에서만 http 로 오고,
+     바깥 서비스(Supabase·MediaPipe CDN 등)는 모두 https 입니다.
+     안드로이드 9부터는 앱이 http 를 쓰려면 이렇게 명시적으로 허용해야 해서,
+     로컬 주소를 확실히 열어 주려고 기본 정책을 '허용'으로 두었어요. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>
