@@ -1,0 +1,14 @@
+# 빌드 결과물
+.gradle/
+build/
+local.properties
+captures/
+
+# 웹 파일은 빌드할 때마다 tools/sync-android-web.py 가 assets/www 로 채워요 (저장소에는 올리지 않음)
+app/src/main/assets/www/
+
+# 서명 키와 비밀번호는 저장소에 올리지 않아요 (로컬 keystore.properties / GitHub Secrets)
+keystore.properties
+keystore/
+*.jks
+*.keystore
