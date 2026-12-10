@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 팜 월드 — 웹뷰 한 장 위에 로딩 화면과 오류 화면을 겹쳐 둡니다. -->
+<!-- 팜 월드 — 로딩 화면과 오류 화면만 XML 에 두고,
+     게임을 보여 줄 WebView 는 MainActivity 가 코드로 하나만 만들어 맨 아래(0번)에 넣습니다.
+     (예전에는 여기에도 id=web 인 WebView 가 있어서, 코드가 만든 게임 웹뷰를 가려 검정 화면이 났어요.) -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/farm_green">
-
-    <WebView
-        android:id="@+id/web"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/farm_green" />
 
     <!-- 로딩 화면 -->
     <LinearLayout
