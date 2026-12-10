@@ -49,6 +49,35 @@ for (const side of ['player', 'enemy']) {
   }
 }
 
+/* 🏚️ v6 소형 은신 가옥 — 필드 곳곳에 작은 집을 여러 채 풀어, 숨고 이동하며 기습하는 재미를 살려요.
+   큰 건물 사이 빈 자리에 놓았고, 문이 있어 드나들어 숨을 수 있어요(110hp — 쉽게 부서지지만 숨기엔 좋아요). */
+const SHACKS = [
+  { key: 'shackA', x: -8, z: 38 },
+  { key: 'shackB', x: 8, z: 38 },
+  { key: 'shackC', x: -25, z: 20 },
+  { key: 'shackD', x: 25, z: 20 },
+];
+for (const side of ['player', 'enemy']) {
+  for (const S of SHACKS) {
+    BUILDING_DEFS.push({
+      ...S, type: 'SHACK', em: '🏚️', hp: 110, s: 1, cover: false,
+      name: (side === 'player' ? '내 ' : '적의 ') + '작은 오두막',
+      id: `${S.key}_${side === 'player' ? 'p' : 'e'}`, side, enter: true,
+      x: S.x * FIELD_SCALE,
+      z: (side === 'player' ? S.z : -S.z) * FIELD_SCALE,
+      ry: side === 'player' ? Math.PI : 0,
+    });
+  }
+}
+/* 🏚️ 중앙에도 작은 집 두 채 — 서로 숨는 자리를 바꾸며 기습해요 (승패 숫자에는 안 들어감) */
+for (const S of [{ key: 'shackM1', x: -11, z: -0.5 }, { key: 'shackM2', x: 11, z: 0.5 }]) {
+  BUILDING_DEFS.push({
+    ...S, type: 'SHACK', name: '작은 오두막', em: '🏚️', hp: 110, s: 1,
+    id: S.key + '_c', side: 'neutral', own: 'player', enter: true, ry: S.x < 0 ? Math.PI / 2 : -Math.PI / 2,
+    x: S.x * FIELD_SCALE, z: S.z * FIELD_SCALE,
+  });
+}
+
 /* 엄폐물: 숨고 피하는 지형. 부서지지만 승패에는 세지 않아요(side 'neutral').
    z>0 쪽은 내 것(own 'player'), z<0 쪽은 상대 것 — 온라인에서 체력을 누가 정할지 나누려고요. */
 const COVERS = [
@@ -181,9 +210,9 @@ const PALETTE = {
   stone: ['#a49d90', '#9a9488', '#b0a897', '#8f8a80', '#aba293'],
   plaster: ['#ece2c8', '#e4d9bd', '#f2e9d3'],
   timber: ['#8a6440', '#7a5634', '#96704a', '#6e4c2e'],
-  tile: { player: ['#5f8fd8', '#4f7fc8', '#6a9ae0'], enemy: ['#c2643a', '#b45a34', '#cc7042'] },
+  tile: { player: ['#5f8fd8', '#4f7fc8', '#6a9ae0'], enemy: ['#c2643a', '#b45a34', '#cc7042'], neutral: ['#8a8f7a', '#7d8270', '#969b84'] },
   hay: ['#d8b85a', '#cfae4f'],
-  banner: { player: ['#7fd0ff'], enemy: ['#ff8f8f'] },
+  banner: { player: ['#7fd0ff'], enemy: ['#ff8f8f'], neutral: ['#e8e4d0'] },
   glass: ['#3f5f86', '#4a6c94', '#36557a'],
   plank: ['#b0463a', '#a23f35', '#bb5244'],
   iron: ['#4a4d55', '#3e4148'],
@@ -784,6 +813,7 @@ export function buildArena(THREE, opts = {}) {
     if (def.type === 'MANOR') manor();
     else if (def.type === 'MILL') windmill();
     else if (def.type === 'HUT') hut(4.2, 3.4, 4);
+    else if (def.type === 'SHACK') hut(2.9, 2.4, 3);
     else if (def.type === 'TOWER') tower();
     else if (def.type === 'CAIRN') cairn();
     else if (def.type === 'CHAPEL') chapel();

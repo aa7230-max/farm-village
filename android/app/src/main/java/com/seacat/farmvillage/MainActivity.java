@@ -2,6 +2,7 @@ package com.seacat.farmvillage;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -23,6 +24,13 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * 🌾 팜 월드 전용 앱 — 앱 안에 담아 둔 웹 게임(assets/www)을 전체 화면 웹뷰로 띄웁니다.
  *
@@ -36,6 +44,9 @@ public class MainActivity extends Activity {
     private static final String TAG = "FarmWorld";
     private static final int REQ_CAMERA = 4101;
     private static final String LOCAL_HOST = "127.0.0.1";
+    // 🆕 새 판 확인 — 웹과 같은 version.json 을 보고, 새 판이면 바로 새 APK 로 안내해요
+    private static final String VERSION_URL = "https://aa7230-max.github.io/farm-village/version.json";
+    private static final String APK_URL = "https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk";
 
     private FrameLayout root;
     private WebView web;
@@ -78,6 +89,8 @@ public class MainActivity extends Activity {
 
         // 손 제스처를 바로 쓸 수 있게 앱을 켤 때 카메라 권한을 먼저 물어봐요
         askCamera();
+        // 🆕 앱을 켜자마자 새 판이 있는지 조용히 확인 (인터넷 없으면 그냥 넘어가요)
+        checkUpdate();
     }
 
     private void createWebView(Bundle state) {
@@ -137,6 +150,110 @@ public class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);   // 크롬 원격 디버깅(문제 생겼을 때 확인용)
         }
         web.loadUrl(startUrl);
+    }
+
+    // ───────────────────────── 🆕 업데이트(새 판) 확인 ─────────────────────────
+
+    /** 앱을 켤 때 한 번, 조용히 version.json 을 받아 지금 앱보다 새 판이면 '받기' 창을 띄워요. */
+    private void checkUpdate() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String json = fetch(VERSION_URL + "?t=" + System.currentTimeMillis());
+                    if (json == null) return;
+                    Matcher m = Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
+                    if (!m.find()) return;
+                    final String remote = m.group(1);
+                    String local = "";
+                    try {
+                        local = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                    } catch (Exception ignored) {
+                    }
+                    Log.i(TAG, "버전 확인 — 앱 " + local + " / 웹 " + remote);
+                    if (remote == null || local == null || local.isEmpty()) return;
+                    if (cmpVersion(remote, local) > 0) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                showUpdateDialog(remote);
+                            }
+                        });
+                    }
+                } catch (Exception e) {
+                    Log.i(TAG, "업데이트 확인 실패(무시): " + e);
+                }
+            }
+        }).start();
+    }
+
+    /** 아주 단순한 HTTP GET — 8초 안에 못 받으면 포기해요. */
+    private String fetch(String url) {
+        HttpURLConnection c = null;
+        BufferedReader r = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("Cache-Control", "no-cache");
+            c.setInstanceFollowRedirects(true);
+            if (c.getResponseCode() != 200) return null;
+            StringBuilder sb = new StringBuilder();
+            r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line);
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try {
+                if (r != null) r.close();
+            } catch (Exception ignored) {
+            }
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** 2026.12.10.15 처럼 점으로 나뉜 버전 비교 (a > b 면 양수) */
+    private int cmpVersion(String a, String b) {
+        String[] x = a.split("[^0-9]+"), y = b.split("[^0-9]+");
+        int n = Math.max(x.length, y.length);
+        for (int i = 0; i < n; i++) {
+            int p = i < x.length && x[i].length() > 0 ? parseIntSafe(x[i]) : 0;
+            int q = i < y.length && y[i].length() > 0 ? parseIntSafe(y[i]) : 0;
+            if (p != q) return p > q ? 1 : -1;
+        }
+        return 0;
+    }
+
+    private int parseIntSafe(String v) {
+        try {
+            return Integer.parseInt(v);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 새 판이 있으면 '받기' → 기본 브라우저로 새 APK 다운로드(같은 서명 키라 덮어 설치 = 진행 유지). */
+    private void showUpdateDialog(String remote) {
+        try {
+            new AlertDialog.Builder(this)
+                    .setTitle("\uD83C\uDD95 새 판 " + remote + "이 있어요")
+                    .setMessage("앱을 지우지 않고 덮어 설치하면 게임 진행이 그대로 남아요.\n지금 받을까요?")
+                    .setPositiveButton("받기", new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface d, int w) {
+                            try {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL)));
+                            } catch (Exception ignored) {
+                            }
+                        }
+                    })
+                    .setNegativeButton("나중에", null)
+                    .show();
+        } catch (Exception e) {
+            Toast.makeText(this, "새 판 " + remote + "이 있어요 · 릴리스에서 받아 주세요", Toast.LENGTH_LONG).show();
+        }
     }
 
     // ───────────────────────── 📷 카메라 권한 ─────────────────────────

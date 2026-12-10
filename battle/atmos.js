@@ -13,8 +13,9 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const KEYS = [
   { t: 0.00, sky: 0xffffff, fog: 0xcfe9f5, fogA: 125, fogB: 330, hemiSky: 0xdff3ff, hemiGnd: 0x6b8f4a, hemiI: 0.95, sun: 0xfff2d6, sunI: 1.05, sunPos: [-24, 44, -16], exp: 1.02, tint: 0xffffff, tintA: 0 },
   { t: 0.45, sky: 0xffffff, fog: 0xcfe9f5, fogA: 125, fogB: 330, hemiSky: 0xdff3ff, hemiGnd: 0x6b8f4a, hemiI: 0.95, sun: 0xfff2d6, sunI: 1.05, sunPos: [-24, 44, -16], exp: 1.02, tint: 0xffffff, tintA: 0 },
-  { t: 0.75, sky: 0xffb184, fog: 0xf7a878, fogA: 105, fogB: 290, hemiSky: 0xffc48c, hemiGnd: 0x7a5236, hemiI: 0.68, sun: 0xff7f2e, sunI: 0.95, sunPos: [-58, 14, -30], exp: 1.08, tint: 0xff7a34, tintA: 0.46 },
-  { t: 1.00, sky: 0x16203f, fog: 0x0d142a, fogA: 80, fogB: 240, hemiSky: 0x5a74b8, hemiGnd: 0x1b2230, hemiI: 0.34, sun: 0x9db4ff, sunI: 0.24, sunPos: [34, 52, 26], exp: 0.92, tint: 0x070d1e, tintA: 0.66 },
+  { t: 0.75, sky: 0xffb184, fog: 0xf7a878, fogA: 110, fogB: 300, hemiSky: 0xffc48c, hemiGnd: 0x7a5236, hemiI: 0.78, sun: 0xff7f2e, sunI: 1.0, sunPos: [-58, 14, -30], exp: 1.1, tint: 0xff7a34, tintA: 0.40 },
+  // v6: 밤을 조금 더 밝게 — 어두워도 차징·스킬 탄·캐릭터가 보이도록 (전투 가시성)
+  { t: 1.00, sky: 0x1b2848, fog: 0x121b33, fogA: 92, fogB: 265, hemiSky: 0x6c86c8, hemiGnd: 0x232a38, hemiI: 0.46, sun: 0xa8bdff, sunI: 0.34, sunPos: [34, 52, 26], exp: 1.0, tint: 0x0a1226, tintA: 0.56 },
 ];
 const K = KEYS.map((k) => ({
   ...k,
@@ -160,6 +161,8 @@ export function createAtmos(THREE, { scene, arena, renderer }) {
       lastT = p;
       apply(p);
     },
+    // 🌙 지금 얼마나 밤인가 (0=한낮, 1=한밤) — 밤 조명·가시성 보정에 써요
+    night() { return smooth(0.55, 0.95, clamp01(lastT < 0 ? 0 : lastT)); },
     reset() { lastT = -1; apply(0); },
   };
 }
