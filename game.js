@@ -3384,6 +3384,45 @@ function beginCoopJoin() {
   setTimeout(() => netSend('hello', {}), 400);   // 방장 마을의 건물 목록을 받아요
   toast('🌿 함께 시작해요! 같이 마을을 지켜요');
 }
+/* 🏠 혼자 게임하기 — 초대 링크(?room=)로 들어와 방장을 기다리는 중이어도,
+   방에서 나와 곧바로 혼자(모험 또는 AI 1:1 마법 배틀) 시작할 수 있게 해요. */
+function leaveRoomForSolo() {
+  try { closeLobby(); } catch (e) { }
+  clearInterval(NET.joinT); NET.wantAdmit = false; LOBBY.open = false;
+  netPending = null;
+  try { if (G && G.room) { G.room = null; persistRun(); } } catch (e) { }
+  try { netLeave(); } catch (e) { }
+  // 주소에 남은 초대 표시(#room=·?room=)를 지워 새로고침해도 다시 대기하지 않게
+  try {
+    const clean = location.pathname + location.search.replace(/([?&])room=\d{6}&?/, '$1').replace(/[?&]$/, '');
+    if (location.hash.includes('room=') || /room=\d{6}/.test(location.search)) history.replaceState(null, '', clean);
+  } catch (e) { }
+  const bar = $('updBar'); if (bar) bar.classList.remove('on');   // 대기 화면 위 안내 띠는 닫아요
+}
+function soloStart() {
+  audio();
+  if (!nickOf()) { profile.nick = '모험가'; try { saveProfile(); } catch (e) { } }
+  leaveRoomForSolo();
+  const hasRun = !!loadRun();
+  if (hasRun) { toast('🏠 혼자 이어서 해요'); startGame(true); }
+  else startGame(false);
+}
+function soloBattle() {
+  leaveRoomForSolo();
+  const b = $('bMagBattle');
+  if (b) { b.click(); return; }
+  // 버튼이 없으면 주소로 바로 배틀 화면
+  location.href = location.pathname + '?battle=1&cls=' + encodeURIComponent((profile && profile.cls) || 'mage');
+}
+function setupSoloButtons() {
+  const home = $('bSoloHome'), lob = $('bLobbySolo'), lobB = $('bLobbySoloBattle'), wait = $('bWaitSolo');
+  if (home) home.onclick = soloStart;
+  if (lob) lob.onclick = soloStart;
+  if (lobB) lobB.onclick = soloBattle;
+  if (wait) wait.onclick = soloStart;
+  if (home && netPending) home.classList.add('pulse');   // 초대 링크로 들어왔으면 눈에 띄게
+}
+
 // 🏠 홈 화면: 모험은 저장하고, 방에서 나와 시작 화면으로 돌아가요
 function goHome() {
   clearInterval(LOBBY.iv); LOBBY.iv = null; LOBBY.cd = false;
@@ -3396,6 +3435,7 @@ function goHome() {
   ['hud', 'topR', 'actions', 'pad', 'bPadAtk'].forEach(id => $(id).classList.add('hidden'));
   $('palette').style.display = 'none';
   $('login').classList.remove('hidden');
+  const sh = $('bSoloHome'); if (sh) sh.classList.toggle('pulse', !!netPending);
 }
 
 /* ================= 게임 흐름 ================= */
@@ -4125,6 +4165,7 @@ function silentUpdateCheck() {
 setupSettings();
 setupShop();
 try { setupUpdateBar(); } catch (e) { }
+try { setupSoloButtons(); } catch (e) { }
 
 /* ================= 아파트 대결 (3D 창던지기): 모험 필드 한가운데 아파트 두 채가 앞뒤로 마주 보고,
    한 턴씩 옥상에서 활시위를 당기듯 화면을 아래로 끌어 힘을 정하고 번개를 던져요. AI 또는 같은 방 친구와 겨뤄요 ================= */
