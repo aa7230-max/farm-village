@@ -7,7 +7,7 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL } from './battle.js?v=2026.12.10.6';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL } from './battle.js?v=2026.12.10.7';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);

@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.6';
-import { createVfx } from './vfx.js?v=2026.12.10.6';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.6';
-import { createHands } from './gesture.js?v=2026.12.10.6';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.7';
+import { createVfx } from './vfx.js?v=2026.12.10.7';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.7';
+import { createHands } from './gesture.js?v=2026.12.10.7';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -23,6 +23,7 @@ const CFG = { playerHp: 420, botHp: 420, playerSpeed: 6.2, botSpeed: 3.4, timeLi
 //    버튼을 톡 누르면 '비행 모드'(순항 고도까지 빠르게 올라 머물러요), 한 번 더 누르면 착륙해요.
 const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.03, regen: 0.3, airRegen: 0.04 };
 // 🦘 점프: 땅에서만, 가볍게 1.4m쯤
+const HOVER = 8;   // 날고 손을 떼도 이 시간(초) 동안은 그 자리에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
 const KI = { max: 100, start: 50, gather: 25, passive: 3 };
@@ -164,6 +165,8 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-combo small{display:block;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
 #mb-combo.on{animation:mbCombo 2.4s ease-out forwards}
 @keyframes mbCombo{0%{opacity:1;transform:scale(1.35)}12%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#mb-ract{position:absolute;right:12px;bottom:170px;z-index:8;display:flex;gap:10px;align-items:flex-end}
+#mb-ract>button{position:relative;flex:none}
 #mb-lact{position:absolute;left:34px;bottom:170px;z-index:8;display:flex;gap:10px;align-items:flex-end}
 #mb-lact>button{position:relative;flex:none}
 #mb-jump,#mb-gather{width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.9);font-size:24px;box-shadow:0 5px 0 rgba(30,80,40,.5),0 10px 18px rgba(0,0,0,.28);touch-action:none;padding:0;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#c6f5c0 55%,#6fd36a)}
@@ -197,13 +200,14 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-bchg.on{display:block}
 #mb-bchg div{width:64px;height:6px;margin:3px auto 0;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden}
 #mb-bchg i{display:block;height:100%;background:linear-gradient(90deg,#ffb070,#ff4a4a)}
-#mb-alt{position:absolute;left:34px;bottom:250px;z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
+#mb-alt{position:absolute;right:14px;bottom:250px;z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:520px){
   #mb-lact{left:20px;bottom:146px;gap:8px}
+  #mb-ract{right:10px;bottom:150px;gap:6px}
   #mb-fly,#mb-jump,#mb-gather{width:52px;height:52px;font-size:20px}
   #mb-lact{gap:6px}
   #mb-fly small,#mb-jump small,#mb-gather small{font-size:8.5px;bottom:4px}
-  #mb-alt{left:24px;bottom:214px}
+  #mb-alt{right:12px;bottom:208px}
   #mb-find{right:192px;bottom:98px;width:46px;height:46px;font-size:18px}
   #mb-dash{right:140px;bottom:154px;width:50px;height:50px;font-size:21px}
   #mb-charge{bottom:96px;min-width:200px}
@@ -346,9 +350,11 @@ function ensureDom() {
     <button id="mb-find" title="상대 찾기·조준 (F)">👁‍🗨</button>
     <div id="mb-arrow" title="상대 쪽"><i></i>⚔</div>
     <div id="mb-bchg"><span></span><div><i></i></div></div>
-    <div id="mb-lact">
-      <button id="mb-fly" title="톡 누르면 비행 모드 · 다시 누르면 착륙 · 꾹 누르면 더 높이 (E)"><span class="en"></span>🪽<small>날기</small></button>
+    <div id="mb-ract">
+      <button id="mb-fly" title="톡 누르면 비행 모드 · 다시 누르면 착륙 · 꾹 누르면 더 높이, 떼면 8초 머물러요 (E)"><span class="en"></span>🪽<small>날기</small></button>
       <button id="mb-jump" title="점프 (Space)">🦘<small>점프</small></button>
+    </div>
+    <div id="mb-lact">
       <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기 모으기</small></button>
     </div>
     <div id="mb-alt"></div>
@@ -798,7 +804,7 @@ function resetMatch() {
     u.pos.set(x, 0, z); u.hp = u.max; u.alive = true; u.kv.set(0, 0, 0); u.air = 0; u.ward = 0;
     u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
     u.flyHold = false; u.flying = false; u.energy = 1; u.flyT = 0; u.chg = null;
-    u.flyMode = false; u.jumping = false; u.jv = 0; u.ki = KI.start; u.gather = false; u.rest = 0;
+    u.flyMode = false; u.hoverT = 0; u.jumping = false; u.jv = 0; u.ki = KI.start; u.gather = false; u.rest = 0;
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
   }
   B.enemy.nextCast = 1.8;
@@ -2115,7 +2121,10 @@ function stepFly(u, dt) {
     }
   }
   const can = u.alive && !B.over && u.energy > 0.02;
-  const target = !can ? 0 : u.flyHold ? FLY.max : u.flyMode ? FLY.cruise : 0;
+  if (u.flyHold && can) u.hoverT = HOVER;
+  else if (u.hoverT > 0 && (u.air < 0.3 || !can)) u.hoverT = 0;
+  let target = !can ? 0 : u.flyHold ? FLY.max : u.flyMode ? FLY.cruise : 0;
+  if (can && !u.flyHold && !u.flyMode && u.hoverT > 0) { u.hoverT = Math.max(0, u.hoverT - dt); target = u.air; }   // 8초 정지 체공
   if (target > 0 && u.air < target - 0.05) {
     u.air = Math.min(target, u.air + FLY.rise * dt * (u.air > target - 1.5 ? 0.45 : 1));
     u.energy = Math.max(0, u.energy - FLY.drain * dt);
@@ -2382,7 +2391,7 @@ function airHud(P, E) {
   el('mb-gather')?.classList.toggle('on', !!P.gather);
   const alt = el('mb-alt');
   if (alt) {
-    const t = P.air > 0.5 ? '🪽 고도 ' + P.air.toFixed(1) + 'm' : (P.energy < 0.2 ? '🪽 기력 충전 중' : '');
+    const t = P.air > 0.5 ? '🪽 고도 ' + P.air.toFixed(1) + 'm' + (P.hoverT > 0 && !P.flyHold && !P.flyMode ? ' · 체공 ' + Math.ceil(P.hoverT) + '초' : '') : (P.energy < 0.2 ? '🪽 기력 충전 중' : '');
     if (alt.textContent !== t) alt.textContent = t;
   }
   const W = window.innerWidth, H = window.innerHeight;
@@ -2529,6 +2538,7 @@ export const BattleDebug = {
   state: debugState, targetInfo: () => (B.target ? { id: B.target.id, kind: B.target.kind } : null),
   setTime: (t) => { B.time = t; },
   lock: (id) => { B.lockId = id; },
+  hoverT: () => B.player ? B.player.hoverT : 0,
   fly: (on) => { B.flyKey = !!on; B.flyDownAt = on ? 0 : B.flyDownAt; },
   flyToggle: () => { B.flyDownAt = performance.now(); B.flyBtn = true; flyPress(false); },
   jump: (who) => jump(who),
