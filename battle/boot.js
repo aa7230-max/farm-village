@@ -7,7 +7,7 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL } from './battle.js?v=2026.12.10.5';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL } from './battle.js?v=2026.12.10.6';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -23,13 +23,14 @@ function loadPref() {
   try {
     if (typeof profile !== 'undefined' && profile) {
       if (!cls) cls = profile.cls;
-      if (typeof color !== 'number') color = profile.color | 0;
     }
   } catch (e) { }
   if (params.get('cls')) cls = params.get('cls');
   if (!['mage', 'archer', 'warrior'].includes(cls)) cls = 'mage';
   if (typeof color !== 'number' || color < 0 || color >= PLAYER_COL.length) color = 6;   // 기본은 바닥과 잘 구분되는 진한 파랑
-  return { cls, color, mode: p.mode === 'net' ? 'net' : 'ai' };
+  let diff = params.get('diff') || p.diff;
+  if (!['easy', 'normal', 'hard'].includes(diff)) diff = 'normal';
+  return { cls, color, mode: p.mode === 'net' ? 'net' : 'ai', diff };
 }
 function savePref(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) { } }
 
@@ -83,6 +84,8 @@ function showSetup(preferNet = false) {
     <div class="prev"><i><b id="mbsPrev"></b></i><span>투기장 바닥 위에서 이렇게 보여요</span></div>
     <div class="lab">상대</div>
     <div class="row"><button class="opt" data-m="ai">🤖 혼자<small>AI와 바로 시작</small></button><button class="opt" data-m="net">👥 친구와<small>같은 방 친구 초대</small></button></div>
+    <div id="mbsDiffBox"><div class="lab">AI 난이도</div>
+    <div class="row" id="mbsDiff"><button class="opt" data-d="easy">🙂 쉬움<small>천천히·약하게</small></button><button class="opt" data-d="normal">😐 보통<small>기본</small></button><button class="opt" data-d="hard">😈 어려움<small>빠르고 세게</small></button></div></div>
     <div id="mbsNet"></div>
     <button class="go" id="mbsGo">▶ 시작</button>
     <button class="x" id="mbsX">닫기</button>
@@ -102,16 +105,19 @@ function showSetup(preferNet = false) {
     colRow.appendChild(b);
   });
   w.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { pref.mode = b.dataset.m; paint(); }; });
+  w.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { pref.diff = b.dataset.d; paint(); }; });
   w.querySelector('#mbsX').onclick = () => { cancelInvite(); closeSetup(); };
   w.querySelector('#mbsGo').onclick = () => {
     savePref(pref);
-    if (pref.mode === 'ai') { closeSetup(); open({ cls: pref.cls, color: pref.color }); return; }
+    if (pref.mode === 'ai') { closeSetup(); open({ cls: pref.cls, color: pref.color, diff: pref.diff }); return; }
     paintNet(true);
   };
   function paint() {
     clsRow.querySelectorAll('.opt').forEach((b) => b.classList.toggle('on', b.dataset.c === pref.cls));
     colRow.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', +b.dataset.i === pref.color));
     w.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b.dataset.m === pref.mode));
+    w.querySelectorAll('[data-d]').forEach((b) => b.classList.toggle('on', b.dataset.d === pref.diff));
+    w.querySelector('#mbsDiffBox').style.display = pref.mode === 'ai' ? '' : 'none';
     w.querySelector('#mbsPrev').style.background = hex(PLAYER_COL[pref.color]);
     w.querySelector('#mbsGo').style.display = pref.mode === 'ai' ? '' : 'none';
     paintNet(false);
@@ -256,7 +262,7 @@ function acceptFrom(peerId, info = {}) {
 /* ─────────────── 버튼 연결 ─────────────── */
 function openBattle(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
-  if (params.get('cls')) { const p = loadPref(); open({ cls: p.cls, color: p.color }); return; }   // 시험·공유 주소: 바로
+  if (params.get('cls')) { const p = loadPref(); open({ cls: p.cls, color: p.color, diff: p.diff }); return; }   // 시험·공유 주소: 바로
   showSetup(false);
 }
 function skipIntro() {
