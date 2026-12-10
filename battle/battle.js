@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.4';
-import { createVfx } from './vfx.js?v=2026.12.10.4';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.4';
-import { createHands } from './gesture.js?v=2026.12.10.4';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.5';
+import { createVfx } from './vfx.js?v=2026.12.10.5';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.5';
+import { createHands } from './gesture.js?v=2026.12.10.5';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -18,6 +18,9 @@ const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
 
 const CFG = { playerHp: 420, botHp: 420, playerSpeed: 6.2, botSpeed: 3.4, timeLimit: 210 };
+// 🪽 하늘 날기: 누르는 동안 RISE m/s로 오르고(최대 MAX m), 떼면 GLIDE m/s로 천천히 내려와요.
+//    기운(energy 0~1)이 닳으면 더 못 올라가요 — 땅에서 다시 차요.
+const FLY = { rise: 2.6, max: 9, glide: 1.5, drain: 0.16, regen: 0.22, airRegen: 0.05 };
 
 const STYLE = `
 #mb{position:fixed;inset:0;z-index:80;overflow:hidden;font-family:-apple-system,'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#fff8ea;-webkit-user-select:none;user-select:none;touch-action:none;background:#8fd0ee}
@@ -69,9 +72,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-handcard{position:absolute;left:12px;top:240px;z-index:8;background:rgba(12,20,32,.6);border:1.5px solid rgba(255,255,255,.25);border-radius:12px;padding:6px 10px;font-size:10.5px;font-weight:800;display:flex;flex-direction:column;gap:3px;min-width:104px;max-width:44vw;backdrop-filter:blur(6px);white-space:nowrap}
 #mb-handcard.on{border-color:#8fe0ff;box-shadow:0 0 16px rgba(120,210,255,.45)}
 #mb-handcard em{font-style:normal;color:#ffe28a}
-#mb-video-wrap{position:absolute;left:12px;top:78px;width:94px;height:72px;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.35);background:#0b1420;z-index:8;display:none}
+#mb-video-wrap{position:absolute;left:12px;top:78px;width:128px;height:96px;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.35);background:#0b1420;z-index:8;display:none}
 #mb-video-wrap.on{display:block}
 #mb-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#mb-handdraw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #mb-handtoggle{position:absolute;left:12px;top:156px;z-index:8;border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:7px 10px;font-size:11.5px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
 #mb-exit{position:absolute;right:12px;top:78px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
@@ -114,7 +118,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-stick{width:112px;height:112px;left:16px;bottom:20px}
   #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:222px}
   #mb-obj{font-size:10px;max-width:74vw;padding:3px 9px}
-  #mb-video-wrap{width:80px;height:62px}
+  #mb-video-wrap{width:104px;height:78px}
   #mb-handtoggle{top:146px}
   .mb-num{font-size:17px}
 }
@@ -137,7 +141,23 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-combo small{display:block;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
 #mb-combo.on{animation:mbCombo 2.4s ease-out forwards}
 @keyframes mbCombo{0%{opacity:1;transform:scale(1.35)}12%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#mb-fly{position:absolute;left:34px;bottom:170px;width:70px;height:70px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#bfe6ff 55%,#7fb8ff);font-size:26px;z-index:8;box-shadow:0 5px 0 rgba(40,90,160,.5),0 10px 18px rgba(0,0,0,.28);touch-action:none;padding:0;color:#123}
+#mb-fly small{position:absolute;left:0;right:0;bottom:7px;font-size:10px;font-weight:900}
+#mb-fly .en{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#7fe0ff calc(var(--en,1)*1turn),rgba(255,255,255,.15) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
+#mb-fly.on{transform:scale(1.08);box-shadow:0 0 0 4px rgba(127,224,255,.7),0 0 26px #7fe0ff}
+#mb-find{position:absolute;right:222px;bottom:112px;z-index:8;width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 36% 30%,#ffe0e0,#ff8a8a 75%);font-size:20px;box-shadow:0 4px 0 rgba(140,40,40,.5);touch-action:manipulation;padding:0}
+#mb-arrow{position:absolute;z-index:9;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,90,90,.85);border:2px solid #fff;display:none;align-items:center;justify-content:center;font-size:20px;color:#fff;box-shadow:0 0 14px rgba(255,80,80,.8);pointer-events:auto}
+#mb-arrow.on{display:flex}
+#mb-arrow i{position:absolute;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:14px solid #fff;top:-12px;left:50%;margin-left:-9px;transform-origin:50% 35px}
+#mb-bchg{position:absolute;z-index:6;transform:translate(-50%,-100%);font-size:12px;font-weight:900;color:#ffe0a0;text-shadow:0 1px 3px #000;pointer-events:none;display:none;white-space:nowrap}
+#mb-bchg.on{display:block}
+#mb-bchg div{width:64px;height:6px;margin:3px auto 0;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden}
+#mb-bchg i{display:block;height:100%;background:linear-gradient(90deg,#ffb070,#ff4a4a)}
+#mb-alt{position:absolute;left:34px;bottom:250px;z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:520px){
+  #mb-fly{left:24px;bottom:146px;width:60px;height:60px;font-size:22px}
+  #mb-alt{left:24px;bottom:214px}
+  #mb-find{right:192px;bottom:98px;width:46px;height:46px;font-size:18px}
   #mb-dash{right:140px;bottom:154px;width:50px;height:50px;font-size:21px}
   #mb-charge{bottom:96px;min-width:200px}
   #mb-combo{top:160px;font-size:17px}
@@ -275,8 +295,13 @@ function ensureDom() {
     <button id="mb-dash" title="대시 (Space)">💨<span class="cd"></span></button>
     <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
     <div id="mb-combo"></div>
-    <button id="mb-cycle" title="대상 바꾸기">🎯</button>
-    <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video></div>
+    <button id="mb-cycle" title="대상 바꾸기 (Tab)">🎯</button>
+    <button id="mb-find" title="상대 찾기·조준 (F)">👁‍🗨</button>
+    <div id="mb-arrow" title="상대 쪽"><i></i>⚔</div>
+    <div id="mb-bchg"><span></span><div><i></i></div></div>
+    <button id="mb-fly" title="누르고 있으면 날아올라요 (E)"><span class="en"></span>🪽<small>날기</small></button>
+    <div id="mb-alt"></div>
+    <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="256" height="192"></canvas></div>
     <button id="mb-handtoggle">✋ 손 조작 켜기</button>
     <div id="mb-tools"><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button></div>
     <div id="mb-handcard"></div>
@@ -295,6 +320,17 @@ function ensureDom() {
 
   el('mb-ward').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleWard('button'); });
   el('mb-cycle').addEventListener('pointerdown', (e) => { e.preventDefault(); cycleTarget(); });
+  el('mb-find').addEventListener('pointerdown', (e) => { e.preventDefault(); findFoe(); });
+  el('mb-arrow').addEventListener('pointerdown', (e) => { e.preventDefault(); findFoe(); });
+  // 🪽 날기: 누르고 있는 동안 서서히 올라가요(왼손 엄지로 누르기 좋게 조이스틱 위)
+  const fly = el('mb-fly');
+  const flyOn = (e) => { e.preventDefault(); e.stopPropagation(); B.flyBtn = true; try { fly.setPointerCapture(e.pointerId); } catch (err) { } };
+  const flyOff = (e) => { B.flyBtn = false; try { fly.releasePointerCapture(e.pointerId); } catch (err) { } };
+  fly.addEventListener('pointerdown', flyOn);
+  fly.addEventListener('pointerup', flyOff);
+  fly.addEventListener('pointercancel', flyOff);
+  fly.addEventListener('lostpointercapture', () => { B.flyBtn = false; });
+  fly.addEventListener('contextmenu', (e) => e.preventDefault());
   el('mb-dash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dash(); });
   el('mb-exit').addEventListener('click', () => close());
   el('mb-look').addEventListener('click', () => { B.lookYaw = 0; B.lookPitch = 0; B.hands && B.hands.resetLook(); toast('🎥 시선을 처음대로', 800); });
@@ -517,6 +553,7 @@ function tintHero(root, color, accent, amount = 0.16) {
   blob.rotation.x = -Math.PI / 2;
   blob.position.y = 0.03;
   root.add(blob);
+  root.userData.ground = [[ringM, 0.04], [blob, 0.03]];   // 날 때도 땅에 남는 그림자·고리
 }
 
 function mkUnit(obj, x, z, hp, cls) {
@@ -525,6 +562,8 @@ function mkUnit(obj, x, z, hp, cls) {
     face: z > 0 ? Math.PI : 0, castT: 0, bob: 0, alive: true, air: 0,
     kv: V(), ward: 0, nextCast: 1.6, strafe: 1, aim: null,
     vel: V(), last: V(x, 0, z), inv: 0, slowT: 0, dash: null, dashCd: 0,
+    flyHold: false, flying: false, energy: 1, flyT: 0,
+    chg: null,   // AI가 기를 모으는 중 { i, tgt, t, dur }
   };
 }
 
@@ -608,10 +647,12 @@ export async function open(opts = {}) {
     onCast: (slot, power, side, depth) => B.intents.push({ k: 'cast', slot, power, depth }),
     onWard: (on) => B.intents.push({ k: 'ward', on }),
     onLook: (d) => B.intents.push({ k: 'look', d }),
+    onFly: (v) => { B.handFly = !!v; },
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
     frameMs: () => B.frameMs,
   });
   B.hands.video(el('mb-video'));
+  B.hands.overlay && B.hands.overlay(el('mb-handdraw'));
   B.hands.attach(el('mb-handcard'));
 
   bindInput();
@@ -640,6 +681,7 @@ function resetMatch() {
   for (const [u, x, z] of [[B.player, 0, 9], [B.enemy, 0.5, -9]]) {
     u.pos.set(x, 0, z); u.hp = u.max; u.alive = true; u.kv.set(0, 0, 0); u.air = 0; u.ward = 0;
     u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
+    u.flyHold = false; u.flying = false; u.energy = 1; u.flyT = 0; u.chg = null;
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
   }
   B.enemy.nextCast = 1.8;
@@ -675,6 +717,8 @@ function bindInput() {
     if (e.code === 'Space') { dash(); e.preventDefault(); }
     if (e.code === 'KeyQ' || e.code === 'ShiftLeft') { toggleWard('key'); e.preventDefault(); }
     if (e.code === 'Tab' || e.code === 'KeyT') { cycleTarget(); e.preventDefault(); }
+    if (e.code === 'KeyF') { findFoe(); e.preventDefault(); }
+    if (e.code === 'KeyE' || e.code === 'KeyR') { B.flyKey = true; e.preventDefault(); }
     if (e.code === 'KeyZ') B.lookYaw += 0.35;
     if (e.code === 'KeyC') B.lookYaw -= 0.35;
     if (e.code === 'KeyX') { B.lookYaw = 0; B.lookPitch = 0; }
@@ -682,10 +726,11 @@ function bindInput() {
   });
   window.addEventListener('keyup', (e) => {
     if (keyMap[e.code]) B.keys[e.code] = false;
+    if (e.code === 'KeyE' || e.code === 'KeyR') B.flyKey = false;
     if (B.chg && B.chg.pid === e.code) releaseCharge('key');
   });
   // 창이 포커스를 잃으면 눌린 키를 풀어요 (키가 '눌린 채' 남아 이동이 꼬이는 일 방지)
-  window.addEventListener('blur', () => { B.keys = {}; if (B.chg) releaseCharge(B.chg.src, true); });
+  window.addEventListener('blur', () => { B.keys = {}; B.flyKey = false; B.flyBtn = false; if (B.chg) releaseCharge(B.chg.src, true); });
   window.addEventListener('resize', () => { if (B.open) resize(); });
 }
 
@@ -718,6 +763,17 @@ function cycleTarget() {
   B.lockId = list[(i + 1) % list.length];
   const b = B.buildings.find((x) => x.id === B.lockId);
   toast(`🎯 ${b ? b.name : foeName()}`, 800);
+}
+
+/* 👁 상대 찾기: 상대를 조준으로 고정하고, 카메라 시선(손·키로 돌린 것)을 처음대로 돌려 상대를 화면 가운데로 */
+function findFoe() {
+  if (!B.ready || !B.enemy.alive) return;
+  B.lockId = 'bot';
+  B.lookYaw = 0; B.lookPitch = 0;
+  if (B.hands && B.hands.resetLook) B.hands.resetLook();
+  B.camSnap = 0.45;   // 잠깐 빠르게 돌려요
+  const d = Math.round(B.enemy.pos.distanceTo(B.player.pos));
+  toast(`👁 ${foeName()} 조준 · ${d}m${B.enemy.air > 1.5 ? ` · 하늘 ${B.enemy.air.toFixed(0)}m` : ''}`, 1000);
 }
 
 function moveInput() {
@@ -775,7 +831,7 @@ const foeSide = (who) => (who === 'player' ? 'enemy' : 'player');
 const unitOf = (who) => (who === 'player' ? B.player : B.enemy);
 const foeOf = (who) => (who === 'player' ? B.enemy : B.player);
 
-function unitTarget(u, id) { return { kind: 'unit', u, pos: u.pos.clone().add(V(0, 1.05, 0)), id }; }
+function unitTarget(u, id) { return { kind: 'unit', u, pos: u.pos.clone().add(V(0, 1.05 + u.air, 0)), id }; }
 function buildingTarget(b) { return { kind: 'building', b, pos: b.pos.clone(), id: b.id }; }
 
 function currentTarget() {
@@ -792,7 +848,7 @@ function currentTarget() {
 
 /* 건물을 노릴 때는 쏜 사람 쪽 벽면을 노려요 (속이 빈 집도 앞벽이 부서지게) */
 function aimPoint(tgt, from) {
-  if (tgt.kind === 'unit') return tgt.u.pos.clone().add(V(0, 1.05, 0));
+  if (tgt.kind === 'unit') return tgt.u.pos.clone().add(V(0, 1.05 + tgt.u.air, 0));
   const b = tgt.b;
   const dx = from.x - b.x, dz = from.z - b.z, d = Math.hypot(dx, dz) || 1;
   return V(b.x + dx / d * b.radius * 0.75, Math.min(b.top * 0.45, 3.2), b.z + dz / d * b.radius * 0.75);
@@ -855,7 +911,7 @@ function chargeAim(sk, tgt, depth) {
   dir.divideScalar(d);
   const max = sk.kind === 'slam' ? sk.range : (sk.range || 60);
   const dist = clamp(d * (1 + depth * 0.65), 2.5, max);
-  return P.pos.clone().addScaledVector(dir, dist).setY(tgt.kind === 'unit' ? 1.05 : a.y);
+  return P.pos.clone().addScaledVector(dir, dist).setY(tgt.kind === 'unit' ? 1.05 + tgt.u.air : a.y);
 }
 
 /* ── 💨 대시: 짧게 미끄러지며 0.3초 무적 — 날아오는 탄을 피해요 ── */
@@ -898,7 +954,8 @@ function leadPoint(u, from, speed, acc) {
   p.addScaledVector(u.vel, t * acc);
   const err = (1 - acc) * 1.4;
   p.x += (Math.random() - 0.5) * err; p.z += (Math.random() - 0.5) * err;
-  p.y = 1.05;
+  // 오르내리는 중이면 그 높이 변화도 예측해요(공중전)
+  p.y = 1.05 + clamp(u.air + (u.airV || 0) * t * acc, 0, FLY.max);
   return p;
 }
 
@@ -910,7 +967,7 @@ function fly(who, sk, from, to, onHit, o = {}) {
   dir.divideScalar(len);
   // 목표를 지나쳐 계속 날아가요(상대가 비키면 뒤로 빗나가요)
   const end = o.noExtend ? to.clone() : from.clone().addScaledVector(dir, Math.min(len + 5, sk.range || 60));
-  if (!o.noExtend) end.y = Math.max(0.3, to.y - 0.5);
+  if (!o.noExtend) end.y = to.y > 2.2 ? Math.max(0.3, end.y) : Math.max(0.3, to.y - 0.5);   // 공중 조준은 그 높이 그대로 지나가요
   const p = B.vfx.projectile(sk, from, end, (pos) => {
     if (p.deflected) { safe('deflect', () => deflect(p, who, sk, pos, onHit, o)); return; }
     onHit(pos);
@@ -923,7 +980,7 @@ function fly(who, sk, from, to, onHit, o = {}) {
       const dy = Math.abs(pos.y - (f.air + 1.0));
       const warded = f === B.player ? B.wardOn : f.ward > 0;
       if (!o.noWard && warded && hd < 1.7 && dy < 1.9) { p.deflected = true; return false; }
-      if (hd < (o.hitR || 0.95) && dy < 1.5) {
+      if (hd < (o.hitR || 0.95) && dy < (f.air > 1 ? 1.8 : 1.5)) {
         if (f.inv > 0) {
           if (!p.missed) { p.missed = true; dmgText(f.pos.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true); }
           return true;
@@ -965,7 +1022,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const u = unitOf(who);
   const isP = who === 'player';
   u.castT = 0.35;
-  const from = u.pos.clone().add(V(0, 1.15, 0));
+  const from = u.pos.clone().add(V(0, 1.15 + u.air, 0));
   let aim = o.aim ? o.aim.clone() : aimPoint(tgt, u.pos);
   // 탄 계열은 '지금 위치 + 조금의 예측'만 겨눠요 — 계속 따라가는 유도는 없어요
   if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from, sk.speed || 30, isP ? 0.6 : 0.35);
@@ -995,7 +1052,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
         const p = follow(); p.y = 0.25;
         B.vfx.bolt(p, isP ? sk.col : 0xffd6d6);
         Sfx.boom();
-        impact(p.setY(1), sk, mul, who);
+        impact(p.setY(1), sk, mul, who, 1, true);   // 하늘에서 내리치는 번개라 공중에 있어도 맞아요
       });
       break;
     case 'meteor':
@@ -1003,7 +1060,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
         B.vfx.explosion(p, sk.glow, 1.6);
         B.vfx.debris(p, 0xb8a892, 18);
         Sfx.crash();
-        impact(p.setY(1), sk, mul, who);
+        impact(p.setY(1), sk, mul, who, 1, true);
         B.arena.blast(p.x, 0.5, p.z, sk.splash, 0.9, null, 60, true);
       }));
       break;
@@ -1011,7 +1068,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
       for (let i = 0; i < (sk.shots || 3); i++) {
         later(i * 0.11, () => {
           if (!u.alive) return;
-          const f = u.pos.clone().add(V(0, 1.2, 0)).addScaledVector(dir, 0.8);
+          const f = u.pos.clone().add(V(0, 1.2 + u.air, 0)).addScaledVector(dir, 0.8);
           const a = follow().add(V((i - 1) * 0.35, 0, 0));
           fly(who, sk, f, a, (pos) => {
             B.vfx.burst(pos, isP ? sk.glow : 0xff9f9f, 6, 0.6);
@@ -1024,12 +1081,13 @@ function castSkill(who, sk, power, tgt, o = {}) {
     case 'rain': {
       const c = follow().setY(0);
       B.vfx.arrowRain(c, sk.splash, isP ? sk.glow : 0xffb0b0, 1.2);
-      for (let i = 0; i < (sk.ticks || 6); i++) later(0.35 + i * 0.17, () => impact(c.clone().setY(0.8), sk, mul, who, 0.45));
+      for (let i = 0; i < (sk.ticks || 6); i++) later(0.35 + i * 0.17, () => impact(c.clone().setY(0.8), sk, mul, who, 0.45, true));
       break;
     }
     case 'pierce': {
-      const end = from.clone().addScaledVector(dir, sk.range);
-      end.y = 1.2;
+      const d3 = aim.clone().sub(from); d3.y = clamp(d3.y, -d3.length() * 0.5, d3.length() * 0.5); d3.normalize();
+      const end = from.clone().addScaledVector(d3, sk.range);
+      end.y = Math.max(0.6, end.y);
       const hit = new Set();
       const p = B.vfx.projectile(sk, from, end, (pos) => { B.vfx.explosion(pos, sk.glow, 0.8); }, {
         style: 'pierce',
@@ -1082,7 +1140,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
 /* 일직선 공격(관통 화살·검기): 지나가는 길의 적·건물을 한 번씩 때리고 블록을 밀어요 */
 function lineHit(who, sk, mul, pos, dir, wide, hit) {
   const f = foeOf(who);
-  if (f.alive && !hit.has('u') && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) < wide) {
+  if (f.alive && !hit.has('u') && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) < wide && Math.abs(pos.y - (f.air + 1)) < Math.max(1.8, wide)) {
     hit.add('u');
     damageUnit(foeOf(who) === B.enemy ? 'enemy' : 'player', Math.round(sk.dmg * mul), who);
     f.kv.addScaledVector(V(dir.x, 0, dir.z), 7);
@@ -1156,12 +1214,12 @@ function spawnHole(who, sk, mul, c) {
 }
 
 /* 착탄: 적 + 상대 진영 건물 범위 피해 */
-function impact(pos, sk, mul, who, power = 1) {
+function impact(pos, sk, mul, who, power = 1, vertical = false) {
   const dmg = Math.round(sk.dmg * mul);
   const f = foeOf(who);
   if (f.alive) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
-    const dy = Math.abs(pos.y - (f.pos.y + 0.9));
+    const dy = vertical ? 0 : Math.abs(pos.y - (f.air + 0.9));
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
     if (dU < sk.splash + 1.0 + extra && dy < sk.splash + 2 && f.inv > 0) {
       dmgText(f.pos.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true);
@@ -1318,7 +1376,7 @@ function botThink(dt) {
   }
   mv.add(V(-dir.z, 0, dir.x).multiplyScalar(e.strafe * 0.7));
   if (Math.random() < dt * 0.25) e.strafe *= -1;
-  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (e.slowT > 0 ? 0.55 : 1) * dt);
+  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (e.slowT > 0 ? 0.55 : 1) * (e.chg ? 0.6 : 1) * dt);
   // 날아오는 내 탄을 보면 가끔 옆으로 대시해 피해요
   if (e.dashCd <= 0 && !e.dash) {
     for (const p of B.projectiles) {
@@ -1333,10 +1391,34 @@ function botThink(dt) {
     }
   }
   e.pos.add(mv);
-  limitPos(e.pos);
+  limitPos(e.pos, e.air);
+
+  // 🪽 AI 날기: 내가 날면 따라 올라오고, 가끔은 먼저 날아올라 위에서 공격해요
+  if (e.flyHold) {
+    e.flyFor -= dt;
+    if (e.flyFor <= 0 || e.energy < 0.08 || (!B.player.flying && e.air > B.player.air + 3 && Math.random() < dt * 0.8)) e.flyHold = false;
+  } else if (e.energy > 0.55 && B.player.alive) {
+    const chase = B.player.air > 2.5 && e.air < B.player.air - 1;
+    if ((chase && Math.random() < dt * 1.4) || Math.random() < dt * 0.05) { e.flyHold = true; e.flyFor = chase ? 1.2 + B.player.air / FLY.rise : 1.4 + Math.random() * 1.8; }
+  }
 
   if (e.ward <= 0 && Math.random() < dt * 0.14) { e.ward = 1.6; B.vfx.burst(e.pos.clone().add(V(0, 1, 0)), 0xffb0b0, 8, 0.7); }
 
+  // ⚡ 기 모으기: AI도 바로 쏘지 못하고, 모으는 동안 머리 위에 표시가 떠요(그 사이 피하거나 먼저 때릴 수 있어요)
+  if (e.chg) {
+    const c = e.chg;
+    c.t += dt;
+    const k = Math.min(1, c.t / c.dur);
+    if (Math.random() < dt * (10 + k * 20)) B.vfx.burst(e.pos.clone().add(V((Math.random() - 0.5) * 2.4, e.air + 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 2.4)), c.sk.col || 0xff8f8f, 1, 0.3);
+    if (c.t < c.dur) return;
+    e.chg = null;
+    let tgt = c.tgt;
+    if (tgt.kind === 'unit') tgt = unitTarget(B.player, 'player');   // 다 모은 순간의 내 자리를 겨눠요
+    else if (!tgt.b.alive) return;
+    castSkill('bot', c.sk, 0.45 + 0.55 * k, tgt);
+    if (c.sk.kind === 'blackhole') toast('⚠️ AI의 블랙홀! 멀리 피하세요', 1200);
+    return;
+  }
   if (e.nextCast > 0) return;
   e.nextCast = 1.25 + Math.random() * 1.15;
   // 목표: 플레이어 70% · 내 건물 30%
@@ -1358,9 +1440,11 @@ function botThink(dt) {
   const i = usable[Math.floor(Math.random() * usable.length)];
   const sk = B.botSkills[i];
   B.botCds[i] = sk.cd * 1.25;
-  castSkill('bot', sk, 0.7, tgt);
+  // 기 모으는 시간: 큰 기술일수록 길어요(0.7~1.6초)
+  const dur = sk.kind === 'blackhole' ? 1.6 : sk.kind === 'meteor' || sk.kind === 'slam' ? 1.2 : 0.7 + Math.random() * 0.5;
+  e.chg = { i, sk, tgt, t: 0, dur };
+  B.vfx.ring(e.pos.clone().setY(0.08), 0xff8f8f, 2.2, dur);
   if (tgt.kind === 'building' && Math.random() < 0.6) toast(`⚠️ AI가 ${tgt.b.name}을 노려요!`, 1000);
-  if (sk.kind === 'blackhole') toast('⚠️ AI의 블랙홀! 멀리 피하세요', 1200);
 }
 
 /* ══════════════════════ 👥 온라인 1:1 ══════════════════════
@@ -1701,6 +1785,7 @@ function loop(now) {
 function moveStep(dt) {
   const P = B.player;
   if (!P) return;
+  P.flyHold = !!(B.flyBtn || B.flyKey || B.handFly);
   if (B.leap) stepLeap(B.leap, dt, 'player');
   if (B.botLeap) stepLeap(B.botLeap, dt, 'bot');
   const mv = moveInput();
@@ -1725,8 +1810,27 @@ function moveStep(dt) {
       u.pos.addScaledVector(u.kv, dt);
       u.kv.multiplyScalar(Math.max(0, 1 - 4.2 * dt));
     }
-    if (u.air > 0 && !(B.leap && B.leap.u === u) && !(B.botLeap && B.botLeap.u === u)) u.air = Math.max(0, u.air - dt * 2.2);
-    limitPos(u.pos);
+    const leaping = (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u);
+    if (!leaping) stepFly(u, dt);
+    limitPos(u.pos, u.air);
+  }
+}
+
+/* 🪽 날기: 누르는 동안 서서히 올라가고, 떼면 천천히 내려와요 */
+function stepFly(u, dt) {
+  const hold = u.flyHold && u.alive && !B.over && u.energy > 0.02;
+  if (hold) {
+    u.air = Math.min(FLY.max, u.air + FLY.rise * dt * (u.air > FLY.max - 1.5 ? 0.4 : 1));
+    u.energy = Math.max(0, u.energy - FLY.drain * dt);
+    u.flying = true; u.flyT += dt;
+    if (Math.random() < dt * 14) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.2, 0)), u === B.player ? 0xdff6ff : 0xffd0d0, 2, 0.35);
+  } else if (u.air > 0) {
+    u.air = Math.max(0, u.air - (u.flying ? FLY.glide : 2.2) * dt);
+    if (u.flying) u.energy = Math.min(1, u.energy + FLY.airRegen * dt);
+    if (u.air <= 0) { u.flying = false; u.flyT = 0; }
+  } else {
+    u.flying = false; u.flyT = 0;
+    u.energy = Math.min(1, u.energy + FLY.regen * dt);
   }
 }
 
@@ -1772,13 +1876,14 @@ function camAvoid(look, camPos) {
 }
 
 /* 걸을 수 있는 곳: 투기장 + 진영 앞마당. 살아 있는 건물 안으로는 못 들어가요 */
-function limitPos(p) {
+function limitPos(p, air = 0) {
   // 울타리 안 타원
   const e = Math.hypot(p.x / WALK_RX, p.z / WALK_RZ);
   if (e > 1) { p.x /= e; p.z /= e; }
   p.z = clamp(p.z, -(FIELD_Z - 2), FIELD_Z - 2);
   for (const b of B.buildings) {
     if (!b.alive) continue;
+    if (air > (b.top || 0) + 0.3) continue;   // 지붕보다 높이 날면 위로 지나가요
     const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), m = b.radius * 0.78 + 0.5;
     if (d < m && d > 0.001) { p.x = b.x + dx / d * m; p.z = b.z + dz / d * m; }
   }
@@ -1791,6 +1896,8 @@ function step(dt) {
   for (const u of [B.player, B.enemy]) {
     u.vel.lerp(V((u.pos.x - u.last.x) / dt, 0, (u.pos.z - u.last.z) / dt), Math.min(1, dt * 10));
     u.last.copy(u.pos);
+    u.airV = lerp(u.airV || 0, (u.air - (u.lastAir ?? u.air)) / dt, Math.min(1, dt * 10));
+    u.lastAir = u.air;
     if (u.inv > 0) u.inv = Math.max(0, u.inv - dt);
     if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dt);
     if (u.dashCd > 0) u.dashCd = Math.max(0, u.dashCd - dt);
@@ -1825,6 +1932,11 @@ function step(dt) {
   if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16; } else B.bot.rotation.z = 0;
 
   if (!B.over && !netOn()) safe('bot', () => botThink(dt));
+  // 날 때도 그림자·발밑 고리는 땅에 남겨요 (높이를 눈으로 알 수 있게)
+  for (const r of [B.hero, B.bot]) {
+    const g = r && r.userData.ground;
+    if (g) for (const [o, base] of g) { o.position.y = base - r.position.y; o.scale.setScalar(1 / (1 + Math.max(0, r.position.y) * 0.08)); }
+  }
 
   // 결계
   if (B.vfx.ward) {
@@ -1860,14 +1972,18 @@ function step(dt) {
   safe('arena', () => B.arena.update(dt));
 
   // 카메라: 내 뒤에서 대상 쪽 + 시선 오프셋(🤙 손 · 👁️ 얼굴 · Z/C 키)
-  const look = V(P.pos.x, 0.9 + P.air * 0.5, P.pos.z);
+  const look = V(P.pos.x, 0.9 + P.air * 0.85, P.pos.z);
+  const tgtAir = tgt && tgt.kind === 'unit' ? tgt.u.air : 0;
   const baseYaw = tgt ? Math.atan2(tgt.pos.x - look.x, tgt.pos.z - look.z) : Math.PI;
   // 손·얼굴 시선은 인식 간격(15~30Hz)마다 값이 바뀌어요 — 매 프레임 부드럽게 이어 줘요
   const sm = Math.min(1, dt * 9);
   B.lookS = lerp(B.lookS, B.lookYaw, sm); B.faceS = lerp(B.faceS, B.faceYaw, sm);
   B.pitchS = lerp(B.pitchS, B.lookPitch + B.facePitch * 0.6, sm);
   const wantYaw = baseYaw + B.lookS + B.faceS * 0.9;
-  B.camYaw = lerpAngle(B.camYaw, wantYaw, Math.min(1, dt * 6));
+  // 👁‍🗨 찾기를 누르면 잠깐 빠르게 상대 쪽으로 돌려요
+  const yawRate = B.camSnap > 0 ? 16 : 6;
+  if (B.camSnap > 0) B.camSnap = Math.max(0, B.camSnap - dt);
+  B.camYaw = lerpAngle(B.camYaw, wantYaw, Math.min(1, dt * yawRate));
   const toward = V(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
   const narrow = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
   const pitch = clamp(B.pitchS, -0.55, 0.7);
@@ -1883,7 +1999,8 @@ function step(dt) {
     camPos.y += (Math.random() - 0.5) * B.shake * 0.6;
   }
   B.camera.position.lerp(camPos, Math.min(1, dt * 7));
-  B.camera.lookAt(look.clone().addScaledVector(toward, 6.5).setY(0.85 - pitch * 2.5));
+  // 공중전: 내 높이를 따라가고, 상대가 더 높/낮으면 그쪽으로 살짝 고개를 들어요
+  B.camera.lookAt(look.clone().addScaledVector(toward, 6.5).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 - pitch * 2.5));
   B.camera.updateMatrixWorld();
 
   // 건물 HP 바: transform만 바꾸고, 화면 밖이면 감춰요 (두 프레임에 한 번)
@@ -1916,11 +2033,64 @@ function step(dt) {
     }
   }
 
+  safe('airhud', () => airHud(P, E));
   updateHud();
   if (!B.over && B.time <= 0) {
     const mine = B.player.hp / B.player.max + aliveBuildings('player').length * 0.35;
     const foe = B.enemy.hp / B.enemy.max + aliveBuildings('enemy').length * 0.35;
     finish(mine >= foe ? 'win' : 'lose', '시간 종료 — 남은 전력 비교');
+  }
+}
+
+/* 공중전·조준 표시: 날기 기력, 고도, 화면 밖 상대 화살표, 상대 기 모으기 */
+function airHud(P, E) {
+  const fly = el('mb-fly');
+  if (fly) {
+    fly.style.setProperty('--en', P.energy.toFixed(3));
+    fly.classList.toggle('on', !!(P.flyHold && P.energy > 0.02));
+  }
+  const alt = el('mb-alt');
+  if (alt) {
+    const t = P.air > 0.5 ? '🪽 고도 ' + P.air.toFixed(1) + 'm' : (P.energy < 0.2 ? '🪽 기력 충전 중' : '');
+    if (alt.textContent !== t) alt.textContent = t;
+  }
+  const W = window.innerWidth, H = window.innerHeight;
+  const arrow = el('mb-arrow');
+  if (arrow) {
+    let on = false;
+    if (E.alive && !B.over) {
+      const p = project(E.pos.clone().add(V(0, 1.1 + E.air, 0)));
+      const m = 40;
+      const inside = p.z < 1 && p.x > m && p.x < W - m && p.y > m && p.y < H - m;
+      if (!inside) {
+        on = true;
+        let dx = p.x - W / 2, dy = p.y - H / 2;
+        if (p.z >= 1) { dx = -dx; dy = -dy; }   // 카메라 뒤쪽이면 반대로 뒤집어요
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 1;
+        // 위쪽 체력판·아래쪽 버튼과 겹치지 않는 테두리 안쪽에 띄워요
+        const x0 = 60, x1 = W - 60, y0 = 110, y1 = H - 200, cx = W / 2, cy = (y0 + y1) / 2;
+        const k = Math.min((dx > 0 ? x1 - cx : cx - x0) / Math.abs(dx || 1e-3), (dy > 0 ? y1 - cy : cy - y0) / Math.abs(dy || 1e-3));
+        arrow.style.left = (cx + dx * k) + 'px';
+        arrow.style.top = (cy + dy * k) + 'px';
+        arrow.querySelector('i').style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
+      }
+    }
+    arrow.classList.toggle('on', on);
+  }
+  const bc = el('mb-bchg');
+  if (bc) {
+    let on = false;
+    if (E.chg && E.alive) {
+      const p = project(E.pos.clone().add(V(0, 3.3 + E.air, 0)));
+      if (p.z < 1) {
+        on = true;
+        bc.style.left = p.x + 'px'; bc.style.top = p.y + 'px';
+        const nm = '⚡' + (E.chg.sk.em || '') + ' ' + (E.chg.sk.kr || '기술') + ' 기 모으는 중';
+        const sp = bc.querySelector('span'); if (sp.textContent !== nm) sp.textContent = nm;
+        bc.querySelector('i').style.width = Math.min(100, E.chg.t / E.chg.dur * 100) + '%';
+      }
+    }
+    bc.classList.toggle('on', on);
   }
 }
 
@@ -2013,6 +2183,9 @@ export function debugState() {
     errors: B.errors, lastErr: B.lastErr,
     net: B.net ? { host: !!B.net.host, started: !!B.net.started, fallback: !!B.net.fallback, peer: B.net.peer || '', peerNick: B.net.peerNick || '' } : null,
     foe: B.enemy ? foeName() : '',
+    air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
+    botChg: B.enemy && B.enemy.chg ? { key: B.enemy.chg.sk.key, t: +B.enemy.chg.t.toFixed(2), dur: B.enemy.chg.dur } : null,
+    lockId: B.lockId || null, camSnap: +(B.camSnap || 0).toFixed(2),
   };
 }
 
@@ -2022,6 +2195,10 @@ export const BattleDebug = {
   state: debugState, targetInfo: () => (B.target ? { id: B.target.id, kind: B.target.kind } : null),
   setTime: (t) => { B.time = t; },
   lock: (id) => { B.lockId = id; },
+  fly: (on) => { B.flyKey = !!on; },
+  findFoe: () => findFoe(),
+  enemyAir: (h, hold = true) => { const e = B.enemy; if (!e) return; e.air = h; e.energy = 1; e.flyHold = hold; e.flyFor = hold ? 30 : 0; },
+  unhold: () => { B.enemy.nextCast = 0; },
   joy: (x, z) => { B.joy.x = x; B.joy.z = z; },
   key: (code, down) => { B.keys[code] = !!down; },
   damageBuilding: (id, dmg, who = 'player') => { const b = B.buildings.find((x) => x.id === id); if (b) hitBuilding(b, dmg, b.pos.clone(), who); },
