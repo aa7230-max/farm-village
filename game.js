@@ -3124,11 +3124,26 @@ function ensureRoom() {
     netConnect(G.room); return true;
   });
 }
-// 초대 링크: claude.ai 안에서는 아티팩트 주소, 독립 사이트에서는 지금 주소를 그대로 써요
-const PUBLIC_APP_URL = /claude\.ai$/.test(location.hostname) ? 'https://claude.ai/artifact/7Yvq77hcn7N4UBNfpBqaB1' : location.href.split('#')[0];
+/* 🌐 초대·공유 링크의 '공개 주소'
+   ── 앱(APK)은 게임을 http://127.0.0.1:포트 로 띄워요. 그 주소를 그대로 복사하면 친구 폰에서는
+      ERR_CONNECTION_REFUSED 로 안 열리기 때문에, 내부 주소(localhost·127.0.0.1·file:)일 때는
+      항상 공개 주소(GitHub Pages)로 만들어 링크를 보냅니다. */
+const PUBLIC_SITE = 'https://aa7230-max.github.io/farm-village/';
+// 📱 앱(APK)으로 켰는지 — 앱이면 웹 새로고침 대신 새 APK를 받아 덮어 설치해요
+const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor;
+const LOCAL_HOST_RE = /^(127\.|localhost$|0\.0\.0\.0$|\[::1\]$)/i;
+function publicBase() {
+  const h = String(location.hostname || '').toLowerCase();
+  const priv = !h || LOCAL_HOST_RE.test(h) || location.protocol === 'file:' || !/^https?:$/.test(location.protocol);
+  if (priv || IS_APP) return PUBLIC_SITE;
+  const path = location.pathname && location.pathname !== '/index.html' ? location.pathname : '/';
+  return location.origin + path;
+}
+// 초대 링크: claude.ai 안에서는 아티팩트 주소, 그 밖에는 '공개 주소'를 써요
+const PUBLIC_APP_URL = /claude\.ai$/i.test(location.hostname) ? 'https://claude.ai/artifact/7Yvq77hcn7N4UBNfpBqaB1' : publicBase();
 function inviteLink() {
-  const useHere = /^https?:/.test(location.protocol) && !/claude/i.test(location.hostname);
-  return (useHere ? location.href.split('#')[0] : PUBLIC_APP_URL) + '#room=' + (NET.code || (G && G.room));
+  const code = NET.code || (G && G.room);
+  return PUBLIC_APP_URL + (code ? '#room=' + code : '');
 }
 // 복사: 보안 연결이면 클립보드, 아니면 임시 입력칸으로 복사. 그래도 안 되면 링크를 화면에 띄워요
 function copyText(t) {
@@ -3970,8 +3985,6 @@ function tick(now) {
 const APP_VERSION = '2026.12.10.15';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
-// 📱 앱(APK)으로 켰는지 — 앱이면 웹 새로고침 대신 새 APK를 받아 덮어 설치해요
-const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor;
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 // 버전 비교 (2026.12.10.15 처럼 점으로 나뉜 숫자) — 서버가 '더 새'일 때만 안내해요
 function cmpVer(a, b) {
