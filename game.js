@@ -3967,9 +3967,46 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.10.14';
+const APP_VERSION = '2026.12.10.15';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
+const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
+// 📱 앱(APK)으로 켰는지 — 앱이면 웹 새로고침 대신 새 APK를 받아 덮어 설치해요
+const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor;
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
+// 버전 비교 (2026.12.10.15 처럼 점으로 나뉜 숫자) — 서버가 '더 새'일 때만 안내해요
+function cmpVer(a, b) {
+  const x = String(a || '').split(/[^0-9]+/).filter(Boolean).map(Number);
+  const y = String(b || '').split(/[^0-9]+/).filter(Boolean).map(Number);
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) { const p = x[i] || 0, q = y[i] || 0; if (p !== q) return p > q ? 1 : -1; }
+  return 0;
+}
+
+/* 🆕 새 판 안내 띠 — 홈 화면 위에 떠서 '받기' 한 번으로 패치 */
+let updVersion = '';
+function showUpdateBar(ver, note) {
+  const bar = document.getElementById('updBar'); if (!bar) return;
+  updVersion = ver || '';
+  const t = document.getElementById('ubTitle'), b = document.getElementById('ubSub'), g = document.getElementById('ubGet');
+  if (t) t.textContent = `🆕 새 판 ${ver || ''}이 있어요`;
+  if (b) b.textContent = IS_APP ? '앱을 덮어 설치하면 진행이 그대로 남아요' : '지금 받으면 최신으로 다시 열려요';
+  if (g) g.textContent = IS_APP ? '⬇ 받기' : '⬇ 새로고침';
+  bar.classList.add('on');
+  try { document.body.classList.add('has-upd'); } catch (e) { }
+}
+function hideUpdateBar() { document.getElementById('updBar')?.classList.remove('on'); try { document.body.classList.remove('has-upd'); } catch (e) { } }
+function applyUpdate(ver) {
+  // 📱 앱: 새 APK 주소로 보내 기본 브라우저가 내려받게 해요(같은 서명 키라 덮어 설치 = 진행 유지)
+  if (IS_APP) { try { location.href = APK_URL; } catch (e) { } return; }
+  // 웹: 새 버전 번호로 다시 열면 서비스 워커가 새 파일을 받아요
+  const msg = document.getElementById('updMsg'); if (msg) msg.textContent = '⬇ 새 버전을 받는 중...';
+  setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(ver || Date.now())), 250);
+}
+function setupUpdateBar() {
+  const bar = document.getElementById('updBar'); if (!bar) return;
+  document.getElementById('ubX').onclick = hideUpdateBar;
+  document.getElementById('ubGet').onclick = () => applyUpdate(updVersion);
+}
 function checkUpdate() {
   const msg = document.getElementById('updMsg'); if (!msg || updBusy) return;
   updBusy = true; msg.textContent = '업데이트를 확인하는 중...';
@@ -3978,17 +4015,12 @@ function checkUpdate() {
   fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store', signal: ac ? ac.signal : undefined })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(j => {
-      if (j.version === APP_VERSION) { msg.textContent = '✅ 최신 버전이에요 (' + APP_VERSION + ')'; return; }
-      msg.innerHTML = '🆕 새 버전 ' + j.version + ' 이 있어요. ' + (j.note || '') + '<br><button class="btn leaf" id="bApplyUpd" style="margin-top:8px">⬇ 지금 업데이트</button>';
+      if (cmpVer(j.version, APP_VERSION) <= 0) { msg.textContent = '✅ 최신 버전이에요 (' + APP_VERSION + ')'; return; }
+      msg.innerHTML = '🆕 새 버전 ' + j.version + ' 이 있어요. ' + (j.note || '') + '<br><button class="btn leaf" id="bApplyUpd" style="margin-top:8px">' + (IS_APP ? '⬇ 새 APK 받기' : '⬇ 지금 업데이트') + '</button>';
       document.getElementById('bApplyUpd').onclick = () => applyUpdate(j.version);
     })
     .catch(() => { msg.textContent = '⚠ 업데이트 정보를 가져오지 못했어요. 인터넷 연결을 확인해 주세요.'; })
     .finally(() => { clearTimeout(tmo); updBusy = false; });
-}
-// 게임은 서버(Pages)에서 불러와요. 새 버전 번호로 다시 열면 최신 파일을 받아요 (APK 재설치 불필요)
-function applyUpdate(ver) {
-  const msg = document.getElementById('updMsg'); if (msg) msg.textContent = '⬇ 새 버전을 받는 중...';
-  setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(ver)), 250);
 }
 /* ================= 상점 · 추천 ================= */
 const SHOP = [
@@ -4069,14 +4101,17 @@ function silentUpdateCheck() {
   fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(j => {
-      if (!j || j.version === APP_VERSION) return;
+      if (!j || !j.version || cmpVer(j.version, APP_VERSION) <= 0) return;
       const b = document.getElementById('bSettings'); if (b) b.textContent = '⚙ 설정 🆕';
-      toast('🆕 새 업데이트가 있어요. 설정 → 업데이트 확인에서 받을 수 있어요.');
+      // 홈 화면 위에 '받기' 띠를 바로 띄워요 (설정에 들어갈 필요 없이 한 번에 패치)
+      try { showUpdateBar(j.version, j.note); } catch (e) { }
+      toast('🆕 새 판 ' + j.version + '이 있어요 — 위 [받기]를 누르면 바로 패치돼요.');
     })
     .catch(() => { });
 }
 setupSettings();
 setupShop();
+try { setupUpdateBar(); } catch (e) { }
 
 /* ================= 아파트 대결 (3D 창던지기): 모험 필드 한가운데 아파트 두 채가 앞뒤로 마주 보고,
    한 턴씩 옥상에서 활시위를 당기듯 화면을 아래로 끌어 힘을 정하고 번개를 던져요. AI 또는 같은 방 친구와 겨뤄요 ================= */

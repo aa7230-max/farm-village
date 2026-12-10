@@ -5,8 +5,11 @@
      · 주먹을 쥐면           → 차징 (쥔 시간이 길수록 강해요)
      · 주먹을 펴면           → 발동
      · 다섯 손가락          → 손등이 보이면 결계 펴기 / 손바닥이 보이면 거두기
-     · 👍 엄지 척(어느 손이든) → 누르고 있는 동안 하늘로 날아올라요 (떼면 천천히 내려와요)
+     · 👍 엄지 척(어느 손이든) → ⚡ 하늘에서 번개가 내리꽂혀요 (v6: 날기는 ✌️·🪽 버튼으로)
      · ✌️ 브이(검지·중지만 V로 벌리고 엄지는 접음) → 날개가 펴지며 그대로 상승·비행해요 (v3 추가)
+     · 🤟 엄지·검지·새끼만 펴기 → 💨 대시(돌진) (v6 추가)
+     · 🤚 다 핀 손의 '손등'이 카메라를 향하면 → 🪂 하늘에서 하강·착륙 (v6 추가)
+     · ✋ 다 핀 손의 '손바닥'이 카메라를 향하면 → 🛡️ 결계 (v6: 손등/손바닥 구분 정리)
      · 👌 엄지끝+검지끝을 맞대고 유지 → 그동안 기가 모여요 (v3 추가)
      · 🖐️ 다 편 손바닥 → ✊ 주먹 : 차징되는 전격 기본 공격 (v3 추가)
      · 🤙 새끼손가락만      → 시선 자유: 손을 옮긴 만큼 카메라가 좌우·상하로 돌아가요 (소드 월드와 같은 절대 매핑)
@@ -70,6 +73,7 @@ export function createHands(opts = {}) {
   const onLoad = on('onLoad'), onCharge = on('onCharge'), onCast = on('onCast'), onWard = on('onWard');
   const onLook = on('onLook'), onState = on('onState'), onLog = on('onLog'), onFly = on('onFly'), onCam = on('onCam');
   const onBasic = on('onBasic'), onBasicCast = on('onBasicCast'), onGather = on('onGather');
+  const onZap = on('onZap'), onDash = on('onDash'), onLand = on('onLand');
 
   const S = {
     cam: false, stream: null, video: null, worker: null, workerReady: false, workerBad: false,
@@ -77,7 +81,7 @@ export function createHands(opts = {}) {
     hands: { Right: newHand('Right'), Left: newHand('Left') },
     wardOn: false, wardSide: '', wardOffAt: 0,
     gather: false, fly: false, flySrc: '',
-    handed: 0, detectMs: 0, disposed: false, busySince: 0,
+    handed: 0, detectMs: 0, disposed: false, busySince: 0, lowLight: 0,
     look: { on: false, refX: 0.5, refY: 0.5, baseYaw: 0, basePitch: 0, yaw: 0, pitch: 0 },
     face: { on: false, ready: false, bad: false, yaw: 0, pitch: 0, neutral: null, miss: 0, lastMsg: 0, lastImg: 0, busy: false },
   };
@@ -168,6 +172,8 @@ export function createHands(opts = {}) {
 
   function shapeOf(h) {
     const f = h.fingers;
+    // 🤟 사랑 표시: 엄지·검지·새끼는 펴고 중지·약지는 접어요 → 💨 대시(돌진)
+    if (f === 2 && h.ext[1] && h.ext[4] && h.thumb) return 'love';
     // 👌 (엄지+검지 맞대기): 나머지 세 손가락이 펴져 있고 엄지끝·검지끝이 붙어 있어요
     if (!h.edge && h.pinch !== undefined && h.pinch < 0.42 && h.ext[2] && h.ext[3]) return 'ok';
     if (f === 0) {
@@ -179,6 +185,7 @@ export function createHands(opts = {}) {
     if (f === 4) return h.thumb ? 'palm' : 'four';
     if (f === 1) return h.ext[1] ? 'one' : (h.ext[4] ? 'pinky' : 'other');
     if (f === 2) {
+      if (h.ext[1] && h.ext[4]) return 'other';   // 🤟는 위에서 이미 잡았어요(엄지 없이 검지·새끼만이면 기타)
       // ✌️(브이) = 검지·중지를 벌리고 엄지는 접음 → 날개 · 붙어 있으면 '2'(2번 기술 장전)
       if (h.ext[1] && h.ext[2]) return (!h.thumb && h.spread > 0.30) ? 'peace' : 'two';
       return 'other';
@@ -197,6 +204,8 @@ export function createHands(opts = {}) {
   function startCharge(h, t) {
     if (h.loaded < 0 || t < h.rearmAt || h.charging) return false;
     h.charging = true; h.chargeAt = t; h.size0 = h.size; h.depth = 0;
+    // 🎯 수동 조준의 기준점 — 차징을 시작한 순간의 손 위치. 여기서 손을 옮긴 만큼 예상 위치가 움직여요
+    h.aimX0 = h.sx; h.aimY0 = h.sy; h.aimAt = t; h.ax = 0; h.ay = 0;
     onCharge(h.loaded, h.side);
     return true;
   }
@@ -269,7 +278,12 @@ export function createHands(opts = {}) {
   function chargeInfo() {
     for (const side of ['Right', 'Left']) {
       const h = S.hands[side];
-      if (h.charging) return { slot: h.loaded, level: clamp((now() - h.chargeAt) / 1200, 0, 1), depth: h.depth || 0, side };
+      if (!h.charging) continue;
+      // 🎯 손을 차징 시작점에서 옮긴 정도(오른쪽 +, 화면 위 +) — 조준 마커가 이만큼 따라가요
+      const ax = clamp(((h.sx || 0.5) - (h.aimX0 ?? 0.5)) * 3.2, -1, 1);
+      const ay = clamp(((h.aimY0 ?? 0.5) - (h.sy || 0.5)) * 3.2, -1, 1);
+      h.ax = lerp(h.ax || 0, ax, 0.45); h.ay = lerp(h.ay || 0, ay, 0.45);
+      return { slot: h.loaded, level: clamp((now() - h.chargeAt) / 1200, 0, 1), depth: h.depth || 0, ax: h.ax, ay: h.ay, side };
     }
     return null;
   }
@@ -279,10 +293,10 @@ export function createHands(opts = {}) {
   }
 
   function flyState() {
-    const th = (S.hands.Right.present && S.hands.Right.shape === 'thumbup') || (S.hands.Left.present && S.hands.Left.shape === 'thumbup');
+    // ✌️ 날개만 날기 — 👍는 v6부터 번개 공격이에요(커서 손 제스처가 서로 겹치지 않게)
     const pc = (S.hands.Right.present && S.hands.Right.shape === 'peace') || (S.hands.Left.present && S.hands.Left.shape === 'peace');
-    const v = th || pc;
-    const src = pc && !th ? 'peace' : 'thumbup';
+    const v = pc;
+    const src = 'peace';
     if (v !== S.fly) {
       S.fly = v; S.flySrc = v ? src : '';
       onFly(v, S.flySrc);
@@ -306,7 +320,14 @@ export function createHands(opts = {}) {
     if (prev === 'ok') setGather(false);
     // ✌️ 날개
     if (shape === 'peace') { if (h.charging) fire(h); fireBasic(h); return; }
-    if (shape === 'thumbup') { if (h.charging) fire(h); fireBasic(h); return; }
+    // 👍 번개 — 손을 든 순간 한 번 내리꽂혀요(같은 자세를 유지해도 다시 쏘지 않아요)
+    if (shape === 'thumbup') {
+      if (h.charging) fire(h); fireBasic(h);
+      if (prev !== 'thumbup') onZap(h.side);
+      return;
+    }
+    // 🤟 대시 — 돌진하고, 손을 풀었다 다시 하면 또 나가요
+    if (shape === 'love') { if (h.charging) fire(h); fireBasic(h); onDash(h.side); return; }
     if (shape === 'pinky') { if (h.charging) fire(h); fireBasic(h); setLook(true, h); return; }
     if (prev === 'pinky') setLook(false);
     // ✊ 주먹: 기술이 장전돼 있고 바로 앞이 손바닥이 아니면 기술 차징, 그 외는 기본 전격 차징
@@ -323,9 +344,12 @@ export function createHands(opts = {}) {
     }
     if (shape === 'palm') {
       if (h.charging) fire(h);
-      if (h.face) setWard(h.face < 0, h.side);
+      // 🛡️ 손바닥이 카메라를 보이면 결계 / 🤚 손등이 보이면 하늘에서 하강(착륙)
+      if (h.face < 0) { if (prev !== 'palm' || !S.landHeld) { S.landHeld = true; onLand(h.side); } }
+      else { S.landHeld = false; setWard(true, h.side); }
       return;
     }
+    if (prev === 'palm') S.landHeld = false;
     if (h.charging && (shape === 'other' || shape === 'none')) fire(h);
   }
 
@@ -374,7 +398,7 @@ export function createHands(opts = {}) {
         const dwell = raw === 'fist' ? 50 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 110 : raw === 'peace' ? 90 : raw === 'ok' ? 130 : 65;
         if (t - h.rawAt > dwell) onShape(h, raw, t);
       }
-      if (h.shape === 'palm' && !h.edge && h.face) setWard(h.face < 0, h.side);
+      if (h.shape === 'palm' && !h.edge && h.face) setWard(h.face > 0, h.side);
     }
     if (S.wardOn) {
       const w = S.hands[S.wardSide || 'Right'];
@@ -493,7 +517,7 @@ export function createHands(opts = {}) {
         stop();
         return false;
       }
-      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · ✌️ 날개 · 👌 기 · 🖐️ 결계');
+      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · ✌️ 날개 · 👍 번개 · 🤟 대시 · 👌 기 · ✋ 결계');
       onCam('ok', '');
       paint();
       return true;
@@ -514,7 +538,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.10.14', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.10.15', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -576,6 +600,36 @@ export function createHands(opts = {}) {
   }
 
   let lastInfer = 0;
+  /* ── 🔦 저조도 보정: 어두우면 프레임을 밝게 그려서 손 인식을 살려요(밝기는 0.7초마다 재요) ── */
+  let lumCv = null, lumCtx = null, lumAt = 0, lowHintAt = 0, boostCv = null, boostCtx = null;
+  function sampleLuma(v, t) {
+    if (t - lumAt < 700) return;
+    lumAt = t;
+    try {
+      if (!lumCv) { lumCv = document.createElement('canvas'); lumCv.width = 32; lumCv.height = 24; lumCtx = lumCv.getContext('2d', { willReadFrequently: true }); }
+      lumCtx.drawImage(v, 0, 0, 32, 24);
+      const d = lumCtx.getImageData(0, 0, 32, 24).data;
+      let s = 0;
+      for (let i = 0; i < d.length; i += 4) s += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      const l = s / (d.length / 4) / 255;                 // 0 = 캄캄 · 1 = 아주 밝음
+      S.lowLight = clamp((0.42 - l) / 0.42, 0, 1);        // 0.42보다 어두우면 보정 시작
+      if (S.lowLight > 0.5 && t - lowHintAt > 20000) {
+        lowHintAt = t;
+        onLog('🔦 어두워요 — 화면 밝기를 올리거나 빛을 비추면 손이 더 잘 잡혀요');
+      }
+    } catch (e) { }
+  }
+  function grab(v, w, h) {
+    if (S.lowLight > 0.1) {
+      try {
+        if (!boostCv) { boostCv = document.createElement('canvas'); boostCv.width = w; boostCv.height = h; boostCtx = boostCv.getContext('2d'); }
+        boostCtx.filter = `brightness(${(1 + S.lowLight * 1.0).toFixed(2)}) contrast(${(1 + S.lowLight * 0.45).toFixed(2)})`;
+        boostCtx.drawImage(v, 0, 0, w, h);
+        return createImageBitmap(boostCv, { resizeWidth: w, resizeHeight: h });
+      } catch (e) { }
+    }
+    return createImageBitmap(v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' });
+  }
   function inferTick() {
     if (!S.cam || S.disposed || !S.on) return;
     faceTick();
@@ -585,6 +639,7 @@ export function createHands(opts = {}) {
     if (S.inferBusy && t - S.busySince > 1500) S.inferBusy = false;
     if (t - lastInfer < S.inferEvery) return;
     if (!v || v.readyState < 2 || !v.videoWidth) return;
+    sampleLuma(v, t);
     // 화면이 무거우면(게임 프레임이 느리면) 손 추론을 늦춰 게임을 먼저 살려요
     const frameMs = (opts.frameMs && opts.frameMs()) || 16;
     const base = MOBILE ? 50 : 33;
@@ -593,8 +648,7 @@ export function createHands(opts = {}) {
     if (S.workerReady) {
       if (S.inferBusy) return;
       S.inferBusy = true; S.busySince = t;
-      createImageBitmap(v, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'low' })
-        .catch(() => createImageBitmap(v))
+      grab(v, 320, 240)
         .then((bmp) => { if (!S.worker) { S.inferBusy = false; bmp && bmp.close && bmp.close(); return; } S.worker.postMessage({ t: 'img', bmp, ts: t }, [bmp]); })
         .catch(() => { S.inferBusy = false; });
       return;
@@ -606,7 +660,8 @@ export function createHands(opts = {}) {
     const run = () => {
       try {
         const t0 = now();
-        const r = S.mainDetector.detectForVideo(v, now());
+        const src = (S.lowLight > 0.1 && boostCv) ? boostCv : v;
+        const r = S.mainDetector.detectForVideo(src, now());
         S.detectMs = Math.round(now() - t0);
         S.inferEvery = clamp(S.detectMs * 3, 70, 240);
         const lms = r?.landmarks || [];
@@ -680,17 +735,28 @@ export function createHands(opts = {}) {
     const name = (h) => {
       if (!h.present) return '—';
       if (h.shape === 'pinky') return '🤙 시선';
-      if (h.shape === 'thumbup') return '👍 날기';
+      if (h.shape === 'thumbup') return '👍 번개';
+      if (h.shape === 'love') return '🤟 대시';
       if (h.shape === 'peace') return '✌️ 날개';
       if (h.shape === 'ok') return '👌 기 모으기';
       if (h.shape === 'fist') return h.basic ? '✊ 전격' : h.charging ? '✊ 차징' : '✊';
-      if (h.shape === 'palm') return h.face < 0 ? '🖐️ 결계' : '🤚 손바닥';
+      if (h.shape === 'palm') return h.face < 0 ? '🤚 하강' : '🛡️ 결계';
       if (h.fingers >= 1 && h.fingers <= 4) return `${h.fingers}번${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
     };
+    // 손 조작이 꺼져 있으면 카드에 '제스처 도움말'을 보여 줘요
+    if (!S.on) {
+      card.classList.add('wide');
+      card.innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 제스처: 1~4 장전 · ✊ 차징 · ✌️ 날개 · 👍 번개 · 🤟 대시 · ✋ 결계 · 🤚 착륙</span>';
+      card.classList.remove('on');
+      return;
+    }
+    card.classList.remove('wide');
     const bar = (h) => h.present ? h.conf.slice(1).map((c) => (c > 0.72 ? '▮' : c > 0.42 ? '▯' : '·')).join('') : '';
     card.innerHTML = `<b>✋ 손 조작 ${S.workerReady ? '' : '(본체)'}</b><span>오른손 <em>${name(r)}</em> <small>${bar(r)}</small></span><span>왼손 <em>${name(l)}</em> <small>${bar(l)}</small></span>${S.face.on ? `<span>👁️ 얼굴 <em>${S.face.ready ? Math.round(S.face.yaw * 57) + '°' : '준비 중'}</em></span>` : ''}`;
     card.classList.toggle('on', S.on);
+    const wrap = document.getElementById('mb-video-wrap');
+    if (wrap) wrap.classList.toggle('low', S.on && S.lowLight > 0.35);
   }
   function state() {
     const r = S.hands.Right, l = S.hands.Left;
@@ -698,7 +764,7 @@ export function createHands(opts = {}) {
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
-      fly: S.fly, flySrc: S.flySrc, gather: S.gather, standalone: STANDALONE,
+      fly: S.fly, flySrc: S.flySrc, gather: S.gather, standalone: STANDALONE, lowLight: +(S.lowLight || 0).toFixed(2),
       look: { on: S.look.on, yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },
       right: hs(r), left: hs(l),
@@ -722,6 +788,21 @@ export function createHands(opts = {}) {
     } else if (kind === 'fist') {
       h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
       onShape(h, 'fist', t);
+    } else if (kind === 'love') {
+      // 🤟 엄지·검지·새끼만 펴고 중지·약지는 접기 → 대시
+      h.fingers = 2; h.thumb = true; h.ext = [true, true, false, false, true]; h.spread = 0.5;
+      onShape(h, value === false ? 'other' : 'love', t);
+    } else if (kind === 'land') {
+      // 🤚 다 편 손의 손등이 카메라를 향함 → 하강(착륙)
+      h.fingers = 4; h.thumb = true; h.face = -1; h.ext = [true, true, true, true, true];
+      onShape(h, value === false ? 'other' : 'palm', t);
+    } else if (kind === 'zap') {
+      // 👍 엄지척 → 번개
+      h.fingers = 0; h.thumb = true; h.ext = [true, false, false, false, false];
+      onShape(h, value === false ? 'other' : 'thumbup', t);
+    } else if (kind === 'aim') {
+      // 🎯 차징 중 손을 옮긴 정도 (x: 좌우 -1..1, y: 화면 위 +1)
+      if (h.charging) { h.sx = 0.5 + ((value && value.x) || 0) / 3.2; h.sy = 0.5 - ((value && value.y) || 0) / 3.2; }
     } else if (kind === 'palm') {
       h.fingers = 4; h.thumb = true; h.face = value === 'back' ? -1 : 1;
       h.ext = [true, true, true, true, true];
