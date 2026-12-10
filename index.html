@@ -269,6 +269,14 @@ body.btn-edit #bHit,body.btn-edit #bPadAtk,body.btn-edit #bSkill,body.btn-edit #
 
 /* ═════════════ 2026.12.10.15 · 홈·모달 세로 잘림 방지 + 업데이트 안내 띠 ═════════════ */
 /* 🔄 새 판 안내 띠 — 홈 화면 위쪽에 떠서 바로 받을 수 있어요 */
+/* 🏠 혼자 게임하기 — 초대 링크로 들어와도 기다리지 않고 바로 시작 */
+.btn.pill.solo{background:linear-gradient(160deg,#c8f7a8,#5bb14e);color:#173d10;box-shadow:0 3px 0 #3a6c31,0 0 0 2px rgba(255,255,255,.55) inset;font-weight:900}
+.btn.pill.solo.pulse{animation:soloPulse 1.3s ease-in-out infinite}
+@keyframes soloPulse{0%,100%{box-shadow:0 3px 0 #3a6c31,0 0 0 0 rgba(143,224,106,.6)}50%{box-shadow:0 3px 0 #3a6c31,0 0 0 7px rgba(143,224,106,0)}}
+.solo-box{margin-top:10px;background:linear-gradient(165deg,#f2fff0,#dcf6cf);border:2px dashed #8fd07a;border-radius:16px;padding:9px 10px}
+.solo-box .solo-t{font-size:12px;font-weight:900;color:#2f6b22;line-height:1.35}
+.solo-big{font-size:15px;padding:12px 8px;border-radius:16px}
+@media (max-height:660px){.solo-box{padding:6px 8px;margin-top:6px}.solo-box .solo-t{font-size:11px}.solo-big{font-size:13px;padding:9px 6px}}
 #updBar{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 8px);z-index:46;display:none;align-items:center;gap:8px;width:min(560px,94vw);background:linear-gradient(165deg,#fff6cf,#ffd34d);color:#3d2a08;border:2px solid #b8862a;border-radius:16px;padding:8px 10px;box-shadow:0 10px 24px rgba(80,50,0,.32);font-size:12.5px;font-weight:900}
 #updBar.on{display:flex}
 #updBar .ub-txt{flex:1;min-width:0;line-height:1.35}
@@ -348,7 +356,7 @@ body.has-upd #login .topbar{display:none}
   <!-- 로그인 · 시작 -->
   <section id="login">
     <div class="sheet">
-      <div class="topbar"><button class="btn pill" id="bHomeUpd">🔄 업데이트</button><button class="btn pill leaf" id="bInstall" style="display:none">📲 설치</button><button class="btn pill" id="bSettings">⚙ 설정</button></div>
+      <div class="topbar"><button class="btn pill solo" id="bSoloHome" title="방·친구 없이 나 혼자 바로 시작해요">🏠 혼자 게임하기</button><button class="btn pill" id="bHomeUpd">🔄 업데이트</button><button class="btn pill leaf" id="bInstall" style="display:none">📲 설치</button><button class="btn pill" id="bSettings">⚙ 설정</button></div>
       <div class="logo">🌿 <b>팜</b>게임</div>
       <div class="tag">구름이와 마을 사람들이 밤마다 찾아오는 적을 막아 냅니다.<br>스테이지마다 강해지고, 5일마다 보스가 옵니다.</div>
       <div id="joinBanner" class="story" style="display:none"></div>
@@ -559,6 +567,14 @@ body.has-upd #login .topbar{display:none}
     <div class="note" id="lobbyNote"></div>
     <div class="row"><button class="btn" id="bReady" style="display:none">✅ 준비하기</button><button class="btn primary" id="bLobbyStart">▶ 시작 (5초 뒤)</button><button class="btn" id="bLobbyHome">🏠 홈 화면으로</button></div>
     <div class="row"><button class="btn primary" id="bLobbyDuel">⚔ 아파트게임</button><button class="btn" id="bLobbyHide">🕯 촛불 숨바꼭질</button><button class="btn" id="bLobbyBattle" style="background:linear-gradient(160deg,#7a4bd0,#3b2a7a);color:#fff6dc;border-color:#3b2a7a">🔮 마법 배틀</button></div>
+    <!-- 🏠 초대받아 들어왔어도 방장을 기다리지 않고 바로 혼자 시작 -->
+    <div class="solo-box">
+      <div class="solo-t">👋 친구를 기다리지 않고 지금 바로 시작할까요?</div>
+      <div class="row" style="margin-top:6px">
+        <button class="btn leaf solo-big" id="bLobbySolo">🏠 혼자 게임하기</button>
+        <button class="btn solo-big" id="bLobbySoloBattle" style="background:linear-gradient(160deg,#9b7bff,#4b32a0);color:#fff6dc;box-shadow:0 4px 0 #3a2578">🔮 AI와 1:1 배틀</button>
+      </div>
+    </div>
   </div></div>
   <div id="cdOverlay"><div id="cdNum">5</div><div id="cdText">곧 함께 시작해요!</div></div>
 
@@ -567,6 +583,7 @@ body.has-upd #login .topbar{display:none}
     <div style="font-size:40px">⏳</div>
     <h3>대기 중</h3>
     <div style="opacity:.85">방장이 들여보내 주면 바로 함께 시작해요.</div>
+    <div class="row"><button class="btn leaf" id="bWaitSolo">🏠 혼자 게임하기</button></div>
   </div></div>
 
   <!-- 게임 오버 -->
