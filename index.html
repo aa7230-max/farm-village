@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2c4a33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="팜게임">
 <title>팜게임 v8 — 마을을 지켜라</title>
 <script src="vendor/three.min.js"></script>
 <script src="vendor/supabase.js"></script>
@@ -287,7 +292,7 @@ body.btn-edit #bHit,body.btn-edit #bPadAtk,body.btn-edit #bSkill,body.btn-edit #
         <button class="btn" id="bNew">🆕 새로 시작</button>
         <button class="btn leaf" id="bCoop">👥 함께하기</button>
       </div>
-      <div class="row"><button class="btn" id="bHomeUpd">🔄 업데이트 확인</button></div>
+      <div class="row"><button class="btn" id="bHomeUpd">🔄 업데이트 확인</button><button class="btn leaf" id="bInstall" style="display:none">📲 앱으로 설치</button></div>
       <div class="row" style="align-items:center">
         <input id="joinCode" maxlength="200" placeholder="초대 링크 또는 6자리 코드" autocomplete="off" style="flex:1;min-width:0;padding:10px;border-radius:14px;border:2px solid var(--line);font-weight:800">
         <input id="joinNick" maxlength="10" placeholder="아이디" autocomplete="off" style="width:96px;padding:10px;border-radius:14px;border:2px solid var(--line);font-weight:800">
@@ -474,7 +479,7 @@ body.btn-edit #bHit,body.btn-edit #bPadAtk,body.btn-edit #bSkill,body.btn-edit #
     <div class="story" id="lobbyList"></div>
     <div class="note" id="lobbyNote"></div>
     <div class="row"><button class="btn" id="bReady" style="display:none">✅ 준비하기</button><button class="btn primary" id="bLobbyStart">▶ 시작 (5초 뒤)</button><button class="btn" id="bLobbyHome">🏠 홈 화면으로</button></div>
-    <div class="row"><button class="btn primary" id="bLobbyDuel">⚔ 아파트게임</button><button class="btn" id="bLobbyHide">🕯 촛불 숨바꼭질</button></div>
+    <div class="row"><button class="btn primary" id="bLobbyDuel">⚔ 아파트게임</button><button class="btn" id="bLobbyHide">🕯 촛불 숨바꼭질</button><button class="btn" id="bLobbyBattle" style="background:linear-gradient(160deg,#7a4bd0,#3b2a7a);color:#fff6dc;border-color:#3b2a7a">🔮 마법 배틀</button></div>
   </div></div>
   <div id="cdOverlay"><div id="cdNum">5</div><div id="cdText">곧 함께 시작해요!</div></div>
 
@@ -496,8 +501,9 @@ body.btn-edit #bHit,body.btn-edit #bPadAtk,body.btn-edit #bSkill,body.btn-edit #
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.10.3"></script>
-<script type="module" src="battle/boot.js?v=2026.12.10.3"></script>
+<script src="game.js?v=2026.12.10.4"></script>
+<script type="module" src="battle/boot.js?v=2026.12.10.4"></script>
+<script src="pwa.js?v=2026.12.10.4"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){

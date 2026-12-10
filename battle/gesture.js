@@ -25,6 +25,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const now = () => performance.now();
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
+export const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(navigator.userAgent);
 
 /* ── One Euro filter (Casiez 2012): 저속엔 강한 스무딩, 고속엔 낮은 지연 ── */
 function euro(minCutoff = 1.4, beta = 0.9, dCutoff = 1.0) {
@@ -369,6 +370,7 @@ export function createHands(opts = {}) {
     if (S.on || S.loading) return S.on;
     S.loading = true;
     try {
+      if (IN_APP) { onLog('카카오톡·인스타 같은 앱 안 브라우저에선 카메라가 막혀요 · 크롬/사파리로 열어 주세요'); return false; }
       if (!navigator.mediaDevices?.getUserMedia) { onLog('이 화면에선 카메라를 못 써요 · 버튼으로 놀아 주세요'); return false; }
       S.stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 24, max: 30 } },
@@ -378,12 +380,23 @@ export function createHands(opts = {}) {
       if (v) { v.srcObject = S.stream; try { await v.play(); } catch (e) { } }
       S.cam = true; S.on = true; S.workerBad = false;
       await startTracking();
+      if (!S.workerReady && !S.mainDetector) {
+        onLog('손 모델을 못 받아서 껐어요 · 인터넷을 확인하고 다시 켜 주세요');
+        stop();
+        return false;
+      }
       onLog('손을 보여 주세요 · 오른손 1~4 · 🤙 시선 · 🖐 결계');
       paint();
       return true;
     } catch (e) {
       S.on = false;
-      onLog('카메라를 못 켰어요 · 버튼으로도 다 돼요');
+      const n = (e && e.name) || '';
+      S.lastErr = n + ' ' + String((e && e.message) || '').slice(0, 120);
+      onLog(n === 'NotAllowedError' || n === 'SecurityError'
+        ? '카메라 권한이 막혀 있어요 · 주소창 왼쪽 🔒 → 카메라 허용 후 다시 눌러 주세요'
+        : n === 'NotFoundError' || n === 'OverconstrainedError' ? '이 기기에서 앞 카메라를 못 찾았어요 · 버튼으로도 다 돼요'
+          : n === 'NotReadableError' ? '다른 앱이 카메라를 쓰고 있어요 · 그 앱을 닫고 다시 눌러 주세요'
+            : '카메라를 못 켰어요 · 버튼으로도 다 돼요');
       stop();
       return false;
     } finally { S.loading = false; }
@@ -392,9 +405,11 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.10.4', import.meta.url), { type: 'module' });
+        S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
+        onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
-          const to = setTimeout(() => rej(new Error('worker timeout')), 9000);
+          const to = setTimeout(() => rej(new Error('worker timeout')), 30000);
           w.onmessage = (e) => {
             if (e.data?.t === 'ready') { clearTimeout(to); res(); }
             else if (e.data?.t === 'error') { clearTimeout(to); rej(new Error(e.data.msg)); }
@@ -406,6 +421,8 @@ export function createHands(opts = {}) {
           const m = e.data; if (!m) return;
           if (m.t === 'lm') {
             S.inferBusy = false;
+            S.frames = (S.frames || 0) + 1;
+            if (m.err) S.lastErr = m.err;
             if (m.ms) S.detectMs = m.ms;
             try { onHands(m.hands || []); } catch (err) { /* 손 판정 오류가 게임을 멈추지 않게 */ }
           } else if (m.t === 'face') { try { onFace(m); } catch (err) { } }
@@ -415,7 +432,10 @@ export function createHands(opts = {}) {
         w.onerror = (e) => { e.preventDefault && e.preventDefault(); S.workerBad = true; S.workerReady = false; };
         S.worker = w; S.workerReady = true;
       } catch (e) {
-        S.workerBad = true; S.worker = null; S.workerReady = false;
+        S.workerBad = true; S.workerReady = false;
+        try { S.worker && S.worker.terminate(); } catch (err) { }
+        S.worker = null;
+        S.lastErr = String((e && e.message) || e).slice(0, 160);
         onLog('손 인식 · 본체 모드(조금 느려요)');
       }
     }
@@ -426,15 +446,24 @@ export function createHands(opts = {}) {
   async function startMainDetector() {
     if (S.mainDetector) return;
     const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-    try {
-      const mp = await import(MP + '/vision_bundle.mjs');
-      const files = await mp.FilesetResolver.forVisionTasks(MP + '/wasm');
-      const opt = {
-        baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'CPU' },
-        runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.45,
-      };
-      S.mainDetector = await mp.HandLandmarker.createFromOptions(files, opt);
-    } catch (e) { onLog('손 모델을 못 받았어요'); }
+    const LOCAL = new URL('../vendor/mediapipe/', import.meta.url).href;
+    const srcs = [
+      [LOCAL + 'vision_bundle.mjs', LOCAL + 'wasm', LOCAL + 'hand_landmarker.task'],
+      [MP + '/vision_bundle.mjs', MP + '/wasm', 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'],
+    ];
+    for (const [lib, wasm, model] of srcs) {
+      try {
+        const mp = await import(lib);
+        const files = await mp.FilesetResolver.forVisionTasks(wasm);
+        const opt = {
+          baseOptions: { modelAssetPath: model, delegate: 'CPU' },
+          runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.45,
+        };
+        S.mainDetector = await mp.HandLandmarker.createFromOptions(files, opt);
+        return;
+      } catch (e) { S.lastErr = String((e && e.message) || e).slice(0, 160); }
+    }
+    onLog('손 모델을 못 받았어요 · 인터넷을 확인하고 다시 켜 주세요');
   }
 
   let lastInfer = 0;
@@ -532,7 +561,7 @@ export function createHands(opts = {}) {
     const r = S.hands.Right, l = S.hands.Left;
     const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, face: h.face, conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
-      on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery,
+      on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
       look: { on: S.look.on, yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },

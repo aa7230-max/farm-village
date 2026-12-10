@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.3';
-import { createVfx } from './vfx.js?v=2026.12.10.3';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.3';
-import { createHands } from './gesture.js?v=2026.12.10.3';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.4';
+import { createVfx } from './vfx.js?v=2026.12.10.4';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.4';
+import { createHands } from './gesture.js?v=2026.12.10.4';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -77,6 +77,9 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-exit{position:absolute;right:12px;top:78px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
 #mb-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,32,.78);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 18px;font-size:14px;font-weight:900;opacity:0;transition:opacity .18s;pointer-events:none;text-align:center;max-width:76vw;line-height:1.4}
 #mb-toast.on{opacity:1}
+#mb-wait{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:rgba(59,42,122,.88);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:8px 16px;font-size:14px;font-weight:900;display:none;pointer-events:none;white-space:nowrap}
+#mb-wait.on{display:block;animation:mbPulse 1.2s ease-in-out infinite}
+@keyframes mbPulse{50%{opacity:.6}}
 #mb-flash{position:absolute;inset:0;z-index:7;pointer-events:none;background:radial-gradient(circle,transparent 40%,rgba(255,80,60,.5));opacity:0;transition:opacity .25s}
 #mb-over{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(6,12,20,.72);backdrop-filter:blur(4px)}
 #mb-over.on{display:flex}
@@ -162,7 +165,11 @@ const B = {
   lookS: 0, faceS: 0, pitchS: 0,
 };
 
-const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a];
+// 0~5는 팜게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
+export const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a, 0x2f6fe0, 0xd23a4a, 0x22995a, 0x2a2f3d];
+function foeName() { return netOn() ? (B.net.peerNick || '친구') : `AI ${CLASS_LABEL[B.enemyCls]}`; }
+function foeIcon() { return netOn() ? '👥' : '🤖'; }
+function netOn() { return !!(B.net && !B.net.fallback); }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
@@ -275,6 +282,7 @@ function ensureDom() {
     <div id="mb-handcard"></div>
     <button id="mb-exit">✕</button>
     <div id="mb-toast"></div>
+    <div id="mb-wait"></div>
     <div id="mb-over"><div class="card">
       <div style="font-size:40px" id="mb-over-em">🏆</div>
       <h2 id="mb-over-title">승리!</h2>
@@ -309,7 +317,11 @@ function ensureDom() {
     if (!ok) { el('mb-face').classList.remove('on'); B.faceYaw = B.facePitch = 0; }
     if (!ok && !wasOn) toast('카메라 없이도 아래 버튼으로 그대로 놀 수 있어요', 2400);
   });
-  el('mb-again').addEventListener('click', () => { if (!B.ready) return; el('mb-over').classList.remove('on'); resetMatch(); toast('⚔️ 다시 시작!', 1200); });
+  el('mb-again').addEventListener('click', () => {
+    if (!B.ready) return;
+    el('mb-over').classList.remove('on'); resetMatch(); toast('⚔️ 다시 시작!', 1200);
+    if (netOn()) netSend({ k: 'again' });
+  });
   el('mb-back').addEventListener('click', () => close());
 
   // 조이스틱 — 입력은 상태만 바꾸고, 이동은 독립된 moveStep이 매 프레임 실제 시간으로 처리해요
@@ -483,15 +495,28 @@ function tintHero(root, color, accent, amount = 0.16) {
     if (Array.isArray(o.material)) o.material = o.material.map((m) => m && m.clone());
     else if (o.material) o.material = o.material.clone();
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    mats.forEach((m) => { if (m && m.color) m.color.lerp(new THREE.Color(color), amount); });
+    mats.forEach((m) => {
+      if (!m) return;
+      if (m.color) m.color.lerp(new THREE.Color(color), amount);
+      // 은은하게 스스로 빛나게 해서 그늘진 바닥 위에서도 고른 색이 또렷해요
+      if (m.emissive) { m.emissive.copy(new THREE.Color(color)).multiplyScalar(0.22); }
+    });
   });
   const ringM = new THREE.Mesh(
     new THREE.RingGeometry(0.52, 0.72, 32),
-    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }),
   );
   ringM.rotation.x = -Math.PI / 2;
   ringM.position.y = 0.04;
   root.add(ringM);
+  // 발밑 진한 그림자 — 밝은 바닥 위에서도 캐릭터 윤곽이 떠 보여요
+  const blob = new THREE.Mesh(
+    new THREE.CircleGeometry(0.62, 24),
+    new THREE.MeshBasicMaterial({ color: 0x10141c, transparent: true, opacity: 0.42, depthWrite: false }),
+  );
+  blob.rotation.x = -Math.PI / 2;
+  blob.position.y = 0.03;
+  root.add(blob);
 }
 
 function mkUnit(obj, x, z, hp, cls) {
@@ -510,7 +535,9 @@ export async function open(opts = {}) {
   B.open = true;
   B.ready = false; B.over = false; B.result = '';
   B.cls = ['mage', 'archer', 'warrior'].includes(opts.cls) ? opts.cls : 'mage';
-  B.enemyCls = opts.enemyCls || (B.cls === 'mage' ? 'warrior' : B.cls === 'archer' ? 'mage' : 'archer');
+  B.net = opts.net && opts.net.match ? { ...opts.net, fallback: false, ch: null, started: false, rxAt: 0, sendT: 0, hiT: 0, tgt: null, sent: {} } : null;
+  B.enemyCls = (B.net && ['mage', 'archer', 'warrior'].includes(B.net.peerCls) && B.net.peerCls)
+    || opts.enemyCls || (B.cls === 'mage' ? 'warrior' : B.cls === 'archer' ? 'mage' : 'archer');
   B.skills = skillsFor(B.cls);
   B.botSkills = skillsFor(B.enemyCls);
   B.colorIdx = typeof opts.color === 'number' ? opts.color : 0;
@@ -558,17 +585,18 @@ export async function open(opts = {}) {
   const mkHero = () => (heroProto ? (THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(heroProto) : heroProto.clone(true)) : fallbackHero(color));
   B.hero = mkHero();
   B.player = mkUnit(B.hero, 0, 9, CFG.playerHp, B.cls);
-  tintHero(B.hero, color, 0x9fe4ff, 0.14);
+  tintHero(B.hero, color, color, 0.5);
   addGear(B.hero, B.cls, color, false);
   B.scene.add(B.hero);
 
   B.bot = mkHero();
   B.enemy = mkUnit(B.bot, 0.5, -9, CFG.botHp, B.enemyCls);
-  tintHero(B.bot, 0xff5d5d, 0xff4d4d, 0.5);
-  addGear(B.bot, B.enemyCls, 0x8a3a5a, true);
+  const foeCol = B.net ? PLAYER_COL[(B.net.peerColor | 0) % PLAYER_COL.length] : 0xff5d5d;
+  tintHero(B.bot, foeCol, B.net ? foeCol : 0xff4d4d, 0.5);
+  addGear(B.bot, B.enemyCls, B.net ? foeCol : 0x8a3a5a, true);
   B.scene.add(B.bot);
-  el('mb-top').querySelector('.mb-hpwrap.e .mb-name').textContent = `🤖 AI ${CLASS_LABEL[B.enemyCls]}`;
-  el('mb-foeplate').querySelector('b').textContent = `🤖 AI ${CLASS_LABEL[B.enemyCls]}`;
+  el('mb-top').querySelector('.mb-hpwrap.e .mb-name').textContent = `${foeIcon()} ${foeName()}`;
+  el('mb-foeplate').querySelector('b').textContent = `${foeIcon()} ${foeName()}`;
 
   B.vfx = createVfx(THREE, B.scene, { onShake: (p) => shake(p), quality: B.lite ? 0 : 1 });
   B.vfx.makeWard(1.4);
@@ -592,7 +620,8 @@ export async function open(opts = {}) {
   el('mb-load').classList.add('hide');
   el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
   el('mb-face').classList.add('hide');
-  toast(`⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs 🤖 AI ${CLASS_LABEL[B.enemyCls]} — 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요!`, 3200);
+  if (B.net) safe('net', netConnect);
+  toast(`⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요!`, 3200);
   B.last = performance.now();
   loop(B.last);
 }
@@ -622,6 +651,7 @@ function resetMatch() {
   el('mb-over').classList.remove('on');
   el('mb-bars').innerHTML = '';
   B.buildings.forEach((b) => {
+    if (b.side === 'neutral') return;   // 엄폐물은 체력 막대 없이 부서지기만 해요
     const d = document.createElement('div');
     d.className = 'mb-bbar ' + (b.side === 'enemy' ? 'foe' : 'mine');
     d.innerHTML = `<span>${b.em} ${b.name}</span><div><i></i></div>`;
@@ -666,7 +696,7 @@ function pickTarget(cx, cy) {
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(nx, ny), B.camera);
   if (B.enemy.alive && ray.intersectObject(B.bot, true).length) {
-    B.lockId = 'bot'; toast(`🎯 AI ${CLASS_LABEL[B.enemyCls]} 조준`, 900); return;
+    B.lockId = 'bot'; toast(`🎯 ${foeName()} 조준`, 900); return;
   }
   let best = null, bd = 1e9;
   for (const b of B.buildings) {
@@ -687,7 +717,7 @@ function cycleTarget() {
   const i = list.indexOf(cur);
   B.lockId = list[(i + 1) % list.length];
   const b = B.buildings.find((x) => x.id === B.lockId);
-  toast(`🎯 ${b ? b.name : `AI ${CLASS_LABEL[B.enemyCls]}`}`, 800);
+  toast(`🎯 ${b ? b.name : foeName()}`, 800);
 }
 
 function moveInput() {
@@ -725,6 +755,22 @@ function markLook(on) { el('mb-look')?.classList.toggle('on', !!on); }
 
 /* ══════════════════════ 조준·대상 ══════════════════════ */
 function aliveBuildings(side) { return B.buildings.filter((b) => b.side === side && b.alive); }
+function aliveCovers() { return B.buildings.filter((b) => b.cover && b.alive); }
+/** 날아가는 탄이 엄폐물 안에 들어왔나 — 쏜 사람 바로 옆(1.6m) 엄폐물은 넘겨요(엄폐물 뒤에서 쏠 수 있게) */
+function coverAt(pos, who) {
+  const u = unitOf(who);
+  for (const b of B.buildings) {
+    if (!b.cover || !b.alive) continue;
+    if (pos.y > b.top + 0.2) continue;
+    const r = b.radius * 0.72;
+    if (Math.hypot(pos.x - b.x, pos.z - b.z) > r) continue;
+    if (Math.hypot(u.pos.x - b.x, u.pos.z - b.z) < r + 1.6) continue;
+    return b;
+  }
+  return null;
+}
+/** 온라인: 이 건물 체력은 내가 정해요? (내 진영 + 내 쪽 엄폐물) */
+function mineAuth(b) { return b.side === 'player' || (b.cover && b.own === 'player'); }
 const foeSide = (who) => (who === 'player' ? 'enemy' : 'player');
 const unitOf = (who) => (who === 'player' ? B.player : B.enemy);
 const foeOf = (who) => (who === 'player' ? B.enemy : B.player);
@@ -759,6 +805,7 @@ function markArmed(slot) {
 
 function cast(slot, power = 0.8, from = 'button', depth = 0) {
   if (!B.ready || B.over || !B.player.alive) return;
+  if (netOn() && !B.net.started) { toast('👥 친구가 들어오면 시작해요', 900); return; }
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   const sk = B.skills[slot];
   if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
@@ -826,6 +873,7 @@ function dash(who = 'player', dirOverride = null) {
   }
   const l = Math.hypot(dx, dz) || 1;
   u.dash = { t: 0, dur: 0.2, vx: dx / l * 19, vz: dz / l * 19, from: u.pos.clone() };
+  if (who === 'player' && netOn()) netSend({ k: 'd', x: +(dx / l).toFixed(3), z: +(-dz / l).toFixed(3) });
   u.inv = 0.32;
   u.dashCd = who === 'player' ? 1.6 : 2.6;
   Sfx.cast('wave');
@@ -869,6 +917,7 @@ function fly(who, sk, from, to, onHit, o = {}) {
   }, {
     style: o.style, speed: o.speed,
     onStep: (pos) => {
+      if (!o.noCover && coverAt(pos, who)) return false;   // 엄폐물에 막혀요
       if (!f.alive) return true;
       const hd = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
       const dy = Math.abs(pos.y - (f.air + 1.0));
@@ -923,7 +972,8 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const dir = aim.clone().sub(from).setY(0).normalize();
   if (!Number.isFinite(dir.x)) dir.set(0, 0, isP ? -1 : 1);
   from.addScaledVector(dir, 0.8);
-  const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP ? 1 : 0.62);
+  const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : 0.62);
+  if (isP && netOn()) netCast(sk, power, aim, tgt);
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
   Sfx.cast(sk.key);
@@ -1045,6 +1095,10 @@ function lineHit(who, sk, mul, pos, dir, wide, hit) {
       hitBuilding(b, Math.round(sk.dmg * mul * (sk.bld || 1)), pos.clone(), who, 1.1);
     }
   }
+  for (const b of aliveCovers()) {
+    if (hit.has(b.id)) continue;
+    if (Math.hypot(b.x - pos.x, b.z - pos.z) < b.radius * 0.85 + wide * 0.5) { hit.add(b.id); hitBuilding(b, Math.round(sk.dmg * mul * 0.8), pos.clone(), who, 1.1, true); }
+  }
   if (!hit.has('g' + Math.round(pos.x / 3) + ',' + Math.round(pos.z / 3))) {
     hit.add('g' + Math.round(pos.x / 3) + ',' + Math.round(pos.z / 3));
     B.arena.gust(pos.x - dir.x, pos.z - dir.z, dir.x, dir.z, wide, 0.55, 3.5);
@@ -1121,13 +1175,25 @@ function impact(pos, sk, mul, who, power = 1) {
     const d = Math.hypot(pos.x - b.x, pos.z - b.z) - b.radius;
     if (d < sk.splash) hitBuilding(b, Math.round(dmg * (sk.bld || 1) * (d < 0.5 ? 1 : 0.6)), pos.clone(), who, power);
   }
+  for (const b of aliveCovers()) {
+    const d = Math.hypot(pos.x - b.x, pos.z - b.z) - b.radius;
+    if (d < sk.splash) hitBuilding(b, Math.round(dmg * 0.8 * (d < 0.5 ? 1 : 0.6)), pos.clone(), who, power, true);
+  }
   // 땅에 떨어진 잔해도 튀어요(체력과 무관한 연출)
   B.arena.blast(pos.x, pos.y, pos.z, sk.splash * 0.8, 0.5 * power, null, 30, true);
 }
 
 function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
   if (!b.alive || dmg <= 0) return;
+  if (netOn() && !mineAuth(b)) {
+    // 상대 쪽 건물은 상대 화면이 체력을 정해요 — 여기선 부서지는 모습만
+    b.hitFlash = 1;
+    B.arena.chip(b, pos || b.pos, power * 0.6, unitOf(who).pos);
+    if (!quiet) dmgText(V(b.x, b.hpY - 0.6, b.z), `-${dmg}`, who === 'player' ? '#ffd08a' : '#ff9a9a');
+    return;
+  }
   b.hp = Math.max(0, b.hp - dmg);
+  if (netOn()) B.net.sent[b.id] = true;
   b.hitFlash = 1;
   const src = unitOf(who).pos;
   B.arena.chip(b, pos || b.pos, power, src);
@@ -1137,7 +1203,7 @@ function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
     B.vfx.debris(V(b.x, 1, b.z), 0xc7b299, 26);
     Sfx.crash();
     shake(1);
-    toast(`${who === 'player' ? '💥' : '💔'} ${b.name} ${who === 'player' ? '무너뜨렸어요!' : '무너졌어요!'}`, 1500);
+    if (!b.cover) toast(`${who === 'player' ? '💥' : '💔'} ${b.name} ${who === 'player' ? '무너뜨렸어요!' : '무너졌어요!'}`, 1500);
     if (B.lockId === b.id) B.lockId = '';
     checkEnd();
   }
@@ -1159,6 +1225,11 @@ function hitBot(dmg, quiet = false) {
   if (!B.enemy.alive) return;
   let d = dmg;
   if (B.enemy.ward > 0) d = Math.round(dmg * 0.45);
+  if (netOn()) {   // 친구 체력은 친구 화면이 정해요(피한 쪽이 이겨요) — 숫자만 보여 줘요
+    if (!quiet || Math.random() < 0.5) dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', !quiet);
+    B.enemy.hitT = 0.13;
+    return;
+  }
   B.enemy.hp = Math.max(0, B.enemy.hp - d);
   if (!quiet || Math.random() < 0.5) dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', !quiet);
   B.enemy.hitT = 0.13;
@@ -1167,7 +1238,7 @@ function hitBot(dmg, quiet = false) {
     B.vfx.explosion(B.enemy.pos.clone().add(V(0, 1, 0)), 0xff9a9a, 1.6);
     B.enemy.obj.visible = false;
     Sfx.boom(); shake(1);
-    toast(`🏆 AI ${CLASS_LABEL[B.enemyCls]}를 쓰러뜨렸어요!`, 2000);
+    toast(`🏆 ${foeName()}를 쓰러뜨렸어요!`, 2000);
     checkEnd();
   }
   B.hudDirty = true;
@@ -1180,7 +1251,9 @@ function hitPlayer(dmg, quiet = false) {
     d = Math.round(dmg * (1 - SHIELD.reduce));
     B.vfx.wardPulse();
     const back = Math.round(dmg * SHIELD.reflect);
-    if (back > 0 && B.enemy.alive && B.enemy.pos.distanceTo(B.player.pos) < 30) hitBot(back, true);
+    if (back > 0 && B.enemy.alive && B.enemy.pos.distanceTo(B.player.pos) < 30) {
+      if (netOn()) netSend({ k: 'r', d: back }); else hitBot(back, true);
+    }
     if (!quiet) dmgText(B.player.pos.clone().add(V(0, 2.0, 0)), `🛡 -${d}`, '#9fe4ff', true);
   } else {
     if (!quiet) dmgText(B.player.pos.clone().add(V(0, 2.0, 0)), `-${d}`, '#ff9a9a', true);
@@ -1191,6 +1264,7 @@ function hitPlayer(dmg, quiet = false) {
     }
   }
   B.player.hp = Math.max(0, B.player.hp - d);
+  if (netOn()) B.net.sendT = 0;   // 체력이 바뀌면 바로 알려요
   if (B.player.hp <= 0) {
     B.player.alive = false;
     B.player.obj.visible = false;
@@ -1289,10 +1363,224 @@ function botThink(dt) {
   if (sk.kind === 'blackhole') toast('⚠️ AI의 블랙홀! 멀리 피하세요', 1200);
 }
 
+/* ══════════════════════ 👥 온라인 1:1 ══════════════════════
+   · 팜게임 방(Supabase)과 같은 연결로, 배틀만의 채널 'mb:<경기 id>' 를 따로 열어요.
+   · 상대 화면은 거울처럼 뒤집혀 있어요(z → -z). 그래서 보낼 때 z를 뒤집고, 건물 id의 _p/_e를 바꿔요.
+   · 맞은 쪽이 정해요: 내 체력·내 건물·내 쪽 엄폐물은 내 화면이 정하고, 상대 것은 상대가 알려 줘요.
+     그래서 내 화면에서 피했으면 정말 피한 거예요(늦게 와도 억울하지 않게).
+   · 상대 기술은 받은 '겨눈 자리' 그대로 내 화면에서 다시 쏴요(같은 모양·같은 경고 원).
+   · 8초 넘게 소식이 없거나 상대가 나가면 AI가 이어받아요 — 게임이 멈추지 않게. */
+const NET_SEND = 1 / 12, NET_LOST = 8000, NET_WAIT = 30000;
+function netSend(m) {
+  const N = B.net;
+  if (!N || !N.ch || !N.sub || (N.fallback && m.k !== 'bye')) return;
+  try { N.ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ f: N.me }, m) }); } catch (e) { }
+}
+function swapId(id) { return /_p$/.test(id) ? id.slice(0, -2) + '_e' : /_e$/.test(id) ? id.slice(0, -2) + '_p' : id; }
+function netConnect() {
+  const N = B.net, F = window.FarmNet;
+  const sb = F && F.client && F.client();
+  if (!sb || !N.match) { netFallback('온라인에 연결하지 못했어요 · AI와 할게요'); return; }
+  N.me = (F.me && F.me()) || ('m' + Math.random().toString(36).slice(2, 8));
+  N.openAt = performance.now();
+  N.ch = sb.channel('mb:' + N.match, { config: { broadcast: { self: false } } });
+  N.ch.on('broadcast', { event: 'm' }, (msg) => safe('netrx', () => netRecv(msg && msg.payload)));
+  N.ch.subscribe((st) => {
+    if (st === 'SUBSCRIBED') { N.sub = true; N.hiT = 0; }
+    else if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && !N.started) netFallback('온라인 연결이 끊겼어요 · AI와 할게요');
+  });
+  paintNetWait();
+}
+function paintNetWait() {
+  const N = B.net, w = el('mb-wait');
+  if (!w) return;
+  const on = !!(N && !N.fallback && !N.started && B.open);
+  w.classList.toggle('on', on);
+  if (on) w.textContent = `👥 ${N.peerNick || '친구'}님을 기다리는 중… ${Math.max(0, Math.ceil((NET_WAIT - (performance.now() - (N.openAt || performance.now()))) / 1000))}초`;
+}
+function netBegin() {
+  const N = B.net;
+  if (N.started) return;
+  N.started = true; N.rxAt = performance.now();
+  resetMatch();
+  el('mb-over').classList.remove('on');
+  paintNetWait();
+  toast(`⚔️ ${foeName()}님과 대결 시작! 내 화면에서 피하면 정말 피한 거예요`, 2600);
+}
+function netFallback(why) {
+  const N = B.net;
+  if (!N || N.fallback) return;
+  if (N.ch && N.sub) netSend({ k: 'bye' });
+  N.fallback = true;
+  try { const F = window.FarmNet, sb = F && F.client && F.client(); if (sb && N.ch) sb.removeChannel(N.ch); } catch (e) { }
+  N.ch = null;
+  const wasStarted = N.started;
+  B.enemy.nextCast = 1.5; B.enemy.ward = 0; B.botLeap = null;
+  el('mb-top').querySelector('.mb-hpwrap.e .mb-name').textContent = `${foeIcon()} ${foeName()}`;
+  el('mb-foeplate').querySelector('b').textContent = `${foeIcon()} ${foeName()}`;
+  paintNetWait();
+  if (!wasStarted && B.ready) resetMatch();
+  toast(`🤖 ${why}`, 2600);
+  B.hudDirty = true;
+}
+function netLeave() {
+  const N = B.net;
+  if (!N) return;
+  if (!N.fallback) netSend({ k: 'bye' });
+  try { const F = window.FarmNet, sb = F && F.client && F.client(); if (sb && N.ch) sb.removeChannel(N.ch); } catch (e) { }
+  N.ch = null; N.fallback = true;
+  B.net = null;
+  paintNetWait();
+}
+function netCast(sk, power, aim, tgt) {
+  netSend({
+    k: 'c', s: sk.key, p: +clamp(power, 0, 1).toFixed(2),
+    a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)],
+    t: tgt && tgt.kind === 'unit' ? 'u' : 'b',
+    x: +B.player.pos.x.toFixed(2), z: +(-B.player.pos.z).toFixed(2),
+  });
+}
+function netStep(dt) {
+  const N = B.net;
+  if (!N || N.fallback || !N.ch) return;
+  const now = performance.now();
+  if (!N.started) {
+    N.hiT -= dt;
+    if (N.sub && N.hiT <= 0) { N.hiT = 0.5; netSend({ k: 'hi', cls: B.cls, c: B.colorIdx, host: !!N.host }); }
+    N.waitT = (N.waitT || 0) - dt;
+    if (N.waitT <= 0) { N.waitT = 1; paintNetWait(); }
+    if (now - N.openAt > NET_WAIT) netFallback('친구가 들어오지 않아서 AI와 할게요');
+    return;
+  }
+  if (now - N.rxAt > NET_LOST) { netFallback('친구 연결이 끊겨서 AI가 이어받아요'); return; }
+  // 내 상태(10~12번/초) — 체력이 바뀌면 sendT=0이 되어 바로 가요
+  N.sendT -= dt;
+  if (N.sendT <= 0) {
+    N.sendT = NET_SEND;
+    const P = B.player;
+    netSend({
+      k: 's', x: +P.pos.x.toFixed(2), z: +(-P.pos.z).toFixed(2), a: +P.air.toFixed(2),
+      hp: Math.round(P.hp), w: B.wardOn ? 1 : 0,
+    });
+  }
+  // 내가 정하는 건물 체력: 바뀐 것만 0.25초마다, 전부는 2초마다(빠진 소식 메우기)
+  N.bT = (N.bT || 0) - dt; N.allT = (N.allT || 0) - dt;
+  if (N.bT <= 0) {
+    N.bT = 0.25;
+    const all = N.allT <= 0;
+    if (all) N.allT = 2;
+    const l = [];
+    for (const b of B.buildings) if (mineAuth(b) && (all || N.sent[b.id])) l.push([swapId(b.id), Math.round(b.hp)]);
+    N.sent = {};
+    if (l.length) netSend({ k: 'b', l });
+  }
+  // 상대 움직임은 받은 자리로 부드럽게
+  const E = B.enemy;
+  if (N.tgt && E.alive && !E.dash && !(B.botLeap && B.botLeap.u === E)) {
+    const k = Math.min(1, dt * 12);
+    E.pos.x += (N.tgt.x - E.pos.x) * k;
+    E.pos.z += (N.tgt.z - E.pos.z) * k;
+    if (!(B.botLeap && B.botLeap.u === E)) E.air += (N.tgt.a - E.air) * k;
+    if (Math.hypot(N.tgt.x - E.pos.x, N.tgt.z - E.pos.z) > 9) { E.pos.x = N.tgt.x; E.pos.z = N.tgt.z; }
+  }
+}
+function netRecv(m) {
+  const N = B.net;
+  if (!m || !N || N.fallback || m.f === N.me) return;
+  if (N.peer && m.f && m.f !== N.peer && m.k !== 'hi') return;
+  N.rxAt = performance.now();
+  const E = B.enemy;
+  switch (m.k) {
+    case 'hi':
+      if (!N.peer) N.peer = m.f;
+      if (m.f !== N.peer) return;
+      if (N.host) { netSend({ k: 'go' }); if (!N.started) netBegin(); }
+      return;
+    case 'go':
+      if (!N.peer) N.peer = m.f;
+      if (!N.started) netBegin();
+      return;
+    case 'bye':
+      netFallback(`${N.peerNick || '친구'}님이 나갔어요 · AI가 이어받아요`);
+      return;
+    case 'again':
+      el('mb-over').classList.remove('on'); resetMatch(); toast('⚔️ 친구가 한 판 더! 다시 시작', 1500);
+      return;
+  }
+  if (!N.started) return;
+  switch (m.k) {
+    case 's': {
+      const x = +m.x, z = +m.z;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+      N.tgt = { x, z, a: Math.max(0, +m.a || 0) };
+      E.ward = m.w ? 1 : 0;
+      const hp = clamp(+m.hp, 0, E.max);
+      if (Number.isFinite(hp) && hp !== E.hp) { E.hp = hp; B.hudDirty = true; }
+      if (E.hp <= 0 && E.alive) {
+        E.alive = false;
+        B.vfx.explosion(E.pos.clone().add(V(0, 1, 0)), 0xff9a9a, 1.6);
+        E.obj.visible = false;
+        Sfx.boom(); shake(1);
+        toast(`🏆 ${foeName()}님을 쓰러뜨렸어요!`, 2000);
+        checkEnd();
+      }
+      return;
+    }
+    case 'c': {
+      if (B.over || !E.alive) return;
+      const sk = B.botSkills.find((s) => s.key === m.s);
+      const a = Array.isArray(m.a) ? m.a.map(Number) : null;
+      if (!sk || !a || a.some((v) => !Number.isFinite(v))) return;
+      if (Number.isFinite(+m.x) && Number.isFinite(+m.z)) { E.pos.x = +m.x; E.pos.z = +m.z; }
+      const aimV = V(a[0], a[1], a[2]);
+      const tgt = m.t === 'u' ? unitTarget(B.player, 'player') : { kind: 'building', pos: aimV.clone(), id: '' };
+      castSkill('bot', sk, clamp(+m.p || 0.6, 0, 1), tgt, { aim: aimV });
+      return;
+    }
+    case 'd': {
+      const x = +m.x, z = +m.z;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+      E.dashCd = 0; E.dash = null;
+      dash('bot', { x, z });
+      return;
+    }
+    case 'r': {   // 친구 결계가 내 공격 일부를 되돌려 보냈어요
+      const d = clamp(+m.d || 0, 0, 60);
+      if (!d) return;
+      const w = B.wardOn; B.wardOn = false;
+      hitPlayer(d, true);
+      B.wardOn = w;
+      if (w) paintWard();
+      return;
+    }
+    case 'b': {
+      if (!Array.isArray(m.l)) return;
+      for (const it of m.l.slice(0, 40)) {
+        if (!Array.isArray(it)) continue;
+        const b = B.buildings.find((q) => q.id === it[0]);
+        const hp = +it[1];
+        if (!b || mineAuth(b) || !Number.isFinite(hp)) continue;
+        if (!b.alive) continue;
+        b.hp = clamp(hp, 0, b.max || b.hp);
+        if (b.hp <= 0) {
+          B.arena.collapse(b);
+          B.vfx.debris(V(b.x, 1, b.z), 0xc7b299, 26);
+          Sfx.crash(); shake(0.8);
+          if (!b.cover) toast(`💥 ${b.name} 무너뜨렸어요!`, 1500);
+          if (B.lockId === b.id) B.lockId = '';
+          checkEnd();
+        }
+      }
+      B.hudDirty = true;
+      return;
+    }
+  }
+}
+
 /* ══════════════════════ 승패 ══════════════════════ */
 function checkEnd() {
   if (B.over) return;
-  if (!B.enemy.alive) return finish('win', `AI ${CLASS_LABEL[B.enemyCls]}를 쓰러뜨렸어요`);
+  if (!B.enemy.alive) return finish('win', `${foeName()}를 쓰러뜨렸어요`);
   if (!B.player.alive) return finish('lose', '내가 쓰러졌어요');
   if (!aliveBuildings('enemy').length) return finish('win', `적 진영 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 모두 부쉈어요`);
   if (!aliveBuildings('player').length) return finish('lose', '내 진영이 모두 무너졌어요');
@@ -1306,7 +1594,7 @@ function finish(kind, why) {
   const left = Math.round((B.player.hp / B.player.max) * 100);
   const enemyLeft = Math.round((B.enemy.hp / B.enemy.max) * 100);
   const total = B.buildings.filter((b) => b.side === 'enemy').length;
-  el('mb-over-sub').textContent = `${why} · 남은 체력 나 ${left}% / AI ${enemyLeft}% · 부순 적 건물 ${total - aliveBuildings('enemy').length}/${total}`;
+  el('mb-over-sub').textContent = `${why} · 남은 체력 나 ${left}% / ${netOn() ? '친구' : 'AI'} ${enemyLeft}% · 부순 적 건물 ${total - aliveBuildings('enemy').length}/${total}`;
   // 무너지는 장면을 잠깐 보여 주고 결과 창
   setTimeout(() => { if (B.open && B.over) el('mb-over').classList.add('on'); }, 900);
   if (kind === 'win') Sfx.win(); else Sfx.lose();
@@ -1330,7 +1618,7 @@ function updateHud(force = false) {
   ew.querySelector('.mb-sub').textContent = `❤ ${Math.max(0, Math.round(B.enemy.hp))}/${B.enemy.max} · 🏠 ${aliveBuildings('enemy').length}/${nB}`;
   const mm = Math.floor(Math.max(0, B.time) / 60), ss = Math.max(0, Math.floor(B.time % 60));
   el('mb-timer').textContent = `${mm}:${String(ss).padStart(2, '0')}`;
-  const tn = B.target ? (B.target.kind === 'unit' ? `AI ${CLASS_LABEL[B.enemyCls]}` : B.target.b.name) : '—';
+  const tn = B.target ? (B.target.kind === 'unit' ? foeName() : B.target.b.name) : '—';
   el('mb-obj').textContent = `🎯 ${tn} · 적 건물을 모두 부수거나 적을 쓰러뜨리면 승리 · ${B.wardOn ? '🛡️ 결계 펴짐' : '🛡️ 대기'}`;
   (B.skBtns || []).forEach((x, i) => {
     const cd = B.cds[i] || 0;
@@ -1498,7 +1786,8 @@ function limitPos(p) {
 }
 
 function step(dt) {
-  if (!B.over) B.time = Math.max(0, B.time - dt);
+  if (!B.over && !(netOn() && !B.net.started)) B.time = Math.max(0, B.time - dt);
+  if (B.net) safe('net', () => netStep(dt));
   for (const u of [B.player, B.enemy]) {
     u.vel.lerp(V((u.pos.x - u.last.x) / dt, 0, (u.pos.z - u.last.z) / dt), Math.min(1, dt * 10));
     u.last.copy(u.pos);
@@ -1535,7 +1824,7 @@ function step(dt) {
   B.bot.rotation.y = E.face;
   if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16; } else B.bot.rotation.z = 0;
 
-  if (!B.over) safe('bot', () => botThink(dt));
+  if (!B.over && !netOn()) safe('bot', () => botThink(dt));
 
   // 결계
   if (B.vfx.ward) {
@@ -1670,6 +1959,7 @@ async function toggleHands() {
 /* ══════════════════════ 닫기 · 정리 ══════════════════════ */
 export function close() {
   if (!B.open) return;
+  netLeave();
   B.open = false;
   window.__MB_ON = false;
   document.body.classList.remove('mb-open');
@@ -1721,6 +2011,8 @@ export function debugState() {
     arena: B.arena ? B.arena.stats() : null, vfx: B.vfx ? B.vfx.stats() : null,
     perf: { frameMs: +B.frameMs.toFixed(1), dpr: +B.dpr.toFixed(2), lite: B.lite, calls: B.renderer ? B.renderer.info.render.calls : 0, tris: B.renderer ? B.renderer.info.render.triangles : 0 },
     errors: B.errors, lastErr: B.lastErr,
+    net: B.net ? { host: !!B.net.host, started: !!B.net.started, fallback: !!B.net.fallback, peer: B.net.peer || '', peerNick: B.net.peerNick || '' } : null,
+    foe: B.enemy ? foeName() : '',
   };
 }
 
