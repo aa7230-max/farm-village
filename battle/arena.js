@@ -13,9 +13,12 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-export const ARENA_R = 25;          // 걸어 다닐 수 있는 원(투기장 돌바닥)
-export const FIELD_Z = 46;          // 진영 끝(성벽)까지
-export const WALK_RX = 42, WALK_RZ = 48;   // 울타리 안: 타원으로 걸을 수 있어요
+/* 🗺️ 필드 확장 배율 — 중앙 광장·건물·엄폐물·소품 좌표를 한 번에 넓혀요(1.45배).
+   건물 크기(s)는 그대로 두고 '자리'만 넓혀서 건물 사이 거리·은신·추격 공간이 함께 늘어나요. */
+export const FIELD_SCALE = 1.45;
+export const ARENA_R = 25 * FIELD_SCALE;          // 걸어 다닐 수 있는 원(투기장 돌바닥)
+export const FIELD_Z = 46 * FIELD_SCALE;          // 진영 끝(성벽)까지
+export const WALK_RX = 42 * FIELD_SCALE, WALK_RZ = 48 * FIELD_SCALE;   // 울타리 안: 타원으로 걸을 수 있어요
 
 /* 한 진영의 건물 배치 (플레이어 쪽 z>0, 적 쪽은 z를 뒤집어요) */
 const LAYOUT = [
@@ -38,7 +41,8 @@ for (const side of ['player', 'enemy']) {
     BUILDING_DEFS.push({
       ...L, id: `${L.key}_${side === 'player' ? 'p' : 'e'}`, side,
       name: (side === 'player' ? '내 ' : '적의 ') + L.name,
-      z: side === 'player' ? L.z : -L.z,
+      x: L.x * FIELD_SCALE,
+      z: (side === 'player' ? L.z : -L.z) * FIELD_SCALE,
       ry: side === 'player' ? Math.PI : 0,      // 문이 투기장 쪽을 보게
       enter: L.type === 'HUT' || L.type === 'FORGE',   // 🏠 안에 들어가 숨을 수 있는 건물
     });
@@ -65,7 +69,8 @@ for (const side of ['player', 'enemy']) {
     BUILDING_DEFS.push({
       ...C, s: 1, cover: true, side: 'neutral', own: side,
       id: `cv_${C.key}_${side === 'player' ? 'p' : 'e'}`,
-      z: side === 'player' ? C.z : -C.z,
+      x: C.x * FIELD_SCALE,
+      z: (side === 'player' ? C.z : -C.z) * FIELD_SCALE,
       ry: side === 'player' ? Math.PI : 0,
     });
   }
@@ -80,6 +85,7 @@ for (const C of CENTER) {
   BUILDING_DEFS.push({
     ...C, s: 1, cover: true, side: 'neutral', own: 'player',
     id: `cv_${C.key}_c`, ry: 0,
+    x: C.x * FIELD_SCALE, z: C.z * FIELD_SCALE,
   });
 }
 
@@ -201,7 +207,7 @@ export function buildArena(THREE, opts = {}) {
 
   /* ── 하늘 ── */
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(190, 24, 14),
+    new THREE.SphereGeometry(250, 24, 14),
     new THREE.MeshBasicMaterial({ map: tex('day.webp'), side: THREE.BackSide, fog: false, depthWrite: false }),
   );
   sky.renderOrder = -10;
@@ -212,7 +218,7 @@ export function buildArena(THREE, opts = {}) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity: rnd(0.55, 0.92), fog: false }));
     const w = rnd(16, 30);
     s.scale.set(w, w * 0.4, 1);
-    s.position.set(rnd(-110, 110), rnd(40, 58), rnd(-100, 100));
+    s.position.set(rnd(-150, 150), rnd(40, 58), rnd(-140, 140));
     s.userData.v = rnd(0.25, 0.9);
     group.add(s);
     clouds.push(s);
@@ -224,13 +230,13 @@ export function buildArena(THREE, opts = {}) {
   const T0 = (k) => T[k];
 
   /* ── 땅 ── */
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), new THREE.MeshLambertMaterial({ map: tex('grass.webp', 48) }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.MeshLambertMaterial({ map: tex('grass.webp', 48) }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   group.add(ground);
   const plaza = new THREE.Mesh(
     new THREE.CircleGeometry(ARENA_R + 0.8, 72),
-    new THREE.MeshLambertMaterial({ map: tex('stone_path.webp', 8), color: 0x4a5262 }),   // 캐릭터(밝은 색)가 잘 보이게 바닥은 차분한 회청색
+    new THREE.MeshLambertMaterial({ map: tex('stone_path.webp', 12), color: 0x4a5262 }),   // 캐릭터(밝은 색)가 잘 보이게 바닥은 차분한 회청색
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.y = 0.012;
@@ -253,19 +259,19 @@ export function buildArena(THREE, opts = {}) {
   /* ── 나무·꽃·바위: 전부 인스턴스로 (그리기 호출 ≈ 6번) ── */
   const dummy = new THREE.Object3D();
   const trees = [];
-  const ringN = lite ? 46 : 84;
+  const ringN = lite ? 64 : 122;
   for (let i = 0; i < ringN; i++) {   // 울타리 밖 두 겹 숲
     const a = (i / ringN) * TAU + rnd(-0.04, 0.04);
     const k = 1.18 + (i % 2) * 0.16 + rnd(0, 0.18);
     trees.push({ x: Math.cos(a) * WALK_RX * k, z: Math.sin(a) * WALK_RZ * k, s: rnd(1.2, 2.1), ry: rnd(0, TAU) });
   }
-  for (let i = 0; i < (lite ? 14 : 30); i++) {   // 멀리 흩어진 숲
-    const a = rnd(0, TAU), r = rnd(76, 110);
+  for (let i = 0; i < (lite ? 18 : 38); i++) {   // 멀리 흩어진 숲
+    const a = rnd(0, TAU), r = rnd(104, 152);
     trees.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: rnd(1.6, 2.6), ry: rnd(0, TAU) });
   }
   for (let i = 0; i < 8; i++) {   // 투기장 옆 작은 숲 (건물 사이 빈자리)
     const sx = i % 2 ? 1 : -1;
-    trees.push({ x: sx * rnd(34, 39), z: rnd(-6, 6), s: rnd(1.0, 1.4), ry: rnd(0, TAU) });
+    trees.push({ x: sx * rnd(48, 56), z: rnd(-9, 9), s: rnd(1.0, 1.4), ry: rnd(0, TAU) });
   }
   const trunkI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x8a5f3c }), trees.length);
   const leafI = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length * 2);
@@ -283,12 +289,12 @@ export function buildArena(THREE, opts = {}) {
   trunkI.castShadow = leafI.castShadow = !lite;
   group.add(trunkI, leafI);
 
-  const flowerN = lite ? 160 : 380;
+  const flowerN = lite ? 240 : 560;
   const flowerI = new THREE.InstancedMesh(new THREE.CircleGeometry(0.16, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), flowerN);
   const flowerCols = [0xffd34d, 0xff8fb8, 0xffffff, 0xb99cff, 0xff9f5a].map((c) => new THREE.Color(c));
   for (let i = 0; i < flowerN; i++) {
     let x, z;
-    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2, 70); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2, 100); x = Math.cos(a) * r; z = Math.sin(a) * r; }
     while (BUILDING_DEFS.some((d) => Math.hypot(d.x - x, d.z - z) < 8));   // 건물 자리는 비워요
     dummy.position.set(x, 0.05, z); dummy.rotation.set(-Math.PI / 2 + rnd(-0.2, 0.2), 0, 0); dummy.scale.setScalar(rnd(0.8, 1.3)); dummy.updateMatrix();
     flowerI.setMatrixAt(i, dummy.matrix);
@@ -296,11 +302,11 @@ export function buildArena(THREE, opts = {}) {
   }
   group.add(flowerI);
 
-  const rockN = 40;
+  const rockN = 58;
   const rockI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.7, 0), new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }), rockN);
   for (let i = 0; i < rockN; i++) {
     let x, z;
-    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2.5, 72); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    do { const a = rnd(0, TAU), r = rnd(ARENA_R + 2.5, 104); x = Math.cos(a) * r; z = Math.sin(a) * r; }
     while (BUILDING_DEFS.some((d) => Math.hypot(d.x - x, d.z - z) < 7));
     dummy.position.set(x, 0.25, z);
     dummy.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
@@ -316,7 +322,7 @@ export function buildArena(THREE, opts = {}) {
   const capI = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0xf4f8ff, flatShading: true }), mtnN);
   const mtnCols = [0x6f8f7a, 0x7d9a86, 0x65826f, 0x8aa48f].map((c) => new THREE.Color(c));
   for (let i = 0; i < mtnN; i++) {
-    const a = (i / mtnN) * TAU + rnd(-0.08, 0.08), r = rnd(128, 160);
+    const a = (i / mtnN) * TAU + rnd(-0.08, 0.08), r = rnd(170, 215);
     const h = rnd(26, 52), w = rnd(22, 36);
     dummy.position.set(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r); dummy.rotation.set(0, rnd(0, TAU), 0);
     dummy.scale.set(w, h, w); dummy.updateMatrix();
@@ -328,7 +334,7 @@ export function buildArena(THREE, opts = {}) {
   group.add(mtnI, capI);
 
   /* ── 울타리: 걸을 수 있는 타원 경계 ── */
-  const fenceN = lite ? 90 : 140;
+  const fenceN = lite ? 130 : 200;
   const postI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 1.2, 0.22), new THREE.MeshLambertMaterial({ color: 0x8a6440, map: T0('timber') }), fenceN);
   const railI = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 0.08), new THREE.MeshLambertMaterial({ color: 0xa47a52, map: T0('timber') }), fenceN * 2);
   const ex = (t) => [Math.cos(t) * (WALK_RX + 1.5), Math.sin(t) * (WALK_RZ + 1.5)];
@@ -347,7 +353,7 @@ export function buildArena(THREE, opts = {}) {
   group.add(postI, railI);
 
   /* ── 투기장 가로등 (따뜻한 등불) ── */
-  const lampN = 12;
+  const lampN = 16;
   const poleI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x3e4148 }), lampN);
   const capL = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 0.4, 4), new THREE.MeshLambertMaterial({ color: 0x3e4148 }), lampN);
   const bulbI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.42, 0.5, 0.42), new THREE.MeshBasicMaterial({ color: 0xffd58a }), lampN);
@@ -369,18 +375,27 @@ export function buildArena(THREE, opts = {}) {
   const propList = { barrel: [], crate: [], hay: [], bush: [] };
   const near = (x, z, m) => BUILDING_DEFS.some((d) => Math.hypot(d.x - x, d.z - z) < m);
   for (const sd of [1, -1]) {
-    for (const [x, z] of [[-6.5, 26], [6.5, 26], [-24, 26], [24, 26], [-8, 40], [8, 40], [-25, 40], [25, 40], [-40, 10], [40, 10]]) {
+    for (const [x, z] of [[-9.4, 37.7], [9.4, 37.7], [-34.8, 37.7], [34.8, 37.7], [-11.6, 58], [11.6, 58], [-36.3, 58], [36.3, 58], [-58, 14.5], [58, 14.5]]) {
       const zz = z * sd;
       propList.barrel.push([x + rnd(-0.6, 0.6), zz + rnd(-0.6, 0.6)], [x + 0.9, zz + 0.3]);
       propList.crate.push([x - 1.1, zz - 0.4 * sd]);
       if (Math.random() < 0.6) propList.hay.push([x + rnd(-2, 2), zz + 2 * sd]);
     }
   }
-  for (let i = 0; i < (lite ? 40 : 90); i++) {
+  for (let i = 0; i < (lite ? 58 : 130); i++) {
     let x, z, tries = 0;
     do { const a = rnd(0, TAU), k = rnd(0.62, 1.05); x = Math.cos(a) * WALK_RX * k; z = Math.sin(a) * WALK_RZ * k; tries++; }
     while ((Math.hypot(x, z) < ARENA_R + 3 || near(x, z, 7.5)) && tries < 20);
     propList.bush.push([x, z]);
+  }
+  // 🗺️ 넓어진 광장 둘레에 통·상자·건초를 드문드문 — 가운데는 넓게 비워 둬요(공중전·추격 공간)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + 0.27, r = ARENA_R * (0.62 + (i % 3) * 0.08);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (near(x, z, 7)) continue;
+    propList.barrel.push([x, z]);
+    if (i % 2) propList.crate.push([x + 1.1, z + 0.5 * (i % 4 ? 1 : -1)]);
+    if (i % 3 === 0) propList.hay.push([x - 1.5, z - 0.9]);
   }
   const barrelI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 10), new THREE.MeshLambertMaterial({ color: 0x9a6a3e, map: T0('timber') }), propList.barrel.length);
   const hoopI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 10), new THREE.MeshLambertMaterial({ color: 0x3e4148 }), propList.barrel.length * 2);
@@ -416,7 +431,7 @@ export function buildArena(THREE, opts = {}) {
     w.add(ring, water, roof);
     for (const px of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.3, 0.16), woodM); post.position.set(px * 1.05, 1.4, 0); w.add(post); }
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 6), woodM); axle.rotation.z = Math.PI / 2; axle.position.y = 1.9; w.add(axle);
-    w.position.set(-37, 0, 4 * sd);
+    w.position.set(-54, 0, 9 * sd);
     w.traverse((o) => { if (o.isMesh) { o.castShadow = !lite; o.receiveShadow = !lite; } });
     group.add(w);
     // 수레
@@ -428,7 +443,7 @@ export function buildArena(THREE, opts = {}) {
     }
     const load = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 1.0), new THREE.MeshLambertMaterial({ color: 0xdcbc5e })); load.position.y = 1.3; cart.add(load);
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.1), woodM); shaft.position.set(1.8, 0.7, 0); shaft.rotation.z = 0.25; cart.add(shaft);
-    cart.position.set(39, 0, -3 * sd); cart.rotation.y = sd * 0.6;
+    cart.position.set(57, 0, -6 * sd); cart.rotation.y = sd * 0.6;
     cart.traverse((o) => { if (o.isMesh) o.castShadow = !lite; });
     group.add(cart);
   }
@@ -436,9 +451,9 @@ export function buildArena(THREE, opts = {}) {
   /* ── 양 진영 깃발 기둥 (투기장 입구) ── */
   for (const sd of [1, -1]) for (const sx of [-1, 1]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 6, 6), new THREE.MeshLambertMaterial({ color: 0xdcd6c8 }));
-    pole.position.set(sx * 7, 3, sd * (ARENA_R + 1.4));
+    pole.position.set(sx * 10, 3, sd * (ARENA_R + 1.4));
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshLambertMaterial({ color: sd > 0 ? 0x7fd0ff : 0xff8f8f, side: THREE.DoubleSide }));
-    flag.position.set(sx * 7 + 0.95, 5.3, sd * (ARENA_R + 1.4));
+    flag.position.set(sx * 10 + 0.95, 5.3, sd * (ARENA_R + 1.4));
     flag.userData.flag = true; flag.userData.ph = rnd(0, TAU);
     group.add(pole, flag);
     flags.push(flag);
@@ -452,7 +467,7 @@ export function buildArena(THREE, opts = {}) {
   sun.castShadow = !lite;
   if (!lite) {
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58, near: 1, far: 150 });
+    Object.assign(sun.shadow.camera, { left: -115, right: 115, top: 115, bottom: -115, near: 1, far: 300 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -0.0008;
   }
@@ -1199,7 +1214,7 @@ export function buildArena(THREE, opts = {}) {
   let flagT = 0;
   /* ── 매 프레임 ── */
   function update(dt) {
-    for (const c of clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 120) c.position.x = -120; }
+    for (const c of clouds) { c.position.x += c.userData.v * dt; if (c.position.x > 160) c.position.x = -160; }
     flagT += dt;
     for (const f of flags) f.rotation.y = Math.sin(flagT * 2.2 + f.userData.ph) * 0.35;
     for (const c of craters) c.t += dt;
@@ -1225,7 +1240,7 @@ export function buildArena(THREE, opts = {}) {
   const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length, craters: craters.filter((c) => c.m.visible).length, scorch: scorches.filter((c) => c.m.visible).length, debris: debrisOn,
     cut: { id: cutB ? cutB.id : null, anim: cutList.length, hidden: cutB ? cutB.blocks.filter((k) => (k.cut == null ? 1 : k.cut) < 0.5).length : 0, total: cutB ? cutB.blocks.length : 0 } });
   return Promise.resolve({
-    group, buildings, blocks, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
+    group, buildings, blocks, clouds, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
     update, dispose, reset, blast, pull, gust, chip, collapse, stats, sky, sun, hemi, setCut,
     crater, scorch, groundHit, debrisBurst, enterables: () => buildings.filter((b) => b.enter),
   });
