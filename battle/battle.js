@@ -6,10 +6,10 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.7';
-import { createVfx } from './vfx.js?v=2026.12.10.7';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.7';
-import { createHands } from './gesture.js?v=2026.12.10.7';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.8';
+import { createVfx } from './vfx.js?v=2026.12.10.8';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.8';
+import { createHands } from './gesture.js?v=2026.12.10.8';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -82,15 +82,15 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-stick{position:absolute;left:22px;bottom:26px;width:128px;height:128px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.2),rgba(255,255,255,.06));border:2px solid rgba(255,255,255,.35);z-index:7;touch-action:none;box-shadow:0 6px 18px rgba(0,20,40,.3)}
 #mb-stick>i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffdf5,#bfe6ff);box-shadow:0 3px 10px rgba(0,0,0,.35);pointer-events:none}
 #mb-stick.hide{display:none}
-#mb-skills{position:absolute;right:12px;bottom:22px;display:grid;grid-template-columns:repeat(2,64px);gap:8px;z-index:8}
-.mb-sk{position:relative;width:64px;height:64px;border-radius:20px;border:3px solid rgba(255,255,255,.88);background:linear-gradient(165deg,#fffdf5,#ffe6c8);color:#5a3a1e;font-weight:900;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 4px 0 rgba(120,80,30,.55),0 8px 16px rgba(0,0,0,.28);touch-action:manipulation;padding:0}
+#mb-skills{position:absolute;right:12px;bottom:22px;display:grid;grid-template-columns:repeat(2,46px);gap:6px;z-index:8}
+.mb-sk{position:relative;width:46px;height:46px;border-radius:15px;border:2px solid rgba(255,255,255,.88);background:linear-gradient(165deg,#fffdf5,#ffe6c8);color:#5a3a1e;font-weight:900;font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 4px 0 rgba(120,80,30,.55),0 8px 16px rgba(0,0,0,.28);touch-action:manipulation;padding:0}
 .mb-sk:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(120,80,30,.55)}
-.mb-sk .em{font-size:21px;line-height:1}
-.mb-sk .nm{font-size:10px;line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.mb-sk .em{font-size:16px;line-height:1}
+.mb-sk .nm{font-size:8px;line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
 .mb-sk .cd{position:absolute;inset:0;border-radius:17px;background:rgba(10,20,35,.66);color:#fff;font-size:15px;display:none;align-items:center;justify-content:center;font-weight:900}
 .mb-sk.off .cd{display:flex}
 .mb-sk.armed{outline:3px solid #ffe28a;outline-offset:2px}
-#mb-ward{position:absolute;right:152px;bottom:26px;width:76px;height:76px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:30px;z-index:8;box-shadow:0 5px 0 rgba(40,90,140,.5),0 10px 18px rgba(0,0,0,.28);touch-action:manipulation}
+#mb-ward{position:absolute;right:120px;bottom:26px;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:23px;z-index:8;box-shadow:0 5px 0 rgba(40,90,140,.5),0 10px 18px rgba(0,0,0,.28);touch-action:manipulation}
 #mb-ward.on{background:radial-gradient(circle at 36% 30%,#ffffff,#57b6ff 70%);box-shadow:0 0 0 4px rgba(159,228,255,.55),0 0 26px rgba(120,210,255,.9)}
 #mb-ward.off{filter:grayscale(.45) brightness(.85)}
 #mb-handcard{position:absolute;left:12px;top:286px;z-index:8;background:rgba(12,20,32,.6);border:1.5px solid rgba(255,255,255,.25);border-radius:12px;padding:6px 10px;font-size:10.5px;font-weight:800;display:flex;flex-direction:column;gap:3px;min-width:104px;max-width:44vw;backdrop-filter:blur(6px);white-space:nowrap}
@@ -124,21 +124,21 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-tools button{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:6px 9px;font-size:11px;font-weight:900;touch-action:manipulation}
 #mb-tools button.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
 #mb-tools button.hide{display:none}
-#mb-cycle{position:absolute;right:160px;bottom:112px;z-index:8;width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 36% 30%,#fff7e0,#ffc86a 75%);font-size:22px;box-shadow:0 4px 0 rgba(140,90,20,.5);touch-action:manipulation}
+#mb-cycle{position:absolute;right:120px;bottom:88px;z-index:8;width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 36% 30%,#fff7e0,#ffc86a 75%);font-size:22px;box-shadow:0 4px 0 rgba(140,90,20,.5);touch-action:manipulation}
 .mb-sk.ult{background:linear-gradient(165deg,#f1e6ff,#c9a6ff);color:#3a1f6a}
 .mb-sk.ult .em{filter:drop-shadow(0 0 6px #a070ff)}
 #mb-handcard small{opacity:.8;letter-spacing:1px}
 @media (max-width:520px){
-  #mb-cycle{right:140px;bottom:98px;width:46px;height:46px;font-size:19px}
+  #mb-cycle{right:104px;bottom:76px;width:46px;height:46px;font-size:19px}
   #mb-tools{top:238px}
   #mb-tools button{padding:5px 7px;font-size:10px}
   .mb-hpwrap{max-width:43vw;padding:5px 7px}
   .mb-name{font-size:11px}
   .mb-sub{font-size:9.5px}
   #mb-timer{min-width:50px;font-size:13px;padding:4px 7px}
-  .mb-sk{width:58px;height:58px;border-radius:18px}
-  #mb-skills{grid-template-columns:repeat(2,58px);right:10px;bottom:18px}
-  #mb-ward{right:136px;bottom:20px;width:68px;height:68px;font-size:26px}
+  .mb-sk{width:42px;height:42px;border-radius:14px}
+  #mb-skills{grid-template-columns:repeat(2,42px);right:10px;bottom:18px}
+  #mb-ward{right:104px;bottom:20px;width:52px;height:52px;font-size:21px}
   #mb-stick{width:112px;height:112px;left:16px;bottom:20px}
   #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:276px}
   #mb-obj{font-size:10px;max-width:74vw;padding:3px 9px;top:112px}
@@ -147,7 +147,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   .mb-num{font-size:17px}
 }
 
-#mb-dash{position:absolute;right:242px;bottom:34px;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:24px;z-index:8;box-shadow:0 4px 0 rgba(40,90,140,.45),0 8px 14px rgba(0,0,0,.25);touch-action:manipulation;padding:0}
+#mb-dash{position:absolute;right:188px;bottom:34px;width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:24px;z-index:8;box-shadow:0 4px 0 rgba(40,90,140,.45),0 8px 14px rgba(0,0,0,.25);touch-action:manipulation;padding:0}
 #mb-dash .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,20,35,.6);color:#fff;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
 #mb-dash.off .cd{display:flex}
 .mb-sk .lv{position:absolute;inset:-6px;border-radius:24px;pointer-events:none;opacity:0;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
@@ -165,7 +165,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-combo small{display:block;font-size:11px;color:#fff;text-shadow:0 1px 2px #000}
 #mb-combo.on{animation:mbCombo 2.4s ease-out forwards}
 @keyframes mbCombo{0%{opacity:1;transform:scale(1.35)}12%{transform:scale(1)}75%{opacity:1}100%{opacity:0}}
-#mb-ract{position:absolute;right:12px;bottom:170px;z-index:8;display:flex;gap:10px;align-items:flex-end}
+#mb-ract{position:absolute;right:12px;bottom:140px;z-index:8;display:flex;gap:10px;align-items:flex-end}
 #mb-ract>button{position:relative;flex:none}
 #mb-lact{position:absolute;left:34px;bottom:170px;z-index:8;display:flex;gap:10px;align-items:flex-end}
 #mb-lact>button{position:relative;flex:none}
@@ -192,7 +192,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-camhelp .b.ghost{background:#fff1d4;color:#4a3424;box-shadow:0 4px 0 #ecd3a2}
 #mb-fly .en{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#7fe0ff calc(var(--en,1)*1turn),rgba(255,255,255,.15) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
 #mb-fly.on{transform:scale(1.08);box-shadow:0 0 0 4px rgba(127,224,255,.7),0 0 26px #7fe0ff}
-#mb-find{position:absolute;right:222px;bottom:112px;z-index:8;width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 36% 30%,#ffe0e0,#ff8a8a 75%);font-size:20px;box-shadow:0 4px 0 rgba(140,40,40,.5);touch-action:manipulation;padding:0}
+#mb-find{position:absolute;right:176px;bottom:100px;z-index:8;width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:radial-gradient(circle at 36% 30%,#ffe0e0,#ff8a8a 75%);font-size:20px;box-shadow:0 4px 0 rgba(140,40,40,.5);touch-action:manipulation;padding:0}
 #mb-arrow{position:absolute;z-index:9;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,90,90,.85);border:2px solid #fff;display:none;align-items:center;justify-content:center;font-size:20px;color:#fff;box-shadow:0 0 14px rgba(255,80,80,.8);pointer-events:auto}
 #mb-arrow.on{display:flex}
 #mb-arrow i{position:absolute;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:14px solid #fff;top:-12px;left:50%;margin-left:-9px;transform-origin:50% 35px}
@@ -200,16 +200,16 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-bchg.on{display:block}
 #mb-bchg div{width:64px;height:6px;margin:3px auto 0;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden}
 #mb-bchg i{display:block;height:100%;background:linear-gradient(90deg,#ffb070,#ff4a4a)}
-#mb-alt{position:absolute;right:14px;bottom:250px;z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
+#mb-alt{position:absolute;right:14px;bottom:220px;z-index:8;font-size:11px;font-weight:900;color:#dff6ff;text-shadow:0 1px 3px #000;pointer-events:none}
 @media (max-width:520px){
   #mb-lact{left:20px;bottom:146px;gap:8px}
-  #mb-ract{right:10px;bottom:150px;gap:6px}
+  #mb-ract{right:10px;bottom:122px;gap:6px}
   #mb-fly,#mb-jump,#mb-gather{width:52px;height:52px;font-size:20px}
   #mb-lact{gap:6px}
   #mb-fly small,#mb-jump small,#mb-gather small{font-size:8.5px;bottom:4px}
-  #mb-alt{right:12px;bottom:208px}
-  #mb-find{right:192px;bottom:98px;width:46px;height:46px;font-size:18px}
-  #mb-dash{right:140px;bottom:154px;width:50px;height:50px;font-size:21px}
+  #mb-alt{right:12px;bottom:182px}
+  #mb-find{right:156px;bottom:76px;width:46px;height:46px;font-size:18px}
+  #mb-dash{right:156px;bottom:20px;width:50px;height:50px;font-size:21px}
   #mb-charge{bottom:96px;min-width:200px}
   #mb-combo{top:176px;font-size:17px}
 }
