@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.3';
-import { createVfx } from './vfx.js?v=2026.12.11.3';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.3';
-import { createHands } from './gesture.js?v=2026.12.11.3';
-import { Sfx } from './audio.js?v=2026.12.11.3';
-import { createCompass } from './radar.js?v=2026.12.11.3';
-import { createAtmos } from './atmos.js?v=2026.12.11.3';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.4';
+import { createVfx } from './vfx.js?v=2026.12.11.4';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.4';
+import { createHands } from './gesture.js?v=2026.12.11.4';
+import { Sfx } from './audio.js?v=2026.12.11.4';
+import { createCompass } from './radar.js?v=2026.12.11.4';
+import { createAtmos } from './atmos.js?v=2026.12.11.4';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,16 +21,16 @@ const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
 const GEST_GUIDE = [
-  ['☝️', '1~4개 → 기술 장전'],
+  ['☝️', '손가락 1~4개 = 1~4번 기술'],
   ['✊', '쥐면 차징 · 펴면 발동'],
   ['🖐️', '→ ✊ 전격(기본 공격)'],
-  ['✌️', '날개 · 비행'],
+  ['🤙', '새끼 = 상대 자동 초점'],
   ['👍', '번개 내리꽂기'],
   ['🤟', '대시 · 돌진'],
-  ['✋', '손바닥 = 결계'],
-  ['🤚', '손등 = 착륙'],
+  ['✋', '손바닥 = 날개 · 비행'],
+  ['🤚', '손등·손날(|) = 하강'],
   ['👌', '맞대면 기 모으기'],
-  ['🤙', '새끼손가락 = 시선'],
+  ['📏', '손 앞뒤로 사거리 조절'],
 ];
 const GG_KEY = 'mb-gg-fold';   // 가이드를 접어 뒀는지 기억(기본 = 펼침)
 const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
@@ -126,7 +126,7 @@ const KI = { max: 100, start: 50, gather: 25, passive: 3 };
 const EXHAUST = { dur: 1.0, slow: 0.45, regen: 0.55 };
 const KI_COST = [20, 35, 50, 80];   // 1·2·3·4번 스킬
 // ⚡ 기본 전격 공격(모험 모드의 손끝 전기와 같은 결) — 아주 약한 견제용 (차징해도 최대 4)
-const BASIC = { cd: 0.24, base: 2, per: 2, splash: 1.3, range: 26, speed: 46 };
+const BASIC = { cd: 0.24, base: 2, per: 2, splash: 1.8, range: 30, speed: 46 };
 const BASIC_CHG = 0.9;               // 이만큼 모으면 최대
 const BASIC_KI = 6;                  // ⚡ 한 발마다 기를 조금씩 써요 (무한 난사 방지)
 // 🐾 때리기(손 할퀴기): 톡톡 연속 3타 · 꾹 모으면 강타(멀리 날려버려요)
@@ -138,8 +138,8 @@ const SLAM = { dmg: 16, splash: 4.4, dur: 0.26, ki: 10 };
 // 💥 넉백: 맞은 위력에 따라 뒤·위로 날아가요 (약한 전격은 살짝 밀림, 화염·유성·강타는 크게)
 const KNOCK = { g: 26, min: 2.4, max: 17, up: 0.62 };
 const PARRY_MS = 420;   // 🛡️ 결계를 켠 뒤 이 시간 안에 막으면 저스트 패링
-// 🥊 주먹 깊이 → 사거리·탄속·크기 (손을 앞으로 뻗을수록 더 멀리 도달)
-const DEPTH = { range: 0.55, speed: 0.45, size: 0.3, aim: 0.85 };
+// 🥊 손 앞뒤 거리 → 사거리·탄속·크기 (손을 카메라에서 멀리하면 더 멀리 도달)
+const DEPTH = { range: 0.95, speed: 0.5, size: 0.35, aim: 0.95 };
 const FIND_HOLD = 700;               // 👁 상대 찾기: 이만큼 눌러야 락온 (짧게 누르면 안내)
 // 🎥 시선(카메라) 상하 각도 — 빈 화면을 끌어 하늘 위부터 발밑 땅까지 둘러봐요 (+ = 아래 보기)
 const PITCH = { min: -1.35, max: 1.3 };
@@ -281,9 +281,9 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-handcard b{font-size:10px;opacity:.95}
 #mb-handcard span{font-size:9.5px;font-weight:700;opacity:.86}
 #mb-handcard em{font-style:normal;color:#ffe28a}
-#mb-video-wrap{position:relative;left:auto;top:auto;width:112px;height:84px;border-radius:11px;overflow:hidden;border:2px solid rgba(255,255,255,.32);background:#0b1420;z-index:8;display:none}
+#mb-video-wrap{position:relative;left:auto;top:auto;width:132px;height:74px;border-radius:11px;overflow:hidden;border:2px solid rgba(255,255,255,.32);background:#0b1420;z-index:8;display:none}
 #mb-video-wrap.on{display:block}
-#mb-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#mb-video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
 #mb-handdraw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #mb-handtoggle{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
@@ -311,7 +311,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-panel{padding:6px 7px 7px;gap:4px}
   #mb-panel button{font-size:10px;padding:5px 2px;border-radius:8px}
   #mb-panel #mb-handtoggle{font-size:11px;padding:6px 3px}
-  #mb-video-wrap{width:84px;height:63px}
+  #mb-video-wrap{width:104px;height:58px}
   #mb-gestguide{left:10px;bottom:calc(162px + var(--btn) + 12px);font-size:9px;padding:2px 6px 4px;max-width:min(48vw,156px)}
   #mb-gg-list li em{flex:0 0 14px;width:14px;font-size:10px}
 }
@@ -625,7 +625,7 @@ function ensureDom() {
     </div></div>
     <div id="mb-hubcol">
       <button id="mb-hub" type="button" aria-expanded="false" aria-controls="mb-panel" title="손 조작 · 화면 설정 (누르면 펼쳐져요)"><span class="ic">✋</span><span class="st">OFF</span><span class="dot"></span><span class="car">▾</span></button>
-      <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="256" height="192"></canvas></div>
+      <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="320" height="180"></canvas></div>
       <div id="mb-panel">
         <button id="mb-handtoggle" type="button">✋ 손 조작 켜기</button>
         <div class="g2">
@@ -1463,6 +1463,7 @@ export async function open(opts = {}) {
     onDash: () => B.intents.push({ k: 'dash' }),
     onLand: () => B.intents.push({ k: 'land' }),
     onZap: () => B.intents.push({ k: 'zap' }),
+    onFocus: (on, side) => B.intents.push({ k: 'focus', on, side }),
     onFly: (v, src) => { B.handFly = !!v; flyByGesture(src, !!v); },
     onCam: (kind, msg) => { if (B.camQuiet) { B.camNote = { kind, msg }; return; } showCamHelp(kind, msg); },
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
@@ -1517,6 +1518,7 @@ function resetMatch() {
   Sfx.start();   // ⚔️ 시작 알림음 (첫 터치 전이면 조용히 넘어가요)
   setWard(false, 'reset');
   B.lockId = ''; B.lockT = 0; B.target = null;
+  B.handFocus = false; B.focusTick = 0; B.focusHand = false;
   B.shake = 0; B.lookYaw = 0; B.lookPitch = 0;
   // 🎥 자유 시선의 새 기준 — 양 진영이 마주 보는 방향에서 시작
   B.freeYaw = Math.PI; B.camYaw = Math.PI; B.lookS = 0; B.faceS = 0; B.pitchS = 0; B.camSnap = 0;
@@ -1706,12 +1708,12 @@ function flyPress(down, src = 'btn') {
     }
   }
 }
-/* ✌️👍 손으로 날게 되면 날개 버튼이 반짝 올라와요 */
+/* ✋ 손바닥으로 날게 되면 날개 버튼이 반짝 올라와요 */
 function flyByGesture(src, on) {
   const btn = el('mb-fly'); if (!btn) return;
   if (!on) return;
   btn.classList.remove('gesture'); void btn.offsetWidth; btn.classList.add('gesture');
-  if (src === 'peace') toast('✌️ 날개 펼침 — 하늘로!', 800);
+  if (src === 'palm') toast('✋ 날개 펼침 — 하늘로!', 800);
   buzz(6);
 }
 
@@ -1726,6 +1728,58 @@ function jump(who = 'player') {
   return true;
 }
 
+/* 🎯 자동 초점 범위 — 이 안(앞쪽 시야)에 있으면 초점이 잡혀요 */
+const FOCUS = { range: 46, arc: Math.PI * 0.52, hold: 12 };
+/** 👁/🤙 상대 자동 초점 잡기
+    · 앞쪽 시야 + 46m 안에 상대가 있으면 락온 → 그 뒤로 쏘는 공격·스킬이 상대를 알아서 겨눠요
+    · 없거나 너무 멀거나 등 뒤면 초점을 잡지 않고(이미 있던 초점은 풀고) 앞으로만 나가게 해요 */
+function focusFoe(o = {}) {
+  const quiet = !!o.quiet, byHand = !!o.hand;
+  const P = B.player, foe = B.enemy;
+  B.focusCalls = (B.focusCalls || 0) + 1;
+  if (!B.ready || B.over || !P || !P.alive) return false;
+  if (!foe || !foe.alive) {
+    if (B.lockId === 'bot') breakLock(true);
+    if (!quiet) toast('🤙 상대가 없어요 · 공격은 내 앞으로 나가요', 1300);
+    return false;
+  }
+  const d = foe.pos.distanceTo(P.pos);
+  const yawTo = Math.atan2(foe.pos.x - P.pos.x, foe.pos.z - P.pos.z);
+  let dy = yawTo - B.camYaw;
+  dy = ((dy + Math.PI) % TAU + TAU) % TAU - Math.PI;      // -π..π 로 접어요
+  const found = d <= FOCUS.range && Math.abs(dy) <= FOCUS.arc;
+  if (!found) {
+    if (B.lockId === 'bot') breakLock(true);
+    B.focusWhy = d > FOCUS.range ? `far ${Math.round(d)}m` : `behind ${Math.round(dy * 57)}deg (cam ${Math.round(B.camYaw * 57)})`;
+    if (!quiet) toast(d > FOCUS.range ? `🤙 상대가 너무 멀어요(${Math.round(d)}m) · 가까이 가서 다시` : '🤙 상대가 등 뒤에 있어요 · 돌아보고 다시 보여 주세요', 1500);
+    return false;
+  }
+  const fresh = B.lockId !== 'bot';
+  B.focusWhy = '';
+  B.lockId = 'bot';
+  B.lockT = Math.max(B.lockT || 0, byHand ? FOCUS.hold : 10);
+  B.focusHand = byHand;
+  if (fresh) {
+    B.lockDmg = 0; B.lockHits = 0; B.lockDmgAt = 0;
+    toast(`🤙 ${foeName()} 자동 초점 · ${Math.round(d)}m — 이제 쏘면 알아서 맞춰요`, 1500);
+    if (B.vfx) B.vfx.ring(foe.pos.clone().setY((foe.air || 0) + 0.06), 0xff8f8f, 2.4, 0.5);
+    el('mb-find')?.classList.add('on');
+    buzz(HAPTIC.tap);
+  }
+  return true;
+}
+/** 🤙 새끼손가락 — 초점을 잡고/풀기 (battle.js의 손 의도 큐에서 불러요) */
+function handFocus(on, side = '') {
+  B.focusOn = !!on;
+  if (!B.ready || B.over) { B.handFocus = false; return false; }
+  B.handFocus = !!on;
+  B.focusTick = 0;
+  if (!on) {
+    if (B.focusHand) { B.focusHand = false; el('mb-find')?.classList.remove('on', 'hold'); }
+    return false;
+  }
+  return focusFoe({ hand: true });
+}
 /* ⚡ 기 */
 function kiWarn() {
   const k = document.querySelector('#mb-top .mb-hpwrap.p .mb-ki');
@@ -1910,6 +1964,7 @@ function drainIntents() {
       else if (it.k === 'dash') gestureDash();
       else if (it.k === 'land') gestureLand();
       else if (it.k === 'zap') handLightning();
+      else if (it.k === 'focus') handFocus(!!it.on, it.side);
       else if (it.k === 'look') {
         const d = it.d;
         if (d.source === 'face') { B.faceYaw = d.active ? d.yaw : 0; B.facePitch = d.active ? d.pitch : 0; }
@@ -2004,7 +2059,8 @@ function makeAimMark() {
   B.aimMark = { g, ring, ring2, disc, beam, t: 0 };
   return B.aimMark;
 }
-/** 지금 차징 상태에서의 발사 예상 지점 — 손의 좌우·앞뒤 이동과 주먹 깊이를 반영해요 */
+/** 🎯 차징 중 발사 예상 지점 — 초점(락온)이 있으면 상대에게, 없으면 손 앞뒤 거리 그대로
+    v8: 손이 카메라에 가까우면 가까운 곳(−), 멀어지면(작아지면) 멀리(+)로 마커가 쭉 움직여요 */
 function aimFromCharge() {
   const cs = chargeState();
   const P = B.player;
@@ -2015,14 +2071,25 @@ function aimFromCharge() {
   const yaw = B.camYaw;
   const fwd = V(Math.sin(yaw), 0, Math.cos(yaw));
   const right = V(-fwd.z, 0, fwd.x);
-  const base = clamp((sk.range || 22) * 0.5, 6, 22);   // 기본 예상 거리 — 화면에서 잘 보이는 범위
-  const dist = clamp(base * (1 + dp * 0.3) * (1 + hy * 0.55), 3, 46);
-  const lat = hx * 11;
+  const max = (sk.range || 60) * (1 + dp * DEPTH.range);
+  const tgt = currentTarget();
+  const locked = !!(tgt && isLockedAim());
+  let dist, lat = 0;
+  if (locked) {
+    // 🎯 상대에게 자동 조준 — 사거리 안이면 상대 자리에 딱, 넘으면 닿는 데까지
+    dist = clamp(tgt.pos.clone().setY(0).distanceTo(P.pos), 3, max);
+  } else {
+    // 🖐️ 초점 없음 — 손 앞뒤 거리로 마커가 앞뒤로 이동(가까이↔멀리), 좌우로 옮기면 옆으로
+    const base = clamp((sk.range || 22) * 0.45, 5, 20);
+    const far = clamp(1 + dp * DEPTH.aim, 0.35, 2.0);
+    dist = clamp(base * far * (1 + hy * 0.25), 2.5, max);
+    lat = hx * 11;
+  }
   const pos = P.pos.clone().addScaledVector(fwd, dist).addScaledVector(right, lat);
   pos.x = clamp(pos.x, -WALK_RX * 0.97, WALK_RX * 0.97);
   pos.z = clamp(pos.z, -WALK_RZ * 0.97, WALK_RZ * 0.97);
   pos.y = 0.08;
-  return { pos, sk, slot: cs.slot | 0 };
+  return { pos, sk, slot: cs.slot | 0, dist, locked };
 }
 function updateAim(dt) {
   const m = B.aimMark;
@@ -2035,7 +2102,9 @@ function updateAim(dt) {
   const pulse = 1 + Math.sin(m.t * 6.2) * 0.07;
   m.g.visible = true;
   m.g.position.copy(a.pos);
-  m.g.scale.setScalar(pulse);
+  // 스킬의 실제 피해 범위(splash)만큼 원을 키워서 '닿는 범위'가 눈에 보이게 해요
+  const rad = clamp(((a.sk && a.sk.splash) || 2.6) / 2.6, 0.75, 2.3);
+  m.g.scale.setScalar(pulse * rad);
   m.ring2.rotation.z += dt * 2.6;
   m.disc.rotation.z -= dt * 0.8;
   const col = a.sk.glow || a.sk.col || 0xfff3b0;
@@ -2074,14 +2143,17 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   const sk = B.skills[slot];
   if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
+  // 🥊 손 거리(가까이/멀리)는 먼저 재둬요 — 초점이 없을 때 조준 거리를 정해요
+  const dp = clamp(depth === null || depth === undefined ? handDepth() : depth, -1, 1);
   let tgt = currentTarget();
-  if (tgt && !isLockedAim()) {
+  const locked = !!(tgt && isLockedAim());
+  if (tgt && !locked) {
     // 🎯 차징 중 손으로 옮긴 예상 위치가 있으면 바로 그 자리로 (내 화면에만 보이던 마커)
     if (B.aimOn && B.aimPos) tgt = { kind: 'point', pos: B.aimPos.clone(), id: 'aim' };
     else {
-      // 👁 초점이 없으면 수동 조준: 내가 보는 방향으로 (약한 산포) — 건물은 그 자리에 폭발로 맞아요
+      // 👁 초점이 없으면 수동 조준: 내가 보는 방향 + 손 앞뒤 거리로 — 앞으로만 나가요
       const f0 = B.player.pos.clone().add(V(0, 1.15 + B.player.air, 0));
-      tgt = { kind: 'point', pos: manualAim(f0, Math.max(14, Math.min(30, sk.range || 26))), id: 'aim' };
+      tgt = { kind: 'point', pos: manualAim(f0, manualDist(sk, dp)), id: 'aim' };
     }
   }
   if (!tgt) { toast('부술 상대 건물이 없어요', 900); return; }
@@ -2094,12 +2166,12 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   B.cds[slot] = sk.cd;
   B.pressed = slot;
   B.target = tgt;
-  // 🥊 손을 앞으로 뻗은 깊이 → 조준점을 더 멀리, 사거리·탄속·크기를 키워 입체감을 줘요
-  const dp = clamp(depth === null || depth === undefined ? handDepth() : depth, -1, 1);
+  // 🥊 손을 앞뒤로 옮긴 거리 → 사거리·탄속·크기를 키워 입체감을 줘요
   B.handDepth = dp;
   const o = { depth: dp };
   if (B.aimOn && B.aimPos) { o.aim = B.aimPos.clone(); o.precise = true; }   // 🎯 마커 자리에 정확히
-  else if (Math.abs(dp) > 0.06) o.aim = chargeAim(sk, tgt, dp);
+  else if (!locked && tgt.kind === 'point') o.aim = tgt.pos.clone();          // 손 수동 조준은 이미 계산된 그 자리
+  // 🎯 초점(락온)일 때는 o.aim 을 비워 둬요 — castSkill 이 상대의 움직임을 예측해(lead) 가장 잘 맞추는 길로 가요
   // 검증·디버그용: 이번 시전이 겨눈 자리(마커를 썼는지)
   B.lastCast = { slot, aim: tgt && tgt.pos ? { x: +tgt.pos.x.toFixed(2), z: +tgt.pos.z.toFixed(2) } : null, precise: !!o.precise, src: from, at: Math.round(B.time) };
   if (power >= 0.98) { dmgText(B.player.pos.clone().add(V(0, 2.4, 0)), 'MAX!', '#fff3b0', true); buzz(HAPTIC.charge); }
@@ -2194,8 +2266,8 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player') {
   if (locked) aim = leadPoint(foe, from, BASIC.speed, isP ? 0.42 : 0.32);
   else if (isP) {
     aim = manualAim(from, maxD);
-    aim.x += (Math.random() - 0.5) * 1.4;   // 초점 없이 쏘면 흔들려요 — 예측 사격이 필요해요
-    aim.z += (Math.random() - 0.5) * 1.4;
+    aim.x += (Math.random() - 0.5) * 0.5;   // 초점 없이 쏘면 아주 약간만 흔들려요 — 앞으로 곧게
+    aim.z += (Math.random() - 0.5) * 0.5;
   } else {
     aim = foe.pos.clone().add(V(0, 1.05 + foe.air, 0));
     aim.x += (Math.random() - 0.5) * 2.4; aim.z += (Math.random() - 0.5) * 2.4;
@@ -2220,7 +2292,7 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player') {
     B.vfx.zap(pos, isP ? 0x9fe6ff : 0xffd0d0, 0.4 + pw);
     B.arena.groundHit(pos.x, pos.z, 0.9 + pw * 0.8, 0.35 + pw * 0.5);
     impact(pos.setY(1), sk, 1, who, 0.45 + pw * 0.55);
-  }, { style: 'orb', noExtend: true, hitR: 0.8 + 0.35 * pw, speed: sk.speed });
+  }, { style: 'orb', noExtend: true, hitR: 1.15 + 0.35 * pw, speed: sk.speed });
   if (p) p.owner = who;
   if (isP && netOn()) netSend({ k: 'zap', p: +pw.toFixed(2), a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)] });
   B.hudDirty = true;
@@ -2313,7 +2385,7 @@ function slamImpact(u) {
   addSmoke(c.x, c.z, SLAM.splash * 0.95, 4.2);        // 🌫️ 내려찍기 먼지 구름
   impact(c.clone().setY(0.8), sk, 1.15, who, 1.45, true);
 }
-/** 차징 중 손 앞뒤(depth -1..1)로 사거리를 줄이고 늘려요 — 상대 너머까지 노릴 수 있게 */
+/** 차징 중 손 앞뒤(깊이)로 사거리를 줄이고 늘려요 — 초점이 있으면 그 상대까지 정확히 */
 function chargeAim(sk, tgt, depth) {
   const P = B.player;
   if (!tgt || sk.kind === 'whirl') return P.pos.clone().setY(1);
@@ -2322,8 +2394,16 @@ function chargeAim(sk, tgt, depth) {
   const d = dir.length() || 1;
   dir.divideScalar(d);
   const max = (sk.kind === 'slam' ? sk.range : (sk.range || 60)) * (1 + DEPTH.range);
-  const dist = clamp(d * (1 + clamp(depth, -1, 1) * DEPTH.aim), 2.5, max);
+  // 🎯 초점(락온)·건물을 노릴 때는 그 자리까지 정확히 — 손 거리는 '닿을 수 있는 최대 사거리'만 정해요
+  const locked = tgt.kind !== 'point';
+  const dist = locked ? clamp(d, 2.5, max) : clamp(d * (1 + clamp(depth, -1, 1) * DEPTH.aim), 2.5, max);
   return P.pos.clone().addScaledVector(dir, dist).setY(tgt.kind === 'unit' ? 1.05 + tgt.u.air : a.y);
+}
+/** 🎯 초점 없이 손으로 겨눌 때의 거리 — 손이 가까우면 짧게, 멀어지면 길게 */
+function manualDist(sk, depth) {
+  const base = clamp(((sk && sk.range) || 26) * 0.5, 6, 22);
+  const max = ((sk && sk.range) || 60) * (1 + DEPTH.range);
+  return clamp(base * (1 + clamp(depth || 0, -1, 1) * DEPTH.aim), 3, Math.max(6, max));
 }
 
 /* ── 💨 대시: 짧게 미끄러지며 0.3초 무적 — 날아오는 탄을 피해요 ── */
@@ -2513,7 +2593,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const manual = tgt.kind === 'point';
   if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from, sk.speed || 30, isP ? 0.52 : 0.34);
   if (manual) {
-    if (!o.precise) { aim.x += (Math.random() - 0.5) * 1.5; aim.z += (Math.random() - 0.5) * 1.5; }   // 초점 없음 = 손 조준 산포
+    if (!o.precise) { aim.x += (Math.random() - 0.5) * 0.55; aim.z += (Math.random() - 0.5) * 0.55; }   // 초점 없음 = 아주 약한 산포(내 앞으로만)
   }
   // 👀 AI가 방금 나를 찾았거나 집에서 나온 직후엔 조준이 흔들려요
   if (!isP && !o.aim) {
@@ -2783,7 +2863,7 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
     const dy = vertical ? 0 : Math.abs(pos.y - (f.air + 0.9));
     const warded = f === B.player ? B.wardOn : (f.ward || 0) > 0;
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
-    const inR = dU < sk.splash + 1.0 + extra && dy < sk.splash + 2;
+    const inR = dU < sk.splash + 1.2 + extra && dy < sk.splash + 2;
     if (inR && warded && sk.kind === 'zap') {
       // 🛡 결계가 켜져 있으면 기본 전격은 완전히 막혀요 — 피해 0, 스파크만 튕겨요
       wardSpark(pos, f, sk);
@@ -3485,10 +3565,14 @@ function stepCharge(dt) {
   box.classList.add('on'); box.classList.toggle('full', full);
   box.querySelector('i').style.transform = `scaleX(${cs.level.toFixed(3)})`;
   const dist = Math.round(Math.hypot(to.x - B.player.pos.x, to.z - B.player.pos.z));
-  const dTxt = cs.src === 'hand' ? (cs.depth > 0.15 ? ' · ⬆ 멀리' : cs.depth < -0.15 ? ' · ⬇ 가까이' : '') : '';
+  const far = clamp(cs.depth || 0, -1, 1);
+  const dName = far > 0.34 ? '멀리 ⬆' : far < -0.12 ? '가까이 ⬇' : '보통 ↔';
+  const lockOn = B.lockId === 'bot' && B.enemy && B.enemy.alive;
   const head = `${sk.em} ${sk.kr} ${full ? 'MAX!' : Math.round(cs.level * 100) + '%'}`;
   if (box._h !== head) { box.querySelector('b').textContent = head; box._h = head; }
-  const sub = `거리 ${dist}m${dTxt} · ${cs.src === 'hand' ? '손을 펴면 발동' : '떼면 발동'}`;
+  const sub = cs.src === 'hand'
+    ? `${lockOn ? '🎯 자동 조준 · ' : ''}거리 ${dist}m · 손 ${dName}${lockOn ? '' : ' · 손을 펴면 발동'}`
+    : `거리 ${dist}m · 떼면 발동`;
   if (box._s !== sub) { box.querySelector('small').textContent = sub; box._s = sub; }
   const slb = el('mb-skill');
   if (slb) {
@@ -3914,9 +3998,14 @@ function step(dt) {
   for (let i = 0; i < B.cds.length; i++) if (B.cds[i] > 0) B.cds[i] = Math.max(0, B.cds[i] - dt);
   if (B.gcd > 0) B.gcd = Math.max(0, B.gcd - dt);
   // 👁 초점 유지 시간 — 다 되면 조용히 풀려요(자유 시선으로 돌아감)
+  if (B.handFocus) {
+    // 🤙 새끼손가락을 계속 들고 있으면 초점을 놓치지 않게 0.4초마다 다시 찾아요
+    B.focusTick = (B.focusTick || 0) - dt;
+    if (B.focusTick <= 0) { B.focusTick = 0.4; safe('focus', () => focusFoe({ hand: true, quiet: B.lockId === 'bot' })); }
+  }
   if (B.lockId === 'bot' && B.lockT > 0) {
     B.lockT -= dt;
-    if (B.lockT <= 0) { breakLock(true); toast('👁 초점 시간이 끝났어요 — 다시 보려면 👁를 길게', 1300); }
+    if (B.lockT <= 0) { breakLock(true); toast(B.handFocus ? '🤙 다시 새끼손가락을 보여 주세요' : '👁 초점 시간이 끝났어요 — 다시 보려면 👁를 길게', 1300); }
   }
 
   safe('atmos', () => B.atmos && B.atmos.update(1 - Math.max(0, B.time) / CFG.timeLimit));
@@ -4209,7 +4298,7 @@ async function toggleHands() {
   B.handOn = ok;
   el('mb-video-wrap').classList.toggle('on', ok);
   if (!ok) el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
-  else toast('✋ 1~4 → 기술 장전 · ✊ → 차징 · ✌️ → 날개 · 👌 → 기 모으기 · 🖐️→✊ → 전격 · 🤙 → 시선', 3600);
+  else toast('✋ 1~4 → 기술 장전 · ✊ 차징 · ✋ 손바닥 → 날개 · 🤙 → 상대 자동 초점 · 🖐️→✊ 전격', 3600);
   return ok;
 }
 
@@ -4328,7 +4417,7 @@ export function debugState() {
     air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
     botChg: B.enemy && B.enemy.chg ? { key: B.enemy.chg.sk.key, t: +B.enemy.chg.t.toFixed(2), dur: B.enemy.chg.dur } : null,
     lockId: B.lockId || null, camSnap: +(B.camSnap || 0).toFixed(2),
-    lock: { id: B.lockId || null, dmg: Math.round(B.lockDmg || 0), hits: B.lockHits || 0 },
+    lock: { id: B.lockId || null, dmg: Math.round(B.lockDmg || 0), hits: B.lockHits || 0, t: +(B.lockT || 0).toFixed(1), hand: !!B.handFocus, byHand: !!B.focusHand, why: B.focusWhy || '', calls: B.focusCalls || 0, on: !!B.focusOn },
     basic: { last: B.lastBasic, cd: +(B.basicCd || 0).toFixed(2), charging: !!B.basicChg || !!(B.hands && B.hands.basicInfo && B.hands.basicInfo()), handLevel: B.hands && B.hands.basicInfo ? (B.hands.basicInfo() || {}).level ?? null : null },
     skillSlot: B.skillSlot | 0,
     melee: { cd: +(B.meleeCd || 0).toFixed(2), stage: B.meleeStage | 0, active: !!B.melee, charging: !!B.meleeChg },
@@ -4342,7 +4431,7 @@ export function debugState() {
     deflected: B.deflects || 0, parries: B.parries || 0, inSmoke: !!B.inSmoke, smokes: B.smokes.length,
     time: +(B.time || 0).toFixed(1),
     aim: { on: !!B.aimOn, pos: B.aimPos ? { x: +B.aimPos.x.toFixed(2), z: +B.aimPos.z.toFixed(2) } : null, markVisible: !!(B.aimMark && B.aimMark.g.visible) },
-    zoom: +B.zoom.toFixed(3), zoomLabel: zoomLabel(B.zoom), freeYaw: +B.freeYaw.toFixed(3),
+    zoom: +B.zoom.toFixed(3), zoomLabel: zoomLabel(B.zoom), freeYaw: +B.freeYaw.toFixed(3), camYaw: +B.camYaw.toFixed(3),
     night: B.atmos && B.atmos.night ? +B.atmos.night().toFixed(2) : 0, nightLight: B.nightLight ? +B.nightLight.intensity.toFixed(2) : 0,
     huts: B.buildings.filter((b) => b.enter && b.alive).map((b) => b.id),
     exhaust: { me: B.player ? +(B.player.exhaust || 0).toFixed(2) : 0, foe: B.enemy ? +(B.enemy.exhaust || 0).toFixed(2) : 0 },
@@ -4376,11 +4465,13 @@ export const BattleDebug = {
   floors: () => B.buildings.filter((b) => b.alive && b.top > 0.4).map((b) => ({ id: b.id, top: +b.top.toFixed(2), r: +b.radius.toFixed(2), x: b.x, z: b.z, low: !!b.low })),
   cutArena: () => B.arena && B.arena.stats().cut,
   setDepth: (v) => { B.depthOverride = (v === null || v === undefined) ? null : clamp(+v, -1, 1); return B.depthOverride; },
+  clearCd: () => { B.cds = B.cds.map(() => 0); B.basicCd = 0; B.gcd = 0; return true; },
   setZoom: (z) => applyZoom(+z),
   zoom: () => +B.zoom.toFixed(3),
   zoomBy: (d) => zoomBy(+d),
   aim: () => ({ on: !!B.aimOn, pos: B.aimPos ? { x: +B.aimPos.x.toFixed(2), z: +B.aimPos.z.toFixed(2) } : null, visible: !!(B.aimMark && B.aimMark.g.visible) }),
-  gesture: (k) => { if (k === 'dash') return gestureDash(); if (k === 'land') return gestureLand(); if (k === 'zap') return handLightning(); return null; },
+  gesture: (k) => { if (k === 'dash') return gestureDash(); if (k === 'land') return gestureLand(); if (k === 'zap') return handLightning(); if (k === 'focus') return handFocus(true); if (k === 'focusoff') return handFocus(false); return null; },
+  focusFoe: (on) => (on === false ? handFocus(false) : focusFoe({})),
   hunt: () => (B.enemy ? { id: B.enemy.hunt || null, peek: +(B.enemy.peek || 0).toFixed(2), seen: B.enemy.seen !== false, searchT: +(B.enemy.searchT || 0).toFixed(1) } : null),
   handDepth, breakLock: () => breakLock(false),
   enterHouse: (side = 'player') => {
@@ -4400,6 +4491,7 @@ export const BattleDebug = {
     return b ? { id: b.id, x: +b.door.x.toFixed(2), z: +b.door.z.toFixed(2), front: { x: b.front.x, z: b.front.z }, inner: +b.inner.toFixed(2), radius: +b.radius.toFixed(2) } : null;
   },
   simulateHand: (k, v) => B.hands && B.hands.simulate(k, v),
+  handOff: () => { B.handSkip = true; B.handAutoDone = true; try { B.hands && B.hands.stop && B.hands.stop(); } catch (e) { } return true; },
   handAuto: () => ({
     on: !!(B.hands && B.hands.on), autoDone: !!B.handAutoDone, skip: !!B.handSkip,
     retry: !!B.handRetry, perm: (B.hands && B.hands.S && B.hands.S.perm) || '',
