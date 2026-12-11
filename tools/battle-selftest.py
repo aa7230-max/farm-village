@@ -83,6 +83,11 @@ def run(size, pw, failures):
     ev(f"{D}.panel(true); document.getElementById('mb-video-wrap').classList.add('on')")
     page.wait_for_timeout(200)
     prev = ev("(() => { const r = document.getElementById('mb-video-wrap').getBoundingClientRect(); const cs = getComputedStyle(document.getElementById('mb-video')); return {w: Math.round(r.width), h: Math.round(r.height), fit: cs.objectFit} })()")
+    for _ in range(8):                       # 느린 헤드리스에선 펼침 애니메이션을 기다려요
+        if prev["w"] / max(1, prev["h"]) > 1.4:
+            break
+        page.wait_for_timeout(120)
+        prev = ev("(() => { const r = document.getElementById('mb-video-wrap').getBoundingClientRect(); const cs = getComputedStyle(document.getElementById('mb-video')); return {w: Math.round(r.width), h: Math.round(r.height), fit: cs.objectFit} })()")
     log(f"  [1] preview box {prev['w']}x{prev['h']} ratio {prev['w']/max(1,prev['h']):.2f} fit={prev['fit']}")
     chk(prev["w"] / max(1, prev["h"]) > 1.4, "preview is wide (16:9-ish), no crop")
     chk(prev["fit"] == "contain", "preview uses object-fit contain")
@@ -108,7 +113,8 @@ def run(size, pw, failures):
     ev(f"{D}.leaveHouse(); {D}.place(0, 10, 0, -6)")   # 집 안(지붕)에 있으면 못 뜨니 밖으로
     page.wait_for_timeout(200)
     ev(f"{D}.simulateHand('release'); {D}.simulateHand('palm')")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(320)
+    waitjs("() => window.__MB_DEBUG.state().air.me > 0.15", 4000)
     s = ev(f"{D}.state()")
     log("  [4] palm → shape", s["hands"]["right"]["shape"], "fly:", s["hands"]["fly"], "air:", s["air"]["me"])
     chk(s["hands"]["fly"], "palm → fly on")
@@ -151,6 +157,64 @@ def run(size, pw, failures):
         chk(marks["far"] - marks["near"] > 6, f"near↔far span {(marks['far'] - marks['near']):.1f}m (입체감)")
     ev(f"{D}.simulateHand('release')")
     page.wait_for_timeout(120)
+
+    # ── 5b. 🎯 당겨서 사거리 조준 — 버튼은 제자리, 당기면 사거리 측정, 떼면 그 자리로 발사 ──
+    ev(f"{D}.pullCancel(); {D}.simulateHand('release'); {D}.simulateHand('release')")
+    page.wait_for_timeout(900)          # 손 차징 발동 큐가 끝날 때까지 (테스트 결정성)
+    ev(f"{D}.clearCd(); {D}.setKi(100); {D}.skillSlot(0)")
+    page.wait_for_timeout(250)
+    RECT = "(() => { const r=document.getElementById('mb-skill').getBoundingClientRect(); return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)] })()"
+    box0 = ev(RECT)
+    near = ev(f"{D}.pullAim(24, 0)")
+    page.wait_for_timeout(100)
+    far = ev(f"{D}.pullAim(96, 0)")
+    page.wait_for_timeout(150)
+    st_pull = ev(ST)
+    box1 = ev(RECT)
+    log("  [5b] near", near, "far", far, "| aim", st_pull.get("aim"), "| pull", st_pull.get("pull"))
+    chk(bool(near and far) and far["dist"] > near["dist"] + 8, f"longer pull → farther range ({near and near['dist']} → {far and far['dist']}m)")
+    chk(st_pull["aim"]["markVisible"] and st_pull["aim"].get("rangeRing"), "착탄 마커 + 사거리 링 render while pulling")
+    chk(bool(st_pull.get("pull") and st_pull["pull"].get("hud")), "range chip (42m · 오른쪽 …) shown")
+    chk(box0 == box1, "skill button stays fixed while pulling")
+    # 한 번의 evaluate 안에서 발사 + 그 순간의 lastCast 를 같이 읽어요(손 의도 큐에 덮이지 않게)
+    fired = ev(f"(() => {{ const r = {D}.pullFire(); return {{ fire: r, cast: window.MagBattle.state().lastCast }}; }})()")
+    fire, lc = fired.get("fire"), fired.get("cast") or {}
+    page.wait_for_timeout(150)
+    d = dist2(lc.get("aim") or {"x": 0, "z": 0}, (fire or {}).get("aim") or {"x": 9, "z": 9})
+    reach = dist2(lc.get("aim") or {"x": 0, "z": 0}, (ev(ST) or {}).get("pos") or {"x": 9, "z": 9}) if lc.get("aim") else 0
+    log("  [5b] fired", fire, "lastCast", lc, f"Δ{d:.2f}m reach {reach:.1f}m (잰 {far and far['dist']}m)")
+    chk(lc.get("precise") is True and d < 0.6, f"pulled shot lands exactly where released (Δ{d:.2f}m)")
+    chk(bool(far) and abs(reach - far["dist"]) < 3, f"pulled shot keeps the measured range ({reach:.1f}m vs {far and far['dist']}m)")
+    # 실제 포인터 드래그 경로(버튼 고정 + 당겨서 발사)
+    page.wait_for_timeout(1200)
+    ev(f"{D}.clearCd(); {D}.setKi(100); {D}.pullCancel()")
+    page.wait_for_timeout(200)
+    rc = ev("(() => { const r=document.getElementById('mb-skill').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2} })()")
+    page.mouse.move(rc["x"], rc["y"])
+    page.mouse.down()
+    page.wait_for_timeout(60)
+    page.mouse.move(rc["x"] - 40, rc["y"] + 4, steps=6)
+    page.wait_for_timeout(220)
+    st_drag = ev(ST)
+    page.mouse.up()
+    page.wait_for_timeout(250)
+    lc2 = (ev(ST) or {}).get("lastCast") or {}
+    log("  [5c] real drag pull:", st_drag.get("pull"), "| aim", st_drag.get("aim"), "| cast", lc2)
+    chk(bool(st_drag.get("pull") and st_drag["pull"].get("on")), "real pointer drag starts pull-to-aim")
+    drag_d = dist2(lc2.get("aim") or {"x": 0, "z": 0}, st_drag.get("pos") or {"x": 9, "z": 9}) if lc2.get("aim") else 0
+    chk(lc2.get("precise") is True and 10 < drag_d < 70, f"real drag release fires at the pulled spot ({drag_d:.0f}m away)")
+    # 톡 = 예전처럼 바로 발사 (초보자가 막히지 않게)
+    page.wait_for_timeout(1200)
+    ev(f"{D}.clearCd(); {D}.setKi(100)")
+    page.wait_for_timeout(150)
+    page.mouse.move(rc["x"], rc["y"])
+    page.mouse.down()
+    page.wait_for_timeout(80)
+    page.mouse.up()
+    page.wait_for_timeout(250)
+    lc3 = (ev(ST) or {}).get("lastCast") or {}
+    log("  [5d] tap cast:", lc3)
+    chk(lc3.get("src") == "button" and lc3.get("precise") is False, "tap still fires right away (default range)")
 
     # ── 6. 🤙 자동 초점 → 락온 + 자동 조준 ──
     ev(f"{D}.simulateHand('release')")
