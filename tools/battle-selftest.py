@@ -20,6 +20,7 @@ CHROME = "/workspace/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome"
 LIBS = "/workspace/tools/chromelibs/usr/lib/x86_64-linux-gnu:/workspace/tools/chromelibs/lib/x86_64-linux-gnu"
 SIZES = [(412, 892), (884, 730), (1280, 800)]
 PORT = int(os.environ.get("BATTLE_TEST_PORT", "8944"))
+LIVE = "https://aa7230-max.github.io/farm-village" if "--live" in sys.argv else ""
 
 
 class Server(socketserver.ThreadingTCPServer):
@@ -66,7 +67,8 @@ def run(size, pw, failures):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append("console:" + m.text) if m.type == "error" else None)
-    page.goto(f"http://127.0.0.1:{PORT}/index.html?battle=1&cls=mage", wait_until="load")
+    base = LIVE or f"http://127.0.0.1:{PORT}"
+    page.goto(f"{base}/index.html?battle=1&cls=mage", wait_until="load")
     page.wait_for_function("() => window.__MB_DEBUG && window.MagBattle && window.MagBattle.state().ready", timeout=45000)
     page.wait_for_timeout(700)
     D = "window.__MB_DEBUG"
@@ -300,7 +302,7 @@ def run(size, pw, failures):
 
 def main():
     os.environ["LD_LIBRARY_PATH"] = LIBS
-    httpd = serve()
+    httpd = None if LIVE else serve()
     failures = []
     from playwright.sync_api import sync_playwright
     sizes = SIZES
@@ -314,7 +316,8 @@ def main():
             except Exception as e:
                 failures.append(f"{s}: EXC {e}")
                 print(f"  !! EXC {type(e).__name__}: {e}", flush=True)
-    httpd.shutdown()
+    if httpd:
+        httpd.shutdown()
     print("\n=== 결과 ===")
     if failures:
         for f in failures:
