@@ -2,17 +2,19 @@ package com.seacat.farmvillage;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
@@ -24,12 +26,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import org.json.JSONObject;
 
 /**
  * 🌾 팜 월드 전용 앱 — 앱 안에 담아 둔 웹 게임(assets/www)을 전체 화면 웹뷰로 띄웁니다.
@@ -38,14 +35,18 @@ import java.util.regex.Pattern;
  *  1) 앱 권한: 실행할 때 Android 런타임 CAMERA 권한을 요청해 허용을 받아 둡니다.
  *  2) 웹뷰 권한: 페이지가 getUserMedia 를 부르면 onPermissionRequest 에서
  *     RESOURCE_VIDEO_CAPTURE 를 그대로 승인합니다(이게 없으면 웹뷰가 조용히 막아요).
+ *
+ * 🔄 그리고 이제 앱 안에서 바로 최신 코드를 받아 적용해요(핫패치).
+ *    페이지의 [🔄 최신 패치 적용] 이 window.FarmAndroid.applyPatch() 를 부르면
+ *    PatchManager 가 바뀐 웹 파일만 내려받아 www_patch/ 에 넣고,
+ *    AssetServer 가 그 폴더를 먼저 서빙한 뒤 웹뷰를 새로 고칩니다.
  */
 public class MainActivity extends Activity {
 
     private static final String TAG = "FarmWorld";
     private static final int REQ_CAMERA = 4101;
     private static final String LOCAL_HOST = "127.0.0.1";
-    // 🆕 새 판 확인 — 웹과 같은 version.json 을 보고, 새 판이면 바로 새 APK 로 안내해요
-    private static final String VERSION_URL = "https://aa7230-max.github.io/farm-village/version.json";
+    /** 핫패치가 안 될 때 마지막 수단 — 새 APK 직접 받기 */
     private static final String APK_URL = "https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk";
 
     private FrameLayout root;
@@ -53,9 +54,12 @@ public class MainActivity extends Activity {
     private View splash;
     private View errorBox;
     private AssetServer server;
+    private PatchManager patch;
     private String startUrl;
     private PermissionRequest pendingPermission;
     private long lastBackAt = 0L;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile String latestRemote = "";   // 서버의 최신 버전(조용히 확인해 둔 것)
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,7 +80,8 @@ public class MainActivity extends Activity {
         });
 
         try {
-            server = new AssetServer(getAssets(), "www");
+            patch = new PatchManager(this);
+            server = new AssetServer(getAssets(), "www", patch.getPatchDir());
             int port = server.start();
             startUrl = "http://" + LOCAL_HOST + ":" + port + "/index.html?src=apk";
         } catch (Exception e) {
@@ -89,8 +94,8 @@ public class MainActivity extends Activity {
 
         // 손 제스처를 바로 쓸 수 있게 앱을 켤 때 카메라 권한을 먼저 물어봐요
         askCamera();
-        // 🆕 앱을 켜자마자 새 판이 있는지 조용히 확인 (인터넷 없으면 그냥 넘어가요)
-        checkUpdate();
+        // 🔄 앱을 켜자마자 새 패치가 있는지 조용히 확인 (인터넷 없으면 그냥 넘어가요)
+        checkPatchQuietly();
     }
 
     private void createWebView(Bundle state) {
@@ -145,6 +150,8 @@ public class MainActivity extends Activity {
         web.setHorizontalScrollBarEnabled(false);
         web.setWebViewClient(new FarmClient());
         web.setWebChromeClient(new FarmChrome());
+        // 🔄 페이지의 [최신 패치 적용] 버튼이 이 다리로 앱에 요청해요
+        web.addJavascriptInterface(new FarmBridge(), "FarmAndroid");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             WebView.setWebContentsDebuggingEnabled(true);   // 크롬 원격 디버깅(문제 생겼을 때 확인용)
@@ -152,109 +159,151 @@ public class MainActivity extends Activity {
         web.loadUrl(startUrl);
     }
 
-    // ───────────────────────── 🆕 업데이트(새 판) 확인 ─────────────────────────
+    // ───────────────────────── 🔄 핫패치(앱 안 업데이트) ─────────────────────────
 
-    /** 앱을 켤 때 한 번, 조용히 version.json 을 받아 지금 앱보다 새 판이면 '받기' 창을 띄워요. */
-    private void checkUpdate() {
+    /** 앱을 켤 때 한 번, 조용히 최신 버전을 확인해 둬요. 새 판이면 페이지가 뜰 때 띠를 보여 줘요. */
+    private void checkPatchQuietly() {
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    String json = fetch(VERSION_URL + "?t=" + System.currentTimeMillis());
-                    if (json == null) return;
-                    Matcher m = Pattern.compile("\"version\"\\s*:\\s*\"([^\"]+)\"").matcher(json);
-                    if (!m.find()) return;
-                    final String remote = m.group(1);
-                    String local = "";
-                    try {
-                        local = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-                    } catch (Exception ignored) {
-                    }
-                    Log.i(TAG, "버전 확인 — 앱 " + local + " / 웹 " + remote);
-                    if (remote == null || local == null || local.isEmpty()) return;
-                    if (cmpVersion(remote, local) > 0) {
-                        runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                showUpdateDialog(remote);
-                            }
-                        });
-                    }
+                    String remote = patch.fetchLatestVersion();
+                    if (remote == null || remote.isEmpty()) return;
+                    latestRemote = remote;
+                    Log.i(TAG, "버전 확인 — 앱 " + patch.activeVersion() + " / 웹 " + remote);
                 } catch (Exception e) {
-                    Log.i(TAG, "업데이트 확인 실패(무시): " + e);
+                    Log.i(TAG, "패치 확인 실패(무시): " + e);
                 }
             }
-        }).start();
+        }, "farm-patch-check").start();
     }
 
-    /** 아주 단순한 HTTP GET — 8초 안에 못 받으면 포기해요. */
-    private String fetch(String url) {
-        HttpURLConnection c = null;
-        BufferedReader r = null;
-        try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(8000);
-            c.setRequestProperty("Cache-Control", "no-cache");
-            c.setInstanceFollowRedirects(true);
-            if (c.getResponseCode() != 200) return null;
-            StringBuilder sb = new StringBuilder();
-            r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-            String line;
-            while ((line = r.readLine()) != null) sb.append(line);
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
-        } finally {
+    /** 페이지(JS)로 진행 상황을 보내요 — window.__farmPatch({...}) */
+    private void emit(final JSONObject o) {
+        if (o == null) return;
+        final String js = "window.__farmPatch&&window.__farmPatch(" + o.toString() + ");";
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) return;
+                try {
+                    web.evaluateJavascript(js, null);
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
+
+    private void reloadWithCacheClear(long delayMs) {
+        ui.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (web == null) return;
+                try {
+                    web.clearCache(true);   // 예전 파일이 남아 있지 않게 (게임 진행 저장소는 그대로 둠)
+                } catch (Exception ignored) {
+                }
+                hideError();
+                web.loadUrl(startUrl);
+            }
+        }, delayMs);
+    }
+
+    /** 우리 게임(127.0.0.1) 페이지에서만 앱 기능을 쓰게 해요. */
+    private boolean trustedCaller() {
+        if (web == null) return false;
+        String u = web.getUrl();
+        if (u == null) return false;
+        return u.startsWith("http://" + LOCAL_HOST + ":") || u.startsWith("http://localhost:");
+    }
+
+    /** 📲 웹 페이지가 window.FarmAndroid.* 로 부르는 앱 기능 */
+    private final class FarmBridge {
+
+        @JavascriptInterface
+        public boolean isApp() {
+            return true;
+        }
+
+        /** {builtin, active, patched, busy} */
+        @JavascriptInterface
+        public String versionInfo() {
+            JSONObject o = new JSONObject();
+            if (patch == null) return o.toString();
             try {
-                if (r != null) r.close();
+                o.put("builtin", patch.builtinVersion());
+                o.put("active", patch.activeVersion());
+                o.put("patched", patch.isPatched());
+                o.put("busy", patch.isBusy());
             } catch (Exception ignored) {
             }
-            if (c != null) c.disconnect();
+            return o.toString();
         }
-    }
 
-    /** 2026.12.10.15 처럼 점으로 나뉜 버전 비교 (a > b 면 양수) */
-    private int cmpVersion(String a, String b) {
-        String[] x = a.split("[^0-9]+"), y = b.split("[^0-9]+");
-        int n = Math.max(x.length, y.length);
-        for (int i = 0; i < n; i++) {
-            int p = i < x.length && x[i].length() > 0 ? parseIntSafe(x[i]) : 0;
-            int q = i < y.length && y[i].length() > 0 ? parseIntSafe(y[i]) : 0;
-            if (p != q) return p > q ? 1 : -1;
-        }
-        return 0;
-    }
-
-    private int parseIntSafe(String v) {
-        try {
-            return Integer.parseInt(v);
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    /** 새 판이 있으면 '받기' → 기본 브라우저로 새 APK 다운로드(같은 서명 키라 덮어 설치 = 진행 유지). */
-    private void showUpdateDialog(String remote) {
-        try {
-            new AlertDialog.Builder(this)
-                    .setTitle("\uD83C\uDD95 새 판 " + remote + "이 있어요")
-                    .setMessage("앱을 지우지 않고 덮어 설치하면 게임 진행이 그대로 남아요.\n지금 받을까요?")
-                    .setPositiveButton("받기", new android.content.DialogInterface.OnClickListener() {
+        /** 최신 패치를 내려받아 적용해요. 진행 상황은 window.__farmPatch 로 흘러요. */
+        @JavascriptInterface
+        public void applyPatch() {
+            if (!trustedCaller()) return;
+            if (patch.isBusy()) {
+                emit(PatchManager.state("busy", patch.activeVersion(), "이미 패치를 받는 중이에요", 0));
+                return;
+            }
+            final String remote = latestRemote;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    PatchManager.Result r = patch.apply(remote, new PatchManager.Emit() {
                         @Override
-                        public void onClick(android.content.DialogInterface d, int w) {
-                            try {
-                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL)));
-                            } catch (Exception ignored) {
-                            }
+                        public void send(JSONObject event) {
+                            emit(event);
                         }
-                    })
-                    .setNegativeButton("나중에", null)
-                    .show();
-        } catch (Exception e) {
-            Toast.makeText(this, "새 판 " + remote + "이 있어요 · 릴리스에서 받아 주세요", Toast.LENGTH_LONG).show();
+                    });
+                    if (r.updated) {
+                        latestRemote = "";
+                        reloadWithCacheClear(700);
+                    } else if (r.error != null && r.error.length() > 0 && !r.upToDate) {
+                        Log.w(TAG, "패치 실패: " + r.error);
+                    }
+                }
+            }, "farm-patch-apply").start();
+        }
+
+        @JavascriptInterface
+        public void cancelPatch() {
+            if (!trustedCaller()) return;
+            patch.cancel();
+            emit(PatchManager.state("canceled", patch.activeVersion(), "패치를 그만뒀어요", 0));
+        }
+
+        /** 문제가 생겼을 때 APK 안의 원래 웹 파일로 되돌려요. */
+        @JavascriptInterface
+        public void clearPatch() {
+            if (!trustedCaller()) return;
+            boolean ok = patch.clearPatch();
+            emit(PatchManager.state(ok ? "cleared" : "error", patch.activeVersion(),
+                    ok ? "내장본으로 되돌렸어요 · 새로 여는 중..." : "패치를 지우지 못했어요", 100));
+            if (ok) reloadWithCacheClear(700);
+        }
+
+        /** 핫패치가 안 될 때 — 새 APK 를 받아 덮어 설치(같은 서명 키라 진행 유지) */
+        @JavascriptInterface
+        public void openApkDownload() {
+            if (!trustedCaller()) return;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL)));
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this, "릴리스에서 새 APK 를 받아 주세요", Toast.LENGTH_LONG).show();
+            }
+        }
+
+        @JavascriptInterface
+        public void reloadPage() {
+            if (!trustedCaller()) return;
+            reloadWithCacheClear(0);
         }
     }
+
+    // ───────────────────────── 📷 카메라 권한 ─────────────────────────
 
     // ───────────────────────── 📷 카메라 권한 ─────────────────────────
 
@@ -361,6 +410,12 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             hideSplash();
+            // 🔄 조용히 확인해 둔 새 판이 있으면, 페이지가 뜰 때 '받기' 띠를 띄워 달라고 알려 줘요
+            String remote = latestRemote;
+            if (remote != null && !remote.isEmpty() && patch != null
+                    && PatchManager.cmpVersion(remote, patch.activeVersion()) > 0) {
+                emit(PatchManager.state("available", remote, "\uD83C\uDD95 새 판 " + remote + "이 있어요", 0));
+            }
         }
 
         @Override
@@ -465,6 +520,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (patch != null) patch.cancel();
         if (server != null) {
             server.stop();
             server = null;

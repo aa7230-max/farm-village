@@ -5,6 +5,8 @@ import android.util.Log;
 
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -67,13 +69,20 @@ public final class AssetServer {
 
     private final AssetManager assets;
     private final String root;
+    /** 🔄 앱에서 내려받아 적용한 최신 웹 파일 폴더(없으면 null) — APK 안 파일보다 먼저 봐요. */
+    private final File overlay;
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
     private ServerSocket server;
     private volatile boolean running = false;
 
     public AssetServer(AssetManager assets, String root) {
+        this(assets, root, null);
+    }
+
+    public AssetServer(AssetManager assets, String root, File overlay) {
         this.assets = assets;
         this.root = root;
+        this.overlay = overlay;
     }
 
     /** 서버를 켜고 실제로 열린 포트 번호를 돌려줘요. */
@@ -166,14 +175,25 @@ public final class AssetServer {
                 return;
             }
 
-            String assetPath = root + "/" + rel;
-            InputStream file;
-            try {
-                file = assets.open(assetPath);
-            } catch (IOException e) {
-                Log.v(TAG, "404 " + assetPath);
-                writeText(socket, 404, "Not Found", "text/plain; charset=utf-8", "not found: " + rel);
-                return;
+            // ① 앱에서 적용한 패치(www_patch)가 있으면 그 파일을 먼저 써요
+            InputStream file = openPatch(rel);
+            long fileLen = -1L;
+            if (file != null) {
+                try {
+                    fileLen = Math.max(0L, new File(overlay, rel).length());
+                } catch (Exception ignored) {
+                }
+            }
+            // ② 없으면 APK 안에 담긴 원래 파일(assets/www)로 넘어가요
+            if (file == null) {
+                String assetPath = root + "/" + rel;
+                try {
+                    file = assets.open(assetPath);
+                } catch (IOException e) {
+                    Log.v(TAG, "404 " + assetPath);
+                    writeText(socket, 404, "Not Found", "text/plain; charset=utf-8", "not found: " + rel);
+                    return;
+                }
             }
 
             String mime = mimeOf(rel);
@@ -181,6 +201,7 @@ public final class AssetServer {
                 OutputStream out = new BufferedOutputStream(socket.getOutputStream(), 32 * 1024);
                 String head204 = "HTTP/1.1 200 OK\r\n"
                         + "Content-Type: " + mime + "\r\n"
+                        + (fileLen >= 0 ? "Content-Length: " + fileLen + "\r\n" : "")
                         + "Cache-Control: no-store\r\n"
                         + "Access-Control-Allow-Origin: *\r\n"
                         + "Accept-Ranges: none\r\n"
@@ -206,6 +227,23 @@ public final class AssetServer {
                 socket.close();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /** 패치 폴더 안의 파일을 열어요. 폴더 밖으로 나가는 경로면 null. */
+    private InputStream openPatch(String rel) {
+        if (overlay == null || rel.length() == 0) return null;
+        try {
+            File base = overlay.getCanonicalFile();
+            File f = new File(base, rel).getCanonicalFile();
+            String bp = base.getPath();
+            String fp = f.getPath();
+            if (!fp.equals(bp) && !fp.startsWith(bp + File.separator)) return null;   // 폴더 밖은 막아요
+            if (!f.isFile()) return null;
+            return new FileInputStream(f);
+        } catch (Exception e) {
+            Log.v(TAG, "패치 파일 열기 실패: " + rel + " · " + e);
+            return null;
         }
     }
 

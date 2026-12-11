@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.2';
-import { createVfx } from './vfx.js?v=2026.12.11.2';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.2';
-import { createHands } from './gesture.js?v=2026.12.11.2';
-import { Sfx } from './audio.js?v=2026.12.11.2';
-import { createCompass } from './radar.js?v=2026.12.11.2';
-import { createAtmos } from './atmos.js?v=2026.12.11.2';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.3';
+import { createVfx } from './vfx.js?v=2026.12.11.3';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.3';
+import { createHands } from './gesture.js?v=2026.12.11.3';
+import { Sfx } from './audio.js?v=2026.12.11.3';
+import { createCompass } from './radar.js?v=2026.12.11.3';
+import { createAtmos } from './atmos.js?v=2026.12.11.3';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

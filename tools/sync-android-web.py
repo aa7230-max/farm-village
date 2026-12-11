@@ -12,7 +12,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEST = os.path.join(ROOT, "android", "app", "src", "main", "assets", "www")
 
-FILES = ["index.html", "game.js", "pwa.js", "sw.js", "manifest.webmanifest", "version.json"]
+FILES = ["index.html", "game.js", "pwa.js", "sw.js", "manifest.webmanifest", "version.json", "patch-manifest.json"]
 DIRS = ["battle", "assets", "vendor", "hideseek"]
 SKIP = {".git", ".github", "node_modules", ".DS_Store"}
 
