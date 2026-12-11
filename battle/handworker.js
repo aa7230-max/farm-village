@@ -106,7 +106,9 @@ async function init() {
   const opts = {
     baseOptions: { modelAssetPath: model, delegate: /Android/i.test(self.navigator.userAgent) ? 'CPU' : 'GPU' },
     runningMode: 'VIDEO', numHands: wantHands,
-    minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.4,
+    // v8: 손이 화면 가장자리·조금 먼 곳에 있어도 잡히게 탐지 기준을 살짝 낮추고,
+    //     추적은 조금 엄격하게 둬서(0.45) 떨리는 손을 새 손으로 잘못 잡지 않게 했어요
+    minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.4, minTrackingConfidence: 0.45,
   };
   try { det = await mp.HandLandmarker.createFromOptions(files, opts); }
   catch (e) {
@@ -171,11 +173,15 @@ async function run(m) {
       if (!lm || lm.length !== 21) continue;
       const h = hand[i] && hand[i][0] ? hand[i][0] : null;
       const side = sideOf(h && h.categoryName);
+      const wl = world[i];
+      const r4 = (q) => Math.round(q * 10000) / 10000;
       hands.push({
         side,
         raw: String((h && h.categoryName) || ''),
         score: h && Number.isFinite(h.score) ? Math.round(h.score * 100) / 100 : 0,
-        lm: lm.map((q) => ({ x: Math.round(q.x * 10000) / 10000, y: Math.round(q.y * 10000) / 10000, z: Math.round((q.z || 0) * 10000) / 10000 })),
+        lm: lm.map((q) => ({ x: r4(q.x), y: r4(q.y), z: r4(q.z || 0) })),
+        // 🌍 세계 좌표(3D·미터) — 화면 각도와 무관한 실제 손 모양(손가락 펴짐 확정용, 21×3)
+        wlm: wl && wl.length === 21 ? wl.flatMap((q) => [r4(q.x), r4(q.y), r4(q.z)]) : null,
       });
     }
     self.postMessage({ t: 'lm', hands, ts: m.ts, id: m.id, ms: Math.round(performance.now() - t0) });
