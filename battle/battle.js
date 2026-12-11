@@ -6,19 +6,33 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.16';
-import { createVfx } from './vfx.js?v=2026.12.10.16';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.16';
-import { createHands } from './gesture.js?v=2026.12.10.16';
-import { Sfx } from './audio.js?v=2026.12.10.16';
-import { createCompass } from './radar.js?v=2026.12.10.16';
-import { createAtmos } from './atmos.js?v=2026.12.10.16';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.1';
+import { createVfx } from './vfx.js?v=2026.12.11.1';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.1';
+import { createHands } from './gesture.js?v=2026.12.11.1';
+import { Sfx } from './audio.js?v=2026.12.11.1';
+import { createCompass } from './radar.js?v=2026.12.11.1';
+import { createAtmos } from './atmos.js?v=2026.12.11.1';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
+/* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
+const GEST_GUIDE = [
+  ['☝️', '1~4개 → 기술 장전'],
+  ['✊', '쥐면 차징 · 펴면 발동'],
+  ['🖐️', '→ ✊ 전격(기본 공격)'],
+  ['✌️', '날개 · 비행'],
+  ['👍', '번개 내리꽂기'],
+  ['🤟', '대시 · 돌진'],
+  ['✋', '손바닥 = 결계'],
+  ['🤚', '손등 = 착륙'],
+  ['👌', '맞대면 기 모으기'],
+  ['🤙', '새끼손가락 = 시선'],
+];
+const GG_KEY = 'mb-gg-fold';   // 가이드를 접어 뒀는지 기억(기본 = 펼침)
 
 /* 🖐️ 왼손·오른손 모드 — 조이스틱을 어느 손 엄지로 잡는지에 맞춰 조작부를 좌우로 뒤집어요(수평 미러).
    기본은 오른손 모드(조이스틱 왼쪽 · 스킬·액션 오른쪽). 고른 것은 이 기기에 저장돼 다음에도 그대로예요. */
@@ -244,6 +258,28 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-handdraw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #mb-handtoggle{position:absolute;left:12px;top:202px;z-index:8;border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:7px 10px;font-size:11.5px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
+/* 🖐️ 왼쪽 미니 손 기술 가이드 — 손 이모지 + 한 줄 설명 · 작고 반투명 · 🖐️ 머리줄을 누르면 접혀요 */
+#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(46vw,160px);display:flex;flex-direction:column;background:rgba(12,20,32,.5);border:1.5px solid rgba(255,255,255,.22);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto}
+#mb-gestguide.on{border-color:rgba(143,224,255,.55)}
+#mb-gg-tog{display:flex;align-items:center;gap:4px;width:100%;background:none;border:0;padding:2px 0 2px;color:#fff8ea;font:inherit;font-weight:900;font-size:10px;letter-spacing:-.2px;cursor:pointer;touch-action:manipulation;text-align:left}
+#mb-gg-tog .ic{font-size:11px;line-height:1}
+#mb-gg-tog b{flex:1 1 auto;font-size:10px}
+#mb-gg-tog .car{font-size:8px;opacity:.8;transition:transform .15s}
+#mb-gestguide.fold #mb-gg-tog .car{transform:rotate(-90deg)}
+#mb-gg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+#mb-gestguide.fold #mb-gg-list{display:none}
+#mb-gg-list li{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#mb-gg-list li em{flex:0 0 15px;width:15px;text-align:center;font-style:normal;font-size:10.5px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+#mb-gg-list li span{flex:1 1 auto;opacity:.9;letter-spacing:-.3px}
+@media (max-width:520px){
+  #mb-gestguide{left:10px;bottom:calc(162px + var(--btn) + 12px);font-size:9px;padding:2px 6px 4px;max-width:min(48vw,150px)}
+  #mb-gg-list li em{flex:0 0 14px;width:14px;font-size:10px}
+}
+/* 짧은 화면(가로 폰 등): 시야·조작을 가리지 않게 아래 가운데로 내리고, 기본은 접힌 채로 */
+@media (max-height:620px){
+  #mb-gestguide{left:50%;right:auto;bottom:calc(var(--pad) + 2px);max-width:146px;padding:2px 6px 4px;transform:translateX(-50%)}
+  #mb.left #mb-gestguide{left:auto;right:10px;transform:none}
+}
 #mb-exit{position:absolute;right:12px;top:100px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
 /* 🔎 카메라 줌 — 탈출 버튼 바로 아래, 엄지로 가까이·멀리 */
 #mb-zoom{position:absolute;right:12px;top:142px;z-index:9;display:flex;flex-direction:column;gap:5px;align-items:center}
@@ -403,6 +439,8 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb.left #mb-acts{direction:rtl}
 #mb.left #mb-alt{right:auto;left:10px;text-align:left}
 #mb.left #mb-palette{right:auto;left:0}
+/* 왼손 모드에서는 조작부가 좌우로 뒤집히니 미니 가이드도 오른쪽으로 */
+#mb.left #mb-gestguide{left:auto;right:12px}
 #mb-tools #mb-hand{border-color:rgba(255,211,77,.72);background:rgba(56,42,14,.72);color:#ffe9b0;padding:7px 10px;font-size:11px;letter-spacing:-.2px}
 #mb-tools #mb-hand.on{border-color:#ffe28a;background:rgba(96,68,20,.86);color:#fff6dc;box-shadow:0 0 12px rgba(255,211,77,.5)}
 @media (max-width:520px){
@@ -436,6 +474,8 @@ const B = {
   skillSlot: 0, melee: null, meleeStage: 0, meleeCd: 0, meleeChg: null,
   runBtn: false, runKey: false, slam: null,
   smokes: [], wardAt: 0, parries: 0, inSmoke: false,
+  // 🖐️ 손 조작 자동 시작(기본 켜짐) 상태
+  handAutoDone: false, handSkip: false, handRetry: false, handRetryFn: null, handAutoT: 0, camQuiet: false, camNote: null,
 };
 
 // 0~5는 팜게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
@@ -551,6 +591,10 @@ function ensureDom() {
     <button id="mb-handtoggle">✋ 손 조작 켜기</button>
     <div id="mb-tools"><button id="mb-fp" title="1인칭 시점 (P)">👤 1인칭</button><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button><button id="mb-sound" title="효과음 켜기/끄기" aria-pressed="true">🔊</button><button id="mb-hand" title="누르면 왼손·오른손 모드를 바꿔요 (L)" aria-pressed="false">🖐️ 오른손 모드</button></div>
     <div id="mb-handcard"></div>
+    <div id="mb-gestguide">
+      <button id="mb-gg-tog" type="button" aria-expanded="true" title="손 기술 가이드 접기 · 펴기"><span class="ic">🖐️</span><b>손 기술</b><span class="car">▾</span></button>
+      <ul id="mb-gg-list">${GEST_GUIDE.map(([em, txt]) => `<li><em>${em}</em><span>${txt}</span></li>`).join('')}</ul>
+    </div>
     <button id="mb-exit">✕</button>
     <div id="mb-zoom"><button id="mb-zoomin" title="카메라 가까이 (두 손가락으로 벌려도 돼요)">🔍+</button><span id="mb-zoomlv">보통</span><button id="mb-zoomout" title="카메라 멀리 (두 손가락으로 오므려도 돼요)">🔍−</button></div>
     <div id="mb-toast"></div>
@@ -565,6 +609,32 @@ function ensureDom() {
     </div></div>
     <div id="mb-load"><div class="spin"></div>마법 투기장을 세우는 중…</div>`;
   document.body.appendChild(root);
+
+  // 🖐️ 왼쪽 미니 손 기술 가이드 — 처음엔 펼침(짧은 화면은 접힘), 🖐️ 머리줄을 누르면 접고 펼쳐요(기억)
+  (function initGestGuide() {
+    const gg = el('mb-gestguide');
+    if (!gg) return;
+    let fold = false;
+    try { fold = localStorage.getItem(GG_KEY) === '1'; } catch (e) { }
+    if (window.innerHeight <= 620) fold = true;      // 가로로 눕힌 폰은 시야를 위해 접힌 채로
+    const paint = () => {
+      gg.classList.toggle('fold', fold);
+      gg.classList.toggle('on', !!(B.hands && B.hands.on));
+      el('mb-gg-tog').setAttribute('aria-expanded', fold ? 'false' : 'true');
+      el('mb-gg-tog').title = fold ? '손 기술 가이드 펴기' : '손 기술 가이드 접기';
+    };
+    const tog = el('mb-gg-tog');
+    tog.addEventListener('pointerdown', (e) => e.stopPropagation());
+    tog.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      fold = !fold;
+      try { localStorage.setItem(GG_KEY, fold ? '1' : '0'); } catch (err) { }
+      paint(); buzz(HAPTIC.tap);
+    });
+    gg.addEventListener('pointerdown', (e) => e.stopPropagation());
+    B.paintGuide = paint;
+    paint();
+  })();
 
   el('mb-ward').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleWard('button'); });
   // 👁 상대 찾기 — 길게 눌러야 락온 (짧게 누르면 안내) · 맞아서 초점이 풀리면 다시 길게
@@ -722,7 +792,7 @@ function ensureDom() {
     toast(m ? '🔇 효과음을 꺼었어요' : '🔊 효과음을 켰어요', 900);
   });
   el('mb-camretry').addEventListener('click', async () => { el('mb-camhelp').classList.remove('on'); el('mb-handtoggle').click(); });
-  el('mb-camclose').addEventListener('click', () => el('mb-camhelp').classList.remove('on'));
+  el('mb-camclose').addEventListener('click', () => { el('mb-camhelp').classList.remove('on'); B.handSkip = true; });
   el('mb-dash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dash(); });
   el('mb-exit').addEventListener('click', () => close());
   el('mb-look').addEventListener('click', () => { B.lookYaw = 0; B.lookPitch = 0; B.hands && B.hands.resetLook(); toast('🎥 시선을 처음대로', 800); });
@@ -739,13 +809,10 @@ function ensureDom() {
   el('mb-handtoggle').addEventListener('click', async () => {
     el('mb-handtoggle').setAttribute('disabled', '1');
     const wasOn = B.hands ? B.hands.on : false;
+    B.handSkip = true;                        // 직접 눌렀으면 자동 시작·첫 터치 재시도는 손을 떼요
     const ok = await toggleHands();
     el('mb-handtoggle').removeAttribute('disabled');
-    el('mb-video-wrap').classList.toggle('on', !!ok);
-    el('mb-handtoggle').classList.toggle('on', !!ok);
-    el('mb-handtoggle').textContent = ok ? '✋ 손 조작 끄기' : '✋ 손 조작 켜기';
-    el('mb-face').classList.toggle('hide', !ok);
-    if (!ok) { el('mb-face').classList.remove('on'); B.faceYaw = B.facePitch = 0; }
+    paintHandToggle(ok);
     if (!ok && !wasOn) toast('카메라 없이도 아래 버튼으로 그대로 놀 수 있어요', 2400);
   });
   el('mb-again').addEventListener('click', () => {
@@ -1049,6 +1116,9 @@ export async function open(opts = {}) {
   ensureDom();
   B.open = true;
   B.ready = false; B.over = false; B.result = '';
+  // 손 조작 자동 시작 상태를 매 판 새로 (이전 판의 '껐음·건너뜀'을 끌고 오지 않게)
+  B.handAutoDone = false; B.handSkip = false; B.camNote = null; B.camQuiet = false;
+  if (B.handRetryFn) { try { el('mb').removeEventListener('pointerdown', B.handRetryFn, true); } catch (e) { } B.handRetryFn = null; B.handRetry = false; }
   B.cls = ['mage', 'archer', 'warrior'].includes(opts.cls) ? opts.cls : 'mage';
   B.net = opts.net && opts.net.match ? { ...opts.net, fallback: false, ch: null, started: false, rxAt: 0, sendT: 0, hiT: 0, tgt: null, sent: {} } : null;
   B.enemyCls = (B.net && ['mage', 'archer', 'warrior'].includes(B.net.peerCls) && B.net.peerCls)
@@ -1203,7 +1273,7 @@ export async function open(opts = {}) {
     onLand: () => B.intents.push({ k: 'land' }),
     onZap: () => B.intents.push({ k: 'zap' }),
     onFly: (v, src) => { B.handFly = !!v; flyByGesture(src, !!v); },
-    onCam: (kind, msg) => showCamHelp(kind, msg),
+    onCam: (kind, msg) => { if (B.camQuiet) { B.camNote = { kind, msg }; return; } showCamHelp(kind, msg); },
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
     frameMs: () => B.frameMs,
   });
@@ -1222,6 +1292,10 @@ export async function open(opts = {}) {
   toast(`⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
   B.last = performance.now();
   loop(B.last);
+  // 🖐️ 손 조작은 기본 켜짐 — 배틀이 자리 잡은 뒤 너무 이르지 않게(0.45초) 알아서 켜고,
+  //    앱(APK)이거나 이미 허용된 브라우저면 ✋ 버튼 없이도 바로 손 인식이 돌아가요.
+  clearTimeout(B.handAutoT);
+  B.handAutoT = setTimeout(() => { safe('handAuto', autoHands); }, 450);
 }
 
 function resetMatch() {
@@ -3920,6 +3994,17 @@ function lerpAngle(a, b, t) {
 }
 
 /* ══════════════════════ 손 조작 ══════════════════════ */
+/* ✋ 버튼·자동 시작이 같이 쓰는 화면 상태 */
+function paintHandToggle(ok) {
+  el('mb-video-wrap').classList.toggle('on', !!ok);
+  const t = el('mb-handtoggle');
+  t.classList.toggle('on', !!ok);
+  t.textContent = ok ? '✋ 손 조작 끄기' : '✋ 손 조작 켜기';
+  el('mb-face').classList.toggle('hide', !ok);
+  if (!ok) { el('mb-face').classList.remove('on'); B.faceYaw = 0; B.facePitch = 0; }
+  B.paintGuide && B.paintGuide();
+}
+
 async function toggleHands() {
   if (!B.hands) return false;
   const ok = await B.hands.toggle();
@@ -3930,9 +4015,56 @@ async function toggleHands() {
   return ok;
 }
 
+/* 🖐️ 손 조작은 이제 '기본 켜짐'이에요 — 배틀에 들어오면 ✋ 버튼을 누르지 않아도 알아서 켜집니다.
+   · 카메라 허용을 이미 한 앱(APK)·브라우저는 들어오자마자 바로 켜져요.
+   · 브라우저가 '터치 전에는 카메라를 못 준다'고 막으면, 화면을 처음 건드릴 때 조용히 한 번 더 시도해요.
+   · 자동 시도에서는 권한 안내 창(모달)을 띄우지 않고, 안 되면 작은 토스트로만 알려 줘요(크래시·무한 재시도 금지). */
+async function autoHands() {
+  if (!B.hands || !B.open || B.handSkip || B.handAutoDone || B.hands.on) return false;
+  B.handAutoDone = true;
+  B.camQuiet = true;                    // 자동 시도에선 모달 없이
+  const ok = await toggleHands();
+  B.camQuiet = false;
+  paintHandToggle(ok);
+  if (ok) { toast('✋ 손 조작 자동 켜짐 · 손을 카메라에 보여 주세요', 2600); return true; }
+  const kind = (B.camNote && B.camNote.kind) || '';
+  if (kind === 'inapp') toast('📷 카톡·인스타 안 브라우저에선 카메라가 막혀요 · 크롬/사파리로 열면 자동으로 켜져요', 3600);
+  else if (kind === 'denied' || kind === 'pwa-denied') toast('📷 카메라 권한을 허용하면 손 조작이 자동으로 켜져요 · ✋ 버튼으로도 켤 수 있어요', 3400);
+  else if (kind === 'nocam' || kind === 'insecure') toast('📷 이 화면에선 카메라를 못 쓰지만 · 아래 버튼으로 그대로 놀 수 있어요', 3000);
+  else toast('✋ 손 조작은 ✋ 버튼으로 켤 수 있어요 · 버튼만으로도 다 돼요', 2800);
+  armHandRetry();
+  return false;
+}
+
+/* 첫 터치에서 한 번만 조용히 재시도 — 브라우저의 '사용자 제스처' 요구를 넘기는 길 */
+function armHandRetry() {
+  if (B.handRetry || B.handSkip) return;
+  const perm = B.hands && B.hands.S && B.hands.S.perm;
+  if (perm === 'denied') return;        // 이미 차단됐으면 토스트로 안내한 걸로 충분해요(권한 창은 ✋ 버튼으로)
+  const box = el('mb');
+  if (!box) return;
+  const once = async () => {
+    box.removeEventListener('pointerdown', once, true);
+    B.handRetry = false;
+    if (!B.open || !B.hands || B.hands.on || B.handSkip) return;
+    B.camQuiet = true;
+    const ok = await toggleHands();
+    B.camQuiet = false;
+    paintHandToggle(ok);
+    if (ok) toast('✋ 손 조작 켜짐', 1500);
+  };
+  B.handRetry = true;
+  B.handRetryFn = once;
+  box.addEventListener('pointerdown', once, true);
+}
+
+
 /* ══════════════════════ 닫기 · 정리 ══════════════════════ */
 export function close() {
   if (!B.open) return;
+  clearTimeout(B.handAutoT); B.handAutoT = 0;
+  B.handSkip = true; B.handRetry = false; B.camQuiet = false;
+  if (B.handRetryFn) { try { el('mb').removeEventListener('pointerdown', B.handRetryFn, true); } catch (e) { } B.handRetryFn = null; }
   netLeave();
   B.open = false;
   window.__MB_ON = false;
@@ -4070,6 +4202,17 @@ export const BattleDebug = {
     return b ? { id: b.id, x: +b.door.x.toFixed(2), z: +b.door.z.toFixed(2), front: { x: b.front.x, z: b.front.z }, inner: +b.inner.toFixed(2), radius: +b.radius.toFixed(2) } : null;
   },
   simulateHand: (k, v) => B.hands && B.hands.simulate(k, v),
+  handAuto: () => ({
+    on: !!(B.hands && B.hands.on), autoDone: !!B.handAutoDone, skip: !!B.handSkip,
+    retry: !!B.handRetry, perm: (B.hands && B.hands.S && B.hands.S.perm) || '',
+    note: B.camNote ? B.camNote.kind : '', label: el('mb-handtoggle') ? el('mb-handtoggle').textContent : '',
+  }),
+  guide: () => {
+    const g = el('mb-gestguide');
+    if (!g) return null;
+    const r = g.getBoundingClientRect();
+    return { fold: g.classList.contains('fold'), w: Math.round(r.width), h: Math.round(r.height), rows: g.querySelectorAll('#mb-gg-list li').length };
+  },
   state: debugState, targetInfo: () => (B.target ? { id: B.target.id, kind: B.target.kind } : null),
   setTime: (t) => { B.time = t; },
   lock: (id) => { B.lockId = id; },
