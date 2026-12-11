@@ -4026,7 +4026,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.11.5';
+const APP_VERSION = '2026.12.11.6';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -4075,8 +4075,18 @@ function startAppPatch(ver) {
   if (patchBusy) { toast('이미 패치를 받는 중이에요 — 잠시만 기다려 주세요'); return true; }
   patchBusy = true;
   paintPatch({ state: 'checking', version: ver, message: '새 패치가 있는지 확인하는 중...', pct: 0 });
-  try { FARM_APP.applyPatch(); } catch (e) { patchBusy = false; paintPatch({ state: 'error', message: '앱에 패치를 요청하지 못했어요: ' + e }); return false; }
+  try { FARM_APP.applyPatch(); } catch (e) {
+    patchBusy = false;
+    // 앱 다리(자바)가 고장 나도 막히지 않게 — 새 APK 내려받기를 브라우저로 열어요
+    paintPatch({ state: 'error', message: '앱에 패치를 요청하지 못했어요: ' + e });
+    openApkViaBrowser();
+    return false;
+  }
   return true;
+}
+/* 🔗 앱 다리가 안 되면(자바 예외 등) 새 APK 내려받기를 바깥 브라우저로 열어요 */
+function openApkViaBrowser() {
+  try { location.href = APK_URL; } catch (e) { }
 }
 function paintPatch(e) {
   const st = e.state || '';
@@ -4127,7 +4137,12 @@ function paintPatch(e) {
     if (b) b.textContent = e.message || '';
     if (g) {
       g.textContent = '⬇ 새 APK';
-      g.onclick = () => { try { FARM_APP && FARM_APP.openApkDownload(); } catch (err) { } };
+      g.onclick = () => {
+        try {
+          if (!FARM_APP || typeof FARM_APP.openApkDownload !== 'function') throw new Error('no bridge');
+          FARM_APP.openApkDownload();
+        } catch (err) { openApkViaBrowser(); }
+      };
     }
     if (msg) msg.textContent = '⚠ ' + (e.message || '패치하지 못했어요');
     return;
