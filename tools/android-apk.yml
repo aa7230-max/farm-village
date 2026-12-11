@@ -1,0 +1,142 @@
+name: 📱 팜 월드 APK 빌드
+
+# main 에 웹 게임이나 앱 설정이 올라오면 자동으로 APK 를 만들어
+# Releases 의 'apk-latest' 에 .apk 를 올려요. 폰 브라우저에서 링크만 열면 바로 설치됩니다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'game.js'
+      - 'pwa.js'
+      - 'sw.js'
+      - 'manifest.webmanifest'
+      - 'version.json'
+      - 'battle/**'
+      - 'assets/**'
+      - 'vendor/**'
+      - 'hideseek/**'
+      - 'tools/sync-android-web.py'
+      - 'tools/make-android-icons.py'
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK 빌드 · 배포
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: 웹 파일을 앱 안(assets/www)으로 넣기
+        run: python3 tools/sync-android-web.py
+
+      - name: version.json 에서 버전 읽기
+        id: ver
+        run: |
+          set -euo pipefail
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          v = json.load(open('version.json', encoding='utf-8'))
+          note = ' '.join(str(v.get('note', '')).split())[:200]
+          print('name=' + str(v['version']))
+          print('note=' + note)
+          PY
+
+      - name: 서명 키 준비 (GitHub Secrets)
+        env:
+          KS_B64: ${{ secrets.FARM_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.FARM_KS_PASS }}
+          KEY_PASS: ${{ secrets.FARM_KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.FARM_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KS_B64:-}" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/farm-world.jks"
+            {
+              echo "FARM_KS_FILE=$RUNNER_TEMP/farm-world.jks"
+              echo "FARM_KS_PASS=$KS_PASS"
+              echo "FARM_KEY_ALIAS=$KEY_ALIAS"
+              echo "FARM_KEY_PASS=$KEY_PASS"
+            } >> "$GITHUB_ENV"
+            echo "::notice title=서명 키::저장소 Secrets 의 키로 서명합니다."
+          else
+            echo "::error title=서명 키가 없어요::저장소 Settings → Secrets and variables → Actions 에 FARM_KEYSTORE_B64(keystore 파일 base64) · FARM_KS_PASS · FARM_KEY_ALIAS · FARM_KEY_PASS 를 등록해 주세요."
+            exit 1
+          fi
+
+      - name: APK 빌드 (release, 서명까지)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease -PfwVersionName="${{ steps.ver.outputs.name }}"
+
+      - name: 서명 · 권한 · 웹 파일 확인
+        working-directory: android
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+
+          echo "== 서명 =="
+          "$BT/apksigner" verify --print-certs "$APK" | head -4
+
+          echo "== 패키지 · 버전 · 이름 =="
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|^launchable-activity:" | head -5
+
+          echo "== 권한 =="
+          "$BT/aapt2" dump permissions "$APK" | tee /tmp/perms.txt
+          grep -q "android.permission.CAMERA" /tmp/perms.txt || { echo "::error title=카메라 권한 없음::"; exit 1; }
+          grep -q "android.permission.INTERNET" /tmp/perms.txt || { echo "::error title=인터넷 권한 없음::"; exit 1; }
+
+          echo "== 앱 안에 든 웹 파일 =="
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = z.namelist()
+          www = [n for n in names if n.startswith('assets/www/')]
+          print('assets/www 파일 수:', len(www))
+          need = ['assets/www/index.html', 'assets/www/game.js',
+                  'assets/www/battle/handworker.js',
+                  'assets/www/vendor/mediapipe/vision_bundle.mjs',
+                  'assets/www/vendor/mediapipe/wasm/vision_wasm_internal.wasm',
+                  'assets/www/vendor/mediapipe/hand_landmarker.task']
+          for n in need:
+              if n not in names:
+                  raise SystemExit('앱에 빠진 파일: ' + n)
+          print('필수 파일 모두 포함 OK')
+          PY
+
+          cp "$APK" "$GITHUB_WORKSPACE/farm-world.apk"
+          ls -lh "$GITHUB_WORKSPACE/farm-world.apk"
+
+      - name: Releases(apk-latest)에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.ver.outputs.name }}
+          NOTE: ${{ steps.ver.outputs.note }}
+        run: |
+          set -euo pipefail
+          TAG=apk-latest
+          NOTES=$(printf '🌾 팜 월드 전용 APK\n\n버전 %s\n%s\n\n폰에서 아래 farm-world.apk 를 누르면 바로 설치돼요.\n- 첫 실행 때 카메라 권한을 물으면 "허용"을 눌러 주세요.\n- 플레이 스토어를 거치지 않는 앱이라 "출처를 알 수 없는 앱 설치 허용"이 필요해요.\n\n빌드 %s · 커밋 %s' "$VER" "$NOTE" "${{ github.run_number }}" "${{ github.sha }}")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES" --draft=false --prerelease=false
+          else
+            gh release create "$TAG" --title "🌾 팜 월드 최신 APK" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" farm-world.apk --clobber
+          echo "== 릴리스 상태 =="
+          gh release view "$TAG" --json tagName,isDraft,url,assets --jq '{tag:.tagName, draft:.isDraft, url:.url, assets:[.assets[]|{name:.name,size:.size,url:.url}]}'
