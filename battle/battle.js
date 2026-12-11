@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.6';
-import { createVfx } from './vfx.js?v=2026.12.11.6';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.6';
-import { createHands } from './gesture.js?v=2026.12.11.6';
-import { Sfx } from './audio.js?v=2026.12.11.6';
-import { createCompass } from './radar.js?v=2026.12.11.6';
-import { createAtmos } from './atmos.js?v=2026.12.11.6';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.12.1';
+import { createVfx } from './vfx.js?v=2026.12.12.1';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.12.1';
+import { createHands } from './gesture.js?v=2026.12.12.1';
+import { Sfx } from './audio.js?v=2026.12.12.1';
+import { createCompass } from './radar.js?v=2026.12.12.1';
+import { createAtmos } from './atmos.js?v=2026.12.12.1';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -140,6 +140,9 @@ const KNOCK = { g: 26, min: 2.4, max: 17, up: 0.62 };
 const PARRY_MS = 420;   // 🛡️ 결계를 켠 뒤 이 시간 안에 막으면 저스트 패링
 // 🥊 손 앞뒤 거리 → 사거리·탄속·크기 (손을 카메라에서 멀리하면 더 멀리 도달)
 const DEPTH = { range: 0.95, speed: 0.5, size: 0.35, aim: 0.95 };
+// 🎯 당겨서 사거리 조준 — 화면 버튼은 제자리에 두고, 누른 채 끈 길이로 사거리를 재요
+//   (손 시뮬레이션의 '손 거리 = 사거리'와 같은 결: 짧게 당기면 가까이, 길게 당기면 멀리)
+const PULL = { dead: 10, max: 118, min: 0.14, lat: 0.24 };
 const FIND_HOLD = 700;               // 👁 상대 찾기: 이만큼 눌러야 락온 (짧게 누르면 안내)
 // 🎥 시선(카메라) 상하 각도 — 빈 화면을 끌어 하늘 위부터 발밑 땅까지 둘러봐요 (+ = 아래 보기)
 const PITCH = { min: -1.35, max: 1.3 };
@@ -231,6 +234,16 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-skill.ult .em{filter:drop-shadow(0 0 6px #a070ff)}
 #mb-skill.chg{box-shadow:0 0 0 3px rgba(255,243,176,.6),0 0 22px rgba(255,220,120,.85)}
 #mb-skills{display:none}
+/* 🎯 당겨서 사거리 조준 — 버튼은 제자리에. 손끝에서 나오는 선과 거리 표시만 움직여요 */
+#mb-skill.arming,#mb-basic.arming{box-shadow:0 0 0 3px rgba(127,224,255,.8),0 0 24px rgba(127,224,255,.85)}
+#mb-pullind{position:fixed;left:0;top:0;width:0;height:0;z-index:11;pointer-events:none;display:none}
+#mb-pullind.on{display:block}
+#mb-pullind .ln{position:absolute;left:0;top:0;height:3px;border-radius:3px;background:linear-gradient(90deg,rgba(127,224,255,.18),rgba(255,243,176,.95));box-shadow:0 0 10px rgba(127,224,255,.9);transform-origin:0 50%}
+#mb-pullind .dot{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff3b0;box-shadow:0 0 12px #ffd34d,0 0 3px #fff}
+#mb-pullhud{position:fixed;z-index:12;pointer-events:none;display:none;padding:3px 9px;border-radius:11px;background:rgba(10,18,30,.74);border:1.5px solid rgba(127,224,255,.7);color:#eaf7ff;font-weight:900;font-size:12px;line-height:1.25;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.35);backdrop-filter:blur(4px)}
+#mb-pullhud.on{display:block}
+#mb-pullhud b{color:#ffe28a;font-size:13px}
+#mb-pullhud small{display:block;font-size:9px;font-weight:700;opacity:.82}
 .mb-sk{position:relative;width:var(--sk);height:var(--sk);border-radius:13px;border:1.5px solid rgba(255,255,255,.86);background:linear-gradient(160deg,rgba(255,253,245,.96),rgba(255,230,200,.88));color:#5a3a1e;font-weight:900;font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 2px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0}
 .mb-sk:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(120,80,30,.5)}
 .mb-sk .em{font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.16))}
@@ -246,7 +259,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-basic .en2{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none;transition:opacity .1s}
 #mb-basic.chg .en2{opacity:1}
 #mb-basic.chg{box-shadow:0 0 0 3px rgba(255,243,176,.55),0 0 22px rgba(150,230,255,.85)}
-#mb-basic:active{transform:translateY(2px)}
+#mb-basic:active{filter:brightness(1.14)}
 #mb-basic.tap{animation:mbTap .28s ease-out}
 @keyframes mbTap{0%{transform:scale(.86)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
 #mb-basic small{position:absolute;left:0;right:0;bottom:4px;font-size:7.5px;font-weight:900;opacity:.85}
@@ -397,7 +410,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-run.on{transform:scale(1.1);box-shadow:0 0 0 3px rgba(127,224,255,.75),0 0 20px #7fe0ff}
 #mb-melee{position:relative;width:var(--melee);height:var(--melee);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:16px;touch-action:none;padding:0;color:#4a2410;background:radial-gradient(circle at 36% 30%,#ffffff,#ffe2c2 52%,#ff9f5a);box-shadow:0 3px 0 rgba(150,70,20,.45),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-melee small{position:absolute;left:0;right:0;bottom:2px;font-size:7px;font-weight:900;pointer-events:none}
-#mb-melee:active{transform:translateY(2px)}
+#mb-melee:active{filter:brightness(1.12)}
 #mb-melee.tap{animation:mbTap .26s ease-out}
 #mb-melee.off{filter:grayscale(.5) brightness(.85)}
 #mb-melee .chg{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(#ffd27a calc(var(--ch,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));transition:opacity .1s}
@@ -496,7 +509,7 @@ const B = {
   cds: [0, 0, 0, 0], botCds: [0, 0, 0, 0], gcd: 0, wardOn: false,
   time: CFG.timeLimit, raf: 0, last: 0, shake: 0,
   camYaw: 0, lookYaw: 0, lookPitch: 0, faceYaw: 0, facePitch: 0, freeYaw: Math.PI, zoom: ZOOM.def,
-  aimOn: false, aimPos: null, aimMark: null, nightLight: null,
+  aimOn: false, aimPos: null, aimMark: null, nightLight: null, pull: null,
   cls: 'mage', enemyCls: 'warrior', colorIdx: 0, result: '',
   pressed: -1, handOn: false, hitFlash: 0,
   lite: false, dpr: 1, dprMax: 1.6, frameMs: 16, perfT: 0, hudT: 0, barT: 0, hudDirty: true,
@@ -585,6 +598,8 @@ function ensureDom() {
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
     <div id="mb-bars"></div>
     <div id="mb-nums"></div>
+    <div id="mb-pullind" aria-hidden="true"><i class="ln"></i><i class="dot"></i></div>
+    <div id="mb-pullhud" aria-hidden="true"><b>🎯</b> <span>0m</span><small>당겨서 사거리 · 떼면 발사</small></div>
     <div id="mb-foeplate"><b>🤖 AI</b><div><i></i></div></div>
     <div id="mb-flash"></div>
     <div id="mb-hitv"></div>
@@ -600,11 +615,11 @@ function ensureDom() {
       </div>
       <div id="mb-cast">
         <button id="mb-melee" title="🐾 때리기 — 톡 누르면 연속 할퀴기 · 꾹 누르면 강타 (R)"><span class="chg"></span>🐾<small>때리기</small></button>
-        <button id="mb-basic" title="⚡ 전격 — 톡톡 연사 · 공중에서 누르면 내려찍기 (B)"><span class="en2"></span>⚡<small>전격</small></button>
+        <button id="mb-basic" title="⚡ 전격 — 톡톡 연사 · 누른 채 당기면 사거리 조준 · 공중에서 누르면 내려찍기 (B)"><span class="en2"></span>⚡<small>전격</small></button>
       </div>
       <div id="mb-skillwrap">
         <div id="mb-palette"></div>
-        <button id="mb-skill" title="스킬 — 톡 누르면 발동 · 길게 누르면 4개 중 골라요 (1~4)"><span class="em">🔥</span><span class="nm">화염</span><span class="kc">⚡20</span><span class="cd"></span></button>
+        <button id="mb-skill" title="스킬 — 톡 누르면 발동 · 누른 채 당기면 사거리 조준 후 발사 · 가만히 길게 누르면 4개 중 골라요 (1~4)"><span class="em">🔥</span><span class="nm">화염</span><span class="kc">⚡20</span><span class="cd"></span></button>
       </div>
     </div>
     <div id="mb-lact">
@@ -866,8 +881,20 @@ function ensureDom() {
   });
   // ⚡ 기본 전격 — 톡 누르면 바로, 꾹 누르면 차징
   const bb = el('mb-basic');
-  const bDown = (e) => { e.preventDefault(); e.stopPropagation(); try { bb.setPointerCapture(e.pointerId); } catch (err) { } beginBasic('button', e.pointerId); };
-  const bUp = (e) => { if (B.basicChg && B.basicChg.pid === e.pointerId) releaseBasic('button', e.type === 'pointercancel'); };
+  const bDown = (e) => { e.preventDefault(); e.stopPropagation(); try { bb.setPointerCapture(e.pointerId); } catch (err) { } beginPull(e, bb, B.skillSlot, 'basic'); beginBasic('button', e.pointerId); };
+  const bUp = (e) => {
+    const p = B.pull;
+    const mine = !!(p && e.pointerId === p.pid);
+    let aim = null;
+    if (mine && p.on) {
+      p.x = e.clientX; p.y = e.clientY; p.dx = p.x - p.x0; p.dy = p.y - p.y0;
+      const pl = pullAimInfo();
+      aim = pl ? pl.pos.clone() : null;
+    }
+    if (mine) endPullVisual();
+    if (aim) hideAim();
+    if (B.basicChg && B.basicChg.pid === e.pointerId) releaseBasic('button', e.type === 'pointercancel', aim);
+  };
   bb.addEventListener('pointerdown', bDown);
   bb.addEventListener('pointerup', bUp);
   bb.addEventListener('pointercancel', bUp);
@@ -897,19 +924,25 @@ function ensureDom() {
   gb.addEventListener('pointercancel', gOff);
   gb.addEventListener('lostpointercapture', () => { B.gatherBtn = false; });
   gb.addEventListener('contextmenu', (e) => e.preventDefault());
-  // ✨ 통합 스킬 슬롯: 톡 = 지금 스킬 발동 · 0.3초 길게 = 4개 팔레트 펼침 → 떼면 그 스킬 선택·발동
+  // ✨ 통합 스킬 슬롯 — 버튼은 제자리에 고정:
+  //   · 톡 = 지금 스킬 발동
+  //   · 🎯 누른 채 당기면 사거리 측정(마커·사거리 링) → 떼면 잰 자리로 발사
+  //   · 0.3초 가만히 = 4개 팔레트 펼침 → 떼면 그 스킬 선택·발동
   const skb = el('mb-skill');
   skb.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     try { skb.setPointerCapture(e.pointerId); } catch (err) { }
     skillHold.t0 = performance.now(); skillHold.pid = e.pointerId; skillHold.hover = -1;
+    beginPull(e, skb, B.skillSlot, 'skill');
     clearTimeout(skillHold.timer);
     skillHold.timer = setTimeout(() => {
       if (skillHold.pid !== e.pointerId) return;
+      if (B.pull && B.pull.on) return;             // 당기는 중엔 팔레트 대신 사거리 조준
       openPalette(); paintPaletteHover(B.skillSlot); buzz(HAPTIC.tap);
     }, 300);
   });
   skb.addEventListener('pointermove', (e) => {
+    if (B.pull && e.pointerId === B.pull.pid && movePull(e)) return;
     if (!skillHold.open || e.pointerId !== skillHold.pid) return;
     const k = paletteHit(e.clientX, e.clientY);
     if (k !== skillHold.hover) { skillHold.hover = k; paintPaletteHover(k); }
@@ -919,9 +952,24 @@ function ensureDom() {
     clearTimeout(skillHold.timer);
     const wasOpen = skillHold.open;
     const k = wasOpen ? paletteHit(e.clientX, e.clientY) : -1;
+    const p = B.pull;
     skillHold.pid = null;
     closePalette();
-    if (e.type === 'pointercancel') return;
+    if (p && e.pointerId === p.pid) {
+      // 🎯 당겼다 → 잰 사거리·방향 그대로 발사 (마커가 가리키는 자리)
+      if (p.on && e.type !== 'pointercancel') {
+        p.x = e.clientX; p.y = e.clientY; p.dx = p.x - p.x0; p.dy = p.y - p.y0;
+        const pl = pullAimInfo();
+        const aim = pl ? pl.pos.clone() : null;
+        endPullVisual();
+        hideAim();
+        if (aim) cast(p.slot, 0.85, 'button', null, aim);
+        return;
+      }
+      endPullVisual();
+      hideAim();
+      if (e.type === 'pointercancel') return;
+    }
     if (wasOpen) {
       if (k >= 0) { setSkillSlot(k); cast(k, 0.85, 'button'); }
       return;
@@ -1522,7 +1570,7 @@ function resetMatch() {
   B.shake = 0; B.lookYaw = 0; B.lookPitch = 0;
   // 🎥 자유 시선의 새 기준 — 양 진영이 마주 보는 방향에서 시작
   B.freeYaw = Math.PI; B.camYaw = Math.PI; B.lookS = 0; B.faceS = 0; B.pitchS = 0; B.camSnap = 0;
-  hideAim(); B.chg = null; B.chgFull = false;
+  hideAim(); B.chg = null; B.chgFull = false; B.pull = null;
   B.chg = null; B.dashCd = 0; B.combo = 0; B.hitstop = 0;
   B.basicCd = 0; B.basicChg = null; B.lastBasic = null;
   B.lockDmg = 0; B.lockHits = 0; B.lockDmgAt = 0; B.handDepth = 0; B.depthInfo = null;
@@ -2056,7 +2104,21 @@ function makeAimMark() {
   for (const m of [ring, ring2, disc, beam]) { m.renderOrder = 6; g.add(m); }
   g.visible = false;
   B.scene.add(g);
-  B.aimMark = { g, ring, ring2, disc, beam, t: 0 };
+  // 🎯 사거리 링(발밑 → 착탄 지점)과 조준선 — 당겨서 조준할 때만 켜져요
+  const range = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96), mkS(0x9fe4ff, 0));
+  range.rotation.x = -Math.PI / 2; range.position.y = 0.045; range.renderOrder = 5; range.visible = false;
+  const ray = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 1), mkS(0x9fe4ff, 0));
+  ray.position.y = 0.07; ray.renderOrder = 5; ray.visible = false;
+  B.scene.add(range, ray);
+  // 조준선 위 5m/10m... 눈금 — 멀리 겨눠도 '거리를 재고 있다'가 보여요
+  const ticks = [];
+  const tickGeo = new THREE.RingGeometry(0.72, 1, 18);
+  for (let i = 0; i < 5; i++) {
+    const t = new THREE.Mesh(tickGeo, mkS(0x9fe4ff, 0));
+    t.rotation.x = -Math.PI / 2; t.position.y = 0.05; t.renderOrder = 5; t.visible = false;
+    B.scene.add(t); ticks.push(t);
+  }
+  B.aimMark = { g, ring, ring2, disc, beam, range, ray, ticks, t: 0 };
   return B.aimMark;
 }
 /** 🎯 차징 중 발사 예상 지점 — 초점(락온)이 있으면 상대에게, 없으면 손 앞뒤 거리 그대로
@@ -2089,14 +2151,140 @@ function aimFromCharge() {
   pos.x = clamp(pos.x, -WALK_RX * 0.97, WALK_RX * 0.97);
   pos.z = clamp(pos.z, -WALK_RZ * 0.97, WALK_RZ * 0.97);
   pos.y = 0.08;
-  return { pos, sk, slot: cs.slot | 0, dist, locked };
+  // from = 발밑 — 당겨서 조준과 같은 사거리 링·조준선을 그릴 수 있게 같이 돌려줘요
+  return { pos, sk, slot: cs.slot | 0, dist, locked, from: P.pos.clone() };
+}
+/* ══════════════════════ 🎯 당겨서 사거리 조준 (화면 버튼) ══════════════════════
+   버튼은 제자리에 있고, 누른 채 끄는 동안만 선·거리·착탄 마커가 따라와요.
+   · 짧게 당기면 가까이(사거리의 14%), 길게 당기면 스킬 사거리 끝까지
+   · 좌우로 당기면 그쪽으로 조준이 기울어요(손끝 방향 그대로)
+   · 톡 누르면 지금처럼 초점/기본 사거리로 나가요 — 초보자도 막히지 않게 */
+function pullAimInfo() {
+  const p = B.pull;
+  if (!p || !p.on || !B.player || !B.player.alive || B.over) return null;
+  const slot = clamp(p.slot | 0, 0, B.skills.length - 1);
+  const sk = p.mode === 'basic'
+    ? { range: BASIC.range, splash: BASIC.splash, col: 0xbfe9ff, glow: 0x7fd0ff, kr: '전격' }
+    : (B.skills[slot] || {});
+  const len = clamp(Math.hypot(p.dx, p.dy * 0.85) / PULL.max, 0, 1);
+  const fwd = V(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
+  const right = V(fwd.z, 0, -fwd.x);            // 화면 오른쪽 (당긴 방향 그대로 조준)
+  const maxR = Math.max(10, sk.range || 22);
+  const dist = clamp(maxR * (PULL.min + (1 - PULL.min) * Math.pow(len, 0.85)), 3, maxR);
+  const lat = clamp((p.dx / PULL.max) * (4 + dist * PULL.lat), -15, 15);
+  const from = B.player.pos.clone();
+  const pos = from.clone().addScaledVector(fwd, dist).addScaledVector(right, lat);
+  pos.x = clamp(pos.x, -WALK_RX * 0.97, WALK_RX * 0.97);
+  pos.z = clamp(pos.z, -WALK_RZ * 0.97, WALK_RZ * 0.97);
+  pos.y = 0.08;
+  return { pos, from, sk, slot, mode: p.mode, dist, lat, len };
+}
+/** 당기기 시작 — 버튼은 그대로 두고 누른 자리만 기억해요 */
+function beginPull(e, btn, slot, mode) {
+  if (!e || e.pointerId === undefined) return;
+  const box = btn.getBoundingClientRect();
+  B.pull = {
+    on: false, pid: e.pointerId, slot, mode: mode || 'skill',
+    x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, dx: 0, dy: 0,
+    cx: box.left + box.width / 2, cy: box.top + box.height / 2,
+  };
+  try { btn.setPointerCapture(e.pointerId); } catch (err) { }
+}
+/** 당기는 중 — 10px 넘게 움직이면 '사거리 측정'이 시작돼요. 팔레트가 이미 펼쳐졌으면 양보해요 */
+function movePull(e) {
+  const p = B.pull;
+  if (!p || e.pointerId !== p.pid) return false;
+  p.x = e.clientX; p.y = e.clientY;
+  p.dx = p.x - p.x0; p.dy = p.y - p.y0;
+  if (skillHold.open) {
+    // 팔레트가 펼쳐진 상태: 팔레트 쪽으로 옴기면 그대로 고르기, 멀리(아래·바깥) 끌면 팔레트를 닫고 사거리 조준으로
+    const pal = el('mb-palette'), r = pal ? pal.getBoundingClientRect() : null;
+    const inPal = !!r && e.clientX >= r.left - 14 && e.clientX <= r.right + 14 && e.clientY >= r.top - 14 && e.clientY <= r.bottom + 14;
+    if (inPal || Math.hypot(p.dx, p.dy) < 26) return false;
+    closePalette();
+  }
+  if (!p.on) {
+    if (Math.hypot(p.dx, p.dy) < PULL.dead) return false;
+    p.on = true;
+    clearTimeout(skillHold.timer);
+    const b = el(p.mode === 'basic' ? 'mb-basic' : 'mb-skill');
+    if (b) b.classList.add('arming');
+    buzz(HAPTIC.tap);
+    if (!B.pullHinted) {
+      B.pullHinted = true;
+      toast('🎯 당겨서 사거리 조준 — 떼면 그 자리로 발사해요', 1600);
+    }
+  }
+  paintPullInd();
+  syncPullAim();
+  return true;
+}
+/** 지금 당긴 위치로 마커·사거리 링·조준선을 바로 갱신해요(프레임을 기다리지 않게) */
+function syncPullAim() {
+  const pl = pullAimInfo();
+  if (!pl) return null;
+  updateAim(0);
+  B.aimOn = true; B.aimPos = pl.pos.clone();
+  return pl;
+}
+function endPullVisual() {
+  const p = B.pull;
+  B.pull = null;
+  hidePullInd();
+  el('mb-skill')?.classList.remove('arming');
+  el('mb-basic')?.classList.remove('arming');
+  const m = B.aimMark;
+  if (m) { if (m.range) m.range.visible = false; if (m.ray) m.ray.visible = false; if (m.ticks) for (const t of m.ticks) t.visible = false; }
+  paintPullHud(false);
+  return p;
+}
+function paintPullInd() {
+  const box = el('mb-pullind'), p = B.pull;
+  if (!box || !p || !p.on) return;
+  box.classList.add('on');
+  const ln = box.querySelector('.ln'), dot = box.querySelector('.dot');
+  if (!ln || !dot) return;
+  const L = Math.hypot(p.dx, p.dy);
+  ln.style.left = p.cx + 'px'; ln.style.top = p.cy + 'px';
+  ln.style.width = L + 'px';
+  ln.style.transform = `rotate(${Math.atan2(p.dy, p.dx)}rad)`;
+  dot.style.left = p.x + 'px'; dot.style.top = p.y + 'px';
+}
+function hidePullInd() { const b = el('mb-pullind'); if (b) b.classList.remove('on'); }
+let pullHudOn = false, pullHudTxt = '';
+function paintPullHud(on, pl) {
+  const box = el('mb-pullhud');
+  if (!box) return;
+  if (!on) { if (pullHudOn) { box.classList.remove('on'); pullHudOn = false; } return; }
+  const p = B.pull;
+  const side = !p || Math.abs(pl.lat) < 1.2 ? '' : (pl.lat > 0 ? ' · 오른쪽 ' : ' · 왼쪽 ') + Math.round(Math.abs(pl.lat)) + 'm';
+  const txt = `${Math.round(pl.dist)}m${side}`;
+  if (txt !== pullHudTxt) { const sp = box.querySelector('span'); if (sp) sp.textContent = txt; pullHudTxt = txt; }
+  const sm = box.querySelector('small');
+  const hint = B.pull ? '당겨서 사거리 · 떼면 발사' : '손 거리 = 사거리';
+  if (sm && sm.textContent !== hint) sm.textContent = hint;
+  if (!pullHudOn) { box.classList.add('on'); pullHudOn = true; }
+  // 거리 표시는 '조작부 바로 위'에 고정 — 버튼이 제자리에 있으니 숫자도 흔들리지 않아요
+  const b = el(p && p.mode === 'basic' ? 'mb-basic' : 'mb-skill');
+  const dock = el('mb-dock');
+  if (b) {
+    const r = b.getBoundingClientRect();
+    const dr = dock ? dock.getBoundingClientRect() : r;
+    const bw = box.offsetWidth || 96, bh = box.offsetHeight || 34;
+    let x = r.left + r.width / 2 - bw / 2;
+    let y = dr.top - bh - 6;
+    x = Math.max(6, Math.min(x, innerWidth - bw - 6));
+    if (y < 6) y = dr.bottom + 6;
+    box.style.left = x + 'px'; box.style.top = Math.max(6, y) + 'px';
+  }
 }
 function updateAim(dt) {
   const m = B.aimMark;
   if (!m) return;
-  const a = aimFromCharge();
+  const pl = pullAimInfo();
+  const a = pl || aimFromCharge();
   B.aimOn = !!a;
-  if (!a) { m.g.visible = false; B.aimPos = null; return; }
+  if (!a) { m.g.visible = false; B.aimPos = null; if (m.range) m.range.visible = false; if (m.ray) m.ray.visible = false; if (m.ticks) for (const t of m.ticks) t.visible = false; paintPullHud(false); return; }
   B.aimPos = a.pos;
   m.t += dt;
   const pulse = 1 + Math.sin(m.t * 6.2) * 0.07;
@@ -2116,10 +2304,44 @@ function updateAim(dt) {
   m.ring2.material.opacity = 0.95;
   m.disc.material.opacity = 0.22 + Math.sin(m.t * 6.2) * 0.06;
   m.beam.material.opacity = 0.18 + Math.sin(m.t * 3.1) * 0.05;
+  // 🎯 사거리 링 + 조준선 + 눈금 — 당겨서 조준할 때와 손 차징(손 거리) 모두 같은 모양으로 보여줘요
+  if (a.from && m.range && m.ray) {
+    const dist = a.dist || 12, from = a.from;
+    m.range.visible = true; m.ray.visible = true;
+    m.range.position.set(from.x, 0.045, from.z);
+    m.range.scale.setScalar(dist);
+    const dx = a.pos.x - from.x, dz = a.pos.z - from.z, L = Math.hypot(dx, dz) || 1;
+    m.ray.position.set((from.x + a.pos.x) / 2, 0.07, (from.z + a.pos.z) / 2);
+    m.ray.rotation.y = Math.atan2(dx, dz);
+    m.ray.scale.set(1, 1, L);
+    m.range.material.color.setHex(col); m.range.material.opacity = 0.36;
+    m.ray.material.color.setHex(col); m.ray.material.opacity = 0.26;
+    // 눈금: 잰 거리를 5칸으로 나눠 조준선 위에 조그맣게
+    if (m.ticks) {
+      for (let i = 0; i < m.ticks.length; i++) {
+        const tk = m.ticks[i], f = (i + 1) / (m.ticks.length + 0.3);
+        tk.visible = dist * f > 2.2;
+        if (!tk.visible) continue;
+        tk.position.set(from.x + dx * f, 0.05, from.z + dz * f);
+        tk.scale.setScalar(0.3 + 0.16 * (i === m.ticks.length - 1 ? 1 : 0));
+        tk.material.color.setHex(col); tk.material.opacity = 0.3;
+      }
+    }
+    paintPullHud(!!pl, pl || { dist, lat: 0 });
+  } else {
+    if (m.range) m.range.visible = false;
+    if (m.ray) m.ray.visible = false;
+    if (m.ticks) for (const t of m.ticks) t.visible = false;
+    paintPullHud(false);
+  }
 }
 function hideAim() {
-  if (B.aimMark) B.aimMark.g.visible = false;
+  const m = B.aimMark;
+  if (m) { m.g.visible = false; if (m.range) m.range.visible = false; if (m.ray) m.ray.visible = false; if (m.ticks) for (const t of m.ticks) t.visible = false; }
   B.aimOn = false; B.aimPos = null;
+  hidePullInd(); paintPullHud(false);
+  el('mb-skill')?.classList.remove('arming');
+  el('mb-basic')?.classList.remove('arming');
 }
 
 /* 건물을 노릴 때는 쏜 사람 쪽 벽면을 노려요 (속이 빈 집도 앞벽이 부서지게) */
@@ -2136,7 +2358,7 @@ function markArmed(slot) {
   el('mb-skill')?.classList.toggle('armed', slot === (B.skillSlot | 0));
 }
 
-function cast(slot, power = 0.8, from = 'button', depth = null) {
+function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
   if (!B.ready || B.over || !B.player.alive) return;
   if (isTired(B.player)) { toast('😮‍💨 숨이 차서 지금은 기술을 못 써요', 900); return; }
   if (netOn() && !B.net.started) { toast('👥 친구가 들어오면 시작해요', 900); return; }
@@ -2145,9 +2367,11 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
   // 🥊 손 거리(가까이/멀리)는 먼저 재둬요 — 초점이 없을 때 조준 거리를 정해요
   const dp = clamp(depth === null || depth === undefined ? handDepth() : depth, -1, 1);
-  let tgt = currentTarget();
-  const locked = !!(tgt && isLockedAim());
-  if (tgt && !locked) {
+  // 🎯 당겨서 잰 자리(aimAt)가 있으면 초점·예측 없이 바로 그 자리로 발사해요
+  const pulled = aimAt ? aimAt.clone().setY(0.08) : null;
+  let tgt = pulled ? { kind: 'point', pos: pulled.clone(), id: 'pull' } : currentTarget();
+  const locked = !pulled && !!(tgt && isLockedAim());
+  if (tgt && !locked && !pulled) {
     // 🎯 차징 중 손으로 옮긴 예상 위치가 있으면 바로 그 자리로 (내 화면에만 보이던 마커)
     if (B.aimOn && B.aimPos) tgt = { kind: 'point', pos: B.aimPos.clone(), id: 'aim' };
     else {
@@ -2169,7 +2393,8 @@ function cast(slot, power = 0.8, from = 'button', depth = null) {
   // 🥊 손을 앞뒤로 옮긴 거리 → 사거리·탄속·크기를 키워 입체감을 줘요
   B.handDepth = dp;
   const o = { depth: dp };
-  if (B.aimOn && B.aimPos) { o.aim = B.aimPos.clone(); o.precise = true; }   // 🎯 마커 자리에 정확히
+  if (pulled) { o.aim = pulled.clone(); o.precise = true; }                    // 🎯 당겨서 잰 사거리 그 자리
+  else if (B.aimOn && B.aimPos) { o.aim = B.aimPos.clone(); o.precise = true; }   // 🎯 마커 자리에 정확히
   else if (!locked && tgt.kind === 'point') o.aim = tgt.pos.clone();          // 손 수동 조준은 이미 계산된 그 자리
   // 🎯 초점(락온)일 때는 o.aim 을 비워 둬요 — castSkill 이 상대의 움직임을 예측해(lead) 가장 잘 맞추는 길로 가요
   // 검증·디버그용: 이번 시전이 겨눈 자리(마커를 썼는지)
@@ -2234,7 +2459,7 @@ function beginBasic(src, pid) {
   el('mb-basic')?.classList.add('chg');
   return true;
 }
-function releaseBasic(src, cancel = false) {
+function releaseBasic(src, cancel = false, aimAt = null) {
   const c = B.basicChg;
   if (!c || c.src !== src) return;
   B.basicChg = null;
@@ -2242,9 +2467,9 @@ function releaseBasic(src, cancel = false) {
   if (cancel) return;
   const held = (performance.now() - c.t0) / 1000;
   const pw = held < 0.16 ? 0.3 : clamp(held / BASIC_CHG, 0.2, 1);
-  basicAttack(pw, src, handDepth());
+  basicAttack(pw, src, handDepth(), 'player', aimAt);
 }
-function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player') {
+function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aimAt = null) {
   if (!B.ready || B.over) return;
   const P = unitOf(who);
   if (!P || !P.alive) return;
@@ -2263,7 +2488,8 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player') {
   // 🎯 락온이 없으면 '내가 보는 쪽'으로 그냥 날아가요(수동 조준). 락온 중에도 예측 보정은 아주 약해요.
   const locked = isP ? (B.lockId === 'bot' || B.fp) && foe.alive : foe.alive;
   let aim;
-  if (locked) aim = leadPoint(foe, from, BASIC.speed, isP ? 0.42 : 0.32);
+  if (aimAt) aim = aimAt.clone();                 // 🎯 당겨서 잰 사거리 그 자리
+  else if (locked) aim = leadPoint(foe, from, BASIC.speed, isP ? 0.42 : 0.32);
   else if (isP) {
     aim = manualAim(from, maxD);
     aim.x += (Math.random() - 0.5) * 0.5;   // 초점 없이 쏘면 아주 약간만 흔들려요 — 앞으로 곧게
@@ -2273,12 +2499,12 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player') {
     aim.x += (Math.random() - 0.5) * 2.4; aim.z += (Math.random() - 0.5) * 2.4;
   }
   const dist = from.distanceTo(aim);
-  if (dist > maxD) aim = from.clone().add(aim.clone().sub(from).setLength(maxD));
+  if (dist > maxD && !aimAt) aim = from.clone().add(aim.clone().sub(from).setLength(maxD));
   const sk = {
     key: 'zap', kr: '기본 전격', kind: 'zap', zap: true, vis: 'orb',
     dmg: Math.round(BASIC.base + BASIC.per * pw), splash: BASIC.splash + 0.6 * pw, bld: 0.35,
     col: 0xbfe9ff, glow: 0x7fd0ff, size: 0.32 + 0.2 * pw,
-    speed: BASIC.speed * (1 + dpt * DEPTH.speed), range: maxD,
+    speed: BASIC.speed * (1 + dpt * DEPTH.speed), range: Math.max(maxD, dist),
   };
   if (isP) {
     B.basicCd = BASIC.cd;
@@ -4430,7 +4656,9 @@ export function debugState() {
       foeKv: B.enemy ? +B.enemy.kv.length().toFixed(2) : 0, foeKvY: B.enemy ? +(B.enemy.kvY || 0).toFixed(2) : 0 },
     deflected: B.deflects || 0, parries: B.parries || 0, inSmoke: !!B.inSmoke, smokes: B.smokes.length,
     time: +(B.time || 0).toFixed(1),
-    aim: { on: !!B.aimOn, pos: B.aimPos ? { x: +B.aimPos.x.toFixed(2), z: +B.aimPos.z.toFixed(2) } : null, markVisible: !!(B.aimMark && B.aimMark.g.visible) },
+    aim: { on: !!B.aimOn, pos: B.aimPos ? { x: +B.aimPos.x.toFixed(2), z: +B.aimPos.z.toFixed(2) } : null, markVisible: !!(B.aimMark && B.aimMark.g.visible),
+      rangeRing: !!(B.aimMark && B.aimMark.range && B.aimMark.range.visible) },
+    pull: (() => { const pl = pullAimInfo(); const p = B.pull; if (!pl && !p) return null; return { on: !!(p && p.on), mode: p ? p.mode : '', dist: pl ? +pl.dist.toFixed(2) : null, lat: pl ? +pl.lat.toFixed(2) : null, hud: !!(el('mb-pullhud') && el('mb-pullhud').classList.contains('on')) }; })(),
     zoom: +B.zoom.toFixed(3), zoomLabel: zoomLabel(B.zoom), freeYaw: +B.freeYaw.toFixed(3), camYaw: +B.camYaw.toFixed(3),
     night: B.atmos && B.atmos.night ? +B.atmos.night().toFixed(2) : 0, nightLight: B.nightLight ? +B.nightLight.intensity.toFixed(2) : 0,
     huts: B.buildings.filter((b) => b.enter && b.alive).map((b) => b.id),
@@ -4455,6 +4683,28 @@ export const BattleDebug = {
   palHit: (x, y) => paletteHit(x, y),
   run: (on) => { B.runBtn = !!on; return B.runBtn; },
   bubbleSet: (slot, pw = 0.8) => cast(slot, pw, 'button'),
+  // 🎯 당겨서 사거리 조준 시험 — 버튼 중심에서 (dx,dy)만큼 당긴 상태를 만들어요
+  pullAim: (dx = 60, dy = 0) => {
+    const b = el('mb-skill'); if (!b) return null;
+    const r = b.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    beginPull({ pointerId: 9101, clientX: cx, clientY: cy }, b, B.skillSlot, 'skill');
+    movePull({ pointerId: 9101, clientX: cx + dx, clientY: cy + dy });
+    const pl = pullAimInfo();
+    return pl ? { slot: pl.slot, dist: +pl.dist.toFixed(2), lat: +pl.lat.toFixed(2), pos: { x: +pl.pos.x.toFixed(2), z: +pl.pos.z.toFixed(2) },
+      mark: !!(B.aimMark && B.aimMark.g.visible), ring: !!(B.aimMark && B.aimMark.range && B.aimMark.range.visible),
+      hud: !!(el('mb-pullhud') && el('mb-pullhud').classList.contains('on')) } : null;
+  },
+  pullFire: () => {
+    const pl = pullAimInfo(), p = B.pull;
+    const aim = pl ? pl.pos.clone() : null;
+    const slot = p ? p.slot : -1;
+    endPullVisual(); hideAim();
+    if (!aim || slot < 0) return null;
+    cast(slot, 0.85, 'button', null, aim);
+    return { slot, aim: { x: +aim.x.toFixed(2), z: +aim.z.toFixed(2) } };
+  },
+  pullCancel: () => { endPullVisual(); hideAim(); return true; },
   captureInfo: () => (B.capture ? { who: B.capture.u === B.player ? 'player' : 'enemy', t: +B.capture.t.toFixed(2), dur: +B.capture.dur.toFixed(2) } : null),
   addSmoke: (x, z, r = 4, d = 4) => !!addSmoke(x, z, r, d),
   smokeAt: (who = 'player') => !!smokeAt(unitOf(who)),
