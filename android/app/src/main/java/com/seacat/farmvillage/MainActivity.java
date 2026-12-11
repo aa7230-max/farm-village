@@ -60,6 +60,12 @@ public class MainActivity extends Activity {
     private long lastBackAt = 0L;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile String latestRemote = "";   // 서버의 최신 버전(조용히 확인해 둔 것)
+    /** 지금 웹뷰가 열고 있는 주소 — WebViewClient 콜백(UI 스레드)에서만 갱신해요.
+     *  ⚠️ @JavascriptInterface 는 JavaBridge 백그라운드 스레드에서 불리므로,
+     *     거기서 web.getUrl() 같은 WebView(View) 메서드를 부르면
+     *     "Calling View methods on another thread than the UI thread" 로 터져요.
+     *     그래서 주소는 미리 복사해 두고(currentUrl) 다리에서는 이것만 읽어요. */
+    private volatile String currentUrl = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -122,6 +128,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "남아 있던 웹뷰를 지웠어요 (자리 " + i + ")");
             }
         }
+        currentUrl = startUrl == null ? "" : startUrl;
         web = new WebView(this);
         web.setId(R.id.web);
         web.setLayoutParams(new FrameLayout.LayoutParams(
@@ -209,12 +216,17 @@ public class MainActivity extends Activity {
         }, delayMs);
     }
 
-    /** 우리 게임(127.0.0.1) 페이지에서만 앱 기능을 쓰게 해요. */
+    /** 우리 게임(127.0.0.1) 페이지에서만 앱 기능을 쓰게 해요.
+     *  WebView 를 건드리지 않고, UI 스레드가 미리 복사해 둔 currentUrl 만 봐요(백그라운드 스레드에서 안전). */
     private boolean trustedCaller() {
-        if (web == null) return false;
-        String u = web.getUrl();
-        if (u == null) return false;
+        String u = currentUrl;
+        if (u == null || u.isEmpty()) return false;
         return u.startsWith("http://" + LOCAL_HOST + ":") || u.startsWith("http://localhost:");
+    }
+
+    /** 주소 복사 — UI 스레드(WebViewClient 콜백)에서만 불러요. */
+    private void rememberUrl(String url) {
+        if (url != null && !url.isEmpty()) currentUrl = url;
     }
 
     /** 📲 웹 페이지가 window.FarmAndroid.* 로 부르는 앱 기능 */
@@ -243,63 +255,101 @@ public class MainActivity extends Activity {
         /** 최신 패치를 내려받아 적용해요. 진행 상황은 window.__farmPatch 로 흘러요. */
         @JavascriptInterface
         public void applyPatch() {
-            if (!trustedCaller()) return;
-            if (patch.isBusy()) {
-                emit(PatchManager.state("busy", patch.activeVersion(), "이미 패치를 받는 중이에요", 0));
-                return;
-            }
-            final String remote = latestRemote;
-            new Thread(new Runnable() {
-                @Override
-                public void run() {
-                    PatchManager.Result r = patch.apply(remote, new PatchManager.Emit() {
-                        @Override
-                        public void send(JSONObject event) {
-                            emit(event);
-                        }
-                    });
-                    if (r.updated) {
-                        latestRemote = "";
-                        reloadWithCacheClear(700);
-                    } else if (r.error != null && r.error.length() > 0 && !r.upToDate) {
-                        Log.w(TAG, "패치 실패: " + r.error);
-                    }
+            try {
+                if (!trustedCaller() || patch == null) {
+                    emit(PatchManager.state("error", "", "게임 화면에서 다시 눌러 주세요", 0));
+                    return;
                 }
-            }, "farm-patch-apply").start();
+                if (patch.isBusy()) {
+                    emit(PatchManager.state("busy", patch.activeVersion(), "이미 패치를 받는 중이에요", 0));
+                    return;
+                }
+                final String remote = latestRemote;
+                emit(PatchManager.state("checking", remote == null ? "" : remote, "새 패치가 있는지 확인하는 중...", 0));
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            PatchManager.Result r = patch.apply(remote, new PatchManager.Emit() {
+                                @Override
+                                public void send(JSONObject event) {
+                                    emit(event);
+                                }
+                            });
+                            if (r.updated) {
+                                latestRemote = "";
+                                reloadWithCacheClear(700);
+                            } else if (r.error != null && r.error.length() > 0 && !r.upToDate) {
+                                Log.w(TAG, "패치 실패: " + r.error);
+                            }
+                        } catch (Throwable t) {
+                            Log.e(TAG, "패치 적용 중 예외", t);
+                            emit(PatchManager.state("error", "", "패치를 적용하지 못했어요: " + t, 0));
+                        }
+                    }
+                }, "farm-patch-apply").start();
+            } catch (Throwable t) {
+                Log.e(TAG, "applyPatch 예외", t);
+                emit(PatchManager.state("error", "", "패치를 요청하지 못했어요: " + t, 0));
+            }
         }
 
         @JavascriptInterface
         public void cancelPatch() {
-            if (!trustedCaller()) return;
-            patch.cancel();
-            emit(PatchManager.state("canceled", patch.activeVersion(), "패치를 그만뒀어요", 0));
+            try {
+                if (!trustedCaller() || patch == null) return;
+                patch.cancel();
+                emit(PatchManager.state("canceled", patch.activeVersion(), "패치를 그만뒀어요", 0));
+            } catch (Throwable t) {
+                Log.e(TAG, "cancelPatch 예외", t);
+            }
         }
 
         /** 문제가 생겼을 때 APK 안의 원래 웹 파일로 되돌려요. */
         @JavascriptInterface
         public void clearPatch() {
-            if (!trustedCaller()) return;
-            boolean ok = patch.clearPatch();
-            emit(PatchManager.state(ok ? "cleared" : "error", patch.activeVersion(),
-                    ok ? "내장본으로 되돌렸어요 · 새로 여는 중..." : "패치를 지우지 못했어요", 100));
-            if (ok) reloadWithCacheClear(700);
+            try {
+                if (!trustedCaller() || patch == null) return;
+                boolean ok = patch.clearPatch();
+                emit(PatchManager.state(ok ? "cleared" : "error", patch.activeVersion(),
+                        ok ? "내장본으로 되돌렸어요 · 새로 여는 중..." : "패치를 지우지 못했어요", 100));
+                if (ok) reloadWithCacheClear(700);
+            } catch (Throwable t) {
+                Log.e(TAG, "clearPatch 예외", t);
+                emit(PatchManager.state("error", "", "패치를 지우지 못했어요: " + t, 0));
+            }
         }
 
         /** 핫패치가 안 될 때 — 새 APK 를 받아 덮어 설치(같은 서명 키라 진행 유지) */
         @JavascriptInterface
         public void openApkDownload() {
-            if (!trustedCaller()) return;
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL)));
-            } catch (Exception e) {
-                Toast.makeText(MainActivity.this, "릴리스에서 새 APK 를 받아 주세요", Toast.LENGTH_LONG).show();
+                if (!trustedCaller()) return;
+                // Activity.startActivity 는 UI 스레드에서 (백그라운드에서 부르면 기기·버전에 따라 터져요)
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL)));
+                        } catch (Exception e) {
+                            Log.w(TAG, "APK 내려받기 열기 실패", e);
+                            Toast.makeText(MainActivity.this, "릴리스에서 새 APK 를 받아 주세요", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+            } catch (Throwable t) {
+                Log.e(TAG, "openApkDownload 예외", t);
             }
         }
 
         @JavascriptInterface
         public void reloadPage() {
-            if (!trustedCaller()) return;
-            reloadWithCacheClear(0);
+            try {
+                if (!trustedCaller()) return;
+                reloadWithCacheClear(0);   // 안에서 UI 스레드로 넘겨요
+            } catch (Throwable t) {
+                Log.e(TAG, "reloadPage 예외", t);
+            }
         }
     }
 
@@ -408,7 +458,20 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            rememberUrl(url);
+            super.onPageStarted(view, url, favicon);
+        }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            rememberUrl(url);
+            super.doUpdateVisitedHistory(view, url, isReload);
+        }
+
+        @Override
         public void onPageFinished(WebView view, String url) {
+            rememberUrl(url);
             hideSplash();
             // 🔄 조용히 확인해 둔 새 판이 있으면, 페이지가 뜰 때 '받기' 띠를 띄워 달라고 알려 줘요
             String remote = latestRemote;
