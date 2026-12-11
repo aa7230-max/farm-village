@@ -3131,6 +3131,10 @@ function ensureRoom() {
 const PUBLIC_SITE = 'https://aa7230-max.github.io/farm-village/';
 // 📱 앱(APK)으로 켰는지 — 앱이면 웹 새로고침 대신 새 APK를 받아 덮어 설치해요
 const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor;
+// 📱 앱 전용 다리(MainActivity 의 window.FarmAndroid) — 있으면 앱 안에서 바로 핫패치해요
+const FARM_APP = (typeof window.FarmAndroid !== 'undefined' && window.FarmAndroid) ? window.FarmAndroid : null;
+const APP_PATCH_READY = IS_APP && !!FARM_APP && typeof FARM_APP.applyPatch === 'function';
+try { window.__farmApp = { isApp: IS_APP, patchReady: APP_PATCH_READY }; } catch (e) { }
 const LOCAL_HOST_RE = /^(127\.|localhost$|0\.0\.0\.0$|\[::1\]$)/i;
 function publicBase() {
   const h = String(location.hostname || '').toLowerCase();
@@ -4022,10 +4026,11 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.11.2';
+const APP_VERSION = '2026.12.11.3';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
+let patchBusy = false; // 패치를 내려받는 중인지
 // 버전 비교 (2026.12.10.15 처럼 점으로 나뉜 숫자) — 서버가 '더 새'일 때만 안내해요
 function cmpVer(a, b) {
   const x = String(a || '').split(/[^0-9]+/).filter(Boolean).map(Number);
@@ -4038,30 +4043,110 @@ function cmpVer(a, b) {
 /* 🆕 새 판 안내 띠 — 홈 화면 위에 떠서 '받기' 한 번으로 패치 */
 let updVersion = '';
 function showUpdateBar(ver, note) {
+  if (patchBusy) return;   // 패치를 받는 중에는 진행률 표시를 덮어쓰지 않아요
   const bar = document.getElementById('updBar'); if (!bar) return;
   updVersion = ver || '';
   const t = document.getElementById('ubTitle'), b = document.getElementById('ubSub'), g = document.getElementById('ubGet');
   if (t) t.textContent = `🆕 새 판 ${ver || ''}이 있어요`;
-  if (b) b.textContent = IS_APP ? '앱을 덮어 설치하면 진행이 그대로 남아요' : '지금 받으면 최신으로 다시 열려요';
-  if (g) g.textContent = IS_APP ? '⬇ 받기' : '⬇ 새로고침';
+  if (b) b.textContent = note || (APP_PATCH_READY ? '버튼 한 번이면 앱 안에서 바로 최신으로 바뀌어요' : IS_APP ? '앱을 덮어 설치하면 진행이 그대로 남아요' : '지금 받으면 최신으로 다시 열려요');
+  if (g) {
+    g.disabled = false;
+    g.textContent = APP_PATCH_READY ? '🔄 최신 패치 적용' : IS_APP ? '⬇ 받기' : '⬇ 새로고침';
+    g.onclick = () => applyUpdate(updVersion);
+  }
   bar.classList.add('on');
   try { document.body.classList.add('has-upd'); } catch (e) { }
 }
 function hideUpdateBar() { document.getElementById('updBar')?.classList.remove('on'); try { document.body.classList.remove('has-upd'); } catch (e) { } }
 function applyUpdate(ver) {
-  // 📱 앱: 새 APK 주소로 보내 기본 브라우저가 내려받게 해요(같은 서명 키라 덮어 설치 = 진행 유지)
+  // 📱 앱: 앱 안에서 바로 핫패치(바뀐 웹 파일만 내려받아 새로 고침)
+  if (APP_PATCH_READY) { startAppPatch(ver); return; }
   if (IS_APP) { try { location.href = APK_URL; } catch (e) { } return; }
   // 웹: 새 버전 번호로 다시 열면 서비스 워커가 새 파일을 받아요
-  const msg = document.getElementById('updMsg'); if (msg) msg.textContent = '⬇ 새 버전을 받는 중...';
+  const msg = document.getElementById('patchMsg'); if (msg) msg.textContent = '⬇ 새 버전을 받는 중...';
   setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(ver || Date.now())), 250);
 }
+
+/* ================= 📲 앱 안 핫패치(OTA) UI =================
+   앱의 [🔄 최신 패치 적용] → FarmAndroid.applyPatch() → PatchManager 가 바뀐 파일만 받아 적용
+   → 진행 상황이 window.__farmPatch(...) 로 돌아오고, 끝나면 앱이 웹뷰를 새로 고쳐요. */
+function startAppPatch(ver) {
+  if (!APP_PATCH_READY) return false;
+  if (patchBusy) { toast('이미 패치를 받는 중이에요 — 잠시만 기다려 주세요'); return true; }
+  patchBusy = true;
+  paintPatch({ state: 'checking', version: ver, message: '새 패치가 있는지 확인하는 중...', pct: 0 });
+  try { FARM_APP.applyPatch(); } catch (e) { patchBusy = false; paintPatch({ state: 'error', message: '앱에 패치를 요청하지 못했어요: ' + e }); return false; }
+  return true;
+}
+function paintPatch(e) {
+  const st = e.state || '';
+  const pct = Math.max(0, Math.min(100, +e.pct || 0));
+  const bar = document.getElementById('updBar');
+  const t = document.getElementById('ubTitle'), b = document.getElementById('ubSub'), g = document.getElementById('ubGet');
+  const msg = document.getElementById('patchMsg');
+  if (st === 'downloading' || st === 'checking' || st === 'applying') {
+    if (!bar || !bar.classList.contains('on')) {
+      updVersion = e.version || updVersion;
+      bar?.classList.add('on');
+      try { document.body.classList.add('has-upd'); } catch (err) { }
+    }
+    const head = st === 'applying' ? '🔄 적용하는 중' : st === 'checking' ? '🔄 확인하는 중' : `🔄 패치 받는 중 ${pct}%`;
+    if (t) t.textContent = head;
+    if (b) b.textContent = e.message || '';
+    if (g) { g.disabled = true; g.textContent = '...'; }
+    if (msg) msg.textContent = head + (e.message ? ' · ' + e.message : '');
+    return;
+  }
+  if (g) g.disabled = false;
+  if (st === 'uptodate') {
+    patchBusy = false;
+    if (msg) msg.textContent = '✅ ' + (e.message || '최신이에요');
+    hideUpdateBar();
+    toast('✅ ' + (e.message || '이미 최신 버전이에요'));
+    return;
+  }
+  if (st === 'done' || st === 'cleared') {
+    if (t) t.textContent = st === 'done' ? '✅ 새 판 적용 완료' : '🧹 내장본으로 돌아갔어요';
+    if (b) b.textContent = st === 'done' ? '잠시 뒤 화면이 새로 열려요' : '곧 다시 열려요';
+    if (g) { g.disabled = true; g.textContent = '...'; }
+    if (msg) msg.textContent = '✅ ' + (e.message || '');
+    toast('✅ ' + (e.message || '적용 완료'));
+    return;
+  }
+  if (st === 'busy') return;
+  if (st === 'canceled') {
+    patchBusy = false;
+    if (msg) msg.textContent = e.message || '패치를 그만뒀어요';
+    hideUpdateBar();
+    toast(e.message || '패치를 그만뒀어요');
+    return;
+  }
+  if (st === 'error') {
+    patchBusy = false;
+    if (t) t.textContent = '⚠ 패치하지 못했어요';
+    if (b) b.textContent = e.message || '';
+    if (g) {
+      g.textContent = '⬇ 새 APK';
+      g.onclick = () => { try { FARM_APP && FARM_APP.openApkDownload(); } catch (err) { } };
+    }
+    if (msg) msg.textContent = '⚠ ' + (e.message || '패치하지 못했어요');
+    return;
+  }
+  if (st === 'available') {   // 앱이 켜질 때 조용히 확인해 둔 새 판
+    updVersion = e.version || '';
+    if (cmpVer(updVersion, APP_VERSION) > 0) showUpdateBar(updVersion, e.message || '');
+  }
+}
+window.__farmPatch = function (e) {
+  try { paintPatch(e || {}); } catch (err) { }
+};
 function setupUpdateBar() {
   const bar = document.getElementById('updBar'); if (!bar) return;
   document.getElementById('ubX').onclick = hideUpdateBar;
   document.getElementById('ubGet').onclick = () => applyUpdate(updVersion);
 }
 function checkUpdate() {
-  const msg = document.getElementById('updMsg'); if (!msg || updBusy) return;
+  const msg = document.getElementById('patchMsg'); if (!msg || updBusy) return;
   updBusy = true; msg.textContent = '업데이트를 확인하는 중...';
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const tmo = setTimeout(() => { if (ac) ac.abort(); }, 8000);   // 응답이 없으면 8초 뒤에 멈추고 안내해요
@@ -4069,7 +4154,7 @@ function checkUpdate() {
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(j => {
       if (cmpVer(j.version, APP_VERSION) <= 0) { msg.textContent = '✅ 최신 버전이에요 (' + APP_VERSION + ')'; return; }
-      msg.innerHTML = '🆕 새 버전 ' + j.version + ' 이 있어요. ' + (j.note || '') + '<br><button class="btn leaf" id="bApplyUpd" style="margin-top:8px">' + (IS_APP ? '⬇ 새 APK 받기' : '⬇ 지금 업데이트') + '</button>';
+      msg.innerHTML = '🆕 새 버전 ' + j.version + ' 이 있어요. ' + (j.note || '') + '<br><button class="btn leaf" id="bApplyUpd" style="margin-top:8px">' + (APP_PATCH_READY ? '🔄 최신 패치 적용' : IS_APP ? '⬇ 새 APK 받기' : '⬇ 지금 업데이트') + '</button>';
       document.getElementById('bApplyUpd').onclick = () => applyUpdate(j.version);
     })
     .catch(() => { msg.textContent = '⚠ 업데이트 정보를 가져오지 못했어요. 인터넷 연결을 확인해 주세요.'; })
@@ -4127,7 +4212,16 @@ function setupSettings() {
     $$('camDist').value = settings.camDist || 19; $$('camVal').textContent = (settings.camDist || 19) + ' (가까움 12 ~ 멀리 30)';
     $$('bSetSound').textContent = settings.sfx ? '🔊 효과음 켬' : '🔇 효과음 끔';
     $$('bSetVib').textContent = settings.vib ? '📳 진동 켬' : '📴 진동 끔';
-    $$('verTxt').textContent = APP_VERSION;
+    const vt = $$('verTxt'); if (vt) vt.textContent = APP_VERSION;
+    const pt = $$('patchTxt');
+    if (pt) {
+      if (APP_PATCH_READY) {
+        let info = {}; try { info = JSON.parse(FARM_APP.versionInfo() || '{}'); } catch (e) { info = {}; }
+        pt.textContent = info.patched ? ' · 앱 패치 적용됨 (내장 ' + (info.builtin || '') + ')' : ' · 앱 내장본';
+      } else pt.textContent = IS_APP ? ' · 앱(핫패치는 새 APK 부터)' : '';
+    }
+    const rp = $$('bResetPatch');   // 패치 되돌리기 버튼은 앱에서만 보여요
+    if (rp) rp.style.display = APP_PATCH_READY ? '' : 'none';
   };
   $$('bSettings').onclick = () => { sync(); modal.classList.add('show'); audio(); };
   $$('bSetClose').onclick = () => modal.classList.remove('show');
@@ -4142,6 +4236,15 @@ function setupSettings() {
   // 첫 터치에서 바로 반응하도록 누를 때(pointerup)에도 확인해요. 이미 확인 중이면 중복 요청은 막혀요
   $$('bUpdate').onpointerup = e => { if (e.button > 0) return; checkUpdate(); };
   $$('bUpdate').onclick = checkUpdate;
+  // 🧹 앱에 적용한 패치를 지우고 처음 담긴 판으로 되돌리기 (문제 생겼을 때 마지막 수단)
+  const resetBtn = $$('bResetPatch');
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      if (!APP_PATCH_READY) return;
+      if (!confirm('앱에 받은 최신 패치를 지우고, 앱에 처음 담긴 판으로 돌아갈까요?\n게임 진행(저장)은 그대로 남아요.')) return;
+      try { FARM_APP.clearPatch(); } catch (e) { toast('패치를 지우지 못했어요'); }
+    };
+  }
   // 소리는 사용자가 처음 누를 때부터 나와요 (브라우저 규칙)
   const unlock = () => { audio(); if (AC && AC.state === 'running') document.removeEventListener('pointerdown', unlock); };
   document.addEventListener('pointerdown', unlock);
