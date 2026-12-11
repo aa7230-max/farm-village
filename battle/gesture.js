@@ -538,7 +538,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.10.15', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.10.16', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {

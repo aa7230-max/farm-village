@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.15';
-import { createVfx } from './vfx.js?v=2026.12.10.15';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.15';
-import { createHands } from './gesture.js?v=2026.12.10.15';
-import { Sfx } from './audio.js?v=2026.12.10.15';
-import { createCompass } from './radar.js?v=2026.12.10.15';
-import { createAtmos } from './atmos.js?v=2026.12.10.15';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.10.16';
+import { createVfx } from './vfx.js?v=2026.12.10.16';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.10.16';
+import { createHands } from './gesture.js?v=2026.12.10.16';
+import { Sfx } from './audio.js?v=2026.12.10.16';
+import { createCompass } from './radar.js?v=2026.12.10.16';
+import { createAtmos } from './atmos.js?v=2026.12.10.16';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -254,6 +254,8 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 @media (max-width:520px){#mb-zoom{right:8px;top:138px}#mb-zoom button{width:32px;height:29px;font-size:14px}}
 #mb-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,32,.78);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 18px;font-size:14px;font-weight:900;opacity:0;transition:opacity .18s;pointer-events:none;text-align:center;max-width:76vw;line-height:1.4}
 #mb-toast.on{opacity:1}
+#mb-fps{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);z-index:8;background:rgba(10,16,28,.62);border-radius:8px;padding:1px 8px;font:800 10.5px/1.5 ui-monospace,monospace;color:#9dffb0;pointer-events:none;display:none;white-space:nowrap}
+#mb-fps.on{display:block}
 #mb-wait{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:rgba(59,42,122,.88);border:2px solid rgba(255,255,255,.35);border-radius:14px;padding:8px 16px;font-size:14px;font-weight:900;display:none;pointer-events:none;white-space:nowrap}
 #mb-wait.on{display:block;animation:mbPulse 1.2s ease-in-out infinite}
 @keyframes mbPulse{50%{opacity:.6}}
@@ -448,6 +450,26 @@ function netOn() { return !!(B.net && !B.net.fallback); }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 
+/* 🎨 화질 단계: auto(기기에 맞춰 자동) · high(고) · mid(중) · low(저) — 준비 창에서 고르고 기억해요 */
+export const GFX_KEY = 'mb-gfx';
+export function getGfx() {
+  const q = new URLSearchParams(location.search).get('gfx');
+  let v = q;
+  if (!v) { try { v = localStorage.getItem(GFX_KEY); } catch (e) { v = null; } }
+  return ['auto', 'high', 'mid', 'low'].includes(v) ? v : 'auto';
+}
+export function setGfx(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) { } }
+export function getFpsShow() { try { return new URLSearchParams(location.search).get('fps') === '1' || localStorage.getItem('mb-fps') === '1'; } catch (e) { return false; } }
+export function setFpsShow(on) { try { localStorage.setItem('mb-fps', on ? '1' : '0'); } catch (e) { } }
+// 단계별 세부값: 그림자 · 해상도 상한 · 이펙트 품질(vfx Q) · 떠다니는 빛가루 수
+function gfxTier(gfx, lite) {
+  if (gfx === 'high') return { lite: false, shadow: true, dpr: 2, q: 2, motes: 220, label: '고' };
+  if (gfx === 'mid') return { lite: false, shadow: false, dpr: 1.5, q: 1, motes: 120, label: '중' };
+  if (gfx === 'low') return { lite: true, shadow: false, dpr: 1, q: 0, motes: 40, label: '저' };
+  return lite ? { lite: true, shadow: false, dpr: 1.25, q: 0, motes: 70, label: '자동·저' }
+    : { lite: false, shadow: true, dpr: 2, q: 1, motes: 160, label: '자동·고' };
+}
+
 function isLite() {
   const q = new URLSearchParams(location.search);
   if (q.get('hq') === '1') return false;
@@ -532,6 +554,7 @@ function ensureDom() {
     <button id="mb-exit">✕</button>
     <div id="mb-zoom"><button id="mb-zoomin" title="카메라 가까이 (두 손가락으로 벌려도 돼요)">🔍+</button><span id="mb-zoomlv">보통</span><button id="mb-zoomout" title="카메라 멀리 (두 손가락으로 오므려도 돼요)">🔍−</button></div>
     <div id="mb-toast"></div>
+    <div id="mb-fps"></div>
     <div id="mb-wait"></div>
     <div id="mb-over"><div class="card">
       <div style="font-size:40px" id="mb-over-em">🏆</div>
@@ -897,6 +920,28 @@ function addGear(root, cls, color, dark = false) {
   return g;
 }
 
+/* 😈 AI 상대만의 모습: 뿔 · 해진 망토 — 친구(온라인)는 원래 모습 그대로. top = 모델 머리 꼭대기 높이 */
+function addFoeLook(root, cls, top) {
+  const g = new THREE.Group();
+  const horn = new THREE.MeshLambertMaterial({ color: 0x2a1a22, emissive: 0x5a0812 });
+  // 직업 모자 위로 솟게: 전사 투구 · 궁수 두건 · 마법사 모자 챙
+  const hy = cls === 'warrior' ? 1.72 : cls === 'archer' ? 1.78 : 1.66, hx = cls === 'mage' ? 0.3 : 0.17;
+  for (const sx of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.36, 7), horn);
+    h.position.set(hx * sx, hy, 0.02); h.rotation.set(-0.2, 0, -0.6 * sx);
+    g.add(h);
+  }
+  const ch = Math.max(0.5, top * 0.62);
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.56, ch, 1, 3), new THREE.MeshLambertMaterial({ color: 0x3a0e1c, side: THREE.DoubleSide }));
+  const cp = cape.geometry.attributes.position;
+  for (let i = 0; i < cp.count; i++) if (cp.getY(i) < -ch * 0.3) cp.setX(i, cp.getX(i) * 1.3 + (i % 2 ? 0.05 : -0.05));   // 끝자락이 넓게 해진 모양
+  cape.position.set(0, 0.12 + ch / 2, -0.34); cape.rotation.x = 0.16;
+  cape.castShadow = !B.lite;
+  g.add(cape);
+  root.add(g);
+  return g;
+}
+
 function loadHeroModel() {
   try {
     const b64 = window.PLAYER_FBX;
@@ -1016,7 +1061,11 @@ export async function open(opts = {}) {
   let sk0 = 0;
   try { sk0 = Number(localStorage.getItem('mb-skill') || 0) || 0; } catch (e) { sk0 = 0; }
   B.skillSlot = clamp(sk0, 0, (B.skills.length || 4) - 1);
-  B.lite = isLite();
+  B.gfx = getGfx();
+  B.tier = gfxTier(B.gfx, isLite());
+  B.lite = B.tier.lite;
+  B.showFps = getFpsShow();
+  el('mb-fps').classList.toggle('on', B.showFps);
   window.__MB_ON = true;
   document.body.classList.add('mb-open');
   el('mb').classList.remove('hidden');
@@ -1092,13 +1141,13 @@ export async function open(opts = {}) {
   canvas.addEventListener('pointerup', dragEnd);
   canvas.addEventListener('pointercancel', dragEnd);
   B.renderer = new THREE.WebGLRenderer({ canvas, antialias: !B.lite, powerPreference: 'high-performance' });
-  B.dprMax = Math.min(window.devicePixelRatio || 1, B.lite ? 1.25 : 2);
+  B.dprMax = Math.min(window.devicePixelRatio || 1, B.tier.dpr);
   B.dpr = B.dprMax;
   B.renderer.setPixelRatio(B.dpr);
   B.renderer.outputEncoding = THREE.sRGBEncoding;
   B.renderer.toneMapping = THREE.ACESFilmicToneMapping;
   B.renderer.toneMappingExposure = 1.02;
-  B.renderer.shadowMap.enabled = !B.lite;
+  B.renderer.shadowMap.enabled = B.tier.shadow;
   B.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   resize();
 
@@ -1106,7 +1155,7 @@ export async function open(opts = {}) {
   B.scene.add(B.arena.group);
   B.buildings = B.arena.buildings;
   B.eBlds = B.buildings.filter((b) => b.side === 'enemy').map((b) => ({ x: b.x, z: b.z, get alive() { return b.alive; } }));
-  B.atmos = createAtmos(THREE, { scene: B.scene, arena: B.arena, renderer: B.renderer });
+  B.atmos = createAtmos(THREE, { scene: B.scene, arena: B.arena, renderer: B.renderer, motes: B.tier.motes });
   B.atmos.build();
   B.atmos.reset();
   // 🔦 밤 가시성: 내 주변을 비추는 부드러운 점광원 — 밤이 질수록 밝아져 차징·스킬·캐릭터가 선명히 보여요
@@ -1127,15 +1176,17 @@ export async function open(opts = {}) {
   B.scene.add(B.hero);
 
   B.bot = mkHero();
+  const foeTop = new THREE.Box3().setFromObject(B.bot).max.y || 1.4;   // 모델 키(뿔·망토 높이를 맞춰요)
   B.enemy = mkUnit(B.bot, 0.5, -SPAWN_Z, CFG.botHp, B.enemyCls);
   const foeCol = B.net ? PLAYER_COL[(B.net.peerColor | 0) % PLAYER_COL.length] : 0xff5d5d;
   tintHero(B.bot, foeCol, B.net ? foeCol : 0xff4d4d, 0.5);
   addGear(B.bot, B.enemyCls, B.net ? foeCol : 0x8a3a5a, true);
+  if (!B.net) addFoeLook(B.bot, B.enemyCls, foeTop);
   B.scene.add(B.bot);
   el('mb-top').querySelector('.mb-hpwrap.e .mb-name').textContent = `${foeIcon()} ${foeName()}`;
   el('mb-foeplate').querySelector('b').textContent = `${foeIcon()} ${foeName()}`;
 
-  B.vfx = createVfx(THREE, B.scene, { onShake: (p) => shake(p), quality: B.lite ? 0 : 1 });
+  B.vfx = createVfx(THREE, B.scene, { onShake: (p) => shake(p), quality: B.tier.q });
   B.vfx.makeWard(1.4);
 
   // 손 시뮬레이션: 결과는 '의도'로만 쌓고, 프레임 시작에 처리해요 (이동 루프와 완전히 분리)
@@ -3246,7 +3297,26 @@ function loop(now) {
   B.hitstop = Math.max(0, B.hitstop - raw);
   safe('step', () => step(clamp(raw, 0.001, 0.05) * slow));
   safe('perf', () => autoQuality(raw));
+  safe('motes', () => B.atmos && B.atmos.tick(raw, B.camera.position));
   B.renderer.render(B.scene, B.camera);
+  fpsTick(now);
+}
+
+/* 📊 FPS 표시: 0.5초마다 실제 프레임 수를 세서 왼쪽 아래 작은 칸에 보여 줘요 (준비 창 '📊 FPS 보기' 또는 ?fps=1) */
+const fpsM = { n: 0, t0: 0, el: null };
+function fpsTick(now) {
+  if (!B.showFps) return;
+  if (!fpsM.el) fpsM.el = el('mb-fps');
+  if (!fpsM.el) return;
+  fpsM.n++;
+  if (!fpsM.t0) fpsM.t0 = now;
+  const dt = now - fpsM.t0;
+  if (dt < 500) return;
+  const fps = Math.round((fpsM.n * 1000) / dt);
+  fpsM.n = 0; fpsM.t0 = now;
+  B.fps = fps;
+  fpsM.el.textContent = `${fps} fps · 화질 ${B.tier.label}${B.vfx && B.vfx.quality < B.tier.q ? '↓' : ''} · ${B.dpr.toFixed(2)}x`;
+  fpsM.el.style.color = fps >= 50 ? '#9dffb0' : fps >= 30 ? '#ffe27a' : '#ff8a8a';
 }
 
 /* 이동: 조이스틱·키 + 밀려남(넉백) + 도약 — 카메라 기준 방향 */
@@ -3835,7 +3905,8 @@ function autoQuality(raw) {
   if (B.frameMs > 24 && B.dpr > 0.7) {
     B.dpr = Math.max(0.7, B.dpr - 0.15);
     B.renderer.setPixelRatio(B.dpr); resize();
-    if (B.vfx.quality) B.vfx.setQuality(0);
+    // 이펙트는 한 단계씩만 낮춰요(고→보통→경량). 손으로 '고'를 골랐으면 해상도만 낮추고 이펙트는 지켜요
+    if (B.vfx.quality && (B.gfx === 'auto' || B.frameMs > 34)) B.vfx.setQuality(B.vfx.quality - 1);
     if (B.renderer.shadowMap.enabled) { B.renderer.shadowMap.enabled = false; B.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
   } else if (B.frameMs < 14 && B.dpr < B.dprMax) {
     B.dpr = Math.min(B.dprMax, B.dpr + 0.1);
@@ -3917,7 +3988,7 @@ export function debugState() {
     cam: { yaw: +B.camYaw.toFixed(3), look: +B.lookYaw.toFixed(3), face: +B.faceYaw.toFixed(3) },
     projectiles: B.projectiles.length, holes: B.holes.length,
     arena: B.arena ? B.arena.stats() : null, vfx: B.vfx ? B.vfx.stats() : null,
-    perf: { frameMs: +B.frameMs.toFixed(1), dpr: +B.dpr.toFixed(2), lite: B.lite, calls: B.renderer ? B.renderer.info.render.calls : 0, tris: B.renderer ? B.renderer.info.render.triangles : 0 },
+    perf: { frameMs: +B.frameMs.toFixed(1), dpr: +B.dpr.toFixed(2), lite: B.lite, gfx: B.gfx, tier: B.tier && B.tier.label, vfxQ: B.vfx ? B.vfx.quality : -1, fps: B.fps || 0, calls: B.renderer ? B.renderer.info.render.calls : 0, tris: B.renderer ? B.renderer.info.render.triangles : 0 },
     errors: B.errors, lastErr: B.lastErr,
     net: B.net ? { host: !!B.net.host, started: !!B.net.started, fallback: !!B.net.fallback, peer: B.net.peer || '', peerNick: B.net.peerNick || '' } : null,
     foe: B.enemy ? foeName() : '',

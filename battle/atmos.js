@@ -7,6 +7,7 @@
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a || 1)); return t * t * (3 - 2 * t); };
 const hex = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+const MOTE_R = 26;   // 카메라 둘레 이만큼 안에서만 떠다녀요(멀리 있는 건 어차피 안 보여요)
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /* 세 가지 하늘 (r,g,b 0~255 / 세기) */
@@ -22,9 +23,35 @@ const K = KEYS.map((k) => ({
   sky: hex(k.sky), fog: hex(k.fog), hemiSky: hex(k.hemiSky), hemiGnd: hex(k.hemiGnd), sun: hex(k.sun), tint: hex(k.tint),
 }));
 
-export function createAtmos(THREE, { scene, arena, renderer }) {
+export function createAtmos(THREE, { scene, arena, renderer, motes: moteN = 120 }) {
   let stars = null, moon = null, glow = null, veil = null;
   let lastT = -1;
+  let motes = null, moteSeed = null, moteT = 0;
+
+  /* ✨ 떠다니는 빛가루 — 낮엔 꽃가루·민들레 씨, 밤엔 반딧불. Points 1개(그리기 1번)라 폰에서도 가벼워요 */
+  function buildMotes() {
+    if (moteN <= 0) return;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+    const cx = cv.getContext('2d'), gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32);
+    const pos = new Float32Array(moteN * 3);
+    moteSeed = new Float32Array(moteN * 4);
+    for (let i = 0; i < moteN; i++) {
+      moteSeed[i * 4] = (Math.random() - 0.5) * 2 * MOTE_R;
+      moteSeed[i * 4 + 1] = 0.4 + Math.random() * 5.5;
+      moteSeed[i * 4 + 2] = (Math.random() - 0.5) * 2 * MOTE_R;
+      moteSeed[i * 4 + 3] = Math.random() * 6.28;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    motes = new THREE.Points(geo, new THREE.PointsMaterial({
+      map: new THREE.CanvasTexture(cv), size: 0.22, sizeAttenuation: true, color: 0xfff3b0,
+      transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    }));
+    motes.frustumCulled = false;
+    scene.add(motes);
+  }
 
   function build() {
     // 🌇 하늘 색 덮개 — 파란 낮 하늘 위에 노을/밤 색을 입혀 확실히 물들여요(별보다 먼저 그려요)
@@ -154,7 +181,30 @@ export function createAtmos(THREE, { scene, arena, renderer }) {
   }
 
   return {
-    build() { if (!stars) build(); },
+    build() { if (!stars) { build(); buildMotes(); } },
+    // 매 프레임: 빛가루를 카메라 둘레에서 살랑살랑 흔들어요
+    tick(dt, cam) {
+      if (!motes || !cam) return;
+      moteT += dt;
+      const n = smooth(0.55, 0.95, clamp01(lastT < 0 ? 0 : lastT));
+      const a = motes.geometry.attributes.position.array, S = moteSeed, R2 = MOTE_R * 2;
+      const ox = cam.x, oz = cam.z;
+      for (let i = 0, j = 0; i < moteN; i++, j += 3) {
+        const k = i * 4, ph = S[k + 3];
+        const wx = S[k] + Math.sin(moteT * 0.31 + ph) * 1.6 + moteT * 0.35;   // 바람 따라 천천히 흘러가요
+        const wz = S[k + 2] + Math.cos(moteT * 0.27 + ph * 1.3) * 1.6;
+        // 카메라 둘레 상자 안으로 감싸 돌려요(끊김 없이 계속 보이게)
+        a[j] = ox + ((((wx - ox) % R2) + R2 * 1.5) % R2) - MOTE_R;
+        a[j + 1] = S[k + 1] + Math.sin(moteT * (0.6 + n * 0.9) + ph * 2) * (0.35 + n * 0.5);
+        a[j + 2] = oz + ((((wz - oz) % R2) + R2 * 1.5) % R2) - MOTE_R;
+      }
+      motes.geometry.attributes.position.needsUpdate = true;
+      const m = motes.material;
+      // 낮: 은은한 금빛 꽃가루 · 밤: 밝게 깜빡이는 연두 반딧불
+      m.color.setRGB(1 - n * 0.35, 0.95, 0.69 - n * 0.35);
+      m.opacity = (0.42 + n * 0.5) * (0.82 + 0.18 * Math.sin(moteT * 3.1));
+      m.size = 0.18 + n * 0.16;
+    },
     update(progress) {
       const p = clamp01(progress);
       if (Math.abs(p - lastT) < 0.002) return;      // 0.2% 넘게 변할 때만 색을 다시 계산
