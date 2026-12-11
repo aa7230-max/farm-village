@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.1';
-import { createVfx } from './vfx.js?v=2026.12.11.1';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.1';
-import { createHands } from './gesture.js?v=2026.12.11.1';
-import { Sfx } from './audio.js?v=2026.12.11.1';
-import { createCompass } from './radar.js?v=2026.12.11.1';
-import { createAtmos } from './atmos.js?v=2026.12.11.1';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.11.2';
+import { createVfx } from './vfx.js?v=2026.12.11.2';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.11.2';
+import { createHands } from './gesture.js?v=2026.12.11.2';
+import { Sfx } from './audio.js?v=2026.12.11.2';
+import { createCompass } from './radar.js?v=2026.12.11.2';
+import { createAtmos } from './atmos.js?v=2026.12.11.2';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -33,6 +33,10 @@ const GEST_GUIDE = [
   ['🤙', '새끼손가락 = 시선'],
 ];
 const GG_KEY = 'mb-gg-fold';   // 가이드를 접어 뒀는지 기억(기본 = 펼침)
+const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
+const GG_OP = 'mb-gg-op';         // 가이드 투명도 (기본 0.72 = 은은하게)
+const GG_POS = 'mb-gg-pos';       // 끌어다 놓은 자리 {l, t}
+const GG_OP_DEF = 0.72;           // 게임을 가리지 않는 기본 투명도
 
 /* 🖐️ 왼손·오른손 모드 — 조이스틱을 어느 손 엄지로 잡는지에 맞춰 조작부를 좌우로 뒤집어요(수평 미러).
    기본은 오른손 모드(조이스틱 왼쪽 · 스킬·액션 오른쪽). 고른 것은 이 기기에 저장돼 다음에도 그대로예요. */
@@ -246,22 +250,53 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-basic.tap{animation:mbTap .28s ease-out}
 @keyframes mbTap{0%{transform:scale(.86)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
 #mb-basic small{position:absolute;left:0;right:0;bottom:4px;font-size:7.5px;font-weight:900;opacity:.85}
-#mb-handcard{position:absolute;left:12px;top:286px;z-index:8;background:rgba(12,20,32,.6);border:1.5px solid rgba(255,255,255,.25);border-radius:12px;padding:6px 10px;font-size:10.5px;font-weight:800;display:flex;flex-direction:column;gap:3px;min-width:104px;max-width:44vw;backdrop-filter:blur(6px);white-space:nowrap}
-#mb-handcard.on{border-color:#8fe0ff;box-shadow:0 0 16px rgba(120,210,255,.45)}
-#mb-handcard.wide{white-space:normal;max-width:min(68vw,300px);line-height:1.35;gap:2px}
-#mb-handcard.wide b{font-size:10.5px;opacity:.95}
-#mb-handcard.wide span{font-size:10px;font-weight:700;opacity:.86}
+/* ✋ 왼쪽 위 통합 컨트롤 — 작은 버튼 하나(✋ ON/OFF)만 떠 있고, 누르면 그 아래로 반투명 패널이 열려요.
+   손 조작 켜기/끄기 · 1인칭 · 얼굴 시선 · 시선 초기화 · 소리 · 오른손/왼손 모드 · 가이드 보이기/가리기 · 투명도가 모두 이 패널 하나에 모여 있어요. */
+#mb-hubcol{position:absolute;left:12px;top:98px;z-index:8;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(58vw,214px)}
+#mb-hub{display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:12px;border:2px solid rgba(255,255,255,.42);background:rgba(12,20,32,.58);color:#fff8ea;font-family:inherit;font-weight:900;font-size:11px;line-height:1;backdrop-filter:blur(6px);touch-action:manipulation;box-shadow:0 3px 10px rgba(0,10,25,.22);cursor:pointer}
+#mb-hub .ic{font-size:12px;line-height:1}
+#mb-hub .st{font-size:9.5px;letter-spacing:.4px;opacity:.9}
+#mb-hub .dot{width:6px;height:6px;border-radius:50%;background:#ff9a9a;box-shadow:0 0 5px rgba(255,120,120,.85)}
+#mb-hub .car{font-size:8px;opacity:.7;transition:transform .15s}
+#mb-hub.on{border-color:rgba(143,224,255,.85);background:rgba(30,90,130,.7)}
+#mb-hub.on .dot{background:#7dffb0;box-shadow:0 0 7px rgba(125,255,176,.9)}
+#mb-hub.open .car{transform:rotate(180deg)}
+#mb-panel{display:none;flex-direction:column;gap:5px;width:min(196px,52vw);padding:7px 8px 8px;border-radius:14px;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(9px);color:#eaf6ff;box-shadow:0 10px 24px rgba(0,8,20,.32)}
+#mb-panel.on{display:flex}
+#mb-panel button{border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff8ea;border-radius:9px;padding:6px 3px;font-family:inherit;font-weight:900;font-size:10.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation;cursor:pointer}
+#mb-panel button:active{background:rgba(143,224,255,.26)}
+#mb-panel button.on{border-color:rgba(143,224,255,.9);background:rgba(30,90,130,.72);color:#fff}
+#mb-panel .g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#mb-panel button.hide{display:none}
+#mb-panel .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+#mb-panel .sect{font-size:9px;font-weight:900;letter-spacing:.2px;opacity:.7;padding:1px 1px 0}
+#mb-panel #mb-handtoggle{width:100%;font-size:11.5px;padding:7px 4px}
+#mb-panel #mb-hand{width:100%;color:#ffe9b0;border-color:rgba(255,211,77,.6);background:rgba(56,42,14,.68)}
+#mb-panel #mb-hand.on{color:#fff6dc;border-color:#ffe28a;background:rgba(96,68,20,.8)}
+#mb-panel #mb-gg-show{width:100%;text-align:center}
+#mb-panel #mb-gg-show.off{opacity:.68;border-style:dashed}
+#mb-handcard{position:static;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:5px 6px;font-size:9.5px;font-weight:800;display:flex;flex-direction:column;gap:2px;color:#dff1ff;white-space:normal;line-height:1.25;overflow:hidden;max-height:56px}
+#mb-handcard.on{border-color:rgba(143,224,255,.55)}
+#mb-handcard.wide{gap:2px}
+#mb-handcard b{font-size:10px;opacity:.95}
+#mb-handcard span{font-size:9.5px;font-weight:700;opacity:.86}
 #mb-handcard em{font-style:normal;color:#ffe28a}
-#mb-video-wrap{position:absolute;left:12px;top:100px;width:128px;height:96px;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.35);background:#0b1420;z-index:8;display:none}
+#mb-video-wrap{position:relative;left:auto;top:auto;width:112px;height:84px;border-radius:11px;overflow:hidden;border:2px solid rgba(255,255,255,.32);background:#0b1420;z-index:8;display:none}
 #mb-video-wrap.on{display:block}
 #mb-video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 #mb-handdraw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#mb-handtoggle{position:absolute;left:12px;top:202px;z-index:8;border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:7px 10px;font-size:11.5px;font-weight:900;touch-action:manipulation}
+#mb-handtoggle{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
-/* 🖐️ 왼쪽 미니 손 기술 가이드 — 손 이모지 + 한 줄 설명 · 작고 반투명 · 🖐️ 머리줄을 누르면 접혀요 */
-#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(46vw,160px);display:flex;flex-direction:column;background:rgba(12,20,32,.5);border:1.5px solid rgba(255,255,255,.22);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto}
-#mb-gestguide.on{border-color:rgba(143,224,255,.55)}
-#mb-gg-tog{display:flex;align-items:center;gap:4px;width:100%;background:none;border:0;padding:2px 0 2px;color:#fff8ea;font:inherit;font-weight:900;font-size:10px;letter-spacing:-.2px;cursor:pointer;touch-action:manipulation;text-align:left}
+/* 🖐️ 왼쪽 미니 손 기술 가이드 — 손 이모지 + 한 줄 설명 · 은은한 반투명(기본 72%) · 끌어서 옮기고 · 접고 · ✕로 가려요 */
+#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(46vw,168px);display:flex;flex-direction:column;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto;opacity:var(--gg-op,.72);transition:opacity .15s,border-color .15s;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#mb-gestguide.on{border-color:rgba(143,224,255,.5)}
+#mb-gestguide.drag{cursor:grabbing;opacity:1;border-color:rgba(143,224,255,.85);box-shadow:0 10px 24px rgba(0,10,25,.4)}
+#mb-gestguide.gone{display:none}
+#mb-gestguide.moved{left:auto;right:auto;bottom:auto}
+#mb-gg-head{display:flex;align-items:center;gap:2px}
+#mb-gg-tog{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;background:none;border:0;padding:2px 0 2px;color:#fff8ea;font:inherit;font-weight:900;font-size:10px;letter-spacing:-.2px;cursor:pointer;touch-action:manipulation;text-align:left}
+#mb-gg-x{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:0;background:rgba(255,255,255,.13);color:#dff1ff;font-family:inherit;font-weight:900;font-size:9px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation}
+#mb-gg-x:hover{background:rgba(255,120,120,.42)}
 #mb-gg-tog .ic{font-size:11px;line-height:1}
 #mb-gg-tog b{flex:1 1 auto;font-size:10px}
 #mb-gg-tog .car{font-size:8px;opacity:.8;transition:transform .15s}
@@ -272,13 +307,23 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-gg-list li em{flex:0 0 15px;width:15px;text-align:center;font-style:normal;font-size:10.5px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 #mb-gg-list li span{flex:1 1 auto;opacity:.9;letter-spacing:-.3px}
 @media (max-width:520px){
-  #mb-gestguide{left:10px;bottom:calc(162px + var(--btn) + 12px);font-size:9px;padding:2px 6px 4px;max-width:min(48vw,150px)}
+  #mb-hubcol{left:10px;top:98px;max-width:min(56vw,198px)}
+  #mb-panel{padding:6px 7px 7px;gap:4px}
+  #mb-panel button{font-size:10px;padding:5px 2px;border-radius:8px}
+  #mb-panel #mb-handtoggle{font-size:11px;padding:6px 3px}
+  #mb-video-wrap{width:84px;height:63px}
+  #mb-gestguide{left:10px;bottom:calc(162px + var(--btn) + 12px);font-size:9px;padding:2px 6px 4px;max-width:min(48vw,156px)}
   #mb-gg-list li em{flex:0 0 14px;width:14px;font-size:10px}
+}
+/* 넓은 화면(태블릿·데스크톱)은 미니 가이드를 오른쪽에 두어요 — 왼쪽 위 ✋ 패널이 펼쳐져도 서로 가리지 않게 */
+@media (min-width:620px){
+  #mb-gestguide{left:auto;right:12px;max-width:min(20vw,168px)}
 }
 /* 짧은 화면(가로 폰 등): 시야·조작을 가리지 않게 아래 가운데로 내리고, 기본은 접힌 채로 */
 @media (max-height:620px){
   #mb-gestguide{left:50%;right:auto;bottom:calc(var(--pad) + 2px);max-width:146px;padding:2px 6px 4px;transform:translateX(-50%)}
   #mb.left #mb-gestguide{left:auto;right:10px;transform:none}
+  #mb-gestguide.moved{left:auto;right:auto;transform:none}
 }
 #mb-exit{position:absolute;right:12px;top:100px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
 /* 🔎 카메라 줌 — 탈출 버튼 바로 아래, 엄지로 가까이·멀리 */
@@ -307,27 +352,18 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-load .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#8fe0ff;animation:mb-spin .9s linear infinite}
 @keyframes mb-spin{to{transform:rotate(360deg)}}
 #mb-load.hide{display:none}
-#mb-tools{position:absolute;left:12px;top:244px;z-index:8;display:flex;gap:6px}
-#mb-tools button{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;padding:6px 9px;font-size:11px;font-weight:900;touch-action:manipulation}
-#mb-tools button.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
-#mb-tools button.hide{display:none}
-#mb-tools #mb-sound{color:#ffe9b0;border-color:rgba(255,211,77,.62);min-width:34px}
-#mb-tools #mb-sound.off{filter:grayscale(.75);opacity:.72}
+#mb-sound.off{filter:grayscale(.75);opacity:.72}
 .mb-sk.ult{background:linear-gradient(160deg,rgba(243,232,255,.96),rgba(201,166,255,.9));color:#3a1f6a}
 .mb-sk.ult .em{filter:drop-shadow(0 0 6px #a070ff)}
 #mb-handcard small{opacity:.8;letter-spacing:1px}
 @media (max-width:520px){
   #mb{--sk:30px;--gap:5px;--pad:7px;--btn:30px;--basic:40px;--skill:52px;--melee:36px}
-  #mb-tools{top:238px}
-  #mb-tools button{padding:5px 7px;font-size:10px}
   .mb-hpwrap{max-width:38vw;padding:5px 7px}
   .mb-name{font-size:11px}
   .mb-sub{font-size:9.5px}
   #mb-timer{min-width:44px;font-size:12.5px;padding:4px 5px}
-  #mb-handcard{font-size:10px;min-width:100px;padding:5px 8px;top:276px}
+  #mb-handcard{font-size:9.5px;padding:4px 5px}
   #mb-obj{font-size:10px;max-width:70vw;padding:3px 9px;top:112px}
-  #mb-video-wrap{width:104px;height:78px;top:114px}
-  #mb-handtoggle{top:198px}
   .mb-num{font-size:17px}
   .mb-sk{font-size:9px}
   .mb-sk .em{font-size:12px}
@@ -441,11 +477,9 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb.left #mb-palette{right:auto;left:0}
 /* 왼손 모드에서는 조작부가 좌우로 뒤집히니 미니 가이드도 오른쪽으로 */
 #mb.left #mb-gestguide{left:auto;right:12px}
-#mb-tools #mb-hand{border-color:rgba(255,211,77,.72);background:rgba(56,42,14,.72);color:#ffe9b0;padding:7px 10px;font-size:11px;letter-spacing:-.2px}
-#mb-tools #mb-hand.on{border-color:#ffe28a;background:rgba(96,68,20,.86);color:#fff6dc;box-shadow:0 0 12px rgba(255,211,77,.5)}
+#mb.left #mb-gestguide.moved{left:auto;right:auto}
 @media (max-width:520px){
   #mb.left #mb-lact{right:16px}
-  #mb-tools #mb-hand{padding:6px 8px;font-size:10px}
 }
 `;
 
@@ -476,6 +510,8 @@ const B = {
   smokes: [], wardAt: 0, parries: 0, inSmoke: false,
   // 🖐️ 손 조작 자동 시작(기본 켜짐) 상태
   handAutoDone: false, handSkip: false, handRetry: false, handRetryFn: null, handAutoT: 0, camQuiet: false, camNote: null,
+  // ✋ 왼쪽 위 통합 컨트롤 패널이 펼쳐져 있는지 (들어올 때는 항상 접힌 상태)
+  panelOpen: false,
 };
 
 // 0~5는 팜게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
@@ -587,12 +623,33 @@ function ensureDom() {
       <button class="b" id="mb-camretry">다시 시도</button>
       <button class="b ghost" id="mb-camclose">카메라 없이 버튼으로 놀게요</button>
     </div></div>
-    <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="256" height="192"></canvas></div>
-    <button id="mb-handtoggle">✋ 손 조작 켜기</button>
-    <div id="mb-tools"><button id="mb-fp" title="1인칭 시점 (P)">👤 1인칭</button><button id="mb-face" class="hide">👁️ 얼굴 시선</button><button id="mb-look">🎥 시선 초기화</button><button id="mb-sound" title="효과음 켜기/끄기" aria-pressed="true">🔊</button><button id="mb-hand" title="누르면 왼손·오른손 모드를 바꿔요 (L)" aria-pressed="false">🖐️ 오른손 모드</button></div>
-    <div id="mb-handcard"></div>
+    <div id="mb-hubcol">
+      <button id="mb-hub" type="button" aria-expanded="false" aria-controls="mb-panel" title="손 조작 · 화면 설정 (누르면 펼쳐져요)"><span class="ic">✋</span><span class="st">OFF</span><span class="dot"></span><span class="car">▾</span></button>
+      <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="256" height="192"></canvas></div>
+      <div id="mb-panel">
+        <button id="mb-handtoggle" type="button">✋ 손 조작 켜기</button>
+        <div class="g2">
+          <button id="mb-fp" type="button" title="1인칭 시점 (P)">👤 1인칭</button>
+          <button id="mb-face" type="button" class="hide">👁️ 얼굴 시선</button>
+          <button id="mb-look" type="button" title="시선을 처음 방향으로">🎥 시선 처음</button>
+          <button id="mb-sound" type="button" title="효과음 켜기/끄기" aria-pressed="true">🔊 소리</button>
+        </div>
+        <button id="mb-hand" type="button" title="누르면 왼손·오른손 모드를 바꿔요 (L)" aria-pressed="false">🖐️ 오른손 모드</button>
+        <div class="sect">🖐️ 손 기술 가이드</div>
+        <button id="mb-gg-show" type="button" title="손 기술 가이드를 보이거나 가려요">🖐️ 가이드 가리기</button>
+        <div class="g3" id="mb-gg-op" role="group" aria-label="가이드 투명도">
+          <button type="button" data-op="0.45">연하게</button>
+          <button type="button" data-op="0.72">보통</button>
+          <button type="button" data-op="1">진하게</button>
+        </div>
+        <div id="mb-handcard"></div>
+      </div>
+    </div>
     <div id="mb-gestguide">
-      <button id="mb-gg-tog" type="button" aria-expanded="true" title="손 기술 가이드 접기 · 펴기"><span class="ic">🖐️</span><b>손 기술</b><span class="car">▾</span></button>
+      <div id="mb-gg-head">
+        <button id="mb-gg-tog" type="button" aria-expanded="true" title="손 기술 가이드 접기 · 펴기"><span class="ic">🖐️</span><b>손 기술</b><span class="car">▾</span></button>
+        <button id="mb-gg-x" type="button" title="가이드 가리기 (왼쪽 ✋ 패널에서 다시 켜요)">✕</button>
+      </div>
       <ul id="mb-gg-list">${GEST_GUIDE.map(([em, txt]) => `<li><em>${em}</em><span>${txt}</span></li>`).join('')}</ul>
     </div>
     <button id="mb-exit">✕</button>
@@ -610,29 +667,161 @@ function ensureDom() {
     <div id="mb-load"><div class="spin"></div>마법 투기장을 세우는 중…</div>`;
   document.body.appendChild(root);
 
-  // 🖐️ 왼쪽 미니 손 기술 가이드 — 처음엔 펼침(짧은 화면은 접힘), 🖐️ 머리줄을 누르면 접고 펼쳐요(기억)
-  (function initGestGuide() {
-    const gg = el('mb-gestguide');
-    if (!gg) return;
+  // 🖐️ 왼쪽 위 통합 컨트롤(✋ 버튼 → 반투명 패널) + 손 기술 가이드(접기 · 끌어 옮기기 · 가리기 · 투명도)
+  (function initLeftUi() {
+    const gg = el('mb-gestguide'), hub = el('mb-hub'), panel = el('mb-panel');
+    if (!gg || !hub || !panel) return;
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+    const readNum = (k, d) => { try { const s = localStorage.getItem(k); const v = Number(s); return (s !== null && Number.isFinite(v)) ? v : d; } catch (e) { return d; } };
+
+    /* ― 상태 (기기별로 기억) ― */
     let fold = false;
     try { fold = localStorage.getItem(GG_KEY) === '1'; } catch (e) { }
     if (window.innerHeight <= 620) fold = true;      // 가로로 눕힌 폰은 시야를 위해 접힌 채로
-    const paint = () => {
+    let hidden = false;
+    try { hidden = localStorage.getItem(GG_HIDE) === '1'; } catch (e) { }
+    let op = clamp(readNum(GG_OP, GG_OP_DEF), 0.3, 1);
+    let pos = null;
+    try { const p = JSON.parse(localStorage.getItem(GG_POS) || 'null'); if (p && Number.isFinite(p.l) && Number.isFinite(p.t)) pos = p; } catch (e) { }
+
+    /* ― 화면 밖으로 나가지 않게 자리 고정 (위쪽은 체력판 아래부터, 양옆·아래는 4px 여백) ― */
+    function placeGuide(l, t, opts = {}) {
+      const root = el('mb'); if (!root) return null;
+      const rr = root.getBoundingClientRect();
+      const w = gg.offsetWidth, h = gg.offsetHeight;
+      if (!w || !h) return null;             // 아직 화면에 안 올라왔으면 나중에(open) 다시 맞춰요
+      const minY = Math.round((el('mb-top') ? el('mb-top').getBoundingClientRect().bottom : 0) + 4);
+      const L = Math.round(clamp(l, 4, Math.max(4, rr.width - w - 4)));
+      const T = Math.round(clamp(t, minY, Math.max(minY, rr.height - h - 4)));
+      gg.classList.add('moved');
+      gg.style.left = L + 'px'; gg.style.top = T + 'px';
+      gg.style.right = 'auto'; gg.style.bottom = 'auto';
+      if (opts.save) { pos = { l: L, t: T }; save(GG_POS, JSON.stringify(pos)); }
+      return { l: L, t: T };
+    }
+    function restorePos() {
+      if (!pos) return;
+      gg.style.left = ''; gg.style.top = ''; gg.style.right = ''; gg.style.bottom = '';
+      placeGuide(pos.l, pos.t);
+    }
+
+    /* ― 펼친 패널이 목표 줄(#mb-obj)을 가리지 않게, 필요하면 그 아래로 내려요 ― */
+    function placePanel() {
+      if (!panel.classList.contains('on')) return;
+      panel.style.marginTop = '0px';
+      const obj = el('mb-obj'); if (!obj) return;
+      const pr = panel.getBoundingClientRect(), or = obj.getBoundingClientRect();
+      const ox = Math.min(pr.right, or.right) - Math.max(pr.left, or.left);
+      if (ox > 0 && pr.top < or.bottom + 6 && pr.bottom > or.top) panel.style.marginTop = Math.round(or.bottom + 6 - pr.top) + 'px';
+    }
+    function setPanel(open) {
+      B.panelOpen = !!open;
+      panel.classList.toggle('on', B.panelOpen);
+      hub.classList.toggle('open', B.panelOpen);
+      hub.setAttribute('aria-expanded', B.panelOpen ? 'true' : 'false');
+      hub.title = B.panelOpen ? '설정 접기' : '손 조작 · 화면 설정 (누르면 펼쳐져요)';
+      if (B.panelOpen) { paint(); placePanel(); }
+      return B.panelOpen;
+    }
+    B.setPanel = setPanel;
+    B.placePanel = placePanel;
+
+    /* ― 가이드·허브 표시를 한 곳에서 그림 ― */
+    function paint() {
       gg.classList.toggle('fold', fold);
       gg.classList.toggle('on', !!(B.hands && B.hands.on));
-      el('mb-gg-tog').setAttribute('aria-expanded', fold ? 'false' : 'true');
-      el('mb-gg-tog').title = fold ? '손 기술 가이드 펴기' : '손 기술 가이드 접기';
-    };
+      gg.classList.toggle('gone', hidden);
+      gg.style.setProperty('--gg-op', String(op));
+      const tog = el('mb-gg-tog');
+      if (tog) {
+        tog.setAttribute('aria-expanded', fold ? 'false' : 'true');
+        tog.title = fold ? '손 기술 가이드 펴기 (끌어서 옮길 수도 있어요)' : '손 기술 가이드 접기 (끌어서 옮길 수도 있어요)';
+      }
+      const show = el('mb-gg-show');
+      if (show) {
+        show.textContent = hidden ? '🖐️ 가이드 보이기' : '🖐️ 가이드 가리기';
+        show.classList.toggle('off', hidden);
+        show.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+      }
+      panel.querySelectorAll('[data-op]').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.op - op) < 0.02));
+      hub.classList.toggle('on', !!(B.hands && B.hands.on));
+      const st = hub.querySelector('.st'); if (st) st.textContent = (B.hands && B.hands.on) ? 'ON' : 'OFF';
+    }
+    B.paintGuide = paint;
+
+    /* ✋ 허브: 톡 누르면 패널이 접히고 펴져요 */
+    hub.addEventListener('pointerdown', (e) => e.stopPropagation());
+    hub.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      setPanel(!B.panelOpen);
+      buzz(HAPTIC.tap);
+    });
+    panel.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    /* 🖐️ 가이드 머리줄 = 접기/펴기 */
     const tog = el('mb-gg-tog');
     tog.addEventListener('pointerdown', (e) => e.stopPropagation());
     tog.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       fold = !fold;
-      try { localStorage.setItem(GG_KEY, fold ? '1' : '0'); } catch (err) { }
-      paint(); buzz(HAPTIC.tap);
+      save(GG_KEY, fold ? '1' : '0');
+      paint();
+      if (pos) placeGuide(pos.l, pos.t);       // 접히면 높이가 줄어드니 다시 화면 안으로
+      buzz(HAPTIC.tap);
     });
-    gg.addEventListener('pointerdown', (e) => e.stopPropagation());
-    B.paintGuide = paint;
+    /* ✕ = 가리기 (✋ 패널에서 언제든 다시) */
+    const gx = el('mb-gg-x');
+    gx.addEventListener('pointerdown', (e) => e.stopPropagation());
+    gx.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      hidden = true; save(GG_HIDE, '1');
+      paint();
+      toast('🖐️ 손 기술 가이드를 가렸어요 · ✋ 패널에서 다시 볼 수 있어요', 1600);
+      buzz(HAPTIC.tap);
+    });
+    el('mb-gg-show').addEventListener('click', () => {
+      hidden = !hidden; save(GG_HIDE, hidden ? '1' : '0');
+      paint(); restorePos();
+      toast(hidden ? '🖐️ 손 기술 가이드를 가렸어요' : '🖐️ 손 기술 가이드를 보여요', 1100);
+    });
+    panel.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => {
+      op = clamp(+b.dataset.op || GG_OP_DEF, 0.3, 1);
+      save(GG_OP, String(op));
+      paint();
+      toast(`🖐️ 가이드 투명도 ${Math.round(op * 100)}%`, 800);
+    }));
+
+    /* 🖐️ 끌어서 옮기기 — 머리줄·목록 어디를 잡아도 (버튼 위는 빼고) 따라와요 */
+    let drag = null;
+    gg.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.target.closest('button')) return;      // 접기·✕ 버튼은 그대로 눌러요
+      const r = gg.getBoundingClientRect();
+      drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: 0 };
+      try { gg.setPointerCapture(e.pointerId); } catch (err) { }
+      gg.classList.add('drag');
+    });
+    gg.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.moved++;
+      placeGuide(e.clientX - drag.ox, e.clientY - drag.oy);
+    });
+    const dragEnd = (e) => {
+      if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+      const moved = drag.moved > 2;
+      drag = null;
+      gg.classList.remove('drag');
+      try { gg.releasePointerCapture(e.pointerId); } catch (err) { }
+      if (moved) { const r = gg.getBoundingClientRect(); placeGuide(r.left, r.top, { save: true }); buzz(HAPTIC.tap); }
+    };
+    gg.addEventListener('pointerup', dragEnd);
+    gg.addEventListener('pointercancel', dragEnd);
+    gg.addEventListener('lostpointercapture', dragEnd);
+
+    window.addEventListener('resize', () => { if (pos) placeGuide(pos.l, pos.t); placePanel(); });
+
+    B.restoreGuide = () => { if (pos) restorePos(); };   // 배틀 화면이 뜬 뒤 저장한 자리로
+    setPanel(false);
     paint();
   })();
 
@@ -1142,12 +1331,14 @@ export async function open(opts = {}) {
   el('mb-load').classList.remove('hide');
   el('mb-over').classList.remove('on');
   el('mb-toast').classList.remove('on');
+  try { if (B.setPanel) B.setPanel(false); } catch (e) { }   // ✋ 패널은 들어올 때 항상 접힌 채로
   applyHandMode(getHandMode());
   applyZoom(loadZoom());
   renderSkillButtons();
   B.compass = createCompass(el('mb-radar-cv'));
   paintSound();
   layoutHud();
+  safe('ggpos', () => B.restoreGuide && B.restoreGuide());   // 🖐️ 가이드를 끌어다 놓은 자리로
   // 상단 바 높이는 글꼴·이름 길이에 따라 조금씩 달라져요 — 높이가 바뀔 때마다 나침반·목표줄을 다시 붙여요
   try {
     if (!B.topRO && window.ResizeObserver) {
@@ -1286,7 +1477,7 @@ export async function open(opts = {}) {
   B.ready = true;
   el('mb-load').classList.add('hide');
   el('mb-handcard').classList.add('wide');
-  el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 제스처: 1~4 장전 · ✊ 차징 · ✌️ 날개 · 👍 번개 · 🤟 대시 · ✋ 결계 · 🤚 착륙</span>';
+  el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 손 기술은 🖐️ 가이드에 있어요</span>';
   el('mb-face').classList.add('hide');
   if (B.net) safe('net', netConnect);
   toast(`⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
@@ -3332,9 +3523,16 @@ function layoutHud() {
   const top = el('mb-top'), radar = el('mb-radar'), obj = el('mb-obj');
   if (!top || !radar || !obj) return;
   const bottom = top.getBoundingClientRect().bottom || 0;
-  const w = Math.max(150, Math.min(320, window.innerWidth - 108));   // 오른쪽 ✕ 버튼과 겹치지 않게 여백
+  // ✋ 왼쪽 위 통합 컨트롤(✋ 버튼)이 차지하는 폭부터 — 나침반·목표 줄은 그 오른쪽에서 시작해 겹치지 않아요
+  const hub = el('mb-hub');
+  const gutter = Math.max(96, Math.round((hub ? hub.getBoundingClientRect().right : 96) + 14));
+  const w = Math.max(150, Math.min(320, window.innerWidth - gutter * 2));
   radar.style.top = Math.round(bottom + 4) + 'px';
   obj.style.top = Math.round(bottom + 34) + 'px';
+  obj.style.maxWidth = Math.max(150, window.innerWidth - gutter * 2) + 'px';
+  // ✋ 버튼은 상단 바 바로 아래에 (바 높이가 기기마다 달라요)
+  const col = el('mb-hubcol');
+  if (col) col.style.top = Math.round(bottom + 2) + 'px';
   if (B.compass) B.compass.resize(w, 26);
 }
 
@@ -4211,7 +4409,28 @@ export const BattleDebug = {
     const g = el('mb-gestguide');
     if (!g) return null;
     const r = g.getBoundingClientRect();
-    return { fold: g.classList.contains('fold'), w: Math.round(r.width), h: Math.round(r.height), rows: g.querySelectorAll('#mb-gg-list li').length };
+    const cs = getComputedStyle(g);
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(GG_POS) || 'null'); } catch (e) { }
+    return {
+      fold: g.classList.contains('fold'), hidden: g.classList.contains('gone'), moved: g.classList.contains('moved'),
+      opacity: +(+cs.opacity).toFixed(2), opacityVar: cs.getPropertyValue('--gg-op').trim(),
+      x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
+      rows: g.querySelectorAll('#mb-gg-list li').length, saved,
+    };
+  },
+  panel: (open) => {
+    if (open !== undefined && B.setPanel) B.setPanel(!!open);
+    const p = el('mb-panel'), h = el('mb-hub');
+    if (!p || !h) return null;
+    const pr = p.getBoundingClientRect(), hr = h.getBoundingClientRect(), rr = el('mb-video-wrap').getBoundingClientRect();
+    return {
+      open: p.classList.contains('on'), expanded: h.getAttribute('aria-expanded'),
+      hub: { x: Math.round(hr.x), y: Math.round(hr.y), w: Math.round(hr.width), h: Math.round(hr.height), on: h.classList.contains('on'), label: h.textContent.replace(/\s+/g, ' ').trim() },
+      preview: { x: Math.round(rr.x), y: Math.round(rr.y), w: Math.round(rr.width), h: Math.round(rr.height), on: el('mb-video-wrap').classList.contains('on') },
+      rect: { x: Math.round(pr.x), y: Math.round(pr.y), w: Math.round(pr.width), h: Math.round(pr.height) },
+      showLabel: el('mb-gg-show') ? el('mb-gg-show').textContent : '',
+      op: [...p.querySelectorAll('[data-op]')].filter((b) => b.classList.contains('on')).map((b) => b.dataset.op).join(','),
+    };
   },
   state: debugState, targetInfo: () => (B.target ? { id: B.target.id, kind: B.target.kind } : null),
   setTime: (t) => { B.time = t; },
