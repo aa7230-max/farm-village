@@ -7,7 +7,8 @@
      · ✋ 다 핀 손바닥(손바닥이 카메라 쪽) → 🪽 날개·비행 (v8: ✌️ 날개는 없앴어요 — 2번 기술과 겹쳐서)
      · 🤚 다 핀 손의 '손등'이 카메라를 향하면 → 🪂 하강·착륙
      · 📏 손날을 세워 | 자로 보이면      → 🪂 하강·착륙 (v8 추가: 손등이 안 보여도 내려와요)
-     · 🤙 새끼손가락만      → 🎯 상대를 자동으로 찾아 초점(락온) — 초점이 잡히면 쏘는 대로 맞아요 (v8)
+     · 🤙 새끼손가락만      → 🎥 손을 좌우·위아래로 옮기면 시선이 따라 돌고(시선 이동),
+                              앞쪽 상대는 자동으로 찾아 초점(락온) — 쏘면 알아서 맞아요 (v9)
      · 👍 엄지 척(어느 손이든) → ⚡ 하늘에서 번개가 내리꽂혀요
      · 🤟 엄지·검지·새끼만 펴기 → 💨 대시(돌진)
      · 👌 엄지끝+검지끝을 맞대고 유지 → 그동안 기가 모여요
@@ -91,7 +92,7 @@ export function createHands(opts = {}) {
     wardOn: false, wardSide: '', wardOffAt: 0,
     gather: false, fly: false, flySrc: '', focus: false, focusSide: '',
     handed: 0, detectMs: 0, disposed: false, busySince: 0, lowLight: 0, camW: 0, camH: 0,
-    look: { on: false, refX: 0.5, refY: 0.5, baseYaw: 0, basePitch: 0, yaw: 0, pitch: 0 },
+    look: { on: false, side: '', refX: 0.5, refY: 0.5, baseYaw: 0, basePitch: 0, yaw: 0, pitch: 0, fresh: true, sentY: 9, sentP: 9 },
     face: { on: false, ready: false, bad: false, yaw: 0, pitch: 0, neutral: null, miss: 0, lastMsg: 0, lastImg: 0, busy: false },
   };
 
@@ -220,6 +221,10 @@ export function createHands(opts = {}) {
     if (f === 2 && h.ext[1] && h.ext[4] && h.thumb) return 'love';
     // 👌 (엄지+검지 맞대기): 나머지 세 손가락이 펴져 있고 엄지끝·검지끝이 붙어 있어요
     if (!h.edge && h.pinch !== undefined && h.pinch < 0.42 && h.ext[2] && h.ext[3]) return 'ok';
+    // 🤙 새끼손가락 — 검지·중지가 접혀 있고 새끼가 펴져 있으면 '새끼'로 봐요.
+    //    실제 손에서는 새끼를 펴면 약지가 살짝 따라 들려 개수가 2로 세어지는 일이 잦아요(약 40%).
+    //    그래서 '손가락 1개'라는 개수만 보지 않고 모양으로 잡아요(🤟 사랑·📏 손날은 위에서 먼저 걸러졌어요).
+    if (h.ext[4] && !h.ext[1] && !h.ext[2]) return 'pinky';
     if (f === 0) {
       // 👍 엄지 척: 엄지만 펴고 끝이 손 위쪽(화면 위)을 가리켜요 — 그냥 주먹과 헷갈리지 않게 높이까지 봐요
       const p = h.p;
@@ -227,7 +232,7 @@ export function createHands(opts = {}) {
       return 'fist';
     }
     if (f === 4) return h.thumb ? 'palm' : 'four';
-    if (f === 1) return h.ext[1] ? 'one' : (h.ext[4] ? 'pinky' : 'other');
+    if (f === 1) return h.ext[1] ? 'one' : 'other';
     if (f === 2) {
       if (h.ext[1] && h.ext[4]) return 'other';   // 🤟는 위에서 이미 잡았어요(엄지 없이 검지·새끼만이면 기타)
       // ✌️ 브이 = 그대로 '2번 기술'. v8: 브이로 날던 기능은 없앴어요(2번과 겹쳐서)
@@ -289,8 +294,9 @@ export function createHands(opts = {}) {
     onWard(v, S.wardSide);
   }
 
-  /* ── 🤙 새끼손가락 = 상대 자동 초점(락온) ── v8: 시선 대신 초점을 맡아요
-        (시선은 화면을 끌거나 👁 얼굴 모드로 자유롭게 돌려요) */
+  /* ── 🤙 새끼손가락 = 시선 이동 + 상대 자동 초점(락온) ──
+        v9: v8에서 뺐던 손 시선을 새끼손가락에 다시 붙였어요. 손을 옮기면 그만큼 카메라가 돌고,
+        같은 자세를 유지하면 앞쪽 상대를 계속 찾아 초점을 잡아요(둘은 서로 방해하지 않아요). */
   function setFocus(onOff, h) {
     onOff = !!onOff;
     if (onOff === S.focus) return;
@@ -300,10 +306,52 @@ export function createHands(opts = {}) {
     onLog(onOff ? '🤙 상대를 찾아 초점을 잡아요' : '🤙 초점 풀림');
   }
   function resetLook() {
-    // 손 시선은 v8부터 없어요(새끼손가락 = 자동 초점). 배틀이 시선을 직접 0으로 되돌려요 —
-    // 여기서 시선 의도를 보내면 방금 돌린 시선을 뒤늦게 덮어써서 카메라가 안 돌아요
-    S.look.on = false;
+    // 배틀이 시선을 0으로 되돌릴 때(찾기·초점 풀림) 함께 불러요 — 손 시선도 같이 꺼서
+    // 방금 돌린 시선을 뒤늦게 덮어쓰지 않게 해요. 다음 추론에서 새끼손가락이 보이면 그 자리를
+    // 새 기준(0°)으로 잡고 다시 시작해요(카메라가 휙 돌지 않아요).
+    const was = S.look.on;
+    S.look.on = false; S.look.side = '';
     S.look.yaw = 0; S.look.pitch = 0; S.look.baseYaw = 0; S.look.basePitch = 0;
+    S.look.fresh = true; S.look.sentY = 9; S.look.sentP = 9;
+    if (was) onLook({ source: 'hand', active: false, yaw: 0, pitch: 0 });
+  }
+  /* ── 🤙 손 시선 — 새끼손가락을 든 순간의 손 위치를 0°로 잡고, 옮긴 만큼만 카메라를 돌려요.
+        화면 폭의 1/3쯤 옮기면 좌우 88°, 위아래 85° — 손을 되돌리면 화면도 되돌아와요.
+        손을 내리면 그 자리에서 멈춰요(카메라가 되돌아가지 않아요). ── */
+  const LOOK_MUL = 3.6;
+  function setLook(onOff, h) {
+    onOff = !!onOff;
+    if (onOff === S.look.on) { if (onOff && h) S.look.side = h.side; return; }
+    S.look.on = onOff;
+    if (onOff && h) {
+      S.look.side = h.side; S.look.refX = h.sx; S.look.refY = h.sy;
+      S.look.yaw = 0; S.look.pitch = 0;
+      S.look.fresh = true; S.look.sentY = 9; S.look.sentP = 9;
+      onLog('🤙 시선 이동 — 손을 좌우·위아래로 옮겨 보세요');
+    } else {
+      S.look.side = ''; S.look.yaw = 0; S.look.pitch = 0;
+      S.look.fresh = true; S.look.sentY = 9; S.look.sentP = 9;
+      onLook({ source: 'hand', active: false, yaw: 0, pitch: 0 });
+    }
+  }
+  function lookTick() {
+    const h = S.look.side ? S.hands[S.look.side] : null;
+    if (!h || !h.present || h.shape !== 'pinky') {
+      if (S.look.on) setLook(false);
+      return;
+    }
+    if (!S.look.on) { setLook(true, h); return; }        // resetLook 뒤에도 새끼가 보이면 이 자리에서 다시 시작
+    const dx = clamp((h.sx - S.look.refX) * LOOK_MUL, -1, 1);
+    const dy = clamp((h.sy - S.look.refY) * LOOK_MUL, -1, 1);
+    const yaw = -dx * (Math.PI / 2) * 0.98;            // 손을 오른쪽으로 → 오른쪽을 봐요
+    const pitch = dy * (Math.PI / 2) * 0.95;           // 손을 위로(dy<0) → 하늘 · 아래로 → 땅
+    const fresh = S.look.fresh;
+    const moved = Math.abs(yaw - S.look.sentY) > 0.002 || Math.abs(pitch - S.look.sentP) > 0.002;
+    if (!fresh && !moved) return;
+    S.look.yaw = yaw; S.look.pitch = pitch;
+    S.look.sentY = yaw; S.look.sentP = pitch;
+    S.look.fresh = false;
+    onLook({ source: 'hand', active: true, start: fresh, yaw, pitch });
   }
 
   /* 🪽 날개 — 다 핀 '손바닥'을 카메라(손바닥 쪽)로 보이면 날아올라요 (v8: ✌️ 대신)
@@ -358,9 +406,9 @@ export function createHands(opts = {}) {
     }
     // 🤟 대시 — 돌진하고, 손을 풀었다 다시 하면 또 나가요
     if (shape === 'love') { if (h.charging) fire(h); fireBasic(h); onDash(h.side); return; }
-    // 🤙 새끼손가락 — 상대를 자동으로 찾아 초점(락온). 쏘면 그 상대를 알아서 겨눠요
-    if (shape === 'pinky') { if (h.charging) fire(h); fireBasic(h); setFocus(true, h); return; }
-    if (prev === 'pinky') setFocus(false, h);
+    // 🤙 새끼손가락 — 손을 옮겨 시선을 돌리고, 같은 자세면 상대를 찾아 초점(락온)을 잡아요
+    if (shape === 'pinky') { if (h.charging) fire(h); fireBasic(h); setLook(true, h); setFocus(true, h); lookTick(); return; }
+    if (prev === 'pinky') { setFocus(false, h); setLook(false); }
     // ✊ 주먹: 기술이 장전돼 있고 바로 앞이 손바닥이 아니면 기술 차징, 그 외는 기본 전격 차징
     if (shape === 'fist') {
       if (h.loaded >= 0 && prev !== 'palm' && !prevWasPalm(h, t)) { startCharge(h, t); return; }
@@ -442,6 +490,7 @@ export function createHands(opts = {}) {
       }
     }
     flyState(t);
+    lookTick();                 // 🤙 새끼손가락을 든 채 손을 옮기면 시선이 따라 돌아요
     drawHands();
     paint();
   }
@@ -557,7 +606,7 @@ export function createHands(opts = {}) {
         stop();
         return false;
       }
-      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · ✋ 날개 · 🤙 초점 · 👍 번개 · 🤟 대시 · 🤚·손날 하강');
+      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · ✋ 날개 · 🤙 시선·초점 · 👍 번개 · 🤟 대시 · 🤚·손날 하강');
       onCam('ok', '');
       paint();
       return true;
@@ -578,7 +627,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.12.1', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.12.2', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -746,7 +795,7 @@ export function createHands(opts = {}) {
     for (const side of ['Right', 'Left']) { const h = S.hands[side]; h.warm = false; h.shape = 'none'; h.raw = 'none'; h.rawN = 0; h.charging = false; h.loaded = -1; h.present = false; h.basic = null; h.w = null; }
     setGather(false);
     setFocus(false, null);
-    S.look.on = false; S.look.yaw = 0; S.look.pitch = 0;
+    S.look.on = false; S.look.side = ''; S.look.yaw = 0; S.look.pitch = 0; S.look.fresh = true;
     setWard(false);
     if (S.fly) { S.fly = false; S.flySrc = ''; onFly(false, ''); }
     paint();
@@ -795,7 +844,7 @@ export function createHands(opts = {}) {
     const r = S.hands.Right, l = S.hands.Left;
     const name = (h) => {
       if (!h.present) return '—';
-      if (h.shape === 'pinky') return S.focus ? '🤙 초점' : '🤙';
+      if (h.shape === 'pinky') return S.focus ? '🤙 시선·초점' : '🤙 시선';
       if (h.shape === 'thumbup') return '👍 번개';
       if (h.shape === 'love') return '🤟 대시';
       if (h.shape === 'blade') return '📏 손날 하강';
@@ -827,7 +876,7 @@ export function createHands(opts = {}) {
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
       fly: S.fly, flySrc: S.flySrc, focus: S.focus, gather: S.gather, standalone: STANDALONE, lowLight: +(S.lowLight || 0).toFixed(2),
       camSize: [S.camW, S.camH],
-      look: { on: S.look.on, yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
+      look: { on: S.look.on, side: S.look.side || '', yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },
       right: hs(r), left: hs(l),
     };
@@ -883,9 +932,17 @@ export function createHands(opts = {}) {
       h.blade = true; h.face = 1;
       onShape(h, value === false ? 'other' : 'blade', t);
     } else if (kind === 'pinky') {
-      // 🤙 새끼손가락 → 상대 자동 초점
-      h.fingers = 1; h.thumb = false; h.ext = [false, false, false, false, true]; h.blade = false;
-      if (h.shape !== 'pinky') onShape(h, 'pinky', t);
+      // 🤙 새끼손가락 → 시선 이동 + 상대 자동 초점 (약지가 살짝 따라 들려도 새끼로 읽는지도 확인)
+      h.fingers = value === 'ring' ? 2 : 1;
+      h.thumb = false; h.ext = [false, false, false, value === 'ring', true]; h.blade = false;
+      h.pinch = 0.9;
+      if (h.shape !== 'pinky') onShape(h, shapeOf(h), t);   // 인식 규칙(shapeOf)까지 그대로 지나가요
+    } else if (kind === 'move') {
+      // 🤙 새끼손가락을 든 채 손을 옮긴 정도 (x: 오른쪽 +, y: 위 +) — 시선 시험용
+      const mx = clamp((value && value.x) || 0, -1, 1), my = clamp((value && value.y) || 0, -1, 1);
+      h.sx = clamp(0.5 + mx * 0.28, 0.02, 0.98);      // 화면 폭 28% = 90°(LOOK_MUL 3.6과 같음)
+      h.sy = clamp(0.5 - my * 0.28, 0.02, 0.98);
+      lookTick();
     } else if (kind === 'peace') {
       // ✌️ = 2번 기술(브이로 날기에는 v8부터 없음)
       h.fingers = 2; h.thumb = false; h.ext = [false, true, true, false, false]; h.spread = 0.55;
@@ -926,7 +983,7 @@ export function createHands(opts = {}) {
   }
 
   return {
-    S, enable, stop, toggle, attach, state, simulate, setFace, resetLook, chargeInfo, overlay,
+    S, enable, stop, toggle, attach, state, simulate, setFace, resetLook, lookTick, chargeInfo, overlay,
     get flying() { return !!S.fly; },
     get gather() { return !!S.gather; },
     get focusing() { return !!S.focus; },

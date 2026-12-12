@@ -3,7 +3,7 @@
      인터넷이 끊겼을 때만 저장해 둔 것을 써요.
    · 손 인식 모델(vendor/mediapipe, 약 30MB)은 한 번 받으면 따로 저장해 두고 계속 다시 써요
      → 코드 캐시를 새로 올려도 30MB를 또 받지 않아요. 두 번째부터는 손 조작이 훨씬 빨리 켜져요. */
-const APP_VER = '2026.12.12.1';
+const APP_VER = '2026.12.12.2';
 const CACHE = 'farm-static-v2-' + APP_VER;   // 코드·화면 캐시 (버전이 바뀌면 예전 것을 지워요)
 const BIG = 'farm-media-v1';                 // 손 인식 모델 — 버전과 무관하게 저장 유지
 const BIG_RE = /\/vendor\/mediapipe\//;      // 버전이 고정된 큰 파일만 여기 저장

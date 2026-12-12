@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.12.1';
-import { createVfx } from './vfx.js?v=2026.12.12.1';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.12.1';
-import { createHands } from './gesture.js?v=2026.12.12.1';
-import { Sfx } from './audio.js?v=2026.12.12.1';
-import { createCompass } from './radar.js?v=2026.12.12.1';
-import { createAtmos } from './atmos.js?v=2026.12.12.1';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.12.2';
+import { createVfx } from './vfx.js?v=2026.12.12.2';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.12.2';
+import { createHands } from './gesture.js?v=2026.12.12.2';
+import { Sfx } from './audio.js?v=2026.12.12.2';
+import { createCompass } from './radar.js?v=2026.12.12.2';
+import { createAtmos } from './atmos.js?v=2026.12.12.2';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -24,7 +24,7 @@ const GEST_GUIDE = [
   ['☝️', '손가락 1~4개 = 1~4번 기술'],
   ['✊', '쥐면 차징 · 펴면 발동'],
   ['🖐️', '→ ✊ 전격(기본 공격)'],
-  ['🤙', '새끼 = 상대 자동 초점'],
+  ['🤙', '새끼 = 시선 이동 · 상대 초점'],
   ['👍', '번개 내리꽂기'],
   ['🤟', '대시 · 돌진'],
   ['✋', '손바닥 = 날개 · 비행'],
@@ -98,14 +98,39 @@ function applyZoom(z, opts = {}) {
   if (opts.save !== false) { try { localStorage.setItem(ZOOM_KEY, String(+B.zoom.toFixed(3))); } catch (e) { } }
   const lv = el('mb-zoomlv'); if (lv) lv.textContent = zoomLabel(B.zoom);
   const zi = el('mb-zoomin'), zo = el('mb-zoomout');
-  if (zi) zi.classList.toggle('off', B.zoom <= ZOOM.min + 0.01);
-  if (zo) zo.classList.toggle('off', B.zoom >= ZOOM.max - 0.01);
+  if (zi) {
+    zi.classList.toggle('off', !!B.fp);                                          // 1인칭에서는 더 당길 게 없어요
+    zi.classList.toggle('fpnext', !B.fp && B.zoom <= ZOOM.min + 0.01);            // 끝까지 당겼어요 → 한 번 더 누르면 1인칭
+  }
+  if (zo) zo.classList.toggle('off', !B.fp && B.zoom >= ZOOM.max - 0.01);
   if (opts.announce) toast(`🔎 카메라 ${zoomLabel(B.zoom)}`, 700);
   return B.zoom;
 }
 function zoomBy(d) {
   // 🔍+ = 확대(카메라가 나에게 가까이) · 🔍− = 축소(멀리) — 한 단계씩
+  // 🎥 1인칭과 이어져 있어요: 3인칭에서 끝까지 당겨 🔍+를 한 번 더 누르면 1인칭으로 들어가고,
+  //    1인칭에서 🔍−를 누르면 3인칭으로 나와요(핀치도 같아요 — 아래 pointermove 참고)
+  if (d < 0) {
+    if (B.fp) { toast('이미 1인칭이에요', 700); return B.zoom; }
+    if (B.zoom <= ZOOM.min + 0.01) { setFp(true); return B.zoom; }
+  } else if (d > 0) {
+    if (B.fp) { setFp(false); return B.zoom; }
+    if (B.zoom >= ZOOM.max - 0.01) return applyZoom(ZOOM.max, { announce: true });
+  }
   return applyZoom(B.zoom + d, { announce: true });
+}
+/* 🔎 두 손가락 핀치 — 줌과 인칭 전환을 한 곳에서 처리해요.
+   벌려서 더 확대하면(3인칭 맨 끝) 1인칭으로 들어가고, 1인칭에서 오므리면 3인칭으로 나와요.
+   인칭이 바뀌었으면 true — 부른 쪽이 그 자리에서 핀치 기준을 다시 잡아요. */
+function pinchZoom(z) {
+  if (!Number.isFinite(z)) return false;
+  if (B.fp) {
+    if (z > ZOOM.min * 1.1) { setFp(false); return true; }
+    return false;
+  }
+  if (z < ZOOM.min - 0.05) { setFp(true); return true; }
+  applyZoom(Math.max(z, ZOOM.min), { save: false });
+  return false;
 }
 function loadZoom() {
   let z = ZOOM.def;
@@ -344,6 +369,12 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-zoom button{width:36px;height:32px;border-radius:11px;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.62);color:#fff8ea;font-size:15px;font-weight:900;touch-action:manipulation;padding:0;line-height:1}
 #mb-zoom button:active{background:rgba(60,120,170,.8)}
 #mb-zoom span{font-size:9px;font-weight:900;color:#dff6ff;text-shadow:0 1px 2px #000;letter-spacing:-.2px;white-space:nowrap}
+/* 👤 시점 전환 — 줌 열 맨 아래에 늘 보이게. 누르면 바로 1인칭↔3인칭, 🔍+로 더 당겨도 1인칭 */
+#mb-zoom #mb-view{width:58px;height:34px;border-radius:11px;border:2px solid rgba(143,224,255,.5);background:rgba(18,44,64,.72);color:#eaf6ff;font-size:10.5px;font-weight:900;letter-spacing:-.3px;touch-action:manipulation;padding:0;line-height:1.15;white-space:nowrap}
+#mb-zoom #mb-view.on{border-color:#ffb48f;background:rgba(110,54,38,.8);color:#fff2e8}
+#mb-zoom #mb-view:active{background:rgba(60,120,170,.85)}
+#mb-zoom button.fpnext{border-color:rgba(255,180,143,.85);background:rgba(96,50,34,.72);color:#fff2e8}
+@media (max-width:520px){#mb-zoom #mb-view{width:52px;height:31px;font-size:9.5px}}
 #mb-video-wrap.low #mb-video{filter:brightness(1.5) contrast(1.1) saturate(.9)}
 @media (max-width:520px){#mb-zoom{right:8px;top:138px}#mb-zoom button{width:32px;height:29px;font-size:14px}}
 #mb-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,32,.78);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 18px;font-size:14px;font-weight:900;opacity:0;transition:opacity .18s;pointer-events:none;text-align:center;max-width:76vw;line-height:1.4}
@@ -523,6 +554,8 @@ const B = {
   smokes: [], wardAt: 0, parries: 0, inSmoke: false,
   // 🖐️ 손 조작 자동 시작(기본 켜짐) 상태
   handAutoDone: false, handSkip: false, handRetry: false, handRetryFn: null, handAutoT: 0, camQuiet: false, camNote: null,
+  // 🎥 인칭 전환: fpK = 1인칭으로 녹아드는 정도(0=3인칭 … 1=1인칭) · handLook = 🤙 손 시선의 마지막 각도
+  fpK: 0, handLook: null,
   // ✋ 왼쪽 위 통합 컨트롤 패널이 펼쳐져 있는지 (들어올 때는 항상 접힌 상태)
   panelOpen: false,
 };
@@ -668,7 +701,7 @@ function ensureDom() {
       <ul id="mb-gg-list">${GEST_GUIDE.map(([em, txt]) => `<li><em>${em}</em><span>${txt}</span></li>`).join('')}</ul>
     </div>
     <button id="mb-exit">✕</button>
-    <div id="mb-zoom"><button id="mb-zoomin" title="카메라 가까이 (두 손가락으로 벌려도 돼요)">🔍+</button><span id="mb-zoomlv">보통</span><button id="mb-zoomout" title="카메라 멀리 (두 손가락으로 오므려도 돼요)">🔍−</button></div>
+    <div id="mb-zoom"><button id="mb-zoomin" title="카메라 가까이 (두 손가락으로 벌려도 돼요) — 끝까지 당기면 1인칭">🔍+</button><span id="mb-zoomlv">보통</span><button id="mb-zoomout" title="카메라 멀리 (두 손가락으로 오므려도 돼요)">🔍−</button><button id="mb-view" type="button" title="시점 바꾸기 (P) — 🔍+로 더 당기면 1인칭, 🔍−로 3인칭">👤 1인칭</button></div>
     <div id="mb-toast"></div>
     <div id="mb-fps"></div>
     <div id="mb-wait"></div>
@@ -1021,6 +1054,7 @@ function ensureDom() {
   rb.addEventListener('lostpointercapture', runOff);
   rb.addEventListener('contextmenu', (e) => e.preventDefault());
   el('mb-fp').addEventListener('click', () => setFp(!B.fp));
+  el('mb-view')?.addEventListener('click', () => { setFp(!B.fp); buzz(HAPTIC.tap); });
   el('mb-hand').addEventListener('click', () => toggleHandMode());
   // 🔊/🔇 효과음 토글 (localStorage에 저장)
   el('mb-sound').addEventListener('click', () => {
@@ -1426,7 +1460,8 @@ export async function open(opts = {}) {
     if (B.pinch && B.ptrs && B.ptrs.size >= 2) {
       const [a, b] = [...B.ptrs.values()];
       const d = Math.max(12, Math.hypot(a.x - b.x, a.y - b.y));
-      applyZoom(B.pinch.z0 * (B.pinch.d0 / d), { save: false });   // 벌리면 확대(가까이), 오므리면 축소(멀리)
+      const z = B.pinch.z0 * (B.pinch.d0 / d);          // 벌리면 확대(가까이), 오므리면 축소(멀리)
+      if (pinchZoom(z)) B.pinch = { d0: d, z0: B.zoom };  // 인칭이 바뀌었으면 여기서부터 다시 재요
       return;
     }
     const d = B.drag;
@@ -1567,7 +1602,7 @@ function resetMatch() {
   setWard(false, 'reset');
   B.lockId = ''; B.lockT = 0; B.target = null;
   B.handFocus = false; B.focusTick = 0; B.focusHand = false;
-  B.shake = 0; B.lookYaw = 0; B.lookPitch = 0;
+  B.shake = 0; B.lookYaw = 0; B.lookPitch = 0; B.handLook = null;
   // 🎥 자유 시선의 새 기준 — 양 진영이 마주 보는 방향에서 시작
   B.freeYaw = Math.PI; B.camYaw = Math.PI; B.lookS = 0; B.faceS = 0; B.pitchS = 0; B.camSnap = 0;
   hideAim(); B.chg = null; B.chgFull = false; B.pull = null;
@@ -1585,6 +1620,7 @@ function resetMatch() {
   if (B.arena && B.arena.setCut) B.arena.setCut(null);
   // 🏠 시작부터 숨어 있는 상태: 첫 프레임에 집 안 안내가 바로 뜨로록 미리 넣어 둡니다
   if (homeP && B.player) { B.player.inside = homeP; B.insideCam = true; if (B.arena && B.arena.setCut) B.arena.setCut(homeP); }
+  B.fpK = (B.fp || B.insideCam) ? 1 : 0;      // 시작부터 집 안(1인칭으로 봐요)이면 처음부터 1인칭으로
   if (B.enemy) { B.enemy.seen = true; B.enemy.aimErr = 0; B.enemy.searchT = 0; B.enemy.scan = 0; B.enemy.wander = null; B.enemy.foundIn = null; B.enemy.foundT = 0; B.enemy.peek = 0; B.enemy.hunt = null; }
   paintHide(); el('mb-basic')?.classList.remove('chg'); el('mb-find')?.classList.remove('on', 'hold');
   B.gatherBtn = false; B.gatherKey = false; B.flyBtn = false; B.flyKey = false; B.flyDownAt = 0; B.fpTgt = null;
@@ -1776,10 +1812,11 @@ function jump(who = 'player') {
   return true;
 }
 
-/* 🎯 자동 초점 범위 — 이 안(앞쪽 시야)에 있으면 초점이 잡혀요 */
-const FOCUS = { range: 46, arc: Math.PI * 0.52, hold: 12 };
+/* 🎯 자동 초점 범위 — 이 안(앞쪽 시야)에 있으면 초점이 잡혀요
+   v9: 46m는 넓어진 투기장에서 조금만 벌어져도 풀려 '안 된다'고 느껴졌어요 — 70m·넓은 시야로 잡아요 */
+const FOCUS = { range: 70, arc: Math.PI * 0.72, hold: 12 };
 /** 👁/🤙 상대 자동 초점 잡기
-    · 앞쪽 시야 + 46m 안에 상대가 있으면 락온 → 그 뒤로 쏘는 공격·스킬이 상대를 알아서 겨눠요
+    · 앞쪽 시야 + 70m 안에 상대가 있으면 락온 → 그 뒤로 쏘는 공격·스킬이 상대를 알아서 겨눠요
     · 없거나 너무 멀거나 등 뒤면 초점을 잡지 않고(이미 있던 초점은 풀고) 앞으로만 나가게 해요 */
 function focusFoe(o = {}) {
   const quiet = !!o.quiet, byHand = !!o.hand;
@@ -1881,15 +1918,24 @@ function stepKi(dt) {
   }
 }
 
-/* 👤 1인칭 시점 */
-function setFp(on) {
+/* 👤 1인칭 시점 — 버튼·키(P)·줌으로 바꿔요. 화면 HUD(🔍 열 아래)와 ✋ 패널 버튼이 함께 바뀌고,
+   전환은 fpK로 0.2초쯤 부드럽게 녹아들어요(카메라가 휙 튀지 않아요) */
+function setFp(on, opts = {}) {
   if (!B.ready) return;
+  const was = !!B.fp;
   B.fp = !!on;
-  el('mb-fp').classList.toggle('on', B.fp);
-  el('mb-fp').textContent = B.fp ? '🎥 3인칭' : '👤 1인칭';
-  el('mb-xh').classList.toggle('on', B.fp);
+  const p = el('mb-fp');
+  if (p) { p.classList.toggle('on', B.fp); p.textContent = B.fp ? '🎥 3인칭' : '👤 1인칭'; }
+  const v = el('mb-view');
+  if (v) { v.classList.toggle('on', B.fp); v.textContent = B.fp ? '🎥 3인칭' : '👤 1인칭'; }
+  el('mb-xh')?.classList.toggle('on', B.fp);
+  if (B.fp && !was) applyZoom(ZOOM.min, { save: true });   // 1인칭은 '가장 가까이'로 기억해요
+  else applyZoom(B.zoom, { save: false });                 // 🔍+/− 표시(회색·1인칭 안내)를 지금 인칭에 맞춰요
   if (!B.fp && B.hero) B.hero.visible = B.player.alive;
-  toast(B.fp ? '👤 1인칭 · 십자선에 맞춘 대상을 노려요 · 화면을 끌거나 🤙 새끼손가락으로 둘러봐요' : '🎥 3인칭으로 돌아왔어요', 1800);
+  if (was === B.fp || opts.quiet) return;
+  toast(B.fp
+    ? '👤 1인칭 · 화면을 끌거나 🤙 새끼손가락으로 둘러봐요 · 🔍−로 3인칭'
+    : '🎥 3인칭 · 🔍+를 끝까지 당기면 다시 1인칭', 1800);
 }
 /** 1인칭에서 십자선이 가리키는 대상 (상대 캐릭터 → 적 건물 순) */
 const _fpRay = new THREE.Raycaster();
@@ -1962,7 +2008,7 @@ function findFoe() {
   B.lockId = 'bot';
   B.lockT = 10;   // 👁 초점은 10초만 — '잠깐 방향을 확인하는 보조'로 가볍게 (필요하면 다시 길게)
   B.lockDmg = 0; B.lockHits = 0; B.lockDmgAt = 0;
-  B.lookYaw = 0; B.lookPitch = 0;
+  B.lookYaw = 0; B.lookPitch = 0; B.handLook = null;
   if (B.hands && B.hands.resetLook) B.hands.resetLook();
   B.camSnap = 0.45;   // 잠깐 빠르게 돌려요
   el('mb-find')?.classList.add('on');
@@ -1979,7 +2025,7 @@ function breakLock(silent = false) {
   B.lockT = 0;
   // 🎥 초점이 풀리면 지금 보던 방향을 자유 시선의 새 기준으로 잡아요(카메라가 휙 돌아가지 않게)
   B.freeYaw = B.camYaw;
-  B.lookYaw = 0; B.lookS = 0; B.faceYaw = 0;
+  B.lookYaw = 0; B.lookS = 0; B.faceYaw = 0; B.handLook = null;
   if (B.hands && B.hands.resetLook) B.hands.resetLook();
   el('mb-find')?.classList.remove('on');
   if (!silent) toast('👁 초점이 풀렸어요 · 👁를 길게 눌러 다시 찾으세요', 1700);
@@ -2016,6 +2062,20 @@ function drainIntents() {
       else if (it.k === 'look') {
         const d = it.d;
         if (d.source === 'face') { B.faceYaw = d.active ? d.yaw : 0; B.facePitch = d.active ? d.pitch : 0; }
+        else if (d.source === 'hand') {
+          // 🤙 새끼손가락 시선 — 손은 '든 순간에서 옮긴 각도'를 보내요. 듣는 순간의 시선을 기준으로 삼아
+          //    기준 + 옮긴 각도로 화면을 돌려요(화면 끌기와 섞여도 서로 덮어쓰지 않아요).
+          //    손을 되돌리면 화면도 되돌아오고, 손을 내리면 그 자리에 멈춰요.
+          if (!d.active) { B.handLook = null; markLook(false); }
+          else if (d.start || !B.handLook) {
+            B.handLook = { base: B.lookYaw, pbase: B.lookPitch, y: d.yaw || 0, p: d.pitch || 0 };
+            markLook(true);
+          } else {
+            B.lookYaw = clamp(B.handLook.base + ((d.yaw || 0) - B.handLook.y), -Math.PI * 1.6, Math.PI * 1.6);
+            B.lookPitch = clamp(B.handLook.pbase + ((d.pitch || 0) - B.handLook.p), PITCH.min, PITCH.max);
+            markLook(true);
+          }
+        }
         else { B.lookYaw = d.yaw; B.lookPitch = d.pitch; if (d.active) markLook(true); else markLook(false); }
       } else if (it.k === 'log') {
         if (/얼굴|시선|본체|못/.test(it.m)) toast(it.m, 1500);
@@ -4354,26 +4414,30 @@ function step(dt) {
   const camSide = narrow ? 0.7 : 1.6;
   const camPos = look.clone().addScaledVector(toward, -camBack).add(V(0, camUp, 0));
   camPos.x += toward.z * camSide; camPos.z -= toward.x * camSide;
-  if (B.hero) B.hero.visible = P.alive && !(B.fp || B.insideCam);
-  const wantFov = (B.fp || B.insideCam) ? 74 : 55;
+  // 🎥 인칭 전환은 뚝 끊지 않고 fpK(0=3인칭 … 1=1인칭)로 0.2초쯤 미끄러져요 — 누르자마자 눈이 되고,
+  //    카메라가 휙 튀지 않아요(칩·줌·P 키 어느 쪽으로 바꿔도 같아요)
+  const wantFp = (B.fp || B.insideCam) ? 1 : 0;
+  B.fpK = clamp(lerp(B.fpK || 0, wantFp, Math.min(1, dt * 7)), 0, 1);
+  const fpK = B.fpK <= 0.001 ? 0 : B.fpK >= 0.999 ? 1 : B.fpK;
+  if (B.hero) B.hero.visible = P.alive && !B.insideCam && fpK < 0.55;
+  const wantFov = lerp(55, 74, fpK);
   if (Math.abs(B.camera.fov - wantFov) > 0.3) { B.camera.fov = lerp(B.camera.fov, wantFov, Math.min(1, dt * 9)); B.camera.updateProjectionMatrix(); }
-  if (B.fp || B.insideCam) {
-    // 👤 1인칭 · 🏠 집 안: 내 눈높이에서 보고 십자선으로 노려요. 대상이 높이 있으면 시선이 그쪽으로 따라 올라가요
-    const eye = V(P.pos.x, 1.5 + P.air, P.pos.z);
-    let autoP = 0;
-    if (tgt) {
-      const hd = Math.hypot(tgt.pos.x - P.pos.x, tgt.pos.z - P.pos.z) || 1;
-      autoP = Math.atan2(tgt.pos.y - eye.y, hd);
-    }
-    const cp = clamp(autoP - clamp(B.pitchS, PITCH.min, PITCH.max) * 0.9, -1.25, 1.2);
-    const fwd = V(Math.sin(B.camYaw) * Math.cos(cp), Math.sin(cp), Math.cos(B.camYaw) * Math.cos(cp));
-    const cpos = eye.clone().addScaledVector(V(fwd.x, 0, fwd.z).normalize(), 0.3);
-    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 2.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
-    B.camera.position.copy(cpos);
-    B.camera.lookAt(cpos.clone().addScaledVector(fwd, 10));
-    if (dizRoll) B.camera.rotateZ(dizRoll);
-    const xh = el('mb-xh'); if (xh) xh.classList.toggle('lock', !!B.fpTgt);
-  } else {
+  // 👤 1인칭 눈 — 내 눈높이에서 보고 십자선으로 노려요. 대상이 높이 있으면 시선이 그쪽으로 따라 올라가요
+  const eye = V(P.pos.x, 1.5 + P.air, P.pos.z);
+  let autoP = 0;
+  if (tgt) {
+    const hd = Math.hypot(tgt.pos.x - P.pos.x, tgt.pos.z - P.pos.z) || 1;
+    autoP = Math.atan2(tgt.pos.y - eye.y, hd);
+  }
+  const cp = clamp(autoP - clamp(B.pitchS, PITCH.min, PITCH.max) * 0.9, -1.25, 1.2);
+  const fwd = V(Math.sin(B.camYaw) * Math.cos(cp), Math.sin(cp), Math.cos(B.camYaw) * Math.cos(cp));
+  const fpHead = eye.clone().addScaledVector(V(fwd.x, 0, fwd.z).normalize(), 0.3);
+  // 🎥 3인칭: 위에서 내려다볼수록 목표점을 나에게 가까이 당겨 나를 화면 가운데에 둡니다
+  const fwdOff = 6.5 * (1 - 0.62 * clamp(pitch, 0, 1.3) / 1.3);
+  const tpLook = look.clone().addScaledVector(toward, fwdOff).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4));
+  const fpLook = fpHead.clone().addScaledVector(fwd, 10);
+  if (fpK < 0.02) {
+    // 순수 3인칭 — 벽에 끼지 않게 밀어내고 부드럽게 따라가요
     camAvoid(look, camPos);
     if (B.shake > 0.001) {
       B.shake = Math.max(0, B.shake - dt * 2.4);
@@ -4381,12 +4445,23 @@ function step(dt) {
       camPos.y += (Math.random() - 0.5) * B.shake * 0.6;
     }
     B.camera.position.lerp(camPos, Math.min(1, dt * 7));
-    // 공중전: 내 높이를 따라가고, 상대가 더 높/낮으면 그쪽으로 살짝 고개를 들어요
-    // (위에서 내려다볼수록 목표점을 나에게 가까이 당겨 나를 화면 가운데 둡니다)
-    const fwdOff = 6.5 * (1 - 0.62 * clamp(pitch, 0, 1.3) / 1.3);
-    B.camera.lookAt(look.clone().addScaledVector(toward, fwdOff).setY(0.85 + P.air * 0.85 + (tgtAir - P.air) * 0.45 + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4)));
-    if (dizRoll) B.camera.rotateZ(dizRoll);
+    B.camera.lookAt(tpLook);
+  } else if (fpK > 0.98) {
+    // 순수 1인칭 — 눈이 곧 카메라예요
+    const cpos = fpHead.clone();
+    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 2.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
+    B.camera.position.copy(cpos);
+    B.camera.lookAt(cpos.clone().addScaledVector(fwd, 10));
+    const xh = el('mb-xh'); if (xh) xh.classList.toggle('lock', !!B.fpTgt);
+  } else {
+    // 전환 중 — 3인칭 자리에서 눈까지 한 번에 미끄러져요
+    camAvoid(look, camPos);
+    const bpos = camPos.clone().lerp(fpHead, fpK);
+    const blook = tpLook.clone().lerp(fpLook, fpK);
+    B.camera.position.lerp(bpos, Math.min(1, dt * (7 + fpK * 14)));
+    B.camera.lookAt(blook);
   }
+  if (dizRoll) B.camera.rotateZ(dizRoll);
   B.camera.updateMatrixWorld();
 
   // 건물 HP 바: transform만 바꾸고, 화면 밖이면 감춰요 (두 프레임에 한 번)
@@ -4524,7 +4599,7 @@ async function toggleHands() {
   B.handOn = ok;
   el('mb-video-wrap').classList.toggle('on', ok);
   if (!ok) el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
-  else toast('✋ 1~4 → 기술 장전 · ✊ 차징 · ✋ 손바닥 → 날개 · 🤙 → 상대 자동 초점 · 🖐️→✊ 전격', 3600);
+  else toast('✋ 1~4 → 기술 장전 · ✊ 차징 · ✋ 손바닥 → 날개 · 🤙 → 시선 이동·상대 초점 · 🖐️→✊ 전격', 3600);
   return ok;
 }
 
@@ -4631,6 +4706,8 @@ export function debugState() {
     ward: B.wardOn, cds: B.cds.map((c) => Math.round(c * 10) / 10),
     hands: B.hands ? B.hands.state() : null,
     cam: { yaw: +B.camYaw.toFixed(3), look: +B.lookYaw.toFixed(3), face: +B.faceYaw.toFixed(3) },
+    camPos: B.camera ? { x: +B.camera.position.x.toFixed(2), y: +B.camera.position.y.toFixed(2), z: +B.camera.position.z.toFixed(2) } : null,
+    fov: B.camera ? +B.camera.fov.toFixed(1) : 0,
     projectiles: B.projectiles.length, holes: B.holes.length,
     arena: B.arena ? B.arena.stats() : null, vfx: B.vfx ? B.vfx.stats() : null,
     perf: { frameMs: +B.frameMs.toFixed(1), dpr: +B.dpr.toFixed(2), lite: B.lite, gfx: B.gfx, tier: B.tier && B.tier.label, vfxQ: B.vfx ? B.vfx.quality : -1, fps: B.fps || 0, calls: B.renderer ? B.renderer.info.render.calls : 0, tris: B.renderer ? B.renderer.info.render.triangles : 0 },
@@ -4638,7 +4715,7 @@ export function debugState() {
     net: B.net ? { host: !!B.net.host, started: !!B.net.started, fallback: !!B.net.fallback, peer: B.net.peer || '', peerNick: B.net.peerNick || '' } : null,
     foe: B.enemy ? foeName() : '',
     ki: B.player ? { me: +B.player.ki.toFixed(1), foe: +(B.enemy.ki ?? 0).toFixed(1), gather: !!B.player.gather, foeGather: !!B.enemy.gather } : null,
-    diff: B.dc ? B.dc.key : '', fp: !!B.fp, flyMode: !!(B.player && B.player.flyMode), jumping: !!(B.player && B.player.jumping),
+    diff: B.dc ? B.dc.key : '', fp: !!B.fp, fpK: +(B.fpK || 0).toFixed(2), viewLabel: el('mb-view') ? el('mb-view').textContent : '', handLook: B.handLook ? { y: +B.handLook.y.toFixed(2), p: +B.handLook.p.toFixed(2) } : null, flyMode: !!(B.player && B.player.flyMode), jumping: !!(B.player && B.player.jumping),
     fpTgt: B.fpTgt ? B.fpTgt.t : null, handMode: B.handMode,
     air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
     botChg: B.enemy && B.enemy.chg ? { key: B.enemy.chg.sk.key, t: +B.enemy.chg.t.toFixed(2), dur: B.enemy.chg.dur } : null,
@@ -4717,6 +4794,7 @@ export const BattleDebug = {
   setDepth: (v) => { B.depthOverride = (v === null || v === undefined) ? null : clamp(+v, -1, 1); return B.depthOverride; },
   clearCd: () => { B.cds = B.cds.map(() => 0); B.basicCd = 0; B.gcd = 0; return true; },
   setZoom: (z) => applyZoom(+z),
+  pinch: (z) => pinchZoom(+z),
   zoom: () => +B.zoom.toFixed(3),
   zoomBy: (d) => zoomBy(+d),
   aim: () => ({ on: !!B.aimOn, pos: B.aimPos ? { x: +B.aimPos.x.toFixed(2), z: +B.aimPos.z.toFixed(2) } : null, visible: !!(B.aimMark && B.aimMark.g.visible) }),
