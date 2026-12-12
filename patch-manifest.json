@@ -1,7 +1,7 @@
 {
   "version": "2026.12.12.2",
   "count": 38,
-  "total": 3960665,
+  "total": 3960798,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/models/antlers.js", "size": 41919, "sha256": "f77b14644819c7f99eab6c70cd0259a67793c442dc015a8615b2a368855ab9bc"},
@@ -11,7 +11,7 @@
     {"path": "battle/arena.js", "size": 65116, "sha256": "5e07b39fc047d5fae60c66c039ed2f42068e2f73d5544c2b925bdff68a4acbf7"},
     {"path": "battle/atmos.js", "size": 11251, "sha256": "c4166e343f76f9904fa8e7c7ca3bb7a70cb03757afa79cf2deb84c502fa71ba6"},
     {"path": "battle/audio.js", "size": 6090, "sha256": "bcb637033e3eda29c0f2e6081492300f1014106706013deb62747b5d0f3fa06c"},
-    {"path": "battle/battle.js", "size": 281890, "sha256": "6f7fc6a265163383eaeb8bccdc54df4596b48c3b870af29dfc0a3e96b5737182"},
+    {"path": "battle/battle.js", "size": 282023, "sha256": "59027e9ca334bf394b0b59aec24bf241eb8d4ee589a1fe17dcfdc8743db77df7"},
     {"path": "battle/boot.js", "size": 21770, "sha256": "4ac9f1def83df1eef1a6a4027bf44d4e8f0a7dbb65cc4379ccb32f96f381be2b"},
     {"path": "battle/gesture.js", "size": 56464, "sha256": "5daea9052b53ee81a7a038a804ed92f69dd031c4ce11eb768c9dd152f36e3ce5"},
     {"path": "battle/handworker.js", "size": 9866, "sha256": "005c4340d1ebe1c8b155d886d6d4b4295ed163448f54ccd544f4cb687665c1b2"},
