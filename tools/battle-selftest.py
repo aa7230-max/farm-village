@@ -299,12 +299,148 @@ def run(size, pw, failures):
     rows = ev("(() => [...document.querySelectorAll('#mb-gg-list li')].map(li => li.textContent.trim()))()")
     log("  [9] guide rows:", len(rows), "→", " / ".join(rows))
     joined = " | ".join(rows)
-    for must in ("1~4", "날개", "자동 초점", "하강"):
+    for must in ("1~4", "날개", "시선", "초점", "하강"):
         chk(must in joined, f"guide has '{must}'")
     chk("✌️" not in joined, "guide has no ✌️ (removed)")
     doc = ev("(() => document.getElementById('guideModal').textContent)()")
     chk("✌️ 날개" not in doc, "사용법 doc has no '✌️ 날개'")
     chk("자동 초점" in doc, "사용법 doc mentions 자동 초점")
+    chk("시선 이동" in doc, "사용법 doc mentions 시선 이동")
+
+    # ── 12. 🤙 새끼손가락 시선 — 손을 옮기면 시선이 따라 돌고, 되돌리면 돌아와요 ──
+    ev(f"{D}.leaveHouse(); {D}.place(0, 10, 0, -14); {D}.breakLock(); {D}.setLook(0, 0)")
+    page.wait_for_timeout(500)
+    ev(f"{D}.simulateHand('release')")
+    page.wait_for_timeout(150)
+    # 약지가 살짝 따라 들려 '손가락 2개'로 세어져도 새끼로 읽는지(실기기에서 흔한 오인식)
+    ev(f"{D}.simulateHand('fingers', 2)")
+    page.wait_for_timeout(90)
+    ev(f"{D}.simulateHand('pinky', 'ring')")
+    page.wait_for_timeout(140)
+    s = ev(ST)
+    log("  [12] pinky(ring lifted) → shape", s["hands"]["right"]["shape"], "look", s["hands"].get("look"))
+    chk(s["hands"]["right"]["shape"] == "pinky", f"pinky reads even with the ring finger slightly up ({s['hands']['right']['shape']})")
+    chk(bool(s["hands"].get("look", {}).get("on")), "pinky turns the hand look on")
+    look0 = ev(ST + "['cam']['look']")
+    yaw0 = ev(ST + "['camYaw']")
+    ev(f"{D}.simulateHand('move', {{'x': 0.85, 'y': 0}})")          # 오른쪽으로 85%
+    waitjs("() => Math.abs(window.__MB_DEBUG.state().cam.look) > 0.9", 6000)
+    page.wait_for_timeout(200)
+    s = ev(ST)
+    log("  [12] hand right → look", s["cam"]["look"], "camYaw", s["camYaw"], "(was", yaw0, ")")
+    chk(s["cam"]["look"] < -0.9, f"hand to the right turns the view right (look {s['cam']['look']}rad)")
+    chk(abs(((s["camYaw"] - yaw0 + math.pi) % (2 * math.pi)) - math.pi) > 0.25, f"camera actually turned (camYaw {yaw0}→{s['camYaw']})")
+    ev(f"{D}.simulateHand('move', {{'x': 0, 'y': 0.9}})")           # 위로 90%
+    waitjs("() => window.__MB_DEBUG.pitch() < -0.4", 6000)
+    page.wait_for_timeout(150)
+    pit = ev(f"{D}.pitch()")
+    log("  [12] hand up → pitch", pit)
+    chk(pit < -0.4, f"hand up looks to the sky (pitch {pit}rad)")
+    ev(f"{D}.simulateHand('move', {{'x': 0, 'y': 0}})")              # 가운데로
+    waitjs("() => Math.abs(window.__MB_DEBUG.state().cam.look) < 0.05", 6000)
+    s = ev(ST)
+    log("  [12] hand back to centre → look", s["cam"]["look"])
+    chk(abs(s["cam"]["look"]) < 0.05, f"hand back to the middle returns the view ({s['cam']['look']})")
+    ev(f"{D}.simulateHand('move', {{'x': 0.7, 'y': 0}})")
+    page.wait_for_timeout(150)
+    held = ev(ST + "['cam']['look']")
+    ev(f"{D}.simulateHand('release')")                                # 손을 내리면 그 자리에 멈춰요
+    page.wait_for_timeout(400)
+    s = ev(ST)
+    log("  [12] lowered hand → look", s["cam"]["look"], "(held", held, ")")
+    chk(abs(s["cam"]["look"] - held) < 0.08, f"lowering the hand keeps the view where it was ({held}→{s['cam']['look']})")
+
+    # ── 12b. 🤙 손 시선 + 상대 자동 초점 — 넓힌 범위(70m·넓은 시야)에서 50m 앞도 잡혀요 ──
+    ev(f"{D}.setLook(0, 0); {D}.breakLock(); {D}.place(0, 10, 0, -40)")
+    page.wait_for_timeout(700)
+    ev(f"{D}.simulateHand('pinky')")
+    ok_lock = waitjs("() => window.__MB_DEBUG.state().lock.id === 'bot'", 8000)
+    s = ev(ST)
+    log("  [12b] 50m away + pinky → lock", s["lock"]["id"], "why", s["lock"]["why"])
+    chk(ok_lock, "pinky locks a foe 50m away (was 46m limit)")
+    ev(f"{D}.simulateHand('release')")
+    page.wait_for_timeout(200)
+
+    # ── 13. 🎥 인칭 전환 — HUD 한 번 누르기 · 줌(🔍+/🔍−) · 핀치 연동 ──
+    ev(f"{D}.leaveHouse(); {D}.place(0, 6, 0, -8); {D}.breakLock()")
+    page.wait_for_timeout(400)
+    ev(f"{D}.setZoom(1.0)")
+    page.wait_for_timeout(200)
+    s = ev(ST)
+    chk(s["hide"]["inside"] is None, "player is outdoors for the view test")
+    vb = ev("(() => { const b = document.getElementById('mb-view'); const r = b.getBoundingClientRect(); return {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), text: b.textContent, on: b.classList.contains('on')} })()")
+    log("  [13] HUD view button", vb)
+    chk(vb["w"] >= 40 and vb["h"] >= 26, f"one-touch view button is visible on the HUD ({vb['w']}x{vb['h']})")
+    chk("1인칭" in vb["text"], f"button says 1인칭 in 3rd person ({vb['text']})")
+    page.click("#mb-view")
+    waitjs("() => window.__MB_DEBUG.state().fpK > 0.95", 8000)
+    page.wait_for_timeout(200)
+    s = ev(ST)
+    log("  [13] after tapping the HUD button → fp", s["fp"], "fpK", s["fpK"], "fov", s["fov"], "camPos", s["camPos"], "label", s["viewLabel"])
+    chk(s["fp"] is True and s["fpK"] > 0.95, f"HUD button → 1인칭 (fpK {s['fpK']})")
+    chk(abs(s["camPos"]["y"] - (1.5 + 0)) < 0.2, f"camera sits at eye height in 1인칭 (y {s['camPos']['y']})")
+    chk(s["fov"] > 70, f"1인칭 field of view widens (fov {s['fov']})")
+    chk("3인칭" in s["viewLabel"], f"button flips to 3인칭 ({s['viewLabel']})")
+    page.click("#mb-zoomout")                                    # 1인칭에서 🔍− → 3인칭
+    waitjs("() => window.__MB_DEBUG.state().fpK < 0.05", 8000)
+    page.wait_for_timeout(200)
+    s = ev(ST)
+    log("  [13] 🔍− in 1인칭 → fp", s["fp"], "fpK", s["fpK"], "zoom", s["zoom"], "camPos", s["camPos"])
+    chk(s["fp"] is False and s["fpK"] < 0.05, f"🔍− steps back out to 3인칭 (fpK {s['fpK']})")
+    chk(abs(s["camPos"]["y"] - 1.5) > 2.5, f"camera pulls back behind the hero (y {s['camPos']['y']})")
+    # 3인칭에서 🔍+ 두 번 — 끝까지 당긴 뒤 한 번 더 누르면 1인칭으로
+    ev(f"{D}.setZoom(0.7)")
+    page.wait_for_timeout(150)
+    page.click("#mb-zoomin")
+    page.wait_for_timeout(250)
+    s = ev(ST)
+    chk(s["fp"] is False and s["zoom"] <= 0.63, f"🔍+ first press only closes the distance (zoom {s['zoom']})")
+    hint = ev("(() => document.getElementById('mb-zoomin').classList.contains('fpnext'))()")
+    chk(bool(hint), "🔍+ shows it is now the '1인칭' step (fpnext)")
+    page.click("#mb-zoomin")
+    waitjs("() => window.__MB_DEBUG.state().fpK > 0.95", 8000)
+    s = ev(ST)
+    log("  [13] 🔍+ at the end → fp", s["fp"], "fpK", s["fpK"])
+    chk(s["fp"] is True, "one more 🔍+ at the closest distance → 1인칭")
+    ev(f"{D}.pinch(1.0)")                                         # 1인칭에서 오므리면(축소) 3인칭
+    waitjs("() => window.__MB_DEBUG.state().fpK < 0.05", 8000)
+    page.wait_for_timeout(150)
+    s = ev(ST)
+    log("  [13] pinch out in 1인칭 → fp", s["fp"], "zoom", s["zoom"])
+    chk(s["fp"] is False, "pinching out leaves 1인칭")
+    ev(f"{D}.pinch(0.45)")                                        # 3인칭에서 더 벌리면(확대) 1인칭
+    waitjs("() => window.__MB_DEBUG.state().fpK > 0.95", 8000)
+    s = ev(ST)
+    log("  [13] pinch in past the end → fp", s["fp"], "fpK", s["fpK"])
+    chk(s["fp"] is True, "pinching past the closest distance enters 1인칭")
+    ev(f"{D}.setFp(false)")
+    page.wait_for_timeout(500)
+
+    # ── 14. HUD 겹침 0 — 새 인칭 버튼이 다른 조작부를 가리지 않는지 ──
+    overlap = ev("""() => {
+      const ids = ['mb-view','mb-zoomin','mb-zoomout','mb-zoomlv','mb-exit','mb-hub','mb-dock','mb-lact','mb-gestguide','mb-radar','mb-arrow','mb-top','mb-pullhud','mb-hide'];
+      const rs = {};
+      for (const id of ids) { const e = document.getElementById(id); if (!e) continue; const cs = getComputedStyle(e);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+        const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue; rs[id] = r; }
+      const hits = [];
+      const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+        const a = rs[ids[i]], b = rs[ids[j]]; if (!a || !b) continue;
+        if (ids[i].startsWith('mb-zoom') && ids[j].startsWith('mb-zoom')) continue;   // 같은 줌 열은 한 덩어리
+        const ov = area(a, b);
+        if (ov > 12) hits.push(`${ids[i]}×${ids[j]} ${Math.round(ov)}px²`);
+      }
+      return { checked: Object.keys(rs).length, hits };
+    }""")
+    log("  [14] HUD overlap:", overlap)
+    chk(overlap["checked"] >= 10, f"HUD elements measured ({overlap['checked']})")
+    # 새 인칭 버튼·줌 열은 무엇과도 겹치지 않아야 해요. 그 밖의 쌍은 예전부터 있던 자잘한 접점(✕×상단 바)이라 기록만 해요
+    mine = [h for h in overlap["hits"] if h.startswith("mb-view") or "mb-zoom" in h]
+    chk(not mine, f"view button / zoom column overlap nothing ({mine})")
+    others = [h for h in overlap["hits"] if h not in mine]
+    if others:
+        log("  [14] (기존) 다른 HUD 접점:", others)
 
     # ── 11. 전투 스모크: 자동 초점 상태에서 4개 기술 + 기본 전격이 실제로 맞는지 ──
     ev(f"{D}.setLook(0, 0)")                     # 시선 정면으로
