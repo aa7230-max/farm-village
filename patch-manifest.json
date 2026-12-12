@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.12.2",
+  "version": "2026.12.12.3",
   "count": 38,
-  "total": 3960798,
+  "total": 3961093,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/models/antlers.js", "size": 41919, "sha256": "f77b14644819c7f99eab6c70cd0259a67793c442dc015a8615b2a368855ab9bc"},
@@ -11,14 +11,14 @@
     {"path": "battle/arena.js", "size": 65116, "sha256": "5e07b39fc047d5fae60c66c039ed2f42068e2f73d5544c2b925bdff68a4acbf7"},
     {"path": "battle/atmos.js", "size": 11251, "sha256": "c4166e343f76f9904fa8e7c7ca3bb7a70cb03757afa79cf2deb84c502fa71ba6"},
     {"path": "battle/audio.js", "size": 6090, "sha256": "bcb637033e3eda29c0f2e6081492300f1014106706013deb62747b5d0f3fa06c"},
-    {"path": "battle/battle.js", "size": 282023, "sha256": "59027e9ca334bf394b0b59aec24bf241eb8d4ee589a1fe17dcfdc8743db77df7"},
-    {"path": "battle/boot.js", "size": 21770, "sha256": "4ac9f1def83df1eef1a6a4027bf44d4e8f0a7dbb65cc4379ccb32f96f381be2b"},
-    {"path": "battle/gesture.js", "size": 56464, "sha256": "5daea9052b53ee81a7a038a804ed92f69dd031c4ce11eb768c9dd152f36e3ce5"},
+    {"path": "battle/battle.js", "size": 282023, "sha256": "4380810112ba16a6959b624968ac031b15ceec0afb9d470318a33831859ada4e"},
+    {"path": "battle/boot.js", "size": 21770, "sha256": "93ee826505cd8c799c2a30ec120cfd8a71569dd93d7b219ddf4a0f2d9176c9d4"},
+    {"path": "battle/gesture.js", "size": 56713, "sha256": "2bc568b865417ee90fda60a9296cf45be7bd03be7f3a41e866d6f4e856e9b909"},
     {"path": "battle/handworker.js", "size": 9866, "sha256": "005c4340d1ebe1c8b155d886d6d4b4295ed163448f54ccd544f4cb687665c1b2"},
     {"path": "battle/radar.js", "size": 4522, "sha256": "97af14b577ff39a8f531a0ffa99e6df1260fe3e0b5130074504c925885a0a464"},
     {"path": "battle/skills.js", "size": 5684, "sha256": "0ddcb4d9e7d59ac2657de482a67ac077921fbef4b4ac10a8d50a5fc4341c9fac"},
     {"path": "battle/vfx.js", "size": 57400, "sha256": "53660466d47027749068a9e62cfe9265d3ee7b12fd2b966ade6b051fafb95e04"},
-    {"path": "game.js", "size": 357598, "sha256": "5c9cdbeb8337d8aa194c65c72f125bb427e0fc5a3a6b488fe090da04c82ed9fe"},
+    {"path": "game.js", "size": 357598, "sha256": "a0031c43c806161c07d815836a7c792be16361da45ae6031b710271ef40c2efb"},
     {"path": "hideseek/index.html", "size": 7917, "sha256": "6e864d0d231d2ca0eaaff6043817735012f2e49c6fa523c61fc0cb09569a8805"},
     {"path": "hideseek/js/characters.js", "size": 12405, "sha256": "4a5220eaf7b66aa9384665f5184ab4ff916845129263510491e1bac576d6f186"},
     {"path": "hideseek/js/game.js", "size": 39095, "sha256": "b91a3f935bd7ab8330e6cd95de97d42a05673411bcb8885032199b00c1184898"},
@@ -31,16 +31,16 @@
     {"path": "hideseek/js/world.js", "size": 44802, "sha256": "3983ed31d8dc73be9452bd01c333d9932bde34a252f0c8370c0e59f52a9485d1"},
     {"path": "hideseek/styles.css", "size": 46965, "sha256": "aaa06f55d958573fcdcc070ea772eb3fa36ac16cfa000642c07b4ce869a3ee02"},
     {"path": "hideseek/three.min.js", "size": 736733, "sha256": "cb475913ae6be8698dad6ae4862d6f80c801ca496d451918bb53ad839805905c"},
-    {"path": "index.html", "size": 57564, "sha256": "dd2999700a079f455bdeec146d616066712d8d1ad4c1ec46b4b4ec133ff74bb2"},
+    {"path": "index.html", "size": 57564, "sha256": "7bfe76a4fae93625064d30503e899424dc0f635c1f1463437c32e889476b4a84"},
     {"path": "manifest.webmanifest", "size": 674, "sha256": "4f0c18fc4088b154cb7e2023b1db8f1d8af680635fee14ea528817cc23195017"},
     {"path": "pwa.js", "size": 2701, "sha256": "f4d61d259386d2a93407e5ba405d53b54ae6188822e142d9347c476e83ae4f15"},
-    {"path": "sw.js", "size": 2287, "sha256": "a73b2d059174a0bd1cf11714b5a01e173e125cb0d74e861d2d9ddf76f02f09f7"},
+    {"path": "sw.js", "size": 2287, "sha256": "1442e10b9a197baea908d75cbb23a36dd7bf635e2403efa0ff00702ba3563ad2"},
     {"path": "vendor/FBXLoader.js", "size": 100686, "sha256": "a5732b0dcdf530ecfd5ff21eb96e9343fc8e40dd75e548730352e6cfb79342b1"},
     {"path": "vendor/GLTFLoader.js", "size": 96550, "sha256": "5c15967ba830918a9caea6338712c994c354bccd4edc4569bde411c3ec06a3e6"},
     {"path": "vendor/SkeletonUtils.js", "size": 11872, "sha256": "cc2e2e1a3183ab55169d185565f86f43f80c6dfafe73610d991e741ea990ac1a"},
     {"path": "vendor/fflate.min.js", "size": 30081, "sha256": "798b397d482f2ff743452362e880f1be4b683c43d7b2db3e8751f7412e7d5f4b"},
     {"path": "vendor/supabase.js", "size": 221417, "sha256": "8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"},
     {"path": "vendor/three.min.js", "size": 603445, "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2"},
-    {"path": "version.json", "size": 613, "sha256": "5bc737b0d07406dd1cb9946034197bea5d71262cbc5abf0b251a953807d9fa54"}
+    {"path": "version.json", "size": 659, "sha256": "258babe147f19c75c718f6eed64f83b577ffd26532d29cceb2382c50348529a4"}
   ]
 }

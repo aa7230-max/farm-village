@@ -341,8 +341,10 @@ export function createHands(opts = {}) {
       return;
     }
     if (!S.look.on) { setLook(true, h); return; }        // resetLook 뒤에도 새끼가 보이면 이 자리에서 다시 시작
-    const dx = clamp((h.sx - S.look.refX) * LOOK_MUL, -1, 1);
-    const dy = clamp((h.sy - S.look.refY) * LOOK_MUL, -1, 1);
+    // 손 떨림은 눈에 띄지 않게 가운데 작은 틈(화면 폭 1.2%≒5px)을 두고, 그 밖으로 옮긴 만큼만 돌려요
+    const soft = (v) => { const a = Math.abs(v); return a < 0.012 ? 0 : (a - 0.012) * Math.sign(v); };
+    const dx = clamp(soft(h.sx - S.look.refX) * LOOK_MUL, -1, 1);
+    const dy = clamp(soft(h.sy - S.look.refY) * LOOK_MUL, -1, 1);
     const yaw = -dx * (Math.PI / 2) * 0.98;            // 손을 오른쪽으로 → 오른쪽을 봐요
     const pitch = dy * (Math.PI / 2) * 0.95;           // 손을 위로(dy<0) → 하늘 · 아래로 → 땅
     const fresh = S.look.fresh;
@@ -627,7 +629,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.12.2', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.12.3', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
