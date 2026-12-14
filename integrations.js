@@ -1,6 +1,6 @@
 /* GameIntegrations — Supabase / Dify / Langflow 연동 (가벼운 선택 연동)
    설정이 없으면 아무 네트워크도 쓰지 않고 로컬 저장으로만 동작합니다.
-   키는 코드에 넣지 않습니다. 연동 버튼에서 입력한 값은 이 기기 localStorage에만 저장됩니다.
+   키는 코드에 넣지 않습니다. 설정 > 연동 설정에서 입력한 값은 이 기기 localStorage에만 저장됩니다.
    OpenHands / Browser Use는 게임 런타임이 아니라 개발·자동 테스트 도구입니다 (docs/integrations.md). */
 (function(){
 "use strict";
@@ -35,7 +35,7 @@ async function supabaseRanking(table,scoreCol,limit){
 /* Dify: 앱 API (chat-messages / workflows/run). 키는 사용자가 입력한 값만 사용. */
 async function difyAsk(query,inputs){
   var c=cfg();
-  if(!c.difyUrl||!c.difyKey)return{ok:false,mode:"local",text:"Dify 연동이 설정되지 않았어요. 연동 버튼에서 주소와 키를 넣어주세요."};
+  if(!c.difyUrl||!c.difyKey)return{ok:false,mode:"local",text:"Dify 연동이 설정되지 않았어요. 설정 > 연동 설정에서 주소와 키를 넣어주세요."};
   var r=await timeoutFetch(c.difyUrl.replace(/\/$/,"")+"/chat-messages",{
     method:"POST",headers:{"Authorization":"Bearer "+c.difyKey,"Content-Type":"application/json"},
     body:JSON.stringify({inputs:inputs||{},query:String(query||""),response_mode:"blocking",user:c.userId||"game-user"})},30000);
@@ -45,7 +45,7 @@ async function difyAsk(query,inputs){
 /* Langflow: flow run API. 주소에 flow id까지 포함한 전체 run 주소를 넣는 방식. */
 async function langflowRun(input,sessionId){
   var c=cfg();
-  if(!c.langflowUrl)return{ok:false,mode:"local",text:"Langflow 연동이 설정되지 않았어요. 연동 버튼에서 run 주소를 넣어주세요."};
+  if(!c.langflowUrl)return{ok:false,mode:"local",text:"Langflow 연동이 설정되지 않았어요. 설정 > 연동 설정에서 run 주소를 넣어주세요."};
   var h={"Content-Type":"application/json"};if(c.langflowKey)h["x-api-key"]=c.langflowKey;
   var r=await timeoutFetch(c.langflowUrl,{method:"POST",headers:h,
     body:JSON.stringify({input_value:String(input||""),output_type:"chat",input_type:"chat",session_id:sessionId||c.userId||"game-user"})},30000);
@@ -85,12 +85,6 @@ function openPanel(){
     setCfg(n);d.querySelector("#gi-msg").textContent="저장했어요. 상태: "+JSON.stringify(status());
   };
 }
-function mount(){
-  if(document.getElementById("gi-btn"))return;
-  var b=document.createElement("button");b.id="gi-btn";b.textContent="🔌 연동";
-  b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:99998;padding:8px 12px;border-radius:999px;border:1px solid #bbb;background:rgba(255,255,255,.92);font:13px sans-serif";
-  b.onclick=openPanel;document.body.appendChild(b);
-}
+/* 왼쪽 하단 떠 있는 연동 버튼은 제거했습니다. 설정(⚙) 안의 🔌 연동 설정 버튼에서 openPanel()을 엽니다. */
 window.GameIntegrations={config:cfg,setConfig:setCfg,status:status,supabaseSave:supabaseSave,supabaseRanking:supabaseRanking,difyAsk:difyAsk,langflowRun:langflowRun,aiExplain:aiExplain,openPanel:openPanel};
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
 })();

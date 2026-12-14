@@ -505,7 +505,7 @@ body.has-upd #login .topbar{display:none}
     <div class="row"><button class="btn leaf" id="bUpdate">🔄 업데이트 확인</button><button class="btn" id="bResetPatch" style="display:none">🧹 패치 되돌리기</button></div>
     <div id="updMsg" class="story" style="font-size:13px">현재 버전: <span id="verTxt"></span><span id="patchTxt"></span></div>
     <div id="patchMsg" class="story" style="font-size:13px"></div>
-    <div class="row"><button class="btn" id="bGuide">📖 게임 사용법 보기</button></div>
+    <div class="row"><button class="btn" id="bGuide">📖 게임 사용법 보기</button><button class="btn" id="bIntegrations" onclick="window.GameIntegrations&&GameIntegrations.openPanel()">🔌 연동 설정</button></div>
     <div class="row"><button class="btn primary" id="bSetClose">닫기</button></div>
   </div></div>
   <div class="modal" id="guideModal" style="z-index:101"><div class="card" style="max-width:360px;max-height:86vh;overflow-y:auto;text-align:left;font-size:13px;line-height:1.6">
@@ -629,9 +629,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.15.5"></script>
-<script type="module" src="battle/boot.js?v=2026.12.15.5"></script>
-<script src="pwa.js?v=2026.12.15.5"></script>
+<script src="game.js?v=2026.12.15.6"></script>
+<script type="module" src="battle/boot.js?v=2026.12.15.6"></script>
+<script src="pwa.js?v=2026.12.15.6"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -688,6 +688,6 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.15.5"></script>
+<script defer src="integrations.js?v=2026.12.15.6"></script>
 </body>
 </html>
