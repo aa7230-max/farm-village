@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.15.2",
-  "count": 38,
-  "total": 3991081,
+  "version": "2026.12.15.3",
+  "count": 39,
+  "total": 3998350,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {
@@ -141,8 +141,8 @@
     },
     {
       "path": "index.html",
-      "size": 61088,
-      "sha256": "e8585f5fddb36fe78d774c3546098fc11bb36fdc34c33e8db8c4dfc1052cbf0b"
+      "size": 61134,
+      "sha256": "5f6b4b1b75ea9db9acf1683bd5dba56033ed9685e4bfccffeacc1e5ef0755556"
     },
     {
       "path": "manifest.webmanifest",
@@ -191,8 +191,13 @@
     },
     {
       "path": "version.json",
-      "size": 583,
-      "sha256": "3b7cc2e091304cc0d0bf29a7c3b60bc7dbb6ef66da59ef9ae911801f08608ff4"
+      "size": 403,
+      "sha256": "b06c3f16f9d0e53dd31fb9926e52a49dc10653ceb3f3df8d2200a166b86272d2"
+    },
+    {
+      "path": "integrations.js",
+      "size": 7403,
+      "sha256": "e78a0e17915b21167bc7120096263183c5073b5cbdaa1fe7e6574ac69f0e4b7b"
     }
   ]
 }
