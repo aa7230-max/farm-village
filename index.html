@@ -345,6 +345,13 @@ body.has-upd #login .topbar{display:none}
   /* 넓고 낮은 화면(태블릿·Z 폴드 펼침)은 홈을 가로 2열로 나눠 세로 길이를 절반으로 */
   #login .sheet{width:min(720px,100%)}
 }
+
+/* ═══ 2026.12.15.2 · 마법 스킬칸: 아래 가운데 작은 도크 (공격·점프·달리기와 겹치지 않게) ═══ */
+#advSkills{left:50%;right:auto;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);gap:6px;padding:6px 8px;background:rgba(255,248,234,.88);border:2px solid rgba(236,211,162,.95);border-radius:999px;box-shadow:0 6px 18px rgba(60,40,20,.25);backdrop-filter:blur(6px);max-width:calc(100vw - 16px)}
+.advSk{width:46px;height:46px;flex:0 0 auto}
+@media (max-width:700px){#advSkills{bottom:calc(env(safe-area-inset-bottom,0px) + 8px);gap:5px;padding:5px 7px}.advSk{width:42px;height:42px}.advSk b{font-size:15px}.advSk small{font-size:8.5px}}
+@media (min-width:900px){#advSkills{bottom:calc(env(safe-area-inset-bottom,0px) + 14px);gap:8px;padding:7px 10px}.advSk{width:52px;height:52px}.advSk b{font-size:20px}.advSk small{font-size:9.5px}}
+@media (orientation:landscape) and (max-height:520px){#advSkills{bottom:8px;gap:5px;padding:5px 7px}.advSk{width:42px;height:42px}}
 </style>
 </head>
 <body>
