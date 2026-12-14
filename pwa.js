@@ -5,7 +5,16 @@
    · 이미 앱으로 열었으면 버튼을 숨겨요. */
 (function () {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => { try { reg.update(); } catch (e) { } }).catch(() => { });
+    });
+    // 새 서비스 워커가 자리를 잡으면 한 번만 새로고침해서 새 화면을 바로 보여 줘요
+    let swReloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swReloaded) return; swReloaded = true;
+      try { if (sessionStorage.getItem('farmSwReload') === '1') return; sessionStorage.setItem('farmSwReload', '1'); } catch (e) { }
+      location.reload();
+    });
   }
   const ua = navigator.userAgent;
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

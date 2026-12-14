@@ -6,13 +6,13 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.15.1';
-import { createVfx } from './vfx.js?v=2026.12.15.1';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.15.1';
-import { createHands } from './gesture.js?v=2026.12.15.1';
-import { Sfx } from './audio.js?v=2026.12.15.1';
-import { createCompass } from './radar.js?v=2026.12.15.1';
-import { createAtmos } from './atmos.js?v=2026.12.15.1';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM } from './skills.js?v=2026.12.15.5';
+import { createVfx } from './vfx.js?v=2026.12.15.5';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.15.5';
+import { createHands } from './gesture.js?v=2026.12.15.5';
+import { Sfx } from './audio.js?v=2026.12.15.5';
+import { createCompass } from './radar.js?v=2026.12.15.5';
+import { createAtmos } from './atmos.js?v=2026.12.15.5';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1208,8 +1208,58 @@ function fallbackHero(color) {
   const robe = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.25, 12), new THREE.MeshLambertMaterial({ color }));
   robe.position.y = 0.62; robe.castShadow = true; g.add(robe);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), new THREE.MeshLambertMaterial({ color: 0xffe0bd }));
-  head.position.y = 1.38; head.castShadow = true; g.add(head);
+  head.position.y = 1.38; head.castShadow = true; head.userData.part = 'head'; g.add(head);
   return g;
+}
+
+
+/* ===== 🐾 애니메이션 원칙 5개 (모험과 같은 방식): 부위 피벗 · 따라오기 · 웅크리기 · 찌그러짐 · ease · 딸린 움직임 =====
+   양쪽 다 모자·무기·망토·뿔이 붙는 자리 기준으로 조금씩 늦게 따라오고, 멈추면 작게 흔들리며 멈춰요. */
+let _animSlowCache = { t: 0, v: false };
+const animK = () => { const now = performance.now(); if (now - _animSlowCache.t > 1000) { _animSlowCache.t = now; try { _animSlowCache.v = !!JSON.parse(localStorage.getItem('farm-v5-set') || '{}').animSlow; } catch (e) { _animSlowCache.v = false; } } return _animSlowCache.v ? 0.5 : 1; };
+function lagSpring(stiff, damp) { return { x: 0, v: 0, step(t, dt) { const h = Math.min(Math.max(dt, 0), 0.033); this.v += ((t - this.x) * stiff - this.v * damp) * h; this.x += this.v * h; return this.x; } }; }
+const PART_PIVOT = { head: [0, 1.1, 0], hat: [0, 1.45, 0], top: [0, 1.55, 0], weapon: [0.42, 1.0, 0.14], back: [-0.28, 1.05, -0.15], cape: [0, 1.25, -0.32] };
+const PART_LAG = { head: [95, 12], weapon: [70, 10], hat: [52, 8.5], back: [45, 7.5], top: [36, 6.2], cape: [28, 5.2] };
+function rigParts(root) {
+  const found = [];
+  root.traverse((o) => { if (o.userData && o.userData.part && PART_PIVOT[o.userData.part] && o.parent) found.push(o); });
+  return found.map((o) => {
+    const p = PART_PIVOT[o.userData.part], piv = new THREE.Group();
+    piv.position.set(p[0], p[1], p[2]); o.parent.add(piv);
+    o.position.x -= p[0]; o.position.y -= p[1]; o.position.z -= p[2];
+    piv.add(o);
+    const [st, da] = PART_LAG[o.userData.part];
+    return { piv, kind: o.userData.part, rz: lagSpring(st, da), rx: lagSpring(st, da), ph: Math.random() * 6.28 };
+  });
+}
+function stepFighterAnim(u, root, dt) {
+  if (!u || !root) return;
+  if (!u.anim) u.anim = { rig: rigParts(root), ph: 0, pvx: 0, pvz: 0, t: Math.random() * 6 };
+  const A = u.anim, adt = dt * animK();
+  A.t += adt;
+  const sp = Math.hypot(u.vel ? u.vel.x : 0, u.vel ? u.vel.z : 0);
+  A.ph += adt * (6 + sp * 1.1);
+  let sy = 1, sx = 1;
+  if (u.crouch > 0) { const k = Math.sin((1 - u.crouch / 0.13) * Math.PI * 0.5); sy = 1 - 0.16 * k; sx = 1 + 0.14 * k; }   // 점프 전 웅크리기 114%·84%
+  else if (u.jumping || Math.abs(u.kvY || 0) > 0.5) { const vy = u.jumping ? u.jv : u.kvY; sy = 1 + clamp(vy * 0.013, -0.1, 0.13); sx = 1 - (sy - 1) * 0.75; }
+  if (u.land > 0) { u.land = Math.max(0, u.land - adt * 4.5); const k = Math.sin(u.land * Math.PI); sy *= 1 - 0.18 * k; sx *= 1 + 0.16 * k; }   // 착지 116%·82%
+  const breathe = sp > 0.4 ? 0 : Math.sin(A.t * Math.PI) * 0.015;
+  const walkSq = sp > 0.4 ? Math.sin(A.ph * 2) * 0.03 : 0;
+  root.scale.set(sx * (1 + walkSq), sy * (1 + breathe - walkSq), sx);
+  const ax = dt > 0 && u.vel ? (u.vel.x - A.pvx) / dt : 0, az = dt > 0 && u.vel ? (u.vel.z - A.pvz) / dt : 0;
+  if (u.vel) { A.pvx = u.vel.x; A.pvz = u.vel.z; }
+  const sinR = Math.sin(u.face || 0), cosR = Math.cos(u.face || 0);
+  const accS = ax * cosR - az * sinR, accF = ax * sinR + az * cosR;
+  const castK = u.castT > 0 ? Math.sin((1 - u.castT / 0.35) * Math.PI) : 0;
+  const meleeK = (root === B.hero && B.melee) ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) : 0;
+  for (const pt of A.rig) {
+    const mul = pt.kind === 'head' ? 0.55 : pt.kind === 'weapon' ? 0.85 : pt.kind === 'hat' ? 1 : 1.4;
+    const idle = Math.sin(A.t * 1.7 + pt.ph) * 0.016 * (pt.kind === 'top' || pt.kind === 'cape' ? 2 : 1);
+    const driveZ = (root.rotation.z + clamp(accS * 0.01, -0.2, 0.2) + castK * 0.45 + meleeK * (pt.kind === 'weapon' ? 0.9 : 0.3)) * mul + idle;
+    const driveX = (root.rotation.x - clamp(accF * 0.006, -0.15, 0.15) - castK * 0.3) * mul + Math.sin(A.t * 1.3 + pt.ph) * 0.011;
+    pt.piv.rotation.z = pt.rz.step(driveZ, adt);
+    pt.piv.rotation.x = pt.rx.step(driveX, adt);
+  }
 }
 
 /* 직업별 장비: 마법사·궁수·전사가 한눈에 구분되게 */
@@ -1220,36 +1270,47 @@ function addGear(root, cls, color, dark = false) {
   const wood = new THREE.MeshLambertMaterial({ color: 0x8a5f3c });
   if (cls === 'archer') {
     const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 18, Math.PI * 1.25), wood);
+    bow.userData.part = 'weapon';
     bow.position.set(0.42, 1.0, 0.16); bow.rotation.set(0, 0.4, Math.PI / 2);
     g.add(bow);
     const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.5, 8), cloth);
+    quiver.userData.part = 'back';
     quiver.position.set(-0.28, 1.12, -0.18); quiver.rotation.z = 0.35;
     g.add(quiver);
     const hood = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.36, 10), cloth);
+    hood.userData.part = 'hat';
     hood.position.set(0, 1.7, -0.04); g.add(hood);
   } else if (cls === 'warrior') {
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.95, 0.02), metal);
+    blade.userData.part = 'weapon';
     blade.position.set(0.44, 1.02, 0.16); blade.rotation.z = -0.16;
     g.add(blade);
     const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.06), wood);
+    hilt.userData.part = 'weapon';
     hilt.position.set(0.44, 0.54, 0.16);
     g.add(hilt);
     const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12), cloth);
+    shield.userData.part = 'back';
     shield.position.set(-0.4, 0.92, 0.1); shield.rotation.set(Math.PI / 2, 0, 0.2);
     g.add(shield);
     const helm = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal);
+    helm.userData.part = 'hat';
     helm.position.set(0, 1.52, 0); g.add(helm);
   } else {
     const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 12), cloth);
+    hat.userData.part = 'hat';
     hat.position.set(0, 1.82, -0.02); hat.rotation.z = dark ? -0.1 : 0.1;
     g.add(hat);
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.05, 14), cloth);
+    brim.userData.part = 'hat';
     brim.position.set(0, 1.56, -0.02);
     g.add(brim);
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.5, 6), wood);
+    staff.userData.part = 'weapon';
     staff.position.set(0.5, 0.78, 0.1);
     g.add(staff);
     const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: dark ? 0xff6a6a : 0x9fe4ff }));
+    gem.userData.part = 'top';
     gem.position.set(0.5, 1.6, 0.1);
     g.add(gem);
   }
@@ -1266,14 +1327,14 @@ function addFoeLook(root, cls, top) {
   const hy = cls === 'warrior' ? 1.72 : cls === 'archer' ? 1.78 : 1.66, hx = cls === 'mage' ? 0.3 : 0.17;
   for (const sx of [-1, 1]) {
     const h = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.36, 7), horn);
-    h.position.set(hx * sx, hy, 0.02); h.rotation.set(-0.2, 0, -0.6 * sx);
+    h.position.set(hx * sx, hy, 0.02); h.rotation.set(-0.2, 0, -0.6 * sx); h.userData.part = 'top';
     g.add(h);
   }
   const ch = Math.max(0.5, top * 0.62);
   const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.56, ch, 1, 3), new THREE.MeshLambertMaterial({ color: 0x3a0e1c, side: THREE.DoubleSide }));
   const cp = cape.geometry.attributes.position;
   for (let i = 0; i < cp.count; i++) if (cp.getY(i) < -ch * 0.3) cp.setX(i, cp.getX(i) * 1.3 + (i % 2 ? 0.05 : -0.05));   // 끝자락이 넓게 해진 모양
-  cape.position.set(0, 0.12 + ch / 2, -0.34); cape.rotation.x = 0.16;
+  cape.position.set(0, 0.12 + ch / 2, -0.34); cape.rotation.x = 0.16; cape.userData.part = 'cape';
   cape.castShadow = !B.lite;
   g.add(cape);
   root.add(g);
@@ -1806,7 +1867,7 @@ function jump(who = 'player') {
   const u = unitOf(who);
   if (!B.ready || B.over || !u.alive) return false;
   if (u.air - roofUnder(u) > 0.15 || u.jumping || u.flying || u.flyMode || u.dash || (B.leap && B.leap.u === u) || (B.botLeap && B.botLeap.u === u)) return false;
-  u.jumping = true; u.jv = JUMP.v;
+  u.jumping = true; u.jv = 0; u.crouch = 0.13; u.jumpPend = true;   // 뛰기 전 0.13초 웅크렸다 출발해요
   B.vfx.burst(u.pos.clone().add(V(0, 0.15, 0)), 0xe8e2d0, 5, 0.4);
   if (who === 'player') buzz(8);
   return true;
@@ -4047,7 +4108,7 @@ function stepFly(u, dt) {
     if (u.air <= floor + 0.001 && u.kvY < 0) {
       u.air = floor;
       if (u.kvY < -5.5) { u.kvY = -u.kvY * 0.22; B.vfx.burst(u.pos.clone().add(V(0, floor + 0.1, 0)), 0xe8e2d0, 5, 0.4); }
-      else { u.kvY = 0; u.flying = false; u.flyT = 0; }
+      else { u.kvY = 0; u.flying = false; u.flyT = 0; u.land = 0.8; }
     }
     return;
   }
@@ -4063,12 +4124,13 @@ function stepFly(u, dt) {
     return;
   }
   if (u.jumping) {
+    if (u.jumpPend) { u.crouch = Math.max(0, (u.crouch || 0) - dt); if (u.crouch <= 0) { u.jumpPend = false; u.jv = JUMP.v; } return; }
     const floor = roofUnder(u);
     if (u.flyHold && u.energy > 0.02) u.jumping = false;   // 점프 중에 날기를 누르면 그대로 날아올라요
     else {
       u.air += u.jv * dt; u.jv -= JUMP.g * dt;
       if (u.air <= floor && u.jv < 0) {
-        u.air = floor; u.jv = 0; u.jumping = false;
+        u.air = floor; u.jv = 0; u.jumping = false; u.land = 1;
         B.vfx.burst(u.pos.clone().add(V(0, floor + 0.1, 0)), 0xe8e2d0, 4, 0.35);
       }
       return;
@@ -4081,7 +4143,7 @@ function stepFly(u, dt) {
     u.flying = true;
     if (Math.random() < dt * 20) B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.3, 0)), 0xdff6ff, 1, 0.3);
     if (u.air <= floor + 0.001) {
-      u.air = floor; u.landing = null; u.flying = false; u.flyT = 0;
+      u.air = floor; u.landing = null; u.flying = false; u.flyT = 0; u.land = 1;
       B.vfx.burst(u.pos.clone().add(V(0, floor + 0.1, 0)), 0xe8e2d0, 7, 0.55);
       if (u === B.player) { buzz(HAPTIC.tap); toast('🛬 착륙!', 700); }
     }
@@ -4338,6 +4400,7 @@ function step(dt) {
   else if (isTired(E)) { B.bot.rotation.x = lerp(B.bot.rotation.x, 0.32 + Math.sin(performance.now() / 130) * 0.05, Math.min(1, dt * 10)); B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); }
   else { B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); B.bot.rotation.x = lerp(B.bot.rotation.x, clamp((E.kvY || 0) * 0.05, -0.5, 0.5), dt * 8); }
 
+  stepFighterAnim(P, B.hero, dt); stepFighterAnim(E, B.bot, dt);   // 🐾 양쪽 다 부위 따라오기·찌그러짐·숨쉬기
   if (!B.over && !netOn()) safe('bot', () => botThink(dt));
   // 날 때도 그림자·발밑 고리는 땅에 남겨요 (높이를 눈으로 알 수 있게)
   for (const r of [B.hero, B.bot]) {
