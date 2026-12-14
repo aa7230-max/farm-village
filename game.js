@@ -490,6 +490,14 @@ const SFX = {
   boss:  () => { tone(90, .7, 'sine', .3, 40); tone(140, .4, 'triangle', .12, 60, .1); },
   place: () => tone(320, .08, 'sine', .08, 460),
   skill: () => tone(880, .22, 'sine', .07, 220),
+  fire:  () => { tone(220, .35, 'sawtooth', .06, 60); tone(90, .3, 'sine', .12, 45, .05); },
+  frost: () => { tone(1560, .18, 'triangle', .06, 2400); tone(2090, .22, 'sine', .05, 1180, .06); },
+  meteor:() => { tone(70, .6, 'sine', .22, 34); tone(160, .4, 'sawtooth', .07, 50, .08); },
+  hole:  () => { tone(55, .9, 'sine', .2, 220); tone(440, .7, 'triangle', .05, 55, .15); },
+  arrow: () => tone(1250, .12, 'triangle', .05, 620),
+  wave:  () => tone(740, .2, 'triangle', .07, 1500),
+  whirl: () => { tone(300, .4, 'triangle', .07, 900); tone(900, .35, 'triangle', .05, 300, .12); },
+  slam:  () => { tone(80, .45, 'sine', .2, 38); tone(200, .25, 'square', .06, 70, .04); },
   relic: () => { [660, 880, 1320].forEach((f, i) => tone(f, .16, 'sine', .07, 0, i * .07)); },
   gem:   () => tone(1200, .09, 'sine', .05, 1600)
 };
@@ -2410,7 +2418,7 @@ function advDamageAt(x, z, R, dmg, opt) {
   return hits;
 }
 function advCastPose(sk) {
-  castPoseT = .42; vib(sk.kind === 'blackhole' ? 'ult' : 'skill'); sfx('skill');
+  castPoseT = .42; vib(sk.kind === 'blackhole' ? 'ult' : 'skill'); sfx(sk.key === 'blackhole' ? 'hole' : sk.key === 'meteor' ? 'meteor' : sk.key === 'fire' ? 'fire' : sk.key === 'frost' ? 'frost' : sk.kind === 'volley' || sk.kind === 'rain' || sk.kind === 'pierce' ? 'arrow' : sk.kind === 'wave' ? 'wave' : sk.kind === 'whirl' ? 'whirl' : sk.kind === 'slam' ? 'slam' : 'skill');
   const ring = new THREE.Mesh(new THREE.RingGeometry(.55, .72, 40), new THREE.MeshBasicMaterial({ color:sk.col, transparent:true, opacity:.9, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(px, .09, pz); scene.add(ring);
   tweenTo(1, 2.4, .38, v => ring.scale.setScalar(v), 'out');
@@ -2421,20 +2429,102 @@ function advCastPose(sk) {
   tweenTo(0, 1, .34, v => { arc.rotation.z = -.7 + v * 2.5; arc.material.opacity = .95 * (1 - v); arc.scale.setScalar(1 + v * .35); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
 function advProjectile(sk, tx, tz, dmg, delay, spread) {
+  /* 1:1 마법 배틀(battle/vfx.js)과 같은 결로 스킬마다 다르게 그려요.
+     화염구=하얀 심+노란 불꽃+주황 겉불+불꼬리, 서리 창=육각 고드름+도는 얼음 조각,
+     삼연사=화살(대+촉), 그 외=빛 구슬. */
   const from = muzzle(), to = new THREE.Vector3(tx + (spread || 0), .75, tz + (spread ? rnd(-.5,.5) : 0));
-  const mat = new THREE.MeshBasicMaterial({ color:sk.col, transparent:true, opacity:.96, blending:THREE.AdditiveBlending, depthWrite:false });
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(sk.kind === 'meteor' ? .42 : .2, 12, 10), mat);
-  orb.position.copy(from); scene.add(orb);
+  const grp = new THREE.Group(); grp.position.copy(from); scene.add(grp);
+  const mats = [], geos = [];
+  const M = (o) => { const m = new THREE.MeshBasicMaterial(o); mats.push(m); return m; };
+  const SM = (o) => { const m = new THREE.SpriteMaterial(Object.assign({ map: glowTex, transparent: true, depthWrite: false }, o)); mats.push(m); return m; };
+  let fl = null, orbit = null;
+  if (sk.key === 'fire') {
+    const heartGeo = new THREE.SphereGeometry(.17, 12, 10); geos.push(heartGeo);
+    const heart = new THREE.Mesh(heartGeo, M({ color: 0xfff6d8 }));
+    const inner = new THREE.Sprite(SM({ color: 0xffd25a, opacity: .95, blending: THREE.AdditiveBlending }));
+    const outer = new THREE.Sprite(SM({ color: 0xff6a1a, opacity: .85 }));
+    const plume = new THREE.Sprite(SM({ color: 0xff5210, opacity: .7 }));
+    plume.position.z = -.5;
+    grp.add(outer, inner, heart, plume); fl = { inner, outer, plume };
+  } else if (sk.key === 'frost') {
+    const iceGeo = new THREE.ConeGeometry(.17, 1.55, 6); geos.push(iceGeo);
+    const ice = new THREE.Mesh(iceGeo, M({ color: 0xcdefff, transparent: true, opacity: .92 }));
+    ice.rotation.x = Math.PI / 2;
+    const glintGeo = new THREE.ConeGeometry(.08, 1.3, 6); geos.push(glintGeo);
+    const glint = new THREE.Mesh(glintGeo, M({ color: 0xffffff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glint.rotation.x = Math.PI / 2;
+    const halo = new THREE.Sprite(SM({ color: 0x9fe4ff, opacity: .6, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(1.7);
+    grp.add(halo, ice, glint);
+    orbit = new THREE.Group();
+    const shardGeo = new THREE.TetrahedronGeometry(.11); geos.push(shardGeo);
+    const shardMat = M({ color: 0xe8f9ff, transparent: true, opacity: .9 });
+    for (let i = 0; i < 3; i++) {
+      const sh = new THREE.Mesh(shardGeo, shardMat);
+      const ang = i / 3 * Math.PI * 2;
+      sh.position.set(Math.cos(ang) * .42, Math.sin(ang) * .42, -.15);
+      orbit.add(sh);
+    }
+    grp.add(orbit);
+  } else if (sk.kind === 'volley') {
+    const shaftGeo = new THREE.CylinderGeometry(.035, .035, 1.05, 6); geos.push(shaftGeo);
+    const shaft = new THREE.Mesh(shaftGeo, M({ color: 0xdcc4a0 }));
+    shaft.rotation.x = Math.PI / 2;
+    const headGeo = new THREE.ConeGeometry(.11, .32, 8); geos.push(headGeo);
+    const head = new THREE.Mesh(headGeo, M({ color: 0xe8eef6 }));
+    head.rotation.x = Math.PI / 2; head.position.z = .66;
+    const halo = new THREE.Sprite(SM({ color: sk.col, opacity: .55, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(.9);
+    grp.add(shaft, head, halo);
+  } else {
+    const ballGeo = new THREE.SphereGeometry(.2, 12, 10); geos.push(ballGeo);
+    grp.add(new THREE.Mesh(ballGeo, M({ color: sk.col, transparent: true, opacity: .96, blending: THREE.AdditiveBlending, depthWrite: false })));
+  }
   const dist = from.distanceTo(to), dur = clamp(dist / 30, .22, .9);
+  const dir = to.clone().sub(from).normalize();
   tweenTo(0, 1, dur, v => {
-    orb.position.lerpVectors(from, to, v); orb.position.y += Math.sin(v * Math.PI) * .55;
-    if (Math.random() < .65) glowAt(orb.position.x, orb.position.y, orb.position.z, .75, sk.col, .18);
+    grp.position.lerpVectors(from, to, v); grp.position.y += Math.sin(v * Math.PI) * .55;
+    grp.lookAt(grp.position.clone().add(dir));
+    const p = grp.position;
+    if (fl) { // 불꽃 일렁임 + 불티·연기 꼬리
+      const w = .85 + .18 * Math.sin(v * 40) + .1 * Math.random();
+      fl.inner.scale.setScalar(1.05 * w); fl.outer.scale.setScalar(2.1 * (1.05 - .12 * w));
+      fl.plume.scale.set(1.0 * w, 1.5 + .35 * Math.sin(v * 32), 1);
+      puff(p.x - dir.x * .4, p.z - dir.z * .4, 2, [0xfff0a0, 0xffb648, 0xff7a24, 0xff4a14][(Math.random() * 4) | 0]);
+      if (Math.random() < .4) glowAt(p.x, p.y + .3, p.z, 1.1, 0x4a3a30, .5);
+    } else if (orbit) { // 도는 얼음 조각 + 눈가루 꼬리
+      orbit.rotation.z += .35;
+      puff(p.x - dir.x * .6, p.z - dir.z * .6, 2, Math.random() < .5 ? 0xffffff : 0xbfeaff);
+      if (Math.random() < .6) glowAt(p.x, p.y, p.z, 1.2, 0xa8e2ff, .3);
+    } else if (Math.random() < .7) glowAt(p.x, p.y, p.z, .7, sk.col, .18);
   }, 'out', delay || 0, () => {
-    scene.remove(orb); orb.geometry.dispose(); mat.dispose();
-    glowAt(to.x, .8, to.z, sk.splash * 1.5, sk.col, .38); puff(to.x, to.z, 12, sk.col); shockwave(to.x, to.z, sk.splash);
+    scene.remove(grp); geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose());
+    if (sk.key === 'fire') { // 폭발 + 번지는 불 + 연기
+      glowAt(to.x, .9, to.z, sk.splash * 2.2, 0xff8a2a, .45);
+      puff(to.x, to.z, 18, 0xff7a24); puff(to.x, to.z, 10, 0xffd27a); puff(to.x, to.z, 8, 0x4a3a30);
+      shockwave(to.x, to.z, sk.splash); igniteAt(to.x, to.z); igniteAt(to.x + rnd(-1,1), to.z + rnd(-1,1));
+      screenFlash('#ffb070', .22, .3); hitFx(.34);
+    } else if (sk.key === 'frost') { // 얼음 가시가 솟았다가 부서져요
+      glowAt(to.x, .8, to.z, sk.splash * 1.8, 0x9fe4ff, .4);
+      puff(to.x, to.z, 14, 0xe8f9ff); shockwave(to.x, to.z, sk.splash);
+      const spikeMat = new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: .92 });
+      for (let i = 0; i < 8; i++) {
+        const c = i === 0, ang = i / 7 * Math.PI * 2, r = c ? 0 : rnd(.5, 1.5), h = c ? 2.6 : rnd(1.1, 1.9);
+        const geo = new THREE.ConeGeometry(c ? .34 : .2, h, 6);
+        const sp = new THREE.Mesh(geo, spikeMat);
+        sp.position.set(to.x + Math.cos(ang) * r, 0, to.z + Math.sin(ang) * r);
+        if (!c) sp.rotation.set(Math.sin(ang) * .4, 0, -Math.cos(ang) * .4);
+        sp.scale.y = .01; scene.add(sp);
+        tweenTo(.01, 1, .16, vv => { sp.scale.y = vv; sp.position.y = h * vv / 2; }, 'out');
+        tweenTo(1, 0, .5, vv => { sp.scale.y = Math.max(.01, vv); sp.position.y = h * vv / 2; }, 'in', .55, () => { scene.remove(sp); geo.dispose(); if (i === 7) spikeMat.dispose(); });
+      }
+      hitFx(.26);
+    } else {
+      glowAt(to.x, .8, to.z, sk.splash * 1.5, sk.col, .38); puff(to.x, to.z, 12, sk.col); shockwave(to.x, to.z, sk.splash);
+      hitFx(.28);
+    }
     advDamageAt(to.x, to.z, sk.splash, dmg, { kb:.9, slow:sk.slow || 0 });
-    if (sk.key === 'fire' || sk.kind === 'meteor') igniteAt(to.x, to.z);
-    hitFx(.28); hitStop(.035);
+    hitStop(.035);
   });
 }
 function castAdvSkill(slot, power, depth) {
@@ -2452,35 +2542,82 @@ function castAdvSkill(slot, power, depth) {
     const warn = new THREE.Mesh(new THREE.RingGeometry(sk.splash * .82, sk.splash, 48), new THREE.MeshBasicMaterial({ color:0xff5a1a, transparent:true, opacity:.8, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
     warn.rotation.x = -Math.PI / 2; warn.position.set(tp.x, .08, tp.z); scene.add(warn);
     tweenTo(.8, .15, .65, v => warn.material.opacity = v, 'out', 0, () => { scene.remove(warn); warn.geometry.dispose(); warn.material.dispose(); });
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.55, 0), new THREE.MeshStandardMaterial({ color:0x6a4a34, emissive:0xff6a2a, emissiveIntensity:1.5, flatShading:true }));
-    rock.position.set(tp.x - 4, 17, tp.z - 3); scene.add(rock);
-    tweenTo(0, 1, .68, v => { rock.position.set(tp.x - 4 * (1-v), 17 - 16.3 * v, tp.z - 3 * (1-v)); rock.rotation.x += .22; glowAt(rock.position.x, rock.position.y, rock.position.z, 1.6, sk.col, .2); }, 'in', .25, () => {
-      scene.remove(rock); rock.geometry.dispose(); rock.material.dispose();
-      advDamageAt(tp.x, tp.z, sk.splash, dmg, { kb:1.5 }); igniteAt(tp.x, tp.z); puff(tp.x, tp.z, 24, sk.col); shockwave(tp.x, tp.z, sk.splash * 1.7); hitFx(.55); hitStop(.07); vib('ult');
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.85, 0), new THREE.MeshStandardMaterial({ color:0x6a3a22, emissive:0xff6a2a, emissiveIntensity:1.6, flatShading:true }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff8f4a, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.scale.setScalar(4.6); rock.add(halo);
+    rock.position.set(tp.x - 7, 20, tp.z - 5); scene.add(rock);
+    tweenTo(0, 1, .8, v => { rock.position.set(tp.x - 7 * (1-v), 20 - 19.3 * v, tp.z - 5 * (1-v)); rock.rotation.x += .22; rock.rotation.z += .14;
+      puff(rock.position.x, rock.position.z, 3, [0xfff0a0,0xffb648,0xff7a24,0xff4a14][(Math.random()*4)|0]);
+      glowAt(rock.position.x, rock.position.y, rock.position.z, 2.6, 0xff8f4a, .25);
+      if (Math.random() < .6) glowAt(rock.position.x, rock.position.y + .5, rock.position.z, 2.2, 0x3e342e, .6);
+    }, 'in', .2, () => {
+      scene.remove(rock); rock.geometry.dispose(); rock.material.dispose(); halo.material.dispose();
+      advDamageAt(tp.x, tp.z, sk.splash, dmg, { kb:1.6 });
+      igniteAt(tp.x, tp.z); igniteAt(tp.x + 1.2, tp.z); igniteAt(tp.x - 1.2, tp.z + .8);
+      puff(tp.x, tp.z, 26, 0xff7a24); puff(tp.x, tp.z, 14, 0xffd27a); puff(tp.x, tp.z, 12, 0x3e342e);
+      glowAt(tp.x, 1.2, tp.z, sk.splash * 2.6, 0xff8a2a, .5);
+      shockwave(tp.x, tp.z, sk.splash * 1.9); screenFlash('#ffb070', .3, .35); hitFx(.6); hitStop(.07); vib('ult');
     });
   } else if (sk.kind === 'rain') {
     for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * sk.splash; tweenTo(0,1,.001,()=>{},'out',i*.07,()=>dropArrow(tp.x + Math.cos(a)*r, tp.z + Math.sin(a)*r, dmg)); }
-    glowAt(tp.x, 1.2, tp.z, 6, sk.col, .5);
+    glowAt(tp.x, 1.2, tp.z, 6, sk.col, .5); shockwave(tp.x, tp.z, sk.splash);
   } else if (sk.kind === 'pierce' || sk.kind === 'wave') {
     const L = Math.hypot(d.x, d.z) || 1, dx = d.x / L, dz = d.z / L;
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(sk.kind === 'wave' ? .28 : .11, sk.kind === 'wave' ? .28 : .11, sk.range, 8), new THREE.MeshBasicMaterial({ color:sk.col, transparent:true, opacity:.9, blending:THREE.AdditiveBlending, depthWrite:false }));
-    beam.position.set(px + dx * sk.range / 2, py + 1, pz + dz * sk.range / 2);
-    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx,0,dz)); scene.add(beam);
-    tweenTo(.9, 0, .38, v => beam.material.opacity = v, 'in', 0, () => { scene.remove(beam); beam.geometry.dispose(); beam.material.dispose(); });
+    if (sk.kind === 'wave') { // 초승달 검기가 앞으로 날아가요 (배틀과 같은 결)
+      const cres = new THREE.Group();
+      const arcGeo = new THREE.TorusGeometry(1.35, .16, 8, 26, Math.PI * 1.15);
+      const arc1 = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: 0xfff6d6, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const arc2 = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: sk.col, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      arc2.scale.setScalar(1.3); cres.add(arc1, arc2);
+      cres.position.set(px + dx, py + 1.1, pz + dz); cres.rotation.y = Math.atan2(dx, dz); cres.rotation.z = -.5;
+      scene.add(cres);
+      tweenTo(0, 1, .55, v => { cres.position.set(px + dx * (1 + v * sk.range * .8), py + 1.1, pz + dz * (1 + v * sk.range * .8)); cres.rotation.z = -.5 + v * 1.2;
+        arc1.material.opacity = .95 * (1 - v * .6); puff(cres.position.x, cres.position.z, 1, 0xffc86a); }, 'out', 0,
+        () => { scene.remove(cres); arcGeo.dispose(); arc1.material.dispose(); arc2.material.dispose(); });
+    } else { // 바람 관통: 가느다란 빛줄기 + 바람 결
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, sk.range, 8), new THREE.MeshBasicMaterial({ color:sk.col, transparent:true, opacity:.9, blending:THREE.AdditiveBlending, depthWrite:false }));
+      beam.position.set(px + dx * sk.range / 2, py + 1, pz + dz * sk.range / 2);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx,0,dz)); scene.add(beam);
+      for (let i = 1; i <= 6; i++) puff(px + dx * i * 3.5 + rnd(-.5,.5), pz + dz * i * 3.5 + rnd(-.5,.5), 2, 0xb8ffe0);
+      tweenTo(.9, 0, .38, v => beam.material.opacity = v, 'in', 0, () => { scene.remove(beam); beam.geometry.dispose(); beam.material.dispose(); });
+    }
     for (const m of mons.slice()) { if (m.dead) continue; const ex = m.obj.position.x - px, ez = m.obj.position.z - pz, a = ex*dx + ez*dz, perp = Math.abs(-ex*dz + ez*dx); if (a > 0 && a < sk.range && perp < sk.splash) hitEnemy(m, dmg * bossDmgMul(m), { kb:1 }); }
     lungeForward(sk.kind === 'wave' ? .8 : .35, .22);
   } else if (sk.kind === 'whirl' || sk.kind === 'slam') {
     const cx = sk.kind === 'slam' ? tp.x : px, cz = sk.kind === 'slam' ? tp.z : pz;
     if (sk.kind === 'slam') { jv = Math.max(jv, 5.5); lungeForward(2.2, .3); }
-    for (let i = 0; i < 3; i++) tweenTo(0,1,.001,()=>{},'out',i*.16,()=>{ shockwave(cx, cz, sk.splash * (1 + i*.25)); glowAt(cx, .8, cz, sk.splash * 1.6, sk.col, .35); });
+    if (sk.kind === 'whirl') { // 회오리: 내 주위를 도는 칼날 고리 3개
+      for (let i = 0; i < 3; i++) {
+        const geo = new THREE.TorusGeometry(1.6 + i * .9, .07, 6, 40, Math.PI * 1.4);
+        const arc = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xe6f6ff : sk.col, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        arc.rotation.x = Math.PI / 2; arc.position.set(px, .5 + i * .55, pz); scene.add(arc);
+        tweenTo(0, 1, .6, v => { arc.rotation.z = v * (9 + i * 3) * (i % 2 ? -1 : 1); arc.position.set(px, .5 + i * .55 + v * .8, pz); arc.material.opacity = .9 * (1 - v); }, 'out', i * .08,
+          () => { scene.remove(arc); geo.dispose(); arc.material.dispose(); });
+      }
+      puff(px, pz, 16, 0x9ad8ff);
+    } else { // 대지 강타: 땅이 갈라지는 충격 + 흙먼지
+      for (let i = 0; i < 3; i++) tweenTo(0,1,.001,()=>{},'out',i*.14,()=>{ shockwave(cx, cz, sk.splash * (1 + i*.3)); glowAt(cx, .8, cz, sk.splash * 1.7, sk.col, .35); });
+      puff(cx, cz, 22, 0x8a6a4a); puff(cx, cz, 12, 0xff9a4a);
+      screenFlash('#ffd9a0', .2, .3);
+    }
     advDamageAt(cx, cz, sk.splash, dmg, { kb:1.35 }); hitFx(.42); hitStop(.05);
   } else if (sk.kind === 'blackhole') {
-    const core = new THREE.Mesh(new THREE.SphereGeometry(.55, 18, 14), new THREE.MeshBasicMaterial({ color:0x1a0b33, transparent:true, opacity:.96, blending:THREE.AdditiveBlending, depthWrite:false }));
-    core.position.set(tp.x, 1.35, tp.z); scene.add(core);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .09, 8, 42), new THREE.MeshBasicMaterial({ color:sk.col, transparent:true, opacity:.95, blending:THREE.AdditiveBlending, depthWrite:false }));
-    ring.position.copy(core.position); ring.rotation.x = Math.PI / 2.5; scene.add(ring);
-    advHoles.push({ x:tp.x, z:tp.z, t:0, life:1.7, dmg, core, ring, R:sk.splash });
-    glowAt(tp.x, 1.4, tp.z, 7, sk.col, .7); hitFx(.5);
+    const grp = new THREE.Group(); grp.position.set(tp.x, 1.5, tp.z); scene.add(grp);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(.62, 20, 16), new THREE.MeshBasicMaterial({ color:0x05020b }));
+    const photon = new THREE.Mesh(new THREE.TorusGeometry(.92, .07, 8, 48), new THREE.MeshBasicMaterial({ color:0xdcc4ff, transparent:true, opacity:.95, blending:THREE.AdditiveBlending, depthWrite:false }));
+    photon.rotation.x = Math.PI / 2.4;
+    const diskA = new THREE.Mesh(new THREE.TorusGeometry(1.55, .22, 8, 48), new THREE.MeshBasicMaterial({ color:0xffa060, transparent:true, opacity:.8, depthWrite:false, side:THREE.DoubleSide }));
+    diskA.rotation.x = Math.PI / 2 - .5; diskA.scale.z = .35;
+    const diskB = new THREE.Mesh(new THREE.TorusGeometry(2.15, .16, 8, 48), new THREE.MeshBasicMaterial({ color:0x7a4cff, transparent:true, opacity:.55, depthWrite:false, side:THREE.DoubleSide }));
+    diskB.rotation.x = Math.PI / 2 + .44; diskB.scale.z = .3;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, .05, 8, 42), new THREE.MeshBasicMaterial({ color:0x9fe4ff, transparent:true, opacity:.6, blending:THREE.AdditiveBlending, depthWrite:false }));
+    ring.rotation.x = -Math.PI / 3.1;
+    const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x1a0830, transparent: true, opacity: .8, depthWrite: false }));
+    aura.scale.setScalar(6.5);
+    grp.add(aura, diskB, diskA, photon, ring, core);
+    grp.scale.setScalar(.4);
+    advHoles.push({ x:tp.x, z:tp.z, t:0, life:2.2, dmg, grp, core, photon, diskA, diskB, ring, aura, R:sk.splash });
+    glowAt(tp.x, 1.5, tp.z, 7, 0xb98cff, .7); shockwave(tp.x, tp.z, 3); hitFx(.5);
   }
   updAdvSkills(); return true;
 }
@@ -2489,16 +2626,28 @@ function updateAdv(dt) {
   if (advHoles.length) {
     for (let i = advHoles.length - 1; i >= 0; i--) {
       const h = advHoles[i]; h.t += dt;
-      h.core.scale.setScalar(1 + Math.sin(h.t * 12) * .16 + h.t * .25); h.ring.rotation.z += dt * 7; h.ring.scale.setScalar(1 + h.t * .35);
+      const grow = Math.min(1, h.t / .35);
+      h.grp.scale.setScalar((.42 + grow * .62) * (1 + .03 * Math.sin(h.t * 11)));
+      h.diskA.rotation.z += dt * (3 + h.t * 3); h.diskB.rotation.z -= dt * (2 + h.t * 2.4);
+      h.photon.rotation.z += dt * 4; h.ring.rotation.z -= dt * 3;
+      h.core.rotation.y += dt * 1.2;
+      for (let k = 0; k < 3; k++) {
+        const ang = h.t * 6 + k * 2.1 + rnd(-.3,.3), rr = rnd(h.R * .4, h.R * .95);
+        glowAt(h.x + Math.cos(ang) * rr, 1.5 + rnd(-1.2,1.2), h.z + Math.sin(ang) * rr, .55, [0xc9a2ff,0x9fe4ff,0xffd8a8,0xffffff][(Math.random()*4)|0], .45);
+      }
+      if (Math.random() < .5) puff(h.x + rnd(-2.4,2.4), h.z + rnd(-2.4,2.4), 1, 0x8a7a68);
       for (const m of mons) {
         if (m.dead || !m.obj) continue;
         const dx = h.x - m.obj.position.x, dz = h.z - m.obj.position.z, dd = Math.hypot(dx, dz);
         if (dd < h.R && dd > .25) { m.kx += dx / dd * dt * 5.5; m.kz += dz / dd * dt * 5.5; }
       }
       if (h.t >= h.life) {
-        advDamageAt(h.x, h.z, h.R * .82, h.dmg, { kb:2.2 }); shockwave(h.x, h.z, h.R * 1.8); glowAt(h.x, 1.4, h.z, 9, 0xb98cff, .7);
-        puff(h.x, h.z, 28, 0xb98cff); hitFx(.7); hitStop(.08); vib('ult'); sfx('boss');
-        scene.remove(h.core); scene.remove(h.ring); h.core.geometry.dispose(); h.core.material.dispose(); h.ring.geometry.dispose(); h.ring.material.dispose();
+        advDamageAt(h.x, h.z, h.R * .82, h.dmg, { kb:2.2 }); shockwave(h.x, h.z, h.R * 1.8);
+        glowAt(h.x, 1.5, h.z, 10, 0xffffff, .4); glowAt(h.x, 1.5, h.z, 13, 0xb98cff, .7);
+        puff(h.x, h.z, 28, 0xb98cff); puff(h.x, h.z, 16, 0x9fe4ff); puff(h.x, h.z, 12, 0xffffff);
+        screenFlash('#dcc4ff', .28, .35); hitFx(.75); hitStop(.08); vib('ult'); sfx('hole');
+        scene.remove(h.grp);
+        h.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
         advHoles.splice(i, 1);
       }
     }
@@ -2544,7 +2693,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.15.1');
+      const mod = await import('./battle/gesture.js?v=2026.12.15.4');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4369,7 +4518,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.15.1';
+const APP_VERSION = '2026.12.15.4';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -4407,7 +4556,10 @@ function applyUpdate(ver) {
   if (IS_APP) { try { location.href = APK_URL; } catch (e) { } return; }
   // 웹: 새 버전 번호로 다시 열면 서비스 워커가 새 파일을 받아요
   const msg = document.getElementById('patchMsg'); if (msg) msg.textContent = '⬇ 새 버전을 받는 중...';
-  setTimeout(() => location.replace(location.pathname + '?v=' + encodeURIComponent(ver || Date.now())), 250);
+  const go = () => location.replace(location.pathname + '?v=' + encodeURIComponent(ver || Date.now()));
+  // 옛 캐시를 비우고 다시 열어야 새 스킬칸·효과가 바로 보여요 (손 인식 모델 캐시는 유지)
+  if (window.caches) caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('farm-static')).map((k) => caches.delete(k)))).then(go, go);
+  else setTimeout(go, 250);
 }
 
 /* ================= 📲 앱 안 핫패치(OTA) UI =================
