@@ -30,6 +30,7 @@ ROOT_FILES = [
     "sw.js",
     "manifest.webmanifest",
     "version.json",
+    "integrations.js",
 ]
 CODE_EXT = {".html", ".js", ".mjs", ".css", ".json", ".webmanifest"}
 SCAN_DIRS = ["battle", "hideseek", "vendor", "assets"]
