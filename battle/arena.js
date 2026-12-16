@@ -1144,10 +1144,10 @@ export function buildArena(THREE, opts = {}) {
         if (k._delay > 0) { left++; continue; }
         k._pending = false;
         const ox = k.home.x - b.x, oz = k.home.z - b.z, od = Math.hypot(ox, oz) || 1;
-        k.vel.x += (ox / od) * rnd(1, 4) + rnd(-1, 1);
-        k.vel.z += (oz / od) * rnd(1, 4) + rnd(-1, 1);
-        k.vel.y += rnd(0, 3);
-        k.spin += rnd(-4, 4);
+        k.vel.x += (ox / od) * rnd(2.5, 7) + rnd(-2, 2);
+        k.vel.z += (oz / od) * rnd(2.5, 7) + rnd(-2, 2);
+        k.vel.y += rnd(1, 5.5);
+        k.spin += rnd(-8, 8);
         if (!k.tint) { k.tint = Math.random() < 0.5 ? '#6a5a4c' : null; if (k.tint) repaint(k); }
         wake(k);
       }
@@ -1196,7 +1196,7 @@ export function buildArena(THREE, opts = {}) {
     c.m.scale.setScalar(s); c.rim.scale.setScalar(s * 1.14); c.lip.scale.setScalar(s * 0.74);
     c.m.rotation.z = c.rim.rotation.z = c.lip.rotation.z = c.seed;
     c.m.material.opacity = 0.8 + 0.2 * clamp(power, 0, 1);
-    debrisBurst(x, z, Math.round(2 + 5 * clamp(power, 0, 1.4)), s);
+    debrisBurst(x, z, Math.round(4 + 10 * clamp(power, 0, 1.6)), s);
     return c;
   }
   /** 그을림: 검은 자국 (불·전격이 스친 자리) */
@@ -1216,7 +1216,7 @@ export function buildArena(THREE, opts = {}) {
   }
 
   /* 바닥 파편: 한 InstancedMesh로 굴러떨어지는 돌조각 */
-  const debrisMax = lite ? 26 : 64;
+  const debrisMax = lite ? 40 : 88;   // 풀링 상한 안에서 파편 풍성하게
   const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
   const debrisMesh = new THREE.InstancedMesh(debrisGeo, new THREE.MeshLambertMaterial({ color: 0x7a6a56 }), debrisMax);
   debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1237,8 +1237,8 @@ export function buildArena(THREE, opts = {}) {
       const a = rnd(0, TAU), rr = rnd(0, spread * 0.7);
       p.on = true; debrisOn++;
       p.x = x + Math.cos(a) * rr; p.z = z + Math.sin(a) * rr; p.y = rnd(0.1, 0.5);
-      p.vx = Math.cos(a) * rnd(1.5, 5.5); p.vz = Math.sin(a) * rnd(1.5, 5.5); p.vy = rnd(3, 9);
-      p.s = rnd(0.12, 0.32) * Math.min(1.5, 0.7 + spread * 0.4);
+      p.vx = Math.cos(a) * rnd(2.5, 9); p.vz = Math.sin(a) * rnd(2.5, 9); p.vy = rnd(4.5, 13);
+      p.s = rnd(0.16, 0.46) * Math.min(1.7, 0.7 + spread * 0.45);
       p.rx = rnd(0, 6.28); p.ry = rnd(0, 6.28); p.rz = rnd(0, 6.28); p.spin = rnd(-8, 8);
       p.life = rnd(6, 12);
     }

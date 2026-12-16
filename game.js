@@ -426,7 +426,7 @@ function pickTrack(name) {   // 같은 곡이 연달아 나오지 않게 골라�
   do { T = L[(Math.random() * L.length) | 0]; } while (L.length > 1 && T === MUS.last);
   MUS.last = T; return T;
 }
-function musTick() {
+function musTick() { if (window.__farmPaused) return;
   const T = MUS.track; if (!T || !AC) return;
   const dest = musGain(); if (!dest) return;
   const sd = 60 / T.bpm / 2;   // 8분음표 한 칸
@@ -466,7 +466,7 @@ function applyMusicVol() { const a = AC, g = MUS.gain; if (g && a && MUS.track) 
 let AC = null;
 function audio() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
-  if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && AC.state === 'suspended' && !window.__farmPaused) AC.resume();
   return AC;
 }
 function tone(freq, dur, type, vol, slide, delay) {
@@ -2869,7 +2869,7 @@ function paintAdvVoice() {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.4');
+      const mod = await import('./battle/voice.js?v=2026.12.16.5');
       advVoice = mod.createVoice({
         allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash'],
         onSkill: (key, text) => {
@@ -3061,7 +3061,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.4');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.5');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4465,6 +4465,7 @@ function doomUpdate(dt) {
   }
 }
 function frame(now) {
+  if (window.__farmPaused) { requestAnimationFrame(frame); last = now; return; }   // ⏸️ 백그라운드 일시정지
   fpsUpdate(now);
   coreAnim(now / 1000);
   requestAnimationFrame(frame);
@@ -4885,6 +4886,31 @@ function tick(now) {
   renderer.render(scene, camera);
 }
 
+/* ⏸️ 백그라운드 일시정지 — 앱 이탈 시 음악·효과음·루프·음성·카메라 정지, 복귀 시 재개 */
+window.__farmPaused = false;
+function farmPause() {
+  if (window.__farmPaused) return; window.__farmPaused = true;
+  try { if (AC && AC.state === 'running') AC.suspend(); } catch (e) { }
+  if (MUS.timer) { clearInterval(MUS.timer); MUS.timer = null; }
+  clearTimeout(MUS.swap);
+  try { advVoice && advVoice.stop(); paintAdvVoice(); } catch (e) { }
+  try { window.FarmNativeVoice && window.FarmNativeVoice.stop(); } catch (e) { }
+  window.dispatchEvent(new Event('farm-pause'));
+}
+function farmResume() {
+  if (!window.__farmPaused) return; window.__farmPaused = false;
+  last = performance.now();
+  try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) { }
+  if (MUS.track) { MUS.next = (AC ? AC.currentTime : 0) + .1; if (!MUS.timer) MUS.timer = setInterval(musTick, 40); }
+  window.dispatchEvent(new Event('farm-resume'));
+}
+window.__farmPause = farmPause; window.__farmResume = farmResume;
+document.addEventListener('visibilitychange', () => { if (document.hidden) farmPause(); else farmResume(); });
+window.addEventListener('pagehide', farmPause);
+window.addEventListener('blur', farmPause);
+window.addEventListener('focus', farmResume);
+window.addEventListener('pageshow', farmResume);
+
 /* ================= 시작 ================= */
 (async function boot() {
   loadProfile(); loadSettings();
@@ -4906,7 +4932,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.4';
+const APP_VERSION = '2026.12.16.5';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
