@@ -806,9 +806,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.17.13"></script>
-<script type="module" src="battle/boot.js?v=2026.12.17.13"></script>
-<script src="pwa.js?v=2026.12.17.13"></script>
+<script src="game.js?v=2026.12.17.14"></script>
+<script type="module" src="battle/boot.js?v=2026.12.17.14"></script>
+<script src="pwa.js?v=2026.12.17.14"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -865,7 +865,7 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.17.13"></script>
+<script defer src="integrations.js?v=2026.12.17.14"></script>
 <script>
 (function(){var q=document.getElementById('qualitySel');
 if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}
@@ -873,6 +873,27 @@ q.addEventListener('change',function(){try{localStorage.setItem('farm-quality',q
 var c=document.getElementById('skinTwin');if(!c)return;
 try{c.checked=localStorage.getItem('farm-skin')==='twin';}catch(e){}
 c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.checked?'twin':'');}catch(e){}});})();
+</script>
+<style>
+#mangaFx{position:fixed;inset:0;z-index:65;pointer-events:none;opacity:0;overflow:hidden}
+#mangaFx .lines{position:absolute;inset:-25%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(0,0,0,.85) 0deg .7deg,transparent .7deg 4.5deg);-webkit-mask:radial-gradient(circle,transparent 0 26%,#000 62%);mask:radial-gradient(circle,transparent 0 26%,#000 62%)}
+#mangaFx .cut{position:absolute;left:-5%;right:-5%;top:38%;height:24%;background:rgba(0,0,0,.88);transform:rotate(-3deg) scaleX(0);transform-origin:left;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:1000;font-size:clamp(28px,7vw,64px);letter-spacing:.08em;text-shadow:3px 3px 0 #ff2a4a}
+#mangaFx.on{opacity:1}
+#mangaFx.on .lines{animation:mangaLines .32s ease-out both}
+#mangaFx.on .cut{animation:mangaCut .42s cubic-bezier(.2,1.4,.3,1) both}
+@keyframes mangaLines{from{transform:scale(1.35) rotate(2deg);opacity:0}25%{opacity:1}to{transform:scale(.92);opacity:0}}
+@keyframes mangaCut{0%{transform:rotate(-3deg) scaleX(0)}35%{transform:rotate(-3deg) scaleX(1)}75%{transform:rotate(-3deg) scaleX(1);opacity:1}100%{transform:rotate(-3deg) scaleX(1);opacity:0}}
+body.manga-invert canvas{filter:invert(1) grayscale(1) contrast(1.35)}
+@media (prefers-reduced-motion:reduce){#mangaFx{display:none}}
+</style>
+<div id="mangaFx" aria-hidden="true"><div class="lines"></div><div class="cut"></div></div>
+<script>
+/* 📖 만화 임팩트 프레임 — 집중선·컷인·흑백 번쩍임. DOM 1개 재사용, 번쩍임은 0.8초에 1번만(광과민 배려) */
+(function(){var el=document.getElementById('mangaFx'),cut=el.querySelector('.cut'),last=0,lastInv=0;
+window.mangaFx=function(text,strength){var now=performance.now();if(now-last<450)return;last=now;
+cut.textContent=text||'쾅!';el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
+if((strength||0)>=1&&now-lastInv>800){lastInv=now;document.body.classList.add('manga-invert');setTimeout(function(){document.body.classList.remove('manga-invert')},90);}
+setTimeout(function(){el.classList.remove('on')},460);};})();
 </script>
 </body>
 </html>

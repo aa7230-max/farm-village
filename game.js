@@ -1209,7 +1209,7 @@ function dropGems(x, z, n) {
   }
 }
 // 화면 흔들림 · 히트스톱
-function hitFx(strength) { shake = Math.max(shake, strength); }
+function hitFx(strength) { shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'콰앙!!':'쾅!', strength>=1.15?1:.6); }
 let hitStopCd = 0;
 function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); }   // 연속 스킬에도 시야 안 멈추게
 
@@ -3086,7 +3086,7 @@ function castAdvDomainUlt() {
   if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
   advTenCd.domain = now + 30000; advKiCells = 0; advDomainUsed++; paintAdvDomainBtn();
   const tp = advTargetPoint({ range: 28 }, 0);
-  toast('💀 영역전개!'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
+  toast('💀 영역전개!'); window.mangaFx && mangaFx('영역전개',1); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
   const advCls = (G && G.cls) || profile.cls || 'mage';
   if (advCls === 'archer' || advCls === 'warrior') {
     const grp2 = new THREE.Group(); grp2.position.set(tp.x, 0, tp.z); scene.add(grp2);
@@ -3247,7 +3247,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.13');
+      const mod = await import('./battle/voice.js?v=2026.12.17.14');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
@@ -3440,7 +3440,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.13');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.14');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5330,7 +5330,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.13';
+const APP_VERSION = '2026.12.17.14';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
