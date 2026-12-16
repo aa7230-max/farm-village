@@ -252,7 +252,7 @@ export function createVfx(THREE, scene, opts = {}) {
     meshFx(G.thinRing, { color: 0xffe9a8, opacity: 0.7 }, pos.clone().setY(0.075), { flat: true, scale: 1.35, grow: 1.5, dur: 0.62, spin: -4 });
     meshFx(G.hex, { color: 0xffffff, opacity: 0.45 }, pos.clone().setY(0.065), { flat: true, scale: 1.05, grow: 0.9, dur: 0.6, spin: 2 });
     if (Q) meshFx(G.disc, { color, opacity: 0.35 }, pos.clone().setY(0.05), { flat: true, scale: 1.2, grow: 0.8, dur: 0.45, spin: -2 });
-    if (Q >= 1) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5)), color, { vy: rnd(2.2, 3.6), g: 0, life: 0.5, s: 0.32, bounce: false }); }
+    if (Q >= 1) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5)), i % 2 ? 0xffe9a8 : color, { vx: -Math.sin(a) * 2.2, vz: Math.cos(a) * 2.2, vy: rnd(2.4, 3.8), g: 0, life: 0.55, s: 0.3, bounce: false }); } // 나선으로 감아 오르는 룬 불티
     if (Q >= 2) {
       meshFx(G.hex, { color, opacity: 0.55 }, pos.clone().setY(0.07), { flat: true, scale: 1.6, grow: 0.6, dur: 0.6, spin: 1.5 });
       for (let i = 0; i < 6; i++) {
@@ -283,6 +283,13 @@ export function createVfx(THREE, scene, opts = {}) {
           float hexR = 0.58 / max(0.72, cos(mod(spin2, 1.0472) - 0.5236));
           float hex = smoothstep(0.025, 0.0, abs(r - hexR * 0.82));
           float spokes = step(0.965, abs(sin(spin * 3.0))) * smoothstep(0.9, 0.25, r) * step(0.2, r);
+          // ✨ 룬 호: 반대 방향으로 도는 끊긴 호 2겹 (글자처럼 읽히는 마법진 결)
+          float arc1 = step(0.35, sin(spin2 * 4.0)) * smoothstep(0.03, 0.0, abs(r - 0.83));
+          float arc2 = step(0.45, sin(spin * 6.0 + 1.7)) * smoothstep(0.025, 0.0, abs(r - 0.585));
+          // ✨ 방사 광선: 중심에서 뻗는 빛살이 맥동
+          float rays = pow(abs(sin(spin * 6.0)), 24.0) * smoothstep(0.95, 0.15, r) * (0.35 + 0.3 * sin(uT * 18.0));
+          // ✨ 바깥 후광 고리: 퍼지며 사라지는 빛 테두리
+          float halo = smoothstep(0.09, 0.0, abs(r - (0.72 + 0.26 * uT))) * 0.5;
           float pat = 1.0;
           if (uM > 0.5 && uM < 1.5) pat = 0.55 + 0.45 * step(0.0, sin(a * 6.0));
           else if (uM > 1.5 && uM < 2.5) pat = 0.35 + 0.65 * smoothstep(0.0, 1.0, sin(a * 3.0 + r * 14.0 - uT * 9.0));
@@ -290,8 +297,8 @@ export function createVfx(THREE, scene, opts = {}) {
           else if (uM > 3.5 && uM < 4.5) pat = 0.5 + 0.5 * sin(r * 22.0 - uT * 6.0);
           else if (uM > 4.5) pat = step(0.55, abs(sin(a * 4.0 + r * 6.0)));
           float glow = smoothstep(1.0, 0.0, r) * 0.18;
-          float gold = ticks + ticks2 + hex * 0.8;
-          float alpha = ((outer + mid + inner) * pat * 0.9 + core + gold * 0.85 + spokes * 0.35 + glow) * (1.0 - uT);
+          float gold = ticks + ticks2 + hex * 0.8 + arc1 + arc2 * 0.8;
+          float alpha = ((outer + mid + inner) * pat * 0.9 + core + gold * 0.85 + spokes * 0.35 + rays * 0.55 + halo + glow) * (1.0 - uT);
           if (alpha < 0.01) discard;
           vec3 col = mix(uC, vec3(1.0, 0.84, 0.45), clamp(gold, 0.0, 1.0) * 0.75);
           col = mix(col, vec3(1.0), core * 0.85);
@@ -2063,8 +2070,9 @@ export function createVfx(THREE, scene, opts = {}) {
         if (e.emberT > 0.085 && fade > 0.25) {
           e.emberT = 0;
           const a = rnd(0, TAU), r = Math.random() * e.R;
-          spark(new THREE.Vector3(e.x + Math.cos(a) * r, rnd(0.15, 0.5), e.z + Math.sin(a) * r), Math.random() < 0.4 ? 0xffe08a : 0xff8a2a,
-            { vx: rnd(-0.5, 0.5), vy: rnd(1.0, 2.6), vz: rnd(-0.5, 0.5), g: -0.8, life: rnd(0.7, 1.4), s: rnd(0.08, 0.2), a: 0.95, bounce: false, shrink: 0.1 });
+          // 🔥 회오리 불티: 접선 방향으로 감아 오르며 가끔 하얗게 타는 심 불티
+          spark(new THREE.Vector3(e.x + Math.cos(a) * r, rnd(0.15, 0.5), e.z + Math.sin(a) * r), Math.random() < 0.18 ? 0xfff6d8 : Math.random() < 0.45 ? 0xffe08a : 0xff8a2a,
+            { vx: -Math.sin(a) * rnd(0.8, 1.8), vy: rnd(1.2, 3.0), vz: Math.cos(a) * rnd(0.8, 1.8), g: -0.8, life: rnd(0.7, 1.4), s: rnd(0.08, 0.22), a: 0.95, bounce: false, shrink: 0.1 });
           if (Math.random() < (Q ? 0.45 : 0.2)) spark(new THREE.Vector3(e.x + rnd(-1, 1), 0.9, e.z + rnd(-1, 1)), 0x3e342e, { normal: true, vy: rnd(0.8, 1.8), g: -0.5, life: rnd(1.0, 1.7), s: rnd(0.9, 1.6), a: 0.24, bounce: false, shrink: -1.1 });
         }
         if (done) {
