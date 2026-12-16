@@ -2531,7 +2531,7 @@ function renderAdvSkills() {
   box.appendChild(mb);
   const db = document.createElement('button'); db.id = 'advDomainUlt';
   db.textContent = '💀 영역전개';
-  db.title = '영역전개 — 기 칸 3개 이상에서만 (음성 “영역전개”)';
+  db.title = '영역전개 — 기 칸 4개 다에서만 (음성 “영역전개”)';
   db.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:60;display:none;border:2.5px solid #ff5a7a;background:linear-gradient(160deg,#3a0512,#14041f);color:#ffe9ee;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 0 22px rgba(255,42,74,.8)';
   db.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvDomainUlt(); });
   document.body.appendChild(db); paintAdvDomainBtn();
@@ -2561,6 +2561,7 @@ function advDamageAt(x, z, R, dmg, opt) {
   let hits = 0;
   for (const m of mons.slice()) {
     if (m.dead || !m.obj) continue;
+    if (opt && opt.ground && m.obj.position.y > 1.6) continue;   // 🌍 지면형은 하늘에 떠 있으면 데미지 없음
     if (Math.hypot(m.obj.position.x - x, m.obj.position.z - z) <= R) { hitEnemy(m, dmg * bossDmgMul(m), opt || { kb:.7 }); hits++; }
   }
   return hits;
@@ -2908,7 +2909,7 @@ function paintAdvVoice() {
 
 /* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
 const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
-let advKiCells = 0;   // 💀 영역전개 조건: 기 모으기로 칸 3개 이상
+let advKiCells = 0;   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
 const advTenCd = {};
 /* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
 function castAdvBarrier() {
@@ -2959,7 +2960,7 @@ function castAdvAptDrop() {
   apt.position.set(tp.x, 34, tp.z); apt.rotation.z = .16; scene.add(apt);
   glowAt(tp.x, .4, tp.z, 9, 0xff8a3a, .7); shockwave(tp.x, tp.z, 8);
   tweenTo(34, 6.2, .95, v => { apt.position.y = v; apt.rotation.z = .16 * Math.max(0, (v - 6.2) / 28); }, 'in', .45, () => {
-    advDamageAt(tp.x, tp.z, 10.5, 46 * skillDmgMul(), { kb: 2.2 }); puff(tp.x, tp.z, 60, 0xd8c8ae); glowAt(tp.x, 2, tp.z, 13, 0xff8a3a, .8);
+    advDamageAt(tp.x, tp.z, 10.5, 46 * skillDmgMul(), { kb: 2.2, ground: true }); puff(tp.x, tp.z, 60, 0xd8c8ae); glowAt(tp.x, 2, tp.z, 13, 0xff8a3a, .8);
     shockwave(tp.x, tp.z, 15); screenFlash('#ffd9a0', .4, .4); hitFx(1); vib('ult');
     tweenTo(6.2, -4, 1.1, v => { apt.position.y = v; apt.rotation.x += .004; }, 'in', .5, () => scene.remove(apt));
   });
@@ -2986,7 +2987,7 @@ function castAdvTidal() {
     t += .05; grp.rotation.y += .45; foam.scale.setScalar(2 + t * 6);
     rings.forEach((r2, i) => { r2.rotation.z += .3 + i * .08; r2.scale.setScalar(.4 + Math.min(1, t / .7) * .9); });
     puff(tp.x + rnd(-4, 4), tp.z + rnd(-4, 4), 4, 0x9fe8ff);
-    if (t > 1.1 && t < 1.2) advDamageAt(tp.x, tp.z, 11, 38 * skillDmgMul(), { kb: 2.6, slow: 1.2 });
+    if (t > 1.1 && t < 1.2) advDamageAt(tp.x, tp.z, 11, 38 * skillDmgMul(), { kb: 2.6, slow: 1.2, ground: true });
     if (t >= 2.2) { clearInterval(iv); scene.remove(grp); }
   }, 50);
   return true;
@@ -3045,16 +3046,16 @@ function castAdvExtra(key) {
       });
     }
     puff(tp.x + rnd(-5, 5), tp.z + rnd(-5, 5), 4, meta[4]);
-    if (t >= .85 && !hit1) { hit1 = true; advDamageAt(tp.x, tp.z, 11, meta[5] * skillDmgMul(), { kb: 2.4, slow: key === 'terra' ? 1.2 : .6 }); shockwave(tp.x, tp.z, 15); hitFx(1); }
-    if (t >= 1.7 && !hit2) { hit2 = true; advDamageAt(tp.x, tp.z, 10, meta[5] * .55 * skillDmgMul(), { kb: 1.8 }); }
+    if (t >= .85 && !hit1) { hit1 = true; advDamageAt(tp.x, tp.z, 11, meta[5] * skillDmgMul(), { kb: 2.4, slow: key === 'terra' ? 1.2 : .6, ground: key !== 'runebeam' }); shockwave(tp.x, tp.z, 15); hitFx(1); }
+    if (t >= 1.7 && !hit2) { hit2 = true; advDamageAt(tp.x, tp.z, 10, meta[5] * .55 * skillDmgMul(), { kb: 1.8, ground: key !== 'runebeam' }); }
     if (t >= dur) { clearInterval(iv); scene.remove(grp); if (key === 'terra') toast('🌍 지형이 원래대로 복구됐어요'); }
   }, 50);
   return true;
 }
-/* 💀 영역전개 (모험) — 기 칸 3개 이상에서만, 하늘이 조각나고 거대 해골이 물어 으깨요 */
+/* 💀 영역전개 (모험) — 기 칸 4개 다에서만, 하늘이 조각나고 거대 해골이 물어 으깨요 */
 function castAdvDomainUlt() {
   if (!G || !running || window.__MB_ON) return false;
-  if (advKiCells < 3) { toast(`💀 영역전개는 기 칸 3개 이상에서 열려요 (지금 ${Math.floor(advKiCells)}칸) — 기 모으기로 채워요`); vib('skill'); return false; }
+  if (advKiCells < 4) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${Math.floor(advKiCells)}칸) — 기 모으기로 채워요`); vib('skill'); return false; }
   const now = performance.now();
   if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
   advTenCd.domain = now + 30000; advKiCells = 0; paintAdvDomainBtn();
@@ -3149,7 +3150,7 @@ function castAdvDomainUlt() {
 function paintAdvDomainBtn() {
   let b = $('advDomainUlt');
   if (!b) return;
-  b.style.display = advKiCells >= 3 ? 'block' : 'none';
+  b.style.display = advKiCells >= 4 ? 'block' : 'none';
 }
 function advFingerSkills() {
   try { const a = JSON.parse(localStorage.getItem('mb-finger-skills-v1') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(k => ADV_TEN.includes(k))) return a; } catch (e) { }
@@ -3193,7 +3194,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.9');
+      const mod = await import('./battle/voice.js?v=2026.12.17.10');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain'])],
         onSkill: (key, text) => {
@@ -3308,7 +3309,7 @@ function castAdvSkill(slot, power, depth) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
-  if (advGather && advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * 0.55); if (advKiCells >= 3) paintAdvDomainBtn(); }
+  if (advGather && advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * 0.55); if (advKiCells >= 4) paintAdvDomainBtn(); }
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGather ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
@@ -3384,7 +3385,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.9');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.10');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5265,7 +5266,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.9';
+const APP_VERSION = '2026.12.17.10';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

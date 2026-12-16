@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.9';
-import { createVoice } from './voice.js?v=2026.12.17.9';
-import { createVfx } from './vfx.js?v=2026.12.17.9';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.9';
-import { createHands } from './gesture.js?v=2026.12.17.9';
-import { Sfx } from './audio.js?v=2026.12.17.9';
-import { createCompass } from './radar.js?v=2026.12.17.9';
-import { createAtmos } from './atmos.js?v=2026.12.17.9';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.10';
+import { createVoice } from './voice.js?v=2026.12.17.10';
+import { createVfx } from './vfx.js?v=2026.12.17.10';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.10';
+import { createHands } from './gesture.js?v=2026.12.17.10';
+import { Sfx } from './audio.js?v=2026.12.17.10';
+import { createCompass } from './radar.js?v=2026.12.17.10';
+import { createAtmos } from './atmos.js?v=2026.12.17.10';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -268,7 +268,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-dock{position:absolute;right:var(--pad);bottom:var(--pad);z-index:8;display:flex;flex-direction:row;align-items:flex-end;gap:6px}
 #mb-acts{display:grid;grid-template-columns:repeat(3,var(--btn));grid-template-rows:repeat(2,var(--btn));gap:5px;padding:4px;border-radius:17px;background:linear-gradient(160deg,rgba(255,253,246,.26),rgba(120,160,190,.16));border:1.5px solid rgba(255,255,255,.34);backdrop-filter:blur(8px);box-shadow:0 5px 14px rgba(0,10,25,.2)}
 #mb-cast{display:flex;flex-direction:column;align-items:center;gap:5px}
-#mb-skillwrap{position:relative;flex:none;align-self:flex-end}
+#mb-skillwrap{position:relative;flex:none;align-self:flex-end;display:flex;flex-direction:column;align-items:center;gap:5px}
 #mb-palette{position:absolute;right:0;bottom:calc(100% + 6px);display:none;gap:5px;padding:5px;border-radius:16px;background:rgba(12,20,32,.78);border:1.5px solid rgba(255,255,255,.45);box-shadow:0 8px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px);z-index:9}
 #mb-palette.on{display:flex}
 #mb-palette .ps{position:relative;width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.62);background:linear-gradient(160deg,rgba(255,253,245,.96),rgba(255,230,200,.9));color:#5a3a1e;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0;touch-action:none}
@@ -786,7 +786,7 @@ function ensureDom() {
       </div>
     </div>
     <div id="mb-voicebar" style="display:none"><span id="mb-voicetxt"></span><button id="mb-cmd-btn" type="button" aria-expanded="false" style="display:none">📋</button></div>
-    <button id="mb-domain-ult" type="button" title="영역전개 — 기 칸 3개 이상에서만 (음성 “영역전개”)">💀 영역전개</button>
+    <button id="mb-domain-ult" type="button" title="영역전개 — 기 칸 4개 다에서만 (음성 “영역전개”)">💀 영역전개</button>
     <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
     <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 14종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “0번”부터 “13번”까지. 0번은 완전 결계예요. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
@@ -812,12 +812,12 @@ function ensureDom() {
         <button id="mb-basic" title="⚡ 전격 — 톡톡 연사 · 누른 채 당기면 사거리 조준 · 공중에서 누르면 내려찍기 (B)"><span class="en2"></span>⚡<small>전격</small></button>
       </div>
       <div id="mb-skillwrap">
+        <button id="mb-gather" title="꾹 누르면 기를 모아요 (G) — 블랙홀/스킬 버튼 위">⚡<small>기</small></button>
         <div id="mb-palette"></div>
         <button id="mb-skill" title="스킬 — 톡 누르면 발동 · 누른 채 당기면 사거리 조준 후 발사 · 가만히 길게 누르면 4개 중 골라요 (1~4)"><span class="em">🔥</span><span class="nm">화염</span><span class="kc">⚡20</span><span class="cd"></span></button>
       </div>
     </div>
     <div id="mb-lact">
-      <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
       <button id="mb-land" title="빠른 착륙 — 공중에서 누르면 바로 내려와요 (H)">🛬<small>착륙</small></button>
       <button id="mb-mic" title="음성 공격 — 0번부터 13번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
     </div>
@@ -1902,7 +1902,7 @@ function castSinkhole(src = 'button') {
   Sfx.skill && Sfx.skill('sinkhole');
   buzz(HAPTIC.heavy);
   const dropCenter = center.clone(); dropCenter.x += 4.5; dropCenter.z += 3.5;   // 다른 위치 공중에서 떨어져요
-  const foeIn = () => B.enemy.alive && Math.hypot(B.enemy.pos.x - center.x, B.enemy.pos.z - center.z) <= SINKHOLE.splash;
+  const foeIn = () => B.enemy.alive && !isAirborne(B.enemy) && Math.hypot(B.enemy.pos.x - center.x, B.enemy.pos.z - center.z) <= SINKHOLE.splash;   // 공중이면 싱크홀에 안 빠짐
   B.vfx.sinkhole(center, R, {
     dropPos: dropCenter,
     onSwallow: () => {   // 삼키는 순간 — 범위 건물 붕괴 시작, 적은 중심으로 끌려가 사라져요
@@ -2120,9 +2120,12 @@ function castBarrier(from = 'button') {
   paintPractice(); return true;
 }
 function kiCells() { return Math.floor((B.player ? B.player.ki : 0) / 25); }   // 기 칸 1개 = 기 25 (최대 4칸)
-function domainReady() { return B.practice || kiCells() >= 3; }
+function domainReady() { return B.practice || kiCells() >= 4; }   // 기 4칸 다 모아야
 function paintDomainBtn() { const b = el('mb-domain-ult'); if (b) b.classList.toggle('show', !!(B.open && B.ready && !B.over && domainReady())); }
-function blastAt(c, sk, power = 1) {
+const GROUND_KEYS = new Set(['terra', 'sinkhole', 'aptdrop', 'firewave', 'tidal']);
+function isAirborne(u) { return !!u && ((u.air || 0) - (typeof roofUnder === 'function' ? roofUnder(u) : 0) > 1.2 || u.flyMode || u.flying); }
+function blastAt(c, sk, power = 1, ground = null) {
+  const isGround = ground !== null ? ground : GROUND_KEYS.has(sk.key);
   for (const b of B.buildings) {
     if (!b.alive || b.side === 'player') continue;
     const d = Math.hypot(b.x - c.x, b.z - c.z);
@@ -2131,12 +2134,16 @@ function blastAt(c, sk, power = 1) {
     hitBuilding(b, Math.round(sk.dmg * sk.bld * power * fall), V(b.x, Math.min(b.top * 0.45, 4), b.z), 'player', 1.7, !!b.cover);
   }
   if (B.enemy.alive && Math.hypot(B.enemy.pos.x - c.x, B.enemy.pos.z - c.z) <= sk.splash) {
-    damageUnit('enemy', Math.round(sk.dmg * power), 'player');
-    const away = B.enemy.pos.clone().sub(c).setY(0);
-    if (away.lengthSq() < 0.01) away.set(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
-    B.enemy.kv.addScaledVector(away.normalize(), 16 * power);
-    B.enemy.kvY = Math.max(B.enemy.kvY || 0, 7 * power);
-    B.enemy.stun = Math.max(B.enemy.stun || 0, 1.2);
+    if (isGround && isAirborne(B.enemy)) {   // 🌍 지면형 스킬은 하늘에 떠 있으면 데미지 없음
+      dmgText(B.enemy.pos.clone().add(V(0, 2.1 + (B.enemy.air || 0), 0)), '🪽 공중 회피!', '#dff6ff', true);
+    } else {
+      damageUnit('enemy', Math.round(sk.dmg * power), 'player');
+      const away = B.enemy.pos.clone().sub(c).setY(0);
+      if (away.lengthSq() < 0.01) away.set(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
+      B.enemy.kv.addScaledVector(away.normalize(), 16 * power);
+      B.enemy.kvY = Math.max(B.enemy.kvY || 0, 7 * power);
+      B.enemy.stun = Math.max(B.enemy.stun || 0, 1.2);
+    }
   }
   B.arena.blast(c.x, 1.6, c.z, sk.splash, 1.3 * power, null, B.lite ? 34 : 80);
   B.arena.groundHit(c.x, c.z, sk.splash * 0.72, 1.4 * power);
@@ -2186,11 +2193,11 @@ function castExtra(key, from = 'button') {
   else B.vfx.terraSplit(c, 10, { onHit: hit });
   paintPractice(); return true;
 }
-/* 💀 영역전개 최종필살기 — 기 칸 3개 이상에서만 버튼이 뜨고, 클릭/음성으로 발동 */
+/* 💀 영역전개 최종필살기 — 기 칸 4개 다에서만 버튼이 뜨고, 클릭/음성으로 발동 */
 function castDomainUlt(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   const now = performance.now();
-  if (!domainReady()) { toast(`💀 영역전개는 기 칸 3개 이상에서 열려요 (지금 ${kiCells()}칸 · 기 ${Math.floor(B.player.ki)}) — ⚡ 꾹 눌러 모아요`, 1800); kiWarn(); buzz(24); return false; }
+  if (!domainReady()) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${kiCells()}칸 · 기 ${Math.floor(B.player.ki)}) — ⚡ 꾹 눌러 모아요`, 1800); kiWarn(); buzz(24); return false; }
   if (!B.practice && (B.tenCdUntil.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((B.tenCdUntil.domain - now) / 1000)}초 뒤`, 1000); return false; }
   const t = currentTarget(); if (!t) { toast('💀 으깰 대상이 없어요', 900); return false; }
   if (!B.practice) spendKi(B.player, DOMAIN_ULT.ki);
@@ -2202,7 +2209,7 @@ function castDomainUlt(from = 'button') {
   const cls = B.cls || 'mage';
   const onHit = (stage) => {
     const power = cls === 'archer' ? 0.38 : stage === 1 ? 1 : cls === 'warrior' ? 0.5 : 0.45;
-    blastAt(c, DOMAIN_ULT, power);
+    blastAt(c, DOMAIN_ULT, power, cls === 'warrior');
     B.arena.scorch(c.x, c.z, DOMAIN_ULT.splash * (cls === 'warrior' ? 1.7 : 1.25), 1.6);
     B.arena.crater(c.x, c.z, DOMAIN_ULT.splash * 0.6, 1.8);
     if (B.arena.burnTrees) B.arena.burnTrees(c.x, c.z, DOMAIN_ULT.splash);
