@@ -144,7 +144,7 @@ export function createVfx(THREE, scene, opts = {}) {
   const pool = [];
   const live = [];
   function spark(pos, color, o = {}) {
-    if (live.length > (Q >= 2 ? 520 : Q ? 340 : 140)) return null;
+    if (live.length > (Q >= 2 ? 420 : Q ? 260 : 110)) return null;   // 앱 렉 방지 상한
     let p = pool.pop();
     if (!p) {
       p = {
@@ -203,7 +203,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ── 일반 메시 이펙트 (공유 기하 + 이펙트마다 재질 하나) ── */
   function meshFx(geo, matOpts, pos, o = {}) {
-    if (fx.length > (Q >= 2 ? 140 : Q ? 100 : 56)) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
+    if (fx.length > (Q >= 2 ? 110 : Q ? 76 : 44)) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts)));
     m.position.copy(pos);
     if (o.flat) m.rotation.x = -Math.PI / 2;
@@ -957,12 +957,12 @@ export function createVfx(THREE, scene, opts = {}) {
     const open = ease(t / 0.45), reach = ease((t - 0.35) / 0.75);
     const squeeze = ease((t - 1.1) / 0.55) * (t > 2.05 ? Math.max(0, 1 - (t - 2.05) / 0.4) : 1);
     const fade = t > 2.3 ? Math.max(0, 1 - (t - 2.3) / 0.4) : 1;
-    e.portal.scale.setScalar(Math.max(0.01, open * fade));
+    e.portal.scale.setScalar(Math.max(0.01, open * fade * 2.3));   // 포털 훨씬 크게
     e.ring1.rotation.z += dt * 2.6; e.ring2.rotation.z -= dt * 3.4;
     // 팔은 포털 쪽에서 밀려 나와 대상을 덮어요 (예비동작 → 뻗기)
-    const back = (1 - reach) * R * 0.9;
+    const back = (1 - reach) * R * 1.6;
     e.arm.position.set(-back * 0.8, back * 0.75 + Math.sin(t * 9) * 0.03 * squeeze, -back * 0.3);
-    e.arm.scale.setScalar(Math.max(0.01, (0.35 + 0.65 * reach) * (0.6 + 0.4 * fade)));
+    e.arm.scale.setScalar(Math.max(0.01, (0.35 + 0.65 * reach) * (0.6 + 0.4 * fade) * 2.7));   // 차원 손 5배급 크기(부피 기준)
     for (const f of e.fingers) {
       f.base.rotation.z = -0.25 - squeeze * 0.85;      // 손가락이 안으로 말려 조여요
       f.knuckle.rotation.z = -squeeze * 1.15;
@@ -1072,7 +1072,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const seg = (a, b) => ease((t - a) / (b - a));
     // 수인 손: 0~0.9 떠올라 손가락이 원형으로 말리고, 1.6에 흩어져요
     const handIn = seg(0, 0.55) * (1 - seg(1.25, 1.7));
-    e.hand.scale.setScalar(Math.max(0.01, handIn));
+    e.hand.scale.setScalar(Math.max(0.01, handIn * 1.5));
     e.hand.rotation.z += dt * (0.6 + seg(0.4, 1.2) * 2.2);
     e.handFingers.forEach((fg, i) => { fg.rotation.x = -seg(0.35, 1.1) * 1.15; });
     // 사슬: 0.5~1.4 하강, 물린 뒤 조여들고 폭발 뒤 올라가요
@@ -1086,7 +1086,7 @@ export function createVfx(THREE, scene, opts = {}) {
     });
     // 포털: 0.8~1.5 열리고 3.1~3.8 닫혀요
     const open = seg(0.8, 1.5) * (1 - seg(3.05, 3.8));
-    e.portal.scale.setScalar(Math.max(0.01, open));
+    e.portal.scale.setScalar(Math.max(0.01, open * 1.55));   // 콘 포털 크게
     e.portal.rotation.z += dt * 0.7;
     e.prim.rotation.z -= dt * 1.6;
     // 머리: 포털에서 나와(1.1~1.8) 돌진해 물고(1.8~2.05) 조인 뒤(2.05~2.55) 물러나 사라져요
@@ -1094,7 +1094,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const hx = 0, hy = R * (1.25 - emerge * 0.35 - lunge * 0.42 + retreat * 0.55);
     const hz = -R * 1.35 + emerge * R * 0.75 + lunge * R * 0.62 - retreat * R * 1.5;
     e.head.position.set(hx + Math.sin(t * 22) * R * 0.012 * seg(2.05, 2.2) * (1 - seg(2.4, 2.6)), hy, hz);
-    e.head.scale.setScalar(Math.max(0.01, (0.35 + emerge * 0.75) * (1 - retreat * 0.75)));
+    e.head.scale.setScalar(Math.max(0.01, (0.35 + emerge * 0.75) * (1 - retreat * 0.75) * 1.85));   // 콘 머리 훨씬 크게
     e.head.rotation.x = 0.25 + lunge * 0.5 - retreat * 0.3;   // 고개 숙여 물어요
     e.head.rotation.y = Math.sin(t * 1.8) * 0.06 * (1 - lunge);
     const jawOpen = seg(1.45, 1.95) * (1 - seg(2.0, 2.14)) + seg(2.55, 2.8) * 0.7 * (1 - retreat);

@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, BOOK_SKILLS, BOOK_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.16.9';
-import { createVoice } from './voice.js?v=2026.12.16.9';
-import { createVfx } from './vfx.js?v=2026.12.16.9';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.9';
-import { createHands } from './gesture.js?v=2026.12.16.9';
-import { Sfx } from './audio.js?v=2026.12.16.9';
-import { createCompass } from './radar.js?v=2026.12.16.9';
-import { createAtmos } from './atmos.js?v=2026.12.16.9';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, DOMAIN, LIGHTNING, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.1';
+import { createVoice } from './voice.js?v=2026.12.17.1';
+import { createVfx } from './vfx.js?v=2026.12.17.1';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.1';
+import { createHands } from './gesture.js?v=2026.12.17.1';
+import { Sfx } from './audio.js?v=2026.12.17.1';
+import { createCompass } from './radar.js?v=2026.12.17.1';
+import { createAtmos } from './atmos.js?v=2026.12.17.1';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -459,10 +459,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 
 /* 🎙️ 음성 명령 목록(접기) + 🎮 모드 전환 레일 + 📚 스킬 창 */
 #mb-cmd-btn{flex:0 0 auto;white-space:nowrap;border:2px solid rgba(255,255,255,.5);background:rgba(12,20,32,.72);color:#fff8ea;border-radius:999px;padding:7px 10px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer}
-#mb-cmdlist{position:absolute;top:calc(env(safe-area-inset-top,0px) + 172px);left:152px;z-index:41;display:none;width:min(300px,calc(100vw - 164px));max-height:46dvh;overflow-y:auto;background:rgba(9,16,27,.88);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:7px;backdrop-filter:blur(8px);color:#eaf6ff}
+#mb-cmdlist{position:absolute;top:calc(env(safe-area-inset-top,0px) + 172px);left:152px;z-index:41;display:none;width:min(300px,calc(100vw - 164px));max-height:46dvh;overflow-y:auto;background:rgba(9,16,27,.55);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:7px;backdrop-filter:blur(8px);color:#eaf6ff}
 #mb-cmdlist.on{display:block}
 #mb-cmdlist h4{margin:2px 2px 6px;font-size:12px}
-#mb-cmdlist .it{display:flex;gap:6px;align-items:center;width:100%;text-align:left;border:0;background:rgba(255,255,255,.07);color:#fff8ea;border-radius:9px;padding:5px 7px;margin-bottom:3px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
+#mb-cmdlist .it{display:flex;gap:6px;align-items:center;width:100%;text-align:left;border:0;background:rgba(255,255,255,.10);color:#fff8ea;border-radius:9px;padding:5px 7px;margin-bottom:3px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
 #mb-cmdlist .it b{color:#ffe28a;flex:0 0 66px;white-space:nowrap}
 #mb-cmdlist .it span{opacity:.85;font-weight:700;font-size:11px}
 #mb-modes{position:absolute;left:10px;top:46%;transform:translateY(-50%);z-index:9;display:none;flex-direction:column;gap:5px}
@@ -693,9 +693,9 @@ export function setFpsShow(on) { try { localStorage.setItem('mb-fps', on ? '1' :
 // 단계별 세부값: 그림자 · 해상도 상한 · 이펙트 품질(vfx Q) · 떠다니는 빛가루 수
 function gfxTier(gfx, lite) {
   if (gfx === 'high') return { lite: false, shadow: true, dpr: 2, q: 2, motes: 220, label: '고' };
-  if (gfx === 'mid') return { lite: false, shadow: false, dpr: 1.5, q: 1, motes: 120, label: '중' };
+  if (gfx === 'mid') return { lite: false, shadow: false, dpr: 1.25, q: 1, motes: 80, label: '중' };
   if (gfx === 'low') return { lite: true, shadow: false, dpr: 1, q: 0, motes: 40, label: '저' };
-  return lite ? { lite: true, shadow: false, dpr: 1.0, q: 0, motes: 50, label: '자동·저' }   // 모바일·패드 자동: 해상도·파티클 엄격
+  return lite ? { lite: true, shadow: false, dpr: 0.9, q: 0, motes: 28, label: '자동·저' }   // 모바일·패드 자동: 해상도·파티클 엄격
     : { lite: false, shadow: true, dpr: 2, q: 1, motes: 160, label: '자동·고' };
 }
 
@@ -739,19 +739,19 @@ function ensureDom() {
       <div id="mb-practice-head"><button id="mb-practice-drag" type="button" title="끌어서 메뉴바 이동">⠿ 기술·캐릭터</button><button id="mb-practice-fold" type="button" aria-expanded="true" title="메뉴바 접기·펼치기">접기 ▾</button></div>
       <div class="prow">
         <button data-pcls="mage">🧙 마법사</button><button data-pcls="archer">🏹 궁수</button><button data-pcls="warrior">⚔️ 전사</button>
-        <button id="mb-void" title="공허의 움켜쥠 (5키 · 음성 “움켜쥐어”)">🌑 움켜쥠</button>
-        <button id="mb-kon" title="콘 — 차원 여우 궁극기 (6키 · 음성 “콘”)">🦊 콘</button>
-        <button id="mb-sink" title="싱크홀 (7키 · 음성 “싱크홀”)">🕳️ 싱크홀</button>
-        <button id="mb-slash" title="베기 — 건물 4조각 (8키 · 음성 “베기”)">🗡️ 베기</button>
+        <button id="mb-void" title="공허의 움켜쥠 (5키 · 음성 “움켜쥐어”)">🌑 5 움켜쥠</button>
+        <button id="mb-kon" title="콘 — 차원 여우 궁극기 (6키 · 음성 “콘”)">🦊 6 콘</button>
+        <button id="mb-sink" title="싱크홀 (7키 · 음성 “싱크홀”)">🕳️ 7 싱크홀</button>
+        <button id="mb-slash" title="베기 — 건물 4조각 (8번)">🗡️ 8 베기</button><button id="mb-domain" title="영역 전개 (9번)">🔮 9 영역</button><button id="mb-lightning" title="번개 창 (10번)">🔱 10 번개</button>
       </div>
       <div class="prow">
         <button id="mb-skin" title="보라 트윈테일·흰 드레스 스킨 켜기/끄기">👧 스킨</button>
         <button id="mb-reset-bld" title="건물 다시 세우기">🏢 건물 리셋</button>
-        <button id="mb-book-btn">📚 스킬 창 20</button><button id="mb-idea-open">💡 기술 아이디어</button>
+        <button id="mb-book-btn">🔟 스킬 10</button><button id="mb-idea-open">💡 기술 아이디어</button>
       </div>
     </div>
     <div id="mb-modes" aria-label="게임 종류"><button data-mode="adventure">🌱 모험</button><button data-mode="duel">🏢 아파트</button><button data-mode="battle">⚔️ 1:1</button><button data-mode="practice" class="on">🎯 연습</button><button data-mode="hide">🕯 숨바꼭질</button></div>
-    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 켜기/끄기 — 스킬 이름을 말해요">🎙️ 음성</button><span id="mb-voicetxt">“불꽃”처럼 말해 보세요</span><button id="mb-cmd-btn" type="button" aria-expanded="false" title="음성 명령 목록 접기·펼치기">📋 명령</button></div>
+    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 — 1번부터 10번까지 외쳐요">🎙️ 음성</button><span id="mb-voicetxt">“1번”처럼 번호로 말해 보세요</span><button id="mb-cmd-btn" type="button" aria-expanded="false" title="음성 명령 목록 접기·펼치기">📋 명령</button></div>
     <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
     <div id="mb-idea"><div class="card">
       <h3>💡 기술 아이디어</h3>
@@ -761,7 +761,7 @@ function ensureDom() {
       <div class="row"><button class="b" id="mb-idea-save">저장</button><button class="b ghost" id="mb-idea-close">닫기</button></div>
       <div id="mb-idea-list"></div>
     </div></div>
-    <div id="mb-book" class="hidden"><div class="card"><h3>📚 스킬 창 20종</h3><p>탭하면 바로 발동 · 길게 누르면 선택한 칸에 장착 · 음성은 이름이나 1~20번으로 불러요. 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-slots"></div><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
+    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 10종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “1번”부터 “10번”까지. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
     <div id="mb-bars"></div>
     <div id="mb-nums"></div>
@@ -1675,13 +1675,13 @@ function renderIdeas() {
 function paintPractice() {
   document.querySelectorAll('#mb-practice [data-pcls]').forEach((b) => b.classList.toggle('on', b.dataset.pcls === B.cls));
   const v = el('mb-void');
-  if (v) { v.classList.toggle('off', B.voidCd > 0.02); v.textContent = B.voidCd > 0.02 ? `🌑 ${B.voidCd.toFixed(0)}초` : '🌑 움켜쥠'; }
+  if (v) { v.classList.toggle('off', B.voidCd > 0.02); v.textContent = B.voidCd > 0.02 ? `🌑 ${B.voidCd.toFixed(0)}초` : '🌑 5 움켜쥠'; }
   const kb = el('mb-kon');
-  if (kb) { kb.classList.toggle('off', B.konCd > 0.02); kb.textContent = B.konCd > 0.02 ? `🦊 ${B.konCd.toFixed(0)}초` : '🦊 콘'; }
+  if (kb) { kb.classList.toggle('off', B.konCd > 0.02); kb.textContent = B.konCd > 0.02 ? `🦊 ${B.konCd.toFixed(0)}초` : '🦊 6 콘'; }
   const sb = el('mb-sink');
-  if (sb) { sb.classList.toggle('off', B.sinkCd > 0.02); sb.textContent = B.sinkCd > 0.02 ? `🕳️ ${B.sinkCd.toFixed(0)}초` : '🕳️ 싱크홀'; }
+  if (sb) { sb.classList.toggle('off', B.sinkCd > 0.02); sb.textContent = B.sinkCd > 0.02 ? `🕳️ ${B.sinkCd.toFixed(0)}초` : '🕳️ 7 싱크홀'; }
   const bb = el('mb-slash');
-  if (bb) { bb.classList.toggle('off', B.slashCd > 0.02); bb.textContent = B.slashCd > 0.02 ? `🗡️ ${B.slashCd.toFixed(0)}초` : '🗡️ 베기'; }
+  if (bb) { bb.classList.toggle('off', B.slashCd > 0.02); bb.textContent = B.slashCd > 0.02 ? `🗡️ ${B.slashCd.toFixed(0)}초` : '🗡️ 8 베기'; }
   const skb = el('mb-skin');
   if (skb) skb.classList.toggle('on', skinOn());
 }
@@ -1932,46 +1932,74 @@ function castBigSlash(src = 'button') {
 /* 🎙️ 음성 공격 — 스킬 이름을 말하면 발동 (연습장·1:1 공용, 모험은 game.js가 같은 모듈 사용) */
 function voiceSkill(key, text) {
   if (!B.open || !B.ready || B.over) return;
-  const book = BOOK_BY_KEY[key];
-  const nm = book ? `${book.n}번 ${book.kr}` : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
-  B.voiceMatch = nm; paintVoice();
-  if (book) { castBookSkill(book, 'voice'); return; }
-  if (key === 'voidgrip') { castVoidGrip('voice'); return; }
-  if (key === 'kon') { castKon('voice'); return; }
-  if (key === 'sinkhole') { castSinkhole('voice'); return; }
-  if (key === 'bigslash') { castBigSlash('voice'); return; }
-  const i = B.skills.findIndex((s) => s.key === key);
-  if (i < 0) { toast(`🎙️ “${text}” — 지금 직업 스킬이 아니에요`, 1300); return; }
-  setSkillSlot(i);
-  cast(i, 0.9, 'voice');
+  const ten = TEN_BY_KEY[key];
+  B.voiceMatch = ten ? `${ten.n}번 ${ten.kr}` : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
+  paintVoice();
+  castTenSkill(key, 'voice');
 }
 
-/* 📚 스킬 창 20종 — 장착 8칸(저장), 탭 발동, 길게 눌러 장착, 음성 이름·1~20번 */
-const BOOK_EQUIP_KEY = 'mb-book-equip-v1';
-function loadEquip() {
-  try { const a = JSON.parse(localStorage.getItem(BOOK_EQUIP_KEY) || '[]'); if (Array.isArray(a) && a.length === 8 && a.every((k) => BOOK_BY_KEY[k])) return a; } catch (e) {}
-  return ['book4', 'book12', 'book5', 'book11', 'book6', 'book17', 'book18', 'book20'];
-}
-B.bookEquip = loadEquip(); B.bookSel = 0; B.bookCdUntil = {};
-function saveEquip() { try { localStorage.setItem(BOOK_EQUIP_KEY, JSON.stringify(B.bookEquip)); } catch (e) {} renderEquip(); }
-function renderEquip() {
-  const box = el('mb-equip'); if (!box) return;
-  box.innerHTML = B.bookEquip.map((k, i) => { const sk = BOOK_BY_KEY[k]; const cd = Math.max(0, (B.bookCdUntil[k] || 0) - performance.now()); return `<button type="button" data-equip="${i}" class="${cd > 0 ? 'cd' : ''}" title="${sk.n}번 ${sk.kr}">${sk.em}<small>${sk.n}</small></button>`; }).join('');
-  box.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => castBookSkill(BOOK_BY_KEY[B.bookEquip[+b.dataset.equip]], 'equip')));
-}
+/* 🔟 핵심 스킬 10종 — 번호 음성 중심, 탭 발동. 연습장 쿨타임 없음. */
+B.tenCdUntil = {};
 function openBook() {
   const m = el('mb-book'); if (!m) return; m.classList.remove('hidden');
-  const slots = el('mb-book-slots');
-  slots.innerHTML = B.bookEquip.map((k, i) => { const sk = BOOK_BY_KEY[k]; return `<button type="button" data-slot="${i}" class="${i === B.bookSel ? 'sel' : ''}" title="${sk.kr}"><small>${i + 1}칸</small>${sk.em}</button>`; }).join('');
-  slots.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => { B.bookSel = +b.dataset.slot; openBook(); }));
   const grid = el('mb-book-grid');
-  grid.innerHTML = BOOK_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-book="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
-  grid.querySelectorAll('[data-book]').forEach((b) => {
-    let timer = 0, long = false;
-    b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; B.bookEquip[B.bookSel] = b.dataset.book; saveEquip(); toast(`📚 ${B.bookSel + 1}칸에 ${BOOK_BY_KEY[b.dataset.book].kr} 장착`, 1400); openBook(); }, 520); });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(timer)));
-    b.addEventListener('click', () => { if (long) return; el('mb-book').classList.add('hidden'); castBookSkill(BOOK_BY_KEY[b.dataset.book], 'book'); });
-  });
+  grid.innerHTML = TEN_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-ten="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
+  grid.querySelectorAll('[data-ten]').forEach((b) => b.addEventListener('click', () => { el('mb-book').classList.add('hidden'); castTenSkill(b.dataset.ten, 'book'); }));
+}
+function castTenSkill(key, from = 'ten') {
+  if (!B.open || !B.ready || B.over || B.paused) return false;
+  if (key === 'voidgrip') return castVoidGrip(from);
+  if (key === 'kon') return castKon(from);
+  if (key === 'sinkhole') return castSinkhole(from);
+  if (key === 'bigslash') return castBigSlash(from);
+  if (key === 'domain') return castDomain(from);
+  if (key === 'lightning') return castLightning(from);
+  const sk = SKILL_BY_KEY[key];
+  if (!sk) return false;
+  const i = B.skills.findIndex((x) => x.key === key);
+  if (i >= 0) { setSkillSlot(i); return cast(i, 0.95, from); }
+  // 다른 직업이어도 1~4번은 그대로 나가요 (번호 명령이 직업에 안 묶이게)
+  const tgt = currentTarget();
+  B.player.castT = 0.4;
+  toast(`${sk.em} ${TEN_BY_KEY[key].n}번 ${TEN_BY_KEY[key].kr}!`, 1000);
+  castSkill('player', sk, 0.95, tgt, {});
+  return true;
+}
+function castDomain(from = 'button') {
+  if (!B.ready || B.over || !B.player.alive) return false;
+  const now = performance.now();
+  if (!B.practice && (B.tenCdUntil.domain || 0) > now) { toast(`🔮 영역 전개 · ${Math.ceil(((B.tenCdUntil.domain - now) / 1000))}초 뒤`, 900); return false; }
+  if (!B.practice && B.player.ki < DOMAIN.ki - 0.01) { toast(`⚡ 기가 모자라요 · 영역은 ${DOMAIN.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice) spendKi(B.player, DOMAIN.ki);
+  B.tenCdUntil.domain = B.practice ? 0 : now + DOMAIN.cd * 1000;
+  const t = currentTarget();
+  const c = t ? t.pos.clone().setY(0) : B.player.pos.clone().add(V(Math.sin(B.camYaw) * 12, 0, Math.cos(B.camYaw) * 12));
+  toast('🔮 9번 영역 전개!', 1300); Sfx.skill && Sfx.skill('portal'); buzz(HAPTIC.heavy); shake(0.8);
+  B.vfx.ring(c.clone().setY(0.2), DOMAIN.glow, DOMAIN.splash * 1.9, 1.6);
+  B.vfx.ring(c.clone().setY(2.5), 0xb89bff, DOMAIN.splash * 1.5, 1.3);
+  [0, 550, 1100, 1650, 2200].forEach((ms, i) => setTimeout(() => {
+    if (!B.open || B.paused) return;
+    const p = c.clone().add(V(Math.cos(i * 2.4) * 3, 0, Math.sin(i * 2.4) * 3));
+    B.vfx.slashFx && B.vfx.slashFx(p, DOMAIN.glow, 1.2);
+    bookBlast(c, DOMAIN, 0.6);
+  }, ms));
+  return true;
+}
+function castLightning(from = 'button') {
+  if (!B.ready || B.over || !B.player.alive) return false;
+  const now = performance.now();
+  if (!B.practice && (B.tenCdUntil.lightning || 0) > now) { toast(`🔱 번개 창 · ${Math.ceil(((B.tenCdUntil.lightning - now) / 1000))}초 뒤`, 900); return false; }
+  if (!B.practice && B.player.ki < LIGHTNING.ki - 0.01) { toast(`⚡ 기가 모자라요 · 번개 창은 ${LIGHTNING.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice) spendKi(B.player, LIGHTNING.ki);
+  B.tenCdUntil.lightning = B.practice ? 0 : now + LIGHTNING.cd * 1000;
+  const t = currentTarget();
+  const c = t ? t.pos.clone().setY(0) : B.player.pos.clone().add(V(Math.sin(B.camYaw) * 12, 0, Math.cos(B.camYaw) * 12));
+  toast('🔱 10번 번개 창!', 1100); Sfx.skill && Sfx.skill('slash'); buzz(HAPTIC.heavy); shake(1.1);
+  B.vfx.burst(c.clone().add(V(0, 6, 0)), LIGHTNING.col, 46, 2.2);
+  B.vfx.ring(c.clone().setY(0.15), LIGHTNING.glow, LIGHTNING.splash * 1.8, 0.7);
+  bookBlast(c, LIGHTNING, 1.25);
+  if (B.enemy.alive && B.enemy.pos.distanceTo(c) <= LIGHTNING.splash + 1.5) B.enemy.stun = Math.max(B.enemy.stun || 0, 1.4);
+  return true;
 }
 function bookBlast(c, sk, power = 1) {
   B.vfx.explosion(c.clone().add(V(0, 1, 0)), sk.glow, 1.2 + sk.splash * 0.22 * power);
@@ -1986,43 +2014,10 @@ function bookBlast(c, sk, power = 1) {
   }
   shake(0.5 * power); buzz(24);
 }
-function castBookSkill(sk, from = 'book') {
-  if (!sk || !B.open || B.paused) return false;
-  const now = performance.now();
-  if ((B.bookCdUntil[sk.key] || 0) > now && !B.practice) { toast(`${sk.em} ${sk.kr} · ${Math.ceil(((B.bookCdUntil[sk.key] - now) / 1000))}초 뒤`, 900); return false; }
-  B.bookCdUntil[sk.key] = B.practice ? 0 : now + sk.cd * 1000; renderEquip(); setTimeout(renderEquip, sk.cd * 1000 + 30);
-  const t = currentTarget();
-  const c = t ? t.pos.clone() : B.player.pos.clone().add(V(Math.sin(B.camYaw) * 12, 0, Math.cos(B.camYaw) * 12));
-  c.y = 0;
-  toast(`${sk.em} ${sk.n}번 ${sk.kr}!`, 1100);
-  const P = B.player, E = B.enemy;
-  switch (sk.kind) {
-    case 'shield': setWard(true, 'book'); Sfx.skill('portal'); B.vfx.ring(P.pos, sk.glow, 4.5, 0.8); setTimeout(() => { if (B.open) setWard(false, 'book'); }, 2600); break;
-    case 'heal': P.hp = Math.min(P.max, P.hp + 34); B.hudDirty = true; Sfx.skill('portal'); B.vfx.burst(P.pos.clone().add(V(0, 1.4, 0)), sk.col, 34, 5, 1.1); dmgText(P.pos.clone().add(V(0, 2.4, 0)), '+34 회복', '#a8ffc8', true); break;
-    case 'pull': Sfx.skill('sinkhole'); B.arena?.pull(c, sk.splash + 3, 1.6); if (E.alive) { const d = c.clone().sub(E.pos); d.y = 0; E.kv.add(d.normalize().multiplyScalar(11)); } setTimeout(() => B.open && bookBlast(c, sk, 0.9), 650); break;
-    case 'push': case 'voidball': Sfx.skill('portal'); B.vfx.ring(c, sk.glow, 3, 0.5); setTimeout(() => B.open && bookBlast(c, sk, sk.kind === 'voidball' ? 1.5 : 1.15), 420); break;
-    case 'flash': Sfx.skill('slash'); B.vfx.burst(c.clone().add(V(0, 1.4, 0)), 0xff2a4a, 40, 15, 0.5); bookBlast(c, sk, 1); if (E.alive) E.stun = Math.max(E.stun || 0, 0.9); break;
-    case 'summon': ['🐺', '🦅', '🐍'].forEach((em, i) => setTimeout(() => { if (!B.open || B.paused) return; const p = c.clone().add(V((i - 1) * 2.4, 0, (i % 2) * 2 - 1)); dmgText(p.clone().add(V(0, 2.6, 0)), em, '#c8b8ff', true); Sfx.skill('kon'); bookBlast(p, sk, 0.75); }, i * 520)); break;
-    case 'shadowstep': Sfx.skill('portal'); B.vfx.burst(P.pos.clone().add(V(0, 1, 0)), sk.col, 26, 7, 0.7); P.pos.set(clamp(c.x + 1.6, -WALK_RX, WALK_RX), 0, clamp(c.z + 1.6, -FIELD_Z, FIELD_Z)); bookBlast(c, sk, 0.8); break;
-    case 'bloodblade': case 'spaceslash': Sfx.skill('slash'); B.vfx.slashFx?.(c, sk.glow, sk.kind === 'spaceslash' ? 1.5 : 1); bookBlast(c, sk, sk.kind === 'spaceslash' ? 1.35 : 1); break;
-    case 'bloodvortex': Sfx.skill('sinkhole'); B.arena?.pull(c, sk.splash + 2, 1.1); [0, 450, 900].forEach((ms) => setTimeout(() => B.open && bookBlast(c, sk, 0.55), ms)); break;
-    case 'nail': Sfx.skill('grip'); dmgText(c.clone().add(V(0, 4, 0)), '📌', '#ffe9a8', true); bookBlast(c, sk, 1.1); if (E.alive) E.stun = Math.max(E.stun || 0, 2.2); break;
-    case 'domain': case 'slashdomain': Sfx.skill('portal'); B.vfx.ring(c, sk.glow, sk.splash * 1.7, 1.2); [0, 600, 1200, 1800].forEach((ms, i) => setTimeout(() => { if (!B.open || B.paused) return; if (sk.kind === 'slashdomain') B.vfx.slashFx?.(c.clone().add(V((i % 2) * 3 - 1.5, 0, (i % 3) - 1)), sk.glow, 0.9); bookBlast(c, sk, 0.62); }, ms)); break;
-    case 'stasis': Sfx.skill('portal'); B.vfx.ring(c, sk.glow, sk.splash * 1.6, 1.4); if (E.alive) { E.stun = Math.max(E.stun || 0, 3.2); E.slowT = 5; } bookBlast(c, sk, 0.5); break;
-    case 'ice': Sfx.skill('slash'); B.vfx.burst(c.clone().add(V(0, 1.6, 0)), sk.col, 44, 8, 1); bookBlast(c, sk, 1); if (E.alive) E.slowT = 3.5; break;
-    case 'firearrow': Sfx.skill('kon'); B.vfx.flamePatch(c, 3.2, 2.4); bookBlast(c, sk, 1.25); break;
-    case 'lightning': Sfx.skill('slash'); B.vfx.burst(c.clone().add(V(0, 5, 0)), sk.col, 40, 13, 0.6); bookBlast(c, sk, 1.2); if (E.alive) E.stun = Math.max(E.stun || 0, 1.2); break;
-    case 'gravity': Sfx.skill('grip'); B.arena?.crater?.(c, 3.4); bookBlast(c, sk, 1.45); if (E.alive) { E.kvY = Math.min(E.kvY || 0, -6); E.stun = Math.max(E.stun || 0, 1.6); } break;
-    case 'antigrav': Sfx.skill('portal'); P.kvY = Math.max(P.kvY || 0, 10.5); setTimeout(() => B.open && bookBlast(c, sk, 0.9), 620); break;
-    default: bookBlast(c, sk, 1);
-  }
-  return true;
-}
-
 function ensureVoice() {
   if (B.voice) return B.voice;
   B.voice = createVoice({
-    allowedKeys: () => [...B.skills.map((s) => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash', ...BOOK_SKILLS.map((x) => x.key)],
+    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key)])],
     onSkill: voiceSkill,
     onError: (kind, msg) => { toast('🎙️ ' + msg, 2600); paintVoice(); },
     onState: () => paintVoice(),
@@ -2047,17 +2042,18 @@ function paintVoice() {
     : listening && st.reason === 'no-speech' ? '안 들려요 — 마이크 가까이서 짧게 “불꽃”처럼 말해 보세요'
     : listening && st.reason === 'network' ? '인식 서버 연결이 약해요 — 자동으로 다시 듣는 중'
     : listening && st.reason ? `다시 듣는 중 (${st.reason}) — 짧게 말해 보세요`
-    : listening ? '듣는 중 — “불꽃·얼음·운석·블랙홀·싱크홀·베기”'
-    : '“불꽃”처럼 말해 보세요';
+    : listening ? '듣는 중 — “1번”부터 “10번”까지 외쳐 보세요'
+    : '“1번”처럼 번호로 말해 보세요';
 }
 function wirePractice() {
-  renderEquip();
   if (wirePractice._done) return; wirePractice._done = true;
   document.querySelectorAll('#mb-practice [data-pcls]').forEach((b) => b.addEventListener('click', () => switchPracticeClass(b.dataset.pcls)));
   el('mb-void')?.addEventListener('click', () => castVoidGrip('button'));
   el('mb-kon')?.addEventListener('click', () => castKon('button'));
   el('mb-sink')?.addEventListener('click', () => castSinkhole('button'));
   el('mb-slash')?.addEventListener('click', () => castBigSlash('button'));
+  el('mb-domain')?.addEventListener('click', () => castDomain('button'));
+  el('mb-lightning')?.addEventListener('click', () => castLightning('button'));
   el('mb-skin')?.addEventListener('click', toggleSkin);
   el('mb-reset-bld')?.addEventListener('click', resetPracticeBuildings);
   el('mb-book-btn')?.addEventListener('click', openBook);
@@ -2075,11 +2071,9 @@ function wirePractice() {
   const cmdBox = el('mb-cmdlist');
   if (cmdBox && !cmdBox.dataset.done) {
     cmdBox.dataset.done = '1';
-    const specials = [['불꽃·얼음', '직업 스킬 이름'], ['블랙홀', '공통 궁극기'], ['5번 움켜쥠', '“움켜쥐어”'], ['6번 콘', '“콘”'], ['7번 싱크홀', '“싱크홀”'], ['8번 베기', '“베기/배기”']];
-    cmdBox.innerHTML = '<h4>🎙️ 음성 명령 — 번호로도, 이름으로도 돼요</h4>' +
-      specials.map(([a, b]) => `<div class="it"><b>${a}</b><span>${b}</span></div>`).join('') +
-      BOOK_SKILLS.map((sk) => `<button type="button" class="it" data-cmd="${sk.key}"><b>${sk.n}번</b>${sk.em} ${sk.kr}<span>“${sk.n}번” 또는 “${sk.kr}”</span></button>`).join('');
-    cmdBox.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => castBookSkill(BOOK_BY_KEY[b.dataset.cmd], 'cmdlist')));
+    cmdBox.innerHTML = '<h4>🎙️ 음성 명령 — 번호로 외치는 게 가장 정확해요</h4>' +
+      TEN_SKILLS.map((sk) => `<button type="button" class="it" data-cmd="${sk.key}"><b>“${sk.n}번”</b>${sk.em} ${sk.kr}<span>또는 “${sk.kr}”</span></button>`).join('');
+    cmdBox.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => castTenSkill(b.dataset.cmd, 'cmdlist')));
   }
   el('mb-cmd-btn')?.addEventListener('click', () => {
     const on = cmdBox.classList.toggle('on');
@@ -2098,7 +2092,7 @@ function wirePractice() {
     const v = ensureVoice();
     paintVoice();
     const on = await v.toggle();   // 마이크 권한을 명시 요청하고 결과를 기다려요
-    if (on) toast('🎙️ 음성 공격 켜짐 — “불꽃”, “싱크홀”, “베기”처럼 말해 보세요', 2000);
+    if (on) toast('🎙️ 음성 공격 켜짐 — “1번”부터 “10번”까지 외쳐 보세요', 2000);
     else if (v.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐', 1200);
     paintVoice();
   });
@@ -2393,6 +2387,8 @@ function bindInput() {
     if (e.code === 'Digit6') { castKon('key'); e.preventDefault(); }
     if (e.code === 'Digit7') { castSinkhole('key'); e.preventDefault(); }
     if (e.code === 'Digit8') { castBigSlash('key'); e.preventDefault(); }
+    if (e.code === 'Digit9') { castDomain('key'); e.preventDefault(); }
+    if (e.code === 'Digit0') { castLightning('key'); e.preventDefault(); }
     if (e.code === 'Space') { jump('player'); e.preventDefault(); }
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }

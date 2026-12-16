@@ -354,7 +354,7 @@ body.has-upd #login .topbar{display:none}
 @media (min-width:900px){#advSkills{bottom:calc(env(safe-area-inset-bottom,0px) + 14px);gap:8px;padding:7px 10px}.advSk{width:52px;height:52px}.advSk b{font-size:20px}.advSk small{font-size:9.5px}}
 @media (orientation:landscape) and (max-height:520px){#advSkills{bottom:8px;gap:5px;padding:5px 7px}.advSk{width:42px;height:42px}}
 
-/* ═══ 2026.12.16.9 · 메인 화면 틀 안에 쏙 (시계·노치 안 가리게) ═══ */
+/* ═══ 2026.12.17.1 · 메인 화면 틀 안에 쏙 (시계·노치 안 가리게) ═══ */
 #login{padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px);align-items:flex-start}
 #login .sheet{width:min(430px,calc(100vw - 20px));max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 14px;margin:0 auto}
 #login .topbar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 6px;flex-wrap:nowrap}
@@ -371,6 +371,41 @@ body.has-upd #login .topbar{display:none}
 #login .btn.mode{min-height:78px;padding:9px 5px 8px}
 #login .btn.mode .mi{font-size:21px}#login .btn.mode b{font-size:14px}
 @media (max-width:380px){#login .btn.pill{font-size:10px}#login .logo{font-size:30px}}
+
+/* ═══ 2026.12.17.1 · 홈 왼쪽 바 개편 ═══ */
+#login .sheet{width:min(860px,calc(100vw - 16px));padding:0;overflow:hidden}
+.home-wrap{display:grid;grid-template-columns:168px 1fr;min-height:min(640px,calc(100dvh - 36px))}
+.home-rail{background:linear-gradient(180deg,#23402e,#16281d);color:#eaffea;padding:14px 10px;display:flex;flex-direction:column;gap:7px}
+.home-rail .logo{color:#fff;font-size:27px;margin:2px 0 2px}
+.home-rail .logo b{color:#8fe06a}
+.home-rail .tag{color:#cfe8c8;font-size:11px;margin-bottom:8px}
+.rail-btn{display:flex;align-items:center;gap:9px;text-align:left;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#f2fff0;border-radius:15px;padding:11px 10px;font-family:inherit;font-weight:900;font-size:14px;cursor:pointer;transition:transform .12s,background .12s}
+.rail-btn small{display:block;font-size:10px;font-weight:700;opacity:.78;margin-top:1px}
+.rail-btn .mi{font-size:21px;flex:0 0 auto}
+.rail-btn:hover,.rail-btn:focus-visible{background:rgba(143,224,106,.28);transform:translateX(3px)}
+.rail-btn.main{background:linear-gradient(160deg,#8fe06a,#4f9243);color:#173d10;border-color:#b8ef9c;animation:railPulse 2.2s ease-in-out infinite}
+.rail-btn.coop{background:linear-gradient(160deg,#3f9a8f,#1d6a5f);border-color:#7fe8d8}
+@keyframes railPulse{50%{box-shadow:0 0 0 6px rgba(143,224,106,.22)}}
+.rail-foot{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.rail-foot .btn{padding:7px 2px;font-size:11px;border-radius:11px}
+.home-main{padding:14px 16px 16px;overflow-y:auto;max-height:calc(100dvh - 36px);background:linear-gradient(180deg,#fff8ea,#fff1d4)}
+.hero-card{display:flex;gap:14px;align-items:center;background:linear-gradient(150deg,#dff3ff,#eaffd9);border:2px solid var(--line);border-radius:20px;padding:12px 14px}
+.hero-face{width:86px;height:86px;flex:0 0 auto;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:52px;background:radial-gradient(circle at 35% 30%,#fff,#ffe9a8);border:4px solid #ffd34d;box-shadow:0 6px 0 rgba(160,110,30,.35);animation:heroBob 1.8s ease-in-out infinite}
+@keyframes heroBob{50%{transform:translateY(-5px) rotate(-2deg)}}
+.hero-card h2{margin:0;font-size:19px}
+.hero-card p{margin:3px 0 0;font-size:12px;font-weight:700;opacity:.8;line-height:1.45}
+.coop-box{margin-top:12px;background:linear-gradient(160deg,#e6fff6,#c9f2df);border:2px dashed #3f9a8f;border-radius:18px;padding:11px 12px}
+.coop-box h3{margin:0 0 4px;font-size:15px}
+.coop-box p{margin:0 0 8px;font-size:11.5px;font-weight:700;opacity:.85;line-height:1.45}
+@media (max-width:640px){
+  .home-wrap{grid-template-columns:118px 1fr}
+  .home-rail{padding:10px 7px}.home-rail .logo{font-size:21px}.home-rail .tag{display:none}
+  .rail-btn{padding:9px 7px;font-size:12px;gap:6px}.rail-btn .mi{font-size:17px}.rail-btn small{display:none}
+  .home-main{padding:10px}
+  .hero-face{width:62px;height:62px;font-size:38px}
+  .hero-card h2{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){.hero-face,.rail-btn.main{animation:none}}
 </style>
 </head>
 <body>
@@ -391,49 +426,61 @@ body.has-upd #login .topbar{display:none}
 
   <!-- 로그인 · 시작 -->
   <section id="login">
-    <div class="sheet">
-      <div class="topbar"><button class="btn pill solo" id="bSoloHome" title="방·친구 없이 나 혼자 바로 시작해요">🏠 혼자 게임하기</button><button class="btn pill" id="bHomeUpd">🔄 업데이트</button><button class="btn pill leaf" id="bInstall" style="display:none">📲 설치</button><button class="btn pill" id="bSettings">⚙ 설정</button></div>
-      <div class="logo">🌿 <b>팜</b>게임</div>
-      <div class="tag">구름이와 마을 사람들이 밤마다 찾아오는 적을 막아 냅니다.<br>스테이지마다 강해지고, 5일마다 보스가 옵니다.</div>
-      <div id="joinBanner" class="story" style="display:none"></div>
-      <label for="nick">로그인 아이디 (필수)</label>
-      <input id="nick" type="text" maxlength="10" placeholder="친구에게 보일 이름, 예: 구름이" autocomplete="off">
-      <label>직업 고르기</label>
-      <div class="classes" id="classPick">
-        <button class="cbtn on" data-c="mage"><span class="i">🧙</span>마법사<small>⚡ 번개 체인</small></button>
-        <button class="cbtn" data-c="archer"><span class="i">🏹</span>궁수<small>🏹 화살비</small></button>
-        <button class="cbtn" data-c="warrior"><span class="i">⚔</span>전사<small>🌀 회전 베기</small></button>
+    <div class="sheet"><div class="home-wrap">
+      <nav class="home-rail" aria-label="게임 종류">
+        <div class="logo">🌿 <b>팜</b>게임</div>
+        <div class="tag">왼쪽에서 골라 바로 들어가요</div>
+        <button class="rail-btn main" id="bStart"><span class="mi">🌱</span><span>모험<small>마을 지키기</small></span></button>
+        <button class="rail-btn" id="bPractice"><span class="mi">🎯</span><span>기술 연습<small>건물 파괴·음성 1~10번</small></span></button>
+        <button class="rail-btn" id="bMagBattle"><span class="mi">⚔️</span><span>1:1 마법 배틀<small>손동작·음성 대결</small></span></button>
+        <button class="rail-btn" id="bDuel"><span class="mi">🏢</span><span>아파트 대결<small>창 던지기</small></span></button>
+        <button class="rail-btn" id="bHide"><span class="mi">🕯</span><span>촛불 숨바꼭질<small>그림자 몰래</small></span></button>
+        <button class="rail-btn coop" id="bCoop"><span class="mi">👥</span><span>친구와 함께<small>초대 링크 만들기</small></span></button>
+        <div class="rail-foot">
+          <button class="btn" id="bContinue">▶ 이어하기</button>
+          <button class="btn" id="bNew">🆕 새로</button>
+          <button class="btn pill solo" id="bSoloHome" title="방·친구 없이 나 혼자 바로 시작해요">🏠 혼자</button>
+          <button class="btn pill" id="bHomeUpd">🔄 업데이트</button>
+          <button class="btn pill leaf" id="bInstall" style="display:none">📲 설치</button>
+          <button class="btn pill" id="bSettings">⚙ 설정</button>
+        </div>
+      </nav>
+      <div class="home-main">
+        <div class="hero-card">
+          <div class="hero-face" id="heroFace">🧙</div>
+          <div><h2 id="heroName">모험가</h2><p id="heroDesc">마법사 · 번개로 여럿을 한 번에 묶어요.<br>스킬은 음성으로 “1번”부터 “10번”까지 외치면 나가요.</p></div>
+        </div>
+        <div id="joinBanner" class="story" style="display:none"></div>
+        <label for="nick">로그인 아이디 (필수)</label>
+        <input id="nick" type="text" maxlength="10" placeholder="친구에게 보일 이름, 예: 구름이" autocomplete="off">
+        <label>직업 고르기</label>
+        <div class="classes" id="classPick">
+          <button class="cbtn on" data-c="mage"><span class="i">🧙</span>마법사<small>⚡ 번개 체인</small></button>
+          <button class="cbtn" data-c="archer"><span class="i">🏹</span>궁수<small>🏹 화살비</small></button>
+          <button class="cbtn" data-c="warrior"><span class="i">⚔</span>전사<small>🌀 회전 베기</small></button>
+        </div>
+        <label>내 캐릭터 색 (친구와 구분)</label>
+        <div class="swatches" id="colorPick"><button class="sw on" data-k="0" style="background:#ffd34d"></button><button class="sw" data-k="1" style="background:#ff8fb8"></button><button class="sw" data-k="2" style="background:#7fd0ff"></button><button class="sw" data-k="3" style="background:#8fe08a"></button><button class="sw" data-k="4" style="background:#b99cff"></button><button class="sw" data-k="5" style="background:#ff9f5a"></button></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px">🎨 품질
+          <select id="qualitySel" style="flex:1;padding:7px;border-radius:10px;border:2px solid var(--line);font-weight:800">
+            <option value="auto">🤖 자동 (기기·속도 맞춤)</option>
+            <option value="light">🔋 가볍게 (모바일·패드 추천)</option>
+            <option value="high">✨ 고품질 (노트북에서만)</option>
+          </select></label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="skinTwin"> 👧 보라 트윈테일·흰 드레스 스킨 <span style="opacity:.7;font-weight:600;font-size:11px">연습장·1:1에서 적용</span></label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="endless"> ♾ 무한 밤 모드 <span id="endNote" style="opacity:.7;font-weight:600;font-size:11px"></span></label>
+        <div class="coop-box">
+          <h3>👥 친구 온라인 대결·함께하기</h3>
+          <p>왼쪽 <b>친구와 함께</b>를 누르면 초대 링크와 6자리 코드가 만들어져요. 친구는 링크만 열면 바로 대기실로 들어와요. 받은 링크나 코드를 아래에 붙여넣어도 돼요.</p>
+          <div class="row" style="margin-top:0;align-items:center">
+            <input id="joinCode" maxlength="200" placeholder="초대 링크 또는 6자리 코드" autocomplete="off" style="flex:1;min-width:0;padding:10px;border-radius:14px;border:2px solid var(--line);font-weight:800">
+            <input id="joinNick" maxlength="10" placeholder="아이디" autocomplete="off" style="width:86px;padding:10px;border-radius:14px;border:2px solid var(--line);font-weight:800">
+            <button class="btn leaf" id="bJoin">🔗 바로 입장</button>
+          </div>
+        </div>
+        <div class="story" id="storyLine">촌장님이 말했어요. "보석을 지키는 것이 우리 마을을 지키는 일이야."</div>
       </div>
-      <label>내 캐릭터 색 (친구와 구분)</label>
-      <div class="swatches" id="colorPick"><button class="sw on" data-k="0" style="background:#ffd34d"></button><button class="sw" data-k="1" style="background:#ff8fb8"></button><button class="sw" data-k="2" style="background:#7fd0ff"></button><button class="sw" data-k="3" style="background:#8fe08a"></button><button class="sw" data-k="4" style="background:#b99cff"></button><button class="sw" data-k="5" style="background:#ff9f5a"></button></div>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px">🎨 품질
-        <select id="qualitySel" style="flex:1;padding:7px;border-radius:10px;border:2px solid var(--line);font-weight:800">
-          <option value="auto">🤖 자동 (기기·속도 맞춤)</option>
-          <option value="light">🔋 가볍게 (모바일·패드 추천)</option>
-          <option value="high">✨ 고품질 (노트북에서만)</option>
-        </select></label>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="skinTwin"> 👧 보라 트윈테일·흰 드레스 스킨 <span style="opacity:.7;font-weight:600;font-size:11px">연습장·1:1에서 적용</span></label>
-      <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="endless"> ♾ 무한 밤 모드 <span id="endNote" style="opacity:.7;font-weight:600;font-size:11px"></span></label>
-      <button class="btn leaf" id="bStart"><span class="bs-ic">🌱⚔️</span><b>모험 시작</b><small>마을을 지키고 번성시키러 떠나요</small></button>
-      <div class="modes">
-        <button class="btn mode m-duel" id="bDuel"><span class="mi">🏢🧙</span><b>아파트 대결</b><small>창을 던져 상대 아파트 맞히기</small></button>
-        <button class="btn mode m-mag" id="bMagBattle"><span class="mi">⚔️🔮</span><b>1:1 마법 배틀</b><small>스킬·블랙홀·공중전 · 손동작</small></button>
-        <button class="btn mode m-practice" id="bPractice"><span class="mi">🎯🏢</span><b>기술 연습</b><small>아파트·건물 파괴 · 🦊 콘 궁극기 · 음성</small></button>
-        <button class="btn mode m-hide" id="bHide"><span class="mi">🕯🌙</span><b>촛불 숨바꼭질</b><small>그림자 몰래 촛불 끄기</small></button>
-        <button class="btn mode m-coop" id="bCoop"><span class="mi">👥</span><b>함께하기</b><small>초대 링크로 같은 마을</small></button>
-      </div>
-      <div class="row">
-        <button class="btn" id="bContinue">▶ 이어하기</button>
-        <button class="btn" id="bNew">🆕 새로 시작</button>
-      </div>
-      <div class="row" style="align-items:center">
-        <input id="joinCode" maxlength="200" placeholder="초대 링크 또는 6자리 코드" autocomplete="off" style="flex:1;min-width:0;padding:10px;border-radius:14px;border:2px solid var(--line);font-weight:800">
-        <input id="joinNick" maxlength="10" placeholder="아이디" autocomplete="off" style="width:86px;padding:10px;border-radius:14px;border:2px solid var(--line);font-weight:800">
-        <button class="btn" id="bJoin">🔗 참가</button>
-      </div>
-      <div class="story" id="storyLine">촌장님이 말했어요. "보석을 지키는 것이 우리 마을을 지키는 일이야."</div>
-      <div class="note">👥 함께하기를 누르면 초대 링크가 복사돼요. 같은 링크로 들어온 친구와 한 마을을 지킬 수 있어요(최대 4명). 저장은 이 기기에 돼요.</div>
-    </div>
+    </div></div>
   </section>
 
   <!-- HUD -->
@@ -657,9 +704,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.16.9"></script>
-<script type="module" src="battle/boot.js?v=2026.12.16.9"></script>
-<script src="pwa.js?v=2026.12.16.9"></script>
+<script src="game.js?v=2026.12.17.1"></script>
+<script type="module" src="battle/boot.js?v=2026.12.17.1"></script>
+<script src="pwa.js?v=2026.12.17.1"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -716,7 +763,7 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.16.9"></script>
+<script defer src="integrations.js?v=2026.12.17.1"></script>
 <script>
 (function(){var q=document.getElementById('qualitySel');
 if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}
