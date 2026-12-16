@@ -2866,17 +2866,47 @@ function paintAdvVoice() {
   const sm = b.querySelector('small');
   if (sm) sm.textContent = on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
+
+/* 📚 스킬 창 20종 (모험) — 이름/1~20번 음성, 연습장·1:1과 같은 번호·이름 */
+const ADV_BOOK = [
+  ['무한 방어막','♾️',8,0,0,0x9fe8ff],['푸른 인력구','🔵',6,26,6,0x6ab8ff],['붉은 척력구','🔴',6,30,6.5,0xff8a7a],['보라 허식구','🟣',12,70,8,0xc89bff],
+  ['검은 섬광','⚡',5,44,3,0xff2a4a],['그림자 소환','🐺',10,18,4,0x8a7aff],['그림자 이동','🌑',6,22,3.5,0x6a5aff],['피의 칼날','🩸',4,34,2.5,0xff6a7a],
+  ['피의 소용돌이','🌪️',8,36,6,0xff8a9a],['저주 못 박기','📌',7,40,3,0xd8c89a],['공간 베기','✂️',7,52,7,0xe8f6ff],['영역 전개','🔮',16,20,10,0xb89bff],
+  ['정지 영역','🧠',14,16,9,0xfff2c8],['참격 영역','🗡️',16,24,10,0xffd8d8],['얼음 결정','🧊',6,36,5,0xcdf2ff],['화염 화살','🏹',6,48,5.5,0xffc86a],
+  ['번개 창','🔱',6,46,4,0xfff6a8],['중력 압축','🪨',9,50,7,0xc8b89a],['반중력 도약','🕊️',6,20,4,0xd8ffe8],['반전 회복','💚',12,0,0,0xa8ffc8],
+];
+const advBookCd = {};
+function castAdvBook(n) {
+  const b = ADV_BOOK[n - 1]; if (!b || !G || !running || window.__MB_ON) return false;
+  const now = performance.now();
+  if ((advBookCd[n] || 0) > now) { toast(`${b[1]} ${b[0]} · ${Math.ceil((advBookCd[n] - now) / 1000)}초 뒤`); return false; }
+  advBookCd[n] = now + b[2] * 1000;
+  toast(`${b[1]} ${n}번 ${b[0]}!`);
+  sfx(n === 20 || n === 1 ? 'skill' : n % 3 === 0 ? 'hole' : 'meteor'); vib('skill');
+  if (n === 20) { G.hp = Math.min(G.maxHp, G.hp + 34); puff(px, pz, 26, b[5]); glowAt(px, 1.6, pz, 3, b[5], .8); return true; }
+  if (n === 1) { puff(px, pz, 30, b[5]); glowAt(px, 1.4, pz, 4, b[5], 1); shockwave(px, pz, 4.5); return true; }
+  if (n === 19) { jv = Math.max(jv || 0, 10); }
+  const tp = advTargetPoint({ range: 26 }, 0);
+  const hits = advDamageAt(tp.x, tp.z, b[4], b[3] * skillDmgMul(), { kb: 1.1 });
+  puff(tp.x, tp.z, 34, b[5]); glowAt(tp.x, 1.4, tp.z, 4 + b[4] * .5, b[5], .8); shockwave(tp.x, tp.z, b[4] * 1.4);
+  if (n === 6) [500, 1000].forEach(ms => setTimeout(() => { if (running && !window.__farmPaused) { advDamageAt(tp.x, tp.z, b[4], b[3], { kb: .9 }); puff(tp.x, tp.z, 24, b[5]); } }, ms));
+  if (n === 12 || n === 14 || n === 9) [600, 1200, 1800].forEach(ms => setTimeout(() => { if (running && !window.__farmPaused) { advDamageAt(tp.x, tp.z, b[4], b[3] * .7, { kb: .8 }); shockwave(tp.x, tp.z, b[4]); } }, ms));
+  if (n === 7) { px = clamp(tp.x + 1.6, -LIM, LIM); pz = clamp(tp.z + 1.6, -LIM, LIM); }
+  return hits >= 0;
+}
+
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.5');
+      const mod = await import('./battle/voice.js?v=2026.12.16.6');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash'],
+        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash', ...Array.from({length:20},(_,i)=>'book'+(i+1))],
         onSkill: (key, text) => {
           if (key === 'voidgrip') { castAdvVoidGrip(); return; }
           if (key === 'kon') { castAdvKon(); return; }
           if (key === 'sinkhole') { castAdvSinkhole(); return; }
           if (key === 'bigslash') { castAdvBigSlash(); return; }
+          if (/^book\d+$/.test(key)) { castAdvBook(+key.slice(4)); return; }
           const i = advSkills().findIndex(s => s.key === key);
           if (i >= 0) castAdvSkill(i, .9, 0); else toast(`🎙️ “${text}” — 지금 직업 스킬이 아니에요`);
         },
@@ -3061,7 +3091,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.5');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.6');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4932,7 +4962,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.5';
+const APP_VERSION = '2026.12.16.6';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

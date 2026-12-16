@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH } from './skills.js?v=2026.12.16.5';
-import { createVoice } from './voice.js?v=2026.12.16.5';
-import { createVfx } from './vfx.js?v=2026.12.16.5';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.5';
-import { createHands } from './gesture.js?v=2026.12.16.5';
-import { Sfx } from './audio.js?v=2026.12.16.5';
-import { createCompass } from './radar.js?v=2026.12.16.5';
-import { createAtmos } from './atmos.js?v=2026.12.16.5';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, BOOK_SKILLS, BOOK_BY_KEY } from './skills.js?v=2026.12.16.6';
+import { createVoice } from './voice.js?v=2026.12.16.6';
+import { createVfx } from './vfx.js?v=2026.12.16.6';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.6';
+import { createHands } from './gesture.js?v=2026.12.16.6';
+import { Sfx } from './audio.js?v=2026.12.16.6';
+import { createCompass } from './radar.js?v=2026.12.16.6';
+import { createAtmos } from './atmos.js?v=2026.12.16.6';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1915,10 +1915,84 @@ function voiceSkill(key, text) {
   setSkillSlot(i);
   cast(i, 0.9, 'voice');
 }
+
+/* 📚 스킬 창 20종 — 장착 8칸(저장), 탭 발동, 길게 눌러 장착, 음성 이름·1~20번 */
+const BOOK_EQUIP_KEY = 'mb-book-equip-v1';
+function loadEquip() {
+  try { const a = JSON.parse(localStorage.getItem(BOOK_EQUIP_KEY) || '[]'); if (Array.isArray(a) && a.length === 8 && a.every((k) => BOOK_BY_KEY[k])) return a; } catch (e) {}
+  return ['book4', 'book12', 'book5', 'book11', 'book6', 'book17', 'book18', 'book20'];
+}
+B.bookEquip = loadEquip(); B.bookSel = 0; B.bookCdUntil = {};
+function saveEquip() { try { localStorage.setItem(BOOK_EQUIP_KEY, JSON.stringify(B.bookEquip)); } catch (e) {} renderEquip(); }
+function renderEquip() {
+  const box = el('mb-equip'); if (!box) return;
+  box.innerHTML = B.bookEquip.map((k, i) => { const sk = BOOK_BY_KEY[k]; const cd = Math.max(0, (B.bookCdUntil[k] || 0) - performance.now()); return `<button type="button" data-equip="${i}" class="${cd > 0 ? 'cd' : ''}" title="${sk.n}번 ${sk.kr}">${sk.em}<small>${sk.n}</small></button>`; }).join('');
+  box.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => castBookSkill(BOOK_BY_KEY[B.bookEquip[+b.dataset.equip]], 'equip')));
+}
+function openBook() {
+  const m = el('mb-book'); if (!m) return; m.classList.remove('hidden');
+  const slots = el('mb-book-slots');
+  slots.innerHTML = B.bookEquip.map((k, i) => { const sk = BOOK_BY_KEY[k]; return `<button type="button" data-slot="${i}" class="${i === B.bookSel ? 'sel' : ''}" title="${sk.kr}"><small>${i + 1}칸</small>${sk.em}</button>`; }).join('');
+  slots.querySelectorAll('[data-slot]').forEach((b) => b.addEventListener('click', () => { B.bookSel = +b.dataset.slot; openBook(); }));
+  const grid = el('mb-book-grid');
+  grid.innerHTML = BOOK_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-book="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
+  grid.querySelectorAll('[data-book]').forEach((b) => {
+    let timer = 0, long = false;
+    b.addEventListener('pointerdown', () => { long = false; timer = setTimeout(() => { long = true; B.bookEquip[B.bookSel] = b.dataset.book; saveEquip(); toast(`📚 ${B.bookSel + 1}칸에 ${BOOK_BY_KEY[b.dataset.book].kr} 장착`, 1400); openBook(); }, 520); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, () => clearTimeout(timer)));
+    b.addEventListener('click', () => { if (long) return; el('mb-book').classList.add('hidden'); castBookSkill(BOOK_BY_KEY[b.dataset.book], 'book'); });
+  });
+}
+function bookBlast(c, sk, power = 1) {
+  B.vfx.explosion(c.clone().add(V(0, 1, 0)), sk.glow, 1.2 + sk.splash * 0.22 * power);
+  B.vfx.burst(c.clone().add(V(0, 1, 0)), sk.col, Math.round(26 * power), 11 * power, 0.8);
+  B.vfx.ring(c, sk.glow, sk.splash * 1.5 * power, 0.55);
+  B.arena?.blast(c, sk.splash * power, sk.dmg * sk.bld * power);
+  B.arena?.groundHit(c, sk.splash * 0.8, power);
+  if (B.enemy.alive && B.enemy.pos.distanceTo(c) <= sk.splash + 1.5) {
+    const dir = B.enemy.pos.clone().sub(c); dir.y = 0; if (dir.lengthSq() < 0.01) dir.set(0, 0, 1); dir.normalize();
+    B.enemy.kv.add(dir.multiplyScalar(7 * power)); B.enemy.kvY = Math.max(B.enemy.kvY || 0, 5 * power);
+    damageUnit('enemy', sk.dmg * power, 'player');
+  }
+  shake(0.5 * power); buzz(24);
+}
+function castBookSkill(sk, from = 'book') {
+  if (!sk || !B.open || B.paused) return false;
+  const now = performance.now();
+  if ((B.bookCdUntil[sk.key] || 0) > now && !B.practice) { toast(`${sk.em} ${sk.kr} · ${Math.ceil(((B.bookCdUntil[sk.key] - now) / 1000))}초 뒤`, 900); return false; }
+  B.bookCdUntil[sk.key] = now + sk.cd * 1000; renderEquip(); setTimeout(renderEquip, sk.cd * 1000 + 30);
+  const t = currentTarget();
+  const c = t ? t.pos.clone() : B.player.pos.clone().add(V(Math.sin(B.camYaw) * 12, 0, Math.cos(B.camYaw) * 12));
+  c.y = 0;
+  toast(`${sk.em} ${sk.n}번 ${sk.kr}!`, 1100);
+  const P = B.player, E = B.enemy;
+  switch (sk.kind) {
+    case 'shield': setWard(true, 'book'); Sfx.skill('portal'); B.vfx.ring(P.pos, sk.glow, 4.5, 0.8); setTimeout(() => { if (B.open) setWard(false, 'book'); }, 2600); break;
+    case 'heal': P.hp = Math.min(P.max, P.hp + 34); B.hudDirty = true; Sfx.skill('portal'); B.vfx.burst(P.pos.clone().add(V(0, 1.4, 0)), sk.col, 34, 5, 1.1); dmgText(P.pos.clone().add(V(0, 2.4, 0)), '+34 회복', '#a8ffc8', true); break;
+    case 'pull': Sfx.skill('sinkhole'); B.arena?.pull(c, sk.splash + 3, 1.6); if (E.alive) { const d = c.clone().sub(E.pos); d.y = 0; E.kv.add(d.normalize().multiplyScalar(11)); } setTimeout(() => B.open && bookBlast(c, sk, 0.9), 650); break;
+    case 'push': case 'voidball': Sfx.skill('portal'); B.vfx.ring(c, sk.glow, 3, 0.5); setTimeout(() => B.open && bookBlast(c, sk, sk.kind === 'voidball' ? 1.5 : 1.15), 420); break;
+    case 'flash': Sfx.skill('slash'); B.vfx.burst(c.clone().add(V(0, 1.4, 0)), 0xff2a4a, 40, 15, 0.5); bookBlast(c, sk, 1); if (E.alive) E.stun = Math.max(E.stun || 0, 0.9); break;
+    case 'summon': ['🐺', '🦅', '🐍'].forEach((em, i) => setTimeout(() => { if (!B.open || B.paused) return; const p = c.clone().add(V((i - 1) * 2.4, 0, (i % 2) * 2 - 1)); dmgText(p.clone().add(V(0, 2.6, 0)), em, '#c8b8ff', true); Sfx.skill('kon'); bookBlast(p, sk, 0.75); }, i * 520)); break;
+    case 'shadowstep': Sfx.skill('portal'); B.vfx.burst(P.pos.clone().add(V(0, 1, 0)), sk.col, 26, 7, 0.7); P.pos.set(clamp(c.x + 1.6, -WALK_RX, WALK_RX), 0, clamp(c.z + 1.6, -FIELD_Z, FIELD_Z)); bookBlast(c, sk, 0.8); break;
+    case 'bloodblade': case 'spaceslash': Sfx.skill('slash'); B.vfx.slashFx?.(c, sk.glow, sk.kind === 'spaceslash' ? 1.5 : 1); bookBlast(c, sk, sk.kind === 'spaceslash' ? 1.35 : 1); break;
+    case 'bloodvortex': Sfx.skill('sinkhole'); B.arena?.pull(c, sk.splash + 2, 1.1); [0, 450, 900].forEach((ms) => setTimeout(() => B.open && bookBlast(c, sk, 0.55), ms)); break;
+    case 'nail': Sfx.skill('grip'); dmgText(c.clone().add(V(0, 4, 0)), '📌', '#ffe9a8', true); bookBlast(c, sk, 1.1); if (E.alive) E.stun = Math.max(E.stun || 0, 2.2); break;
+    case 'domain': case 'slashdomain': Sfx.skill('portal'); B.vfx.ring(c, sk.glow, sk.splash * 1.7, 1.2); [0, 600, 1200, 1800].forEach((ms, i) => setTimeout(() => { if (!B.open || B.paused) return; if (sk.kind === 'slashdomain') B.vfx.slashFx?.(c.clone().add(V((i % 2) * 3 - 1.5, 0, (i % 3) - 1)), sk.glow, 0.9); bookBlast(c, sk, 0.62); }, ms)); break;
+    case 'stasis': Sfx.skill('portal'); B.vfx.ring(c, sk.glow, sk.splash * 1.6, 1.4); if (E.alive) { E.stun = Math.max(E.stun || 0, 3.2); E.slowT = 5; } bookBlast(c, sk, 0.5); break;
+    case 'ice': Sfx.skill('slash'); B.vfx.burst(c.clone().add(V(0, 1.6, 0)), sk.col, 44, 8, 1); bookBlast(c, sk, 1); if (E.alive) E.slowT = 3.5; break;
+    case 'firearrow': Sfx.skill('kon'); B.vfx.flamePatch(c, 3.2, 2.4); bookBlast(c, sk, 1.25); break;
+    case 'lightning': Sfx.skill('slash'); B.vfx.burst(c.clone().add(V(0, 5, 0)), sk.col, 40, 13, 0.6); bookBlast(c, sk, 1.2); if (E.alive) E.stun = Math.max(E.stun || 0, 1.2); break;
+    case 'gravity': Sfx.skill('grip'); B.arena?.crater?.(c, 3.4); bookBlast(c, sk, 1.45); if (E.alive) { E.kvY = Math.min(E.kvY || 0, -6); E.stun = Math.max(E.stun || 0, 1.6); } break;
+    case 'antigrav': Sfx.skill('portal'); P.kvY = Math.max(P.kvY || 0, 10.5); setTimeout(() => B.open && bookBlast(c, sk, 0.9), 620); break;
+    default: bookBlast(c, sk, 1);
+  }
+  return true;
+}
+
 function ensureVoice() {
   if (B.voice) return B.voice;
   B.voice = createVoice({
-    allowedKeys: () => [...B.skills.map((s) => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash'],
+    allowedKeys: () => [...B.skills.map((s) => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash', ...BOOK_SKILLS.map((x) => x.key)],
     onSkill: voiceSkill,
     onError: (kind, msg) => { toast('🎙️ ' + msg, 2600); paintVoice(); },
     onState: () => paintVoice(),
@@ -1944,6 +2018,7 @@ function paintVoice() {
     : '“불꽃”처럼 말해 보세요';
 }
 function wirePractice() {
+  renderEquip();
   if (wirePractice._done) return; wirePractice._done = true;
   document.querySelectorAll('#mb-practice [data-pcls]').forEach((b) => b.addEventListener('click', () => switchPracticeClass(b.dataset.pcls)));
   el('mb-void')?.addEventListener('click', () => castVoidGrip('button'));
@@ -1952,6 +2027,8 @@ function wirePractice() {
   el('mb-slash')?.addEventListener('click', () => castBigSlash('button'));
   el('mb-skin')?.addEventListener('click', toggleSkin);
   el('mb-reset-bld')?.addEventListener('click', resetPracticeBuildings);
+  el('mb-book-btn')?.addEventListener('click', openBook);
+  el('mb-book-close')?.addEventListener('click', () => el('mb-book')?.classList.add('hidden'));
   el('mb-idea-open')?.addEventListener('click', () => { renderIdeas(); el('mb-idea').classList.add('on'); });
   el('mb-idea-close')?.addEventListener('click', () => el('mb-idea').classList.remove('on'));
   el('mb-idea-save')?.addEventListener('click', () => {
