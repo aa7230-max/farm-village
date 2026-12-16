@@ -3109,7 +3109,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.6');
+      const mod = await import('./battle/voice.js?v=2026.12.17.7');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'domain'])],
         onSkill: (key, text) => {
@@ -3299,7 +3299,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.6');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.7');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4125,7 +4125,7 @@ app.addEventListener('pointerdown', e => {
     f.textContent = { mage: '🧙', archer: '🏹', warrior: '⚔️' }[profile.cls] || '🧙';
     f.style.borderColor = heroCols[profile.color | 0] || heroCols[0];
     if (n) n.textContent = profile.nick || '모험가';
-    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “1번”부터 “10번”까지 외치면 나가요.';
+    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “1번”부터 “13번”까지 외치면 나가요.';
   };
   document.querySelectorAll('#colorPick .sw').forEach(b => b.onclick = () => {
     profile.color = +b.dataset.k; saveProfile(); tintPlayer(); paintHero();
@@ -5180,7 +5180,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.6';
+const APP_VERSION = '2026.12.17.7';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
