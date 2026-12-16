@@ -694,7 +694,7 @@ export const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xf
 const findHold = { at: 0, raf: 0, down: null, up: null };
 /* ✨ 통합 스킬 슬롯의 길게 누르기 상태 */
 const skillHold = { t0: 0, pid: null, open: false, timer: 0, hover: -1 };
-function foeName() { return netOn() ? (B.net.peerNick || '친구') : `AI ${CLASS_LABEL[B.enemyCls]}`; }
+function foeName() { return netOn() ? (B.net.peerNick || '친구') : (B.practice?`AI ${CLASS_LABEL[B.enemyCls]}`:`${B.stage||1}단계 ${stageForm().name}`); }
 function foeIcon() { return netOn() ? '👥' : '🤖'; }
 function netOn() { return !!(B.net && !B.net.fallback); }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -1362,7 +1362,7 @@ function ensureDom() {
   });
   el('mb-again').addEventListener('click', () => {
     if (!B.ready) return;
-    el('mb-over').classList.remove('on'); resetMatch(); toast('⚔️ 다시 시작!', 1200);
+    el('mb-over').classList.remove('on'); if(!netOn()){B.stage=1;applyStage();} resetMatch(); toast('⚔️ 1단계부터 다시 시작!', 1200);
     if (netOn()) netSend({ k: 'again' });
   });
   el('mb-back').addEventListener('click', () => close());
@@ -1637,6 +1637,49 @@ function addFoeLook(root, cls, top) {
   B.foeParts = { sun, orb, runes };
   root.add(g);
   return g;
+}
+
+/* 🏰 AI 마법대결 스테이지: 깨면 다음 단계 다른 모습·더 강하게 (절차적 부위/색/크기만) */
+const STAGE_FORMS=[
+ {name:'태양 마법사',em:'☀️',sun:0xffc83a,orb:0xb98cff,robe:0x241430,scale:1,crown:0,wings:0,halo:0,blades:0},
+ {name:'얼음 기사',em:'❄️',sun:0x9fe4ff,orb:0x6ac8ff,robe:0x14304a,scale:1.12,crown:5,wings:0,halo:1,blades:1},
+ {name:'화염 악마',em:'🔥',sun:0xff6a2a,orb:0xff3a2a,robe:0x3a0e0e,scale:1.18,crown:2,wings:1,halo:0,blades:0},
+ {name:'그림자 닌자',em:'🌑',sun:0x8a5cff,orb:0x5c2aff,robe:0x0e0a1e,scale:0.94,crown:0,wings:0,halo:1,blades:2},
+ {name:'황금 거인',em:'👑',sun:0xffe27a,orb:0xffc83a,robe:0x3a2c08,scale:1.38,crown:7,wings:1,halo:1,blades:1},
+];
+function stageForm(){return STAGE_FORMS[((B.stage||1)-1)%STAGE_FORMS.length];}
+function applyStage(){
+  if(B.net||B.practice||!B.bot||!B.enemy)return;
+  const st=B.stage||1,f=stageForm(),loop=Math.floor((st-1)/STAGE_FORMS.length);
+  B.enemy.max=Math.round(CFG.botHp*(1+(st-1)*0.35));
+  B.stageDmg=1+(st-1)*0.16;
+  B.bot.scale.setScalar(f.scale*(1+loop*0.05));
+  if(B.foeParts){
+    B.foeParts.sun.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.position.z<0.01)o.material.color.setHex(f.sun);});
+    B.foeParts.orb.material.color.setHex(f.orb);
+    B.foeParts.runes.material.color.setHex(f.sun);
+    B.foeParts.sun.scale.setScalar(1+((st-1)%STAGE_FORMS.length)*0.12);
+  }
+  if(B.stageDecor){B.bot.remove(B.stageDecor);}
+  const g=new THREE.Group();B.stageDecor=g;
+  const mat=new THREE.MeshLambertMaterial({color:f.robe,emissive:f.sun,emissiveIntensity:0.18});
+  const glow=new THREE.MeshBasicMaterial({color:f.sun,transparent:true,opacity:0.9,side:THREE.DoubleSide});
+  for(let i=0;i<f.crown;i++){const a=(i/Math.max(1,f.crown-1)-0.5)*1.5;const c=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.34+((i%2)*0.14),6),glow);c.position.set(Math.sin(a)*0.3,1.98+Math.cos(a)*0.06,0);c.rotation.z=-a*0.7;g.add(c);}
+  if(f.wings)for(const sx of[-1,1]){const w=new THREE.Mesh(new THREE.ConeGeometry(0.34,1.15,4),mat);w.position.set(sx*0.62,1.35,-0.3);w.rotation.set(0.3,0,sx*1.15);w.scale.z=0.22;g.add(w);}
+  if(f.halo){const h=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.035,8,32),glow);h.position.set(0,2.22,-0.05);h.rotation.x=Math.PI/2.4;g.add(h);}
+  for(let i=0;i<f.blades;i++){const sx=i? -1:1;const bl=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.85,0.015),glow);bl.position.set(sx*0.52,0.95,0.18);bl.rotation.z=sx*0.5;g.add(bl);}
+  for(const sx of[-1,1]){const sh=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),mat);sh.position.set(sx*0.36,1.34,0);sh.scale.y=0.7;g.add(sh);}
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(0.09,0.8,6),mat);tail.position.set(0,0.45,-0.5);tail.rotation.x=1.1;g.add(tail);
+  B.bot.add(g);
+  const nm=el('mb-top')?.querySelector('.mb-hpwrap.e .mb-name');if(nm)nm.textContent=`${f.em} ${st}단계 ${f.name}`;
+  B.hudDirty=true;
+}
+function nextStage(why){
+  B.stage=(B.stage||1)+1;const f=stageForm();
+  applyStage();resetMatch();
+  B.player.hp=Math.min(B.player.max,B.player.hp+B.player.max*0.4); // 단계 클리어 회복 40%
+  toast(`🏰 ${why} — ${B.stage}단계! ${f.em} ${f.name} 등장 (체력·공격 강화)`,2800);
+  Sfx.win();buzz(HAPTIC.heavy);B.hudDirty=true;
 }
 
 function loadHeroModel() {
@@ -2322,7 +2365,7 @@ export async function open(opts = {}) {
   // 손 조작 자동 시작 상태를 매 판 새로 (이전 판의 '껐음·건너뜀'을 끌고 오지 않게)
   B.handAutoDone = false; B.handSkip = false; B.camNote = null; B.camQuiet = false;
   if (B.handRetryFn) { try { el('mb').removeEventListener('pointerdown', B.handRetryFn, true); } catch (e) { } B.handRetryFn = null; B.handRetry = false; }
-  B.practice = !!opts.practice;
+  B.practice = !!opts.practice; B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
   B.voidCd = 0; B.konCd = 0; B.sinkCd = 0; B.slashCd = 0;
   B.cls = ['mage', 'archer', 'warrior'].includes(opts.cls) ? opts.cls : 'mage';
   B.net = opts.net && opts.net.match ? { ...opts.net, fallback: false, ch: null, started: false, rxAt: 0, sendT: 0, hiT: 0, tgt: null, sent: {} } : null;
@@ -2465,6 +2508,7 @@ export async function open(opts = {}) {
   tintHero(B.bot, foeCol, B.net ? foeCol : 0xff4d4d, 0.5);
   addGear(B.bot, B.enemyCls, B.net ? foeCol : 0x8a3a5a, true);
   if (!B.net) addFoeLook(B.bot, B.enemyCls, foeTop);
+  applyStage();
   if (B.practice && !B.net) B.bot.scale.setScalar(1.35);   // 🎯 연습장 표적 = 태양 머리 거인처럼 크게
   B.scene.add(B.bot);
   el('mb-top').querySelector('.mb-hpwrap.e .mb-name').textContent = `${foeIcon()} ${foeName()}`;
@@ -3867,7 +3911,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const dir = aim.clone().sub(from).setY(0).normalize();
   if (!Number.isFinite(dir.x)) dir.set(0, 0, isP ? -1 : 1);
   from.addScaledVector(dir, 0.8);
-  const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : B.dc.dmg);
+  const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : B.dc.dmg * (B.stageDmg || 1));
   if (isP && netOn()) netCast(sk, power, aim, tgt);
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
@@ -4457,7 +4501,7 @@ function botThink(dt) {
     return;
   }
   if (e.nextCast > 0) return;
-  e.nextCast = (1.25 + Math.random() * 1.15) * B.dc.think;
+  e.nextCast = (1.25 + Math.random() * 1.15) * B.dc.think * Math.max(0.55, 1 - ((B.stage||1)-1) * 0.07); // 단계↑ 반응 빨라짐
   if (e.seen === false && Math.random() < 0.7) return;   // 숨어 있는 날 찾는 중엔 허공에 덜 쏘아요
   // 목표: 플레이어 70% · 내 건물 30%
   const myB = aliveBuildings('player');
@@ -4723,9 +4767,9 @@ function netRecv(m) {
 /* ══════════════════════ 승패 ══════════════════════ */
 function checkEnd() {
   if (B.over || B.practice) return;   // 🎯 연습장은 승패 없음
-  if (!B.enemy.alive) return finish('win', `${foeName()}를 쓰러뜨렸어요`);
-  if (!B.player.alive) return finish('lose', '내가 쓰러졌어요');
-  if (!aliveBuildings('enemy').length) return finish('win', `적 진영 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 모두 부쉈어요`);
+  if (!B.enemy.alive) return netOn() ? finish('win', `${foeName()}를 쓰러뜨렸어요`) : nextStage(`${foeName()} 격파!`);
+  if (!B.player.alive) return finish('lose', `${B.stage||1}단계에서 쓰러졌어요`);
+  if (!aliveBuildings('enemy').length) return netOn() ? finish('win', `적 진영 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 모두 부쉈어요`) : nextStage('적 진영 전부 파괴!');
   if (!aliveBuildings('player').length) return finish('lose', '내 진영이 모두 무너졌어요');
 }
 
@@ -4779,7 +4823,7 @@ function updateHud(force = false) {
   const mm = Math.floor(Math.max(0, B.time) / 60), ss = Math.max(0, Math.floor(B.time % 60));
   el('mb-timer').textContent = `${mm}:${String(ss).padStart(2, '0')}`;
   const tn = B.target ? (B.target.kind === 'unit' ? foeName() : B.target.kind === 'point' ? '🎯 수동 조준 (👁 초점 없음)' : B.target.b.name) : '—';
-  el('mb-obj').textContent = B.practice ? `🎯 연습 표적 ${tn} · 남은 건물 ${aliveBuildings('enemy').length}/${B.buildings.filter((b) => b.side === 'enemy').length} · 🌑5 🦊6 🕳️7 🗡️8` : `🎯 ${tn} · 적 건물을 모두 부수거나 적을 쓰러뜨리면 승리 · ${B.wardOn ? '🛡️ 결계 펴짐' : '🛡️ 대기'}`;
+  el('mb-obj').textContent = B.practice ? `🎯 연습 표적 ${tn} · 남은 건물 ${aliveBuildings('enemy').length}/${B.buildings.filter((b) => b.side === 'enemy').length} · 🌑5 🦊6 🕳️7 🗡️8` : `🏰 ${B.stage||1}단계 ${stageForm().em} ${stageForm().name} · 🎯 ${tn} · 적을 쓰러뜨리면 다음 단계 · ${B.wardOn ? '🛡️ 결계 펴짐' : '🛡️ 대기'}`;
   // ✨ 통합 스킬 슬롯: 지금 고른 스킬의 쿨타임·기가 모자람만 보여 줘요
   const sl = el('mb-skill');
   if (sl) {
