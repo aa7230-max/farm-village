@@ -174,7 +174,7 @@ const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.
 const HOVER = 8;   // 날고 손을 떼도 이 시간(초) 동안은 그 자리에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
-const KI = { max: 100, start: 50, gather: 25, passive: 3 };
+const KI = { max: 100, start: 50, gather: 25, passive: 0 };   // 자연 회복 없음 — 기 모으기 행동으로만 충전
 // 😮‍💨 기 탈진: 기를 0까지 다 쓰면 1초 동안 숨을 고르며 느려지고 기술·공격이 막혀요
 const EXHAUST = { dur: 1.0, slow: 0.45, regen: 0.55 };
 const KI_COST = [20, 35, 50, 80];   // 1·2·3·4번 스킬
@@ -2912,7 +2912,7 @@ function stepKi(dt) {
   const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather);
   P.gather = !!g;
   const before = P.ki;
-  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive) * (tired ? EXHAUST.regen : 1) * dt);
+  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : 0) * dt);   // 스스로 안 모임
   if (P.ki !== before) B.hudDirty = true;
   if (g && P.ki < KI.max) {
     B.gT = (B.gT || 0) - dt;
@@ -4375,8 +4375,8 @@ function botThink(dt) {
   }
   for (let i = 0; i < B.botCds.length; i++) if (B.botCds[i] > 0) B.botCds[i] = Math.max(0, B.botCds[i] - dt);
   if (B.botLeap) return;   // 뛰어오른 중엔 생각을 쉬어요
-  // ⚡ AI의 기: 가만히 있어도 조금씩, 모으는 중엔 빠르게 차요 (난이도별 속도의 47% — 템포를 늦춰 난사 방지)
-  e.ki = Math.min(KI.max, (e.ki ?? KI.start) + (e.gather ? B.dc.gather : B.dc.ki) * AI_KI_RATE * (isTired(e) ? EXHAUST.regen : 1) * dt);
+  // ⚡ AI의 기: 자연 회복 없음 — AI도 모으는 행동(e.gather)을 해야만 차요
+  e.ki = Math.min(KI.max, (e.ki ?? KI.start) + (e.gather && !isTired(e) ? B.dc.gather * AI_KI_RATE : 0) * dt);
   if (e.rest > 0) { e.rest -= dt; return; }   // 맞은 직후 잠깐 쉬어요
 
   // 🏠 나(플레이어)가 집 안에 숨었으면 AI는 시야를 잃고, 어느 집인지 모른 채 주변 집을 하나씩 뒤져요
