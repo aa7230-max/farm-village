@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, BOOK_SKILLS, BOOK_BY_KEY } from './skills.js?v=2026.12.16.6';
-import { createVoice } from './voice.js?v=2026.12.16.6';
-import { createVfx } from './vfx.js?v=2026.12.16.6';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.6';
-import { createHands } from './gesture.js?v=2026.12.16.6';
-import { Sfx } from './audio.js?v=2026.12.16.6';
-import { createCompass } from './radar.js?v=2026.12.16.6';
-import { createAtmos } from './atmos.js?v=2026.12.16.6';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, BOOK_SKILLS, BOOK_BY_KEY } from './skills.js?v=2026.12.16.7';
+import { createVoice } from './voice.js?v=2026.12.16.7';
+import { createVfx } from './vfx.js?v=2026.12.16.7';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.7';
+import { createHands } from './gesture.js?v=2026.12.16.7';
+import { Sfx } from './audio.js?v=2026.12.16.7';
+import { createCompass } from './radar.js?v=2026.12.16.7';
+import { createAtmos } from './atmos.js?v=2026.12.16.7';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -422,10 +422,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-practice #mb-slash{background:linear-gradient(160deg,#155e75,#0a2436);border-color:#7fe8ff}
 #mb-practice button.off{opacity:.5}
 #mb-konred{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(circle,rgba(255,30,40,.12) 30%,rgba(160,0,20,.55));opacity:0;transition:opacity .45s}
-#mb-voicebar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 176px);left:50%;transform:translateX(-50%);z-index:9;display:none;gap:6px;align-items:center;width:min(97vw,640px);box-sizing:border-box}
+#mb-voicebar{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);left:50%;transform:translateX(-50%);z-index:40;display:none;gap:6px;align-items:center;width:auto;max-width:96vw;box-sizing:border-box}
 #mb-voicebar.show{display:flex}
-#mb.practice #mb-voicebar{top:calc(env(safe-area-inset-top,0px) + 176px)}
-#mb-mic{flex:0 0 auto;white-space:nowrap;border:2px solid rgba(255,255,255,.45);background:rgba(18,24,48,.82);color:#fff8ea;border-radius:999px;padding:6px 11px;font-family:inherit;font-weight:900;font-size:11.5px;line-height:1.15;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
+
+#mb-mic{flex:0 0 auto;white-space:nowrap;border:2.5px solid #ffd34d;background:rgba(160,30,50,.92);color:#fff;border-radius:999px;padding:10px 18px;font-family:inherit;font-weight:900;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.45);line-height:1.15;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
 #mb-mic.on{background:rgba(210,58,74,.85);border-color:#ffd34d;animation:mbmic 1.2s infinite}
 #mb-mic.err{background:rgba(120,52,20,.88);border-color:#ffb066}
 @keyframes mbmic{50%{box-shadow:0 0 0 6px rgba(255,90,90,.25)}}
@@ -449,13 +449,11 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 @media (max-width:560px){
   #mb-practice{top:calc(env(safe-area-inset-top,0px) + 100px);right:8px;width:calc(100vw - 16px);padding:4px}
   #mb-practice button{font-size:9.5px;padding:5px 4px;border-radius:9px;border-width:1.5px}
-  #mb.practice #mb-voicebar{top:calc(env(safe-area-inset-top,0px) + 168px);width:calc(100vw - 8px)}
   #mb-mic{font-size:10.5px;padding:5px 9px}
   #mb-voicetxt{font-size:10px;padding:4px 7px}
 }
 @media (orientation:landscape) and (max-height:560px){
   #mb-practice{top:calc(env(safe-area-inset-top,0px) + 86px)}
-  #mb.practice #mb-voicebar{top:calc(env(safe-area-inset-top,0px) + 152px)}
   #mb-practice button{font-size:10.5px;padding:4px 6px}
 }
 #mb-load{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0f1a2a;color:#dff3ff;font-weight:900;font-size:14px}
@@ -723,7 +721,7 @@ function ensureDom() {
         <button id="mb-idea-open">💡 기술 아이디어</button>
       </div>
     </div>
-    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 켜기/끄기 — 스킬 이름을 말해요">🎙️ 음성 공격</button><span id="mb-voicetxt">“불꽃”처럼 말해 보세요</span></div>
+    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 켜기/끄기 — 스킬 이름을 말해요">🎙️ 음성</button><span id="mb-voicetxt">“불꽃”처럼 말해 보세요</span></div>
     <div id="mb-idea"><div class="card">
       <h3>💡 기술 아이디어</h3>
       <p>여기에 적은 아이디어를 다음 기술로 구현해요. 이 기기에만 저장돼요. 예: 이름·색상·어떻게 움직이고 터지는지.</p>
@@ -1000,11 +998,7 @@ function ensureDom() {
       if (!B.practice) { if (vb) { vb.style.left = ''; vb.style.width = ''; vb.style.transform = ''; } return; }
       if (pos) { const c = clampPos(pos.l, pos.t); panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto'; }
       else if (topBottom !== undefined) panel.style.top = Math.round(topBottom + 30) + 'px';
-      if (vb) {
-        const r = panel.getBoundingClientRect();
-        vb.style.left = Math.round(r.left) + 'px'; vb.style.width = Math.round(r.width) + 'px';
-        vb.style.transform = 'none'; vb.style.top = Math.round(r.bottom + 5) + 'px';
-      }
+      if (vb) { vb.style.left = ''; vb.style.width = ''; vb.style.transform = ''; vb.style.top = ''; }   // 🎙️ 음성 버튼은 메뉴 접힘/이동과 무관하게 하단 중앙 고정
     }
     B.layoutPractice = layout;
     paint();
@@ -2009,7 +2003,7 @@ function paintVoice() {
   btn.textContent = listening ? '🔴 듣는 중… 끄기'
     : st.status === 'requesting' ? '🎙️ 권한 요청 중…'
     : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '🎙️ 다시 시도'
-    : '🎙️ 음성 공격';
+    : '🎙️ 음성';
   if (txt) txt.textContent = st.lastText ? `“${st.lastText}”`
     : st.status === 'denied' ? '마이크 권한 꺼짐 — 설정 → 앱 → 팜게임 → 권한 → 마이크 허용 후 다시 눌러요'
     : st.status === 'unsupported' ? '음성 인식 미지원 — 새 팜게임 APK를 설치하거나 크롬에서 열어 주세요'

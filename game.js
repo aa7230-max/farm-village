@@ -2493,7 +2493,7 @@ function renderAdvSkills() {
   box.appendChild(bb);
   const mb = document.createElement('button'); mb.className = 'advSk'; mb.id = 'advMic';
   mb.title = '음성 공격 켜기/끄기 — 스킬 이름을 말해요';
-  mb.innerHTML = `<b>🎙️</b><small>음성</small>`;
+  mb.innerHTML = `<b>🎙️</b><small>음성</small>`; mb.style.background='rgba(160,30,50,.92)'; mb.style.borderColor='#ffd34d'; mb.style.color='#fff';
   mb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleAdvVoice(); });
   box.appendChild(mb);
   paintAdvVoice();
@@ -2898,7 +2898,7 @@ function castAdvBook(n) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.6');
+      const mod = await import('./battle/voice.js?v=2026.12.16.7');
       advVoice = mod.createVoice({
         allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash', ...Array.from({length:20},(_,i)=>'book'+(i+1))],
         onSkill: (key, text) => {
@@ -3091,7 +3091,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.6');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.7');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4962,7 +4962,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.6';
+const APP_VERSION = '2026.12.16.7';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
