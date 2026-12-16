@@ -64,6 +64,7 @@ button{font-family:inherit;cursor:pointer}
 #login .btn.mode small{font-size:11px;font-weight:700;opacity:.88}
 #login .m-duel{background:linear-gradient(160deg,#ffcf6a,#f2a03b);color:#4a2c00!important;box-shadow:0 4px 0 #b8762a,0 8px 14px rgba(60,40,20,.18)}
 #login .m-mag{background:linear-gradient(160deg,#7a4bd0,#3b2a7a);box-shadow:0 4px 0 #2a1d5a,0 8px 14px rgba(40,20,80,.25)}
+#login .m-practice{background:linear-gradient(160deg,#2a9d8f,#14665a);box-shadow:0 4px 0 #0d4a42,0 8px 14px rgba(20,60,50,.25);grid-column:span 2}
 #login .m-hide{background:linear-gradient(160deg,#4a4fa8,#2a2f6a);box-shadow:0 4px 0 #1d2150,0 8px 14px rgba(20,20,60,.25)}
 #login .m-coop{background:linear-gradient(160deg,#8fe06a,#3f9a3a);box-shadow:0 4px 0 #2e6e2a,0 8px 14px rgba(30,80,20,.25)}
 #login .tag{margin-bottom:8px}
@@ -392,6 +393,7 @@ body.has-upd #login .topbar{display:none}
       <div class="modes">
         <button class="btn mode m-duel" id="bDuel"><span class="mi">🏢🧙</span><b>아파트 대결</b><small>창을 던져 상대 아파트 맞히기</small></button>
         <button class="btn mode m-mag" id="bMagBattle"><span class="mi">⚔️🔮</span><b>1:1 마법 배틀</b><small>스킬·블랙홀·공중전 · 손동작</small></button>
+        <button class="btn mode m-practice" id="bPractice"><span class="mi">🎯🏢</span><b>기술 연습</b><small>아파트·건물 파괴 · 음성 공격</small></button>
         <button class="btn mode m-hide" id="bHide"><span class="mi">🕯🌙</span><b>촛불 숨바꼭질</b><small>그림자 몰래 촛불 끄기</small></button>
         <button class="btn mode m-coop" id="bCoop"><span class="mi">👥</span><b>함께하기</b><small>초대 링크로 같은 마을</small></button>
       </div>
@@ -629,9 +631,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.15.8"></script>
-<script type="module" src="battle/boot.js?v=2026.12.15.8"></script>
-<script src="pwa.js?v=2026.12.15.8"></script>
+<script src="game.js?v=2026.12.16.1"></script>
+<script type="module" src="battle/boot.js?v=2026.12.16.1"></script>
+<script src="pwa.js?v=2026.12.16.1"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -688,6 +690,6 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.15.8"></script>
+<script defer src="integrations.js?v=2026.12.16.1"></script>
 </body>
 </html>

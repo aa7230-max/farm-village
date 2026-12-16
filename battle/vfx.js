@@ -873,6 +873,94 @@ export function createVfx(THREE, scene, opts = {}) {
   }
 
   /* ── 매 프레임 ── */
+  /* 🌑 공허의 움켜쥠 — 검은 포털 + 거대한 팔(상완·전완·손바닥·손가락 마디, 절차적 도형만)
+     동시 1개 상한, 파티클은 풀 상한 안에서만. onGrip(세기)은 조이는 순간 두 번 불려요. */
+  let voidLive = null;
+  function voidGrip(pos, R = 4, o = {}) {
+    if (voidLive) { voidLive.t = voidLive.dur; }
+    const g = new THREE.Group(); g.position.copy(pos);
+    const mats = [];
+    const mat = (c, op = 1) => { const m = new THREE.MeshLambertMaterial({ color: c, transparent: op < 1, opacity: op }); mats.push(m); return m; };
+    const skin = mat(0x3a2a55), skin2 = mat(0x4a3670), claw = mat(0xd8ccff);
+    const portal = new THREE.Group();
+    portal.position.set(-R * 1.15, R * 1.55, -R * 0.4);
+    const disc = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ color: 0x05030d, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false }));
+    mats.push(disc.material); disc.scale.setScalar(R * 0.95);
+    const ring1 = new THREE.Mesh(G.torusA, new THREE.MeshBasicMaterial({ color: 0x9b6bff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mats.push(ring1.material); ring1.scale.setScalar(R * 0.78);
+    const ring2 = new THREE.Mesh(G.torusB, ring1.material); ring2.scale.setScalar(R * 0.62); ring2.rotation.x = 0.7;
+    portal.add(disc, ring1, ring2);
+    portal.rotation.set(0.5, 0.65, 0.2);
+    g.add(portal);
+    // 팔: 포털에서 대상 위 손바닥까지 두 마디
+    const arm = new THREE.Group(); g.add(arm);
+    const limb = (a, b, r, m) => {
+      const d = b.clone().sub(a), len = d.length();
+      const mesh = new THREE.Mesh(G.cyl, m);
+      mesh.scale.set(r, len, r);
+      mesh.position.copy(a).addScaledVector(d, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      arm.add(mesh); return mesh;
+    };
+    const shoulder = portal.position.clone();
+    const elbow = new THREE.Vector3(-R * 0.55, R * 1.25, -R * 0.15);
+    const wrist = new THREE.Vector3(0, R * 0.92, 0);
+    limb(shoulder, elbow, R * 0.30, skin);
+    limb(elbow, wrist, R * 0.24, skin2);
+    const joint = (p, r, m) => { const s = new THREE.Mesh(G.sphere, m); s.scale.setScalar(r); s.position.copy(p); arm.add(s); return s; };
+    joint(elbow, R * 0.32, skin); joint(wrist, R * 0.27, skin2);
+    const palm = new THREE.Mesh(G.sphere, skin2);
+    palm.scale.set(R * 0.62, R * 0.34, R * 0.62); palm.position.set(0, R * 0.82, 0); arm.add(palm);
+    // 손가락 5개 × 2마디 — 조일 때 안쪽으로 말려요
+    const fingers = [];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU + 0.5;
+      const base = new THREE.Group();
+      base.position.set(Math.cos(a) * R * 0.52, R * 0.78, Math.sin(a) * R * 0.52);
+      base.rotation.y = -a;
+      const seg1 = new THREE.Mesh(G.cyl, skin);
+      seg1.scale.set(R * 0.13, R * 0.62, R * 0.13); seg1.position.set(R * 0.28, -R * 0.28, 0); seg1.rotation.z = 0.85;
+      const knuckle = new THREE.Group(); knuckle.position.set(R * 0.52, -R * 0.55, 0);
+      const seg2 = new THREE.Mesh(G.cyl, skin2);
+      seg2.scale.set(R * 0.11, R * 0.55, R * 0.11); seg2.position.set(R * 0.1, -R * 0.26, 0); seg2.rotation.z = 0.35;
+      const tip = new THREE.Mesh(G.cone, claw);
+      tip.scale.set(R * 0.1, R * 0.3, R * 0.1); tip.position.set(R * 0.02, -R * 0.62, 0); tip.rotation.x = Math.PI;
+      knuckle.add(seg2, tip); base.add(seg1, knuckle); arm.add(base);
+      fingers.push({ base, knuckle });
+    }
+    scene.add(g);
+    const e = { kind: 'voidgrip', m: g, mats, portal, ring1, ring2, arm, fingers, t: 0, dur: 2.7, R, pos: pos.clone(), grips: 0, onGrip: o.onGrip || null };
+    fx.push(e); voidLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R, 0)), 0x9b6bff, 7, 20, 0.5);
+    return e;
+  }
+  function stepVoidGrip(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const open = ease(t / 0.45), reach = ease((t - 0.35) / 0.75);
+    const squeeze = ease((t - 1.1) / 0.55) * (t > 2.05 ? Math.max(0, 1 - (t - 2.05) / 0.4) : 1);
+    const fade = t > 2.3 ? Math.max(0, 1 - (t - 2.3) / 0.4) : 1;
+    e.portal.scale.setScalar(Math.max(0.01, open * fade));
+    e.ring1.rotation.z += dt * 2.6; e.ring2.rotation.z -= dt * 3.4;
+    // 팔은 포털 쪽에서 밀려 나와 대상을 덮어요 (예비동작 → 뻗기)
+    const back = (1 - reach) * R * 0.9;
+    e.arm.position.set(-back * 0.8, back * 0.75 + Math.sin(t * 9) * 0.03 * squeeze, -back * 0.3);
+    e.arm.scale.setScalar(Math.max(0.01, (0.35 + 0.65 * reach) * (0.6 + 0.4 * fade)));
+    for (const f of e.fingers) {
+      f.base.rotation.z = -0.25 - squeeze * 0.85;      // 손가락이 안으로 말려 조여요
+      f.knuckle.rotation.z = -squeeze * 1.15;
+    }
+    if (squeeze > 0.35 && e.grips < 1) { e.grips = 1; if (e.onGrip) e.onGrip(0.6); }
+    if (squeeze > 0.9 && e.grips < 2) { e.grips = 2; if (e.onGrip) e.onGrip(1); }
+    if (Q && squeeze > 0.2 && Math.random() < dt * 14) {
+      const a = rnd(0, TAU);
+      spark(e.pos.clone().add(new THREE.Vector3(Math.cos(a) * R * 0.8, rnd(0.2, R * 0.7), Math.sin(a) * R * 0.8)),
+        Math.random() < 0.5 ? 0x9b6bff : 0x8a7a66, { vy: rnd(0.5, 2), g: -2, life: rnd(0.5, 1), s: rnd(0.15, 0.4), a: 0.8, bounce: false });
+    }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (voidLive === e) voidLive = null; return true; }
+    return false;
+  }
+
   function update(dt) {
     // ⚙️ 자동 품질: 느린 프레임이 이어지면 입자·빛을 줄이고, 여유가 생기면 원래 품질로 천천히 복귀
     frameEma = frameEma * 0.92 + Math.min(80, dt * 1000) * 0.08;
@@ -942,6 +1030,8 @@ export function createVfx(THREE, scene, opts = {}) {
           scene.remove(e.m); e.mats.forEach((m) => m.dispose());
           const j = flamesLive.indexOf(e); if (j >= 0) flamesLive.splice(j, 1);
         }
+      } else if (e.kind === 'voidgrip') {
+        if (stepVoidGrip(e, dt)) done = true;
       } else if (e.kind === 'delay') {
         if (done) { try { e.fire(); } catch (err) { } }
       }
@@ -967,7 +1057,7 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.m) scene.remove(e.m);
       if (e.kind === 'light') lights--;
       if (e.kind === 'mesh') e.m.material.dispose();
-      if (e.kind === 'flame') (e.mats || []).forEach((m) => m.dispose());
+      if (e.kind === 'flame' || e.kind === 'voidgrip') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
       if (e.mat2) e.mat2.dispose();
     }
@@ -990,7 +1080,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, update, clear, dispose,
+    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

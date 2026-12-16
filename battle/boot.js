@@ -7,11 +7,12 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.15.8';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.16.1';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const wantBattle = params.get('battle') === '1' || params.get('b') === '1';
+const wantPractice = params.get('practice') === '1';
 const CLASSES = [['mage', '🔮', '마법사', '불·얼음·번개'], ['archer', '🏹', '궁수', '멀리서 빠르게'], ['warrior', '⚔️', '전사', '가까이서 강하게']];
 const PREF_KEY = 'mb-pref';
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -307,7 +308,14 @@ function skipIntro() {
   const login = $('login');
   if (login) login.style.display = 'none';
 }
+function openPractice(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  const p = loadPref();
+  open({ cls: p.cls, color: p.color, practice: true });
+}
 function wire() {
+  const pb = $('bPractice');
+  if (pb && !pb.dataset.mbWired) { pb.dataset.mbWired = '1'; pb.addEventListener('click', openPractice); }
   for (const [id, preferNet] of [['bMagBattle', false], ['bMagB', false], ['bLobbyBattle', true]]) {
     const b = $(id);
     if (b && !b.dataset.mbWired) {
@@ -324,7 +332,7 @@ function wire() {
   };
 }
 
-window.MagBattle = { open: openBattle, setup: showSetup, close, isOpen, state: debugState, debug: BattleDebug, onNet, acceptFrom };
+window.MagBattle = { open: openBattle, practice: openPractice, setup: showSetup, close, isOpen, state: debugState, debug: BattleDebug, onNet, acceptFrom };
 window.__MB_DEBUG = BattleDebug;
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
@@ -332,9 +340,9 @@ else wire();
 setTimeout(wire, 400);
 setTimeout(wire, 1200);
 
-if (wantBattle) {
+if (wantBattle || wantPractice) {
   skipIntro();
-  const start = () => setTimeout(openBattle, 160);
+  const start = () => setTimeout(wantPractice ? openPractice : openBattle, 160);
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start);
 }
