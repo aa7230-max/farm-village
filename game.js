@@ -2064,7 +2064,7 @@ function fwdMon(maxD) {
 }
 let chargeOn = false, holdStart = 0, chargeRing = null;
 let jv = 0;
-function doJump() { if (mode !== 'FIELD' || modalOpen || buildMode || sniper) return; if (Math.abs(py - groundAt(px, pz)) < .05 && !pAnim.pend) { pAnim.crouch = .13; pAnim.pend = true; } }   // 뛰기 전 0.13초 웅크렸다 출발해요
+function doJump() { if (mode !== 'FIELD' || modalOpen || sniper) return; if (Math.abs(py - groundAt(px, pz)) < .05 && !pAnim.pend) { pAnim.crouch = .13; pAnim.pend = true; } }   // 뛰기 전 0.13초 웅크렸다 출발해요
 let chargeEl = null;
 let aimOverride = null, chargePid = null, chargeSX = 0, chargeSY = 0, chargeMoved = false;
 function lungeForward(d, dur) {   // 공격하면 바라보는 방향으로 앞으로 나감
@@ -3215,7 +3215,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.10');
+      const mod = await import('./battle/voice.js?v=2026.12.17.11');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
@@ -3407,7 +3407,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.10');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.11');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3950,6 +3950,10 @@ function refreshGhostB() {
 }
 function canPay(c) { return G.res.wood >= c.wood && G.res.stone >= (c.stone || 0) && (G.res.fiber || 0) >= (c.fiber || 0); }
 function pay(c) { G.res.wood -= c.wood; G.res.stone -= (c.stone || 0); G.res.fiber -= (c.fiber || 0); }
+const buildQueue=[];let persistT=null;
+function persistSoon(){clearTimeout(persistT);persistT=setTimeout(()=>persistRun(),800);}   // 저장(JSON 직렬화)이 입력 프레임을 막지 않게
+function queueBuilding(tp,x,z,k){buildQueue.push({tp,x,z,k});}   // 메쉬 생성은 프레임당 1개씩 분할
+function processBuildQueue(){const q=buildQueue.shift();if(!q)return;try{const m=makeBuilding(q.tp,q.x,q.z);world.add(m);bmesh[q.k]=m;m.scale.setScalar(.01);m.position.y=2.2;tweenTo(.01,1,.5,v=>m.scale.setScalar(v),'back');tweenTo(2.2,0,.5,v=>{m.position.y=v;},'out');}catch(e){}}
 function placeAt(x, z) {
   if (!buildTarget) return;
   if (Math.abs(x) > BUILD_R || Math.abs(z) > BUILD_R) { toast('이 땅에는 지을 수 없어요.'); return; }
@@ -3970,18 +3974,15 @@ function placeAt(x, z) {
     if (!old) return;
     delete G.b[from]; removeBuildingMesh(from); netSend('remove', { k: from });
     G.b[k] = old; netSend('build', { k, t: 'LAMP', hp: old.hp });
-    const m = makeBuilding('LAMP', x, z); world.add(m); bmesh[k] = m;
-    m.scale.setScalar(.01); m.position.y = 2.2;
-    tweenTo(.01, 1, .5, v => m.scale.setScalar(v), 'back');
-    tweenTo(2.2, 0, .5, v => { m.position.y = v; }, 'out');
-    puff(x, z, 10, 0xffe08a); sfx('place'); vib('place'); toast('🏮 전등을 옮겼어요!'); persistRun(); return;
+    queueBuilding('LAMP', x, z, k);
+    puff(x, z, 10, 0xffe08a); sfx('place'); vib('place'); toast('🏮 전등을 옮겼어요!'); persistSoon(); return;
   }
   if (selType === 'REMOVE') {
     if (!G.b[k]) { toast('철거할 것이 없어요.'); return; }
     const g = G.b[k].g || 0; G.res.gems += g;
     removeBuildingMesh(k); delete G.b[k]; netSend('remove', { k });
     puff(x, z, 8); toast(g ? `철거했어요. 보석 ${g}개를 돌려받았어요.` : '철거했어요.');
-    persistRun(); return;
+    persistSoon(); return;
   }
   if (G.b[k]) { toast('이미 지어진 땅이에요. 🧹로 먼저 철거하세요.'); return; }
   const c = BUILD[selType];
@@ -3989,12 +3990,9 @@ function placeAt(x, z) {
   pay(c);
   const b = { t: selType, hp: c.hp + relicCount('stone') * 10, g: 0 }; G.b[k] = b;
   netSend('build', { k, t: selType, hp: b.hp });
-  const m = makeBuilding(selType, x, z); world.add(m); bmesh[k] = m;
-  m.scale.setScalar(.01); m.position.y = 2.2;
-  tweenTo(.01, 1, .5, v => m.scale.setScalar(v), 'back');
-  tweenTo(2.2, 0, .5, v => { m.position.y = v; }, 'out');
+  queueBuilding(selType, x, z, k);
   puff(x, z, 10, 0xf6e6c0); sfx('place'); vib('place');
-  toast(`${c.name}을(를) 지었어요!`); persistRun();
+  toast(`${c.name}을(를) 지었어요!`); persistSoon();
 }
 
 /* ================= 입력 ================= */
@@ -4041,7 +4039,7 @@ function setupInput() {
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
     if (e.code === 'KeyC') { scopeLock = !scopeLock; flashKey('C', scopeLock ? '줌 조준' : '줌 끔'); return; }
     if (e.code === 'Space' && sniper) { e.preventDefault(); fireSniper(); return; }
-    if (e.code === 'Space' && !buildMode) { e.preventDefault(); doJump(); return; }
+    if (e.code === 'Space' && !buildMode) { e.preventDefault(); doJump(); return; }   // 건설 중 Space=놓기, 점프는 버튼
          if (e.code === 'Space' && buildMode && buildTarget) { e.preventDefault(); flashKey('Space', '건물 놓기'); placeAt(buildTarget.x, buildTarget.z); return; }
     const id = KEY_ACT[e.code]; if (!id) return;
     const el = $(id); if (!el || el.classList.contains('hide-btn') || el.offsetParent === null) return;
@@ -4083,7 +4081,6 @@ app.addEventListener('pointerdown', e => {
     const dx = e.clientX - ptr.lx, dy = e.clientY - ptr.ly;
     if (Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 8) ptr.mv = true;
     if (ptr.mv) { camYawT = null; camYaw -= dx * .0065; camPitch = clamp(camPitch - dy * .0045, -.5, 1.25); lastDrag = gameT; }
-    if (buildMode && !fpMode && e.pointerType === 'mouse') { const p = pickGround(e.clientX, e.clientY); if (p) setBuildTarget(p.x, p.z); }
     ptr.lx = e.clientX; ptr.ly = e.clientY;
   });
   window.addEventListener('pointerup', e => {
@@ -5014,6 +5011,7 @@ function fireSniper() {
   }
 }
 function tick(now) {
+  processBuildQueue();   // 건설 메쉬 분할 생성 (프레임당 1개)
   const rawDt = Math.min(.05, (now - last) / 1000); last = now;
   perfGovernor(rawDt);
   let dt = rawDt;
@@ -5210,7 +5208,7 @@ function tick(now) {
       if (ghostB) {
         const can = ok && canPay(BUILD[selType] || {});
         ghostB.visible = true; ghostB.position.set(buildTarget.x, Math.sin(gameT * 3) * .03, buildTarget.z);
-        ghostB.traverse(o => { if (o.isMesh && o.material && o.material.transparent && o.material.emissive) { o.material.emissive.setHex(can ? 0x3cff7a : 0xff4d3c); o.material.emissiveIntensity = .3 + .1 * Math.sin(gameT * 6); } });
+        if (ghostB.userData.can !== can) { ghostB.userData.can = can; for (const m of ghostMats) if (m.emissive) { m.emissive.setHex(can ? 0x3cff7a : 0xff4d3c); m.emissiveIntensity = .35; } }   // 매 프레임 전체 순회 금지
       }
     } else { ghost.visible = false; if (ghostB) ghostB.visible = false; }
     // 집이 있으면 20초마다 최대 체력의 1%를 회복해요 (쓰러진 상태에서는 회복하지 않아요)
@@ -5288,7 +5286,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.10';
+const APP_VERSION = '2026.12.17.11';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
