@@ -320,14 +320,21 @@ export function buildArena(THREE, opts = {}) {
     const sx = i % 2 ? 1 : -1;
     trees.push({ x: sx * rnd(48, 56), z: rnd(-9, 9), s: rnd(1.0, 1.4), ry: rnd(0, TAU) });
   }
+  if (opts.practice) {   // 🎯 연습장 표적 사이 나무 — 콘 궁극기로 쓰러뜨리고 그을려요
+    for (const [tx, tz] of [[-18,-26],[-7,-30],[8,-29],[18,-25],[-32,-22],[32,-22],[-12,-12],[12,-12],[-20,-36],[20,-36],[0,-47],[-38,-32],[38,-32]])
+      trees.push({ x: tx, z: tz, s: rnd(1.3, 1.9), ry: rnd(0, TAU) });
+  }
   const trunkI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 1.8, 6), new THREE.MeshLambertMaterial({ color: 0x8a5f3c }), trees.length);
   const leafI = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length * 2);
   const leafCols = [0x4f9243, 0x6bb35a, 0x3f7a38, 0x84c96a].map((c) => new THREE.Color(c));
   trees.forEach((t, i) => {
     dummy.position.set(t.x, 0.9 * t.s, t.z); dummy.rotation.set(0, t.ry, 0); dummy.scale.setScalar(t.s); dummy.updateMatrix();
     trunkI.setMatrixAt(i, dummy.matrix);
+    t.leaves = [];
     for (let k = 0; k < 2; k++) {
-      dummy.position.set(t.x + rnd(-0.5, 0.5) * t.s, (2.1 + k * 0.75) * t.s, t.z + rnd(-0.5, 0.5) * t.s);
+      const lx = t.x + rnd(-0.5, 0.5) * t.s, ly = (2.1 + k * 0.75) * t.s, lz = t.z + rnd(-0.5, 0.5) * t.s;
+      t.leaves.push([lx, ly, lz]);
+      dummy.position.set(lx, ly, lz);
       dummy.scale.setScalar(t.s * (k ? 0.8 : 1.05)); dummy.updateMatrix();
       leafI.setMatrixAt(i * 2 + k, dummy.matrix);
       leafI.setColorAt(i * 2 + k, leafCols[(i + k) % 4]);
@@ -1291,7 +1298,40 @@ export function buildArena(THREE, opts = {}) {
     flush();
   }
 
+  /* 🦊 콘 폭발 지형 파괴 — 범위 안 나무가 바깥쪽으로 쓰러지고 잎이 그을려요. reset()으로 복구. */
+  const charCols = [0x241a14, 0x3a2418, 0x17110e].map((c) => new THREE.Color(c));
+  function paintTree(t, i, fall, awayA) {
+    dummy.position.set(t.x, 0.9 * t.s * (1 - fall * 0.55), t.z);
+    dummy.rotation.set(Math.sin(awayA) * fall * 1.25, t.ry, -Math.cos(awayA) * fall * 1.25);
+    dummy.scale.setScalar(t.s); dummy.updateMatrix(); trunkI.setMatrixAt(i, dummy.matrix);
+    for (let k = 0; k < 2; k++) {
+      const [lx, ly, lz] = t.leaves[k];
+      dummy.position.set(lx + Math.cos(awayA) * fall * 2.4 * t.s, Math.max(0.5, ly * (1 - fall * 0.78)), lz + Math.sin(awayA) * fall * 2.4 * t.s);
+      dummy.rotation.set(fall * 0.9, t.ry, fall * 0.6);
+      dummy.scale.setScalar(t.s * (k ? 0.8 : 1.05) * (1 - fall * 0.35)); dummy.updateMatrix();
+      leafI.setMatrixAt(i * 2 + k, dummy.matrix);
+      leafI.setColorAt(i * 2 + k, fall > 0.05 ? charCols[(i + k) % 3] : leafCols[(i + k) % 4]);
+    }
+  }
+  function burnTrees(x, z, r) {
+    let n = 0;
+    trees.forEach((t, i) => {
+      const d = Math.hypot(t.x - x, t.z - z);
+      if (d > r * 1.7) return;
+      const fall = Math.max(0.35, 1 - d / (r * 1.7));
+      paintTree(t, i, fall, Math.atan2(t.z - z, t.x - x)); t.burnt = true; n++;
+    });
+    if (n) { trunkI.instanceMatrix.needsUpdate = true; leafI.instanceMatrix.needsUpdate = true; if (leafI.instanceColor) leafI.instanceColor.needsUpdate = true; }
+    return n;
+  }
+  function restoreTrees() {
+    let n = 0;
+    trees.forEach((t, i) => { if (t.burnt) { paintTree(t, i, 0, 0); t.burnt = false; n++; } });
+    if (n) { trunkI.instanceMatrix.needsUpdate = true; leafI.instanceMatrix.needsUpdate = true; if (leafI.instanceColor) leafI.instanceColor.needsUpdate = true; }
+  }
+
   function reset() {
+    restoreTrees();
     for (const c of craters) { c.m.visible = c.rim.visible = c.lip.visible = false; c.t = 99; }
     for (const c of scorches) { c.m.visible = false; c.t = 99; }
     for (let i = 0; i < debrisMax; i++) { debrisPool[i].on = false; _bm.makeScale(0, 0, 0); debrisMesh.setMatrixAt(i, _bm); }
@@ -1343,6 +1383,6 @@ export function buildArena(THREE, opts = {}) {
   return Promise.resolve({
     group, buildings, blocks, clouds, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
     update, dispose, reset, blast, pull, gust, chip, collapse, crackStage, stats, sky, sun, hemi, setCut,
-    crater, scorch, groundHit, debrisBurst, enterables: () => buildings.filter((b) => b.enter),
+    crater, scorch, groundHit, debrisBurst, burnTrees, enterables: () => buildings.filter((b) => b.enter),
   });
 }

@@ -79,6 +79,14 @@ export const VOID_GRIP = {
   desc: '공중의 검은 포털에서 거대한 팔이 나와 건물·적을 움켜쥐고 조여요 (음성: “움켜쥐어”)',
 };
 
+/* 🦊 궁극기 '콘' — 다른 차원의 거대 여우 머리가 균열에서 튀어나와 대상을 한입에 물고 조인 뒤
+   폭발·붕괴시키고 다시 차원으로 사라져요. 연습장·1:1·모험 같은 정의 공유, 동시 1개 상한. */
+export const KON_ULT = {
+  key: 'kon', kr: '콘 — 차원 여우', krShort: '콘', em: '🦊', kind: 'konfox',
+  dmg: 95, splash: 11, bld: 2.6, cd: 18, ki: 90, speed: 0, size: 2.2, col: 0xff5a4a, glow: 0xff2a3a, range: 64,
+  desc: '수인 → 하늘 네온 손 → 붉은 색조·사슬 → 차원 균열에서 거대 여우가 물어버리고 폭발해요 (6키·음성 “콘”)',
+};
+
 export const SHIELD = {
   key: 'ward', kr: '결계', em: '🛡️', cd: 1.2, reduce: 0.78, reflect: 0.22,
   desc: '손바닥/손등을 보이면 결계가 펴져요 — 닿기 직전에 펴면 반사!',
@@ -95,7 +103,7 @@ export function skillsFor(cls) {
 /* 예전 이름(1판)과의 호환 — 다른 파일이 SKILLS를 읽어도 깨지지 않게 */
 export const SKILLS = skillsFor('mage');
 export const SKILL_BY_KEY = Object.fromEntries(
-  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE, VOID_GRIP].map((s) => [s.key, s]),
+  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE, VOID_GRIP, KON_ULT].map((s) => [s.key, s]),
 );
 export const SLOT_NUM = [1, 2, 3, 4];
 

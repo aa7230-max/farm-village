@@ -961,6 +961,150 @@ export function createVfx(THREE, scene, opts = {}) {
     return false;
   }
 
+  /* 🦊 궁극기 '콘' — 수인 네온 손 → 붉은 사슬 → 차원 균열에서 거대 여우 머리가 튀어나와
+     대상을 한입에 물고 조인 뒤 폭발하고 다시 차원으로 사라져요. 동시 1개, 절차적 도형만. */
+  let konLive = null;
+  function konFox(pos, R = 6, o = {}) {
+    if (konLive) konLive.t = konLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos); g.position.y = 0;
+    const mats = [];
+    const lam = (c, e = 0) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: e }); mats.push(m); return m; };
+    const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const white = lam(0xf6f1ea), red = lam(0xc22a2a, 0x40060a), dark = lam(0x2a1420), toothM = lam(0xffffff);
+    const eyeM = bas(0xff2233, 1), neon = bas(0x7ff3ff, 0.95), neonP = bas(0xff7ad9, 0.9), chainM = lam(0x3a3f4a, 0x1a0508);
+    const mesh = (geo, m, x, y, z, sx, sy, sz, parent) => {
+      const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.scale.set(sx, sy, sz); (parent || g).add(q); return q;
+    };
+    // ✋ 하늘 네온 손 윤곽 (수인) — 손바닥 고리 + 손가락 5개가 원형으로 말려요
+    const hand = new THREE.Group(); hand.position.set(0, R * 2.5, -R * 0.3); hand.rotation.x = 0.5; g.add(hand);
+    mesh(G.torusA, neon, 0, 0, 0, R * 0.42, R * 0.42, R * 0.42, hand);
+    mesh(G.torusB, neonP, 0, 0, 0, R * 0.3, R * 0.3, R * 0.3, hand);
+    const handFingers = [];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU - Math.PI / 2;
+      const fg = new THREE.Group(); fg.position.set(Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5, 0); fg.rotation.z = a + Math.PI / 2; hand.add(fg);
+      mesh(G.cyl, i % 2 ? neonP : neon, 0, R * 0.3, 0, R * 0.045, R * 0.6, R * 0.045, fg);
+      mesh(G.sphere, neon, 0, R * 0.62, 0, R * 0.07, R * 0.07, R * 0.07, fg);
+      handFingers.push(fg);
+    }
+    // ⛓️ 붉은 사슬 4줄 — 하늘에서 내려와 대상을 감아요
+    const chains = [];
+    for (let c = 0; c < 4; c++) {
+      const a = c / 4 * TAU + 0.4, ch = new THREE.Group();
+      ch.position.set(Math.cos(a) * R * 0.95, R * 2.6, Math.sin(a) * R * 0.95); g.add(ch);
+      const links = Q ? 9 : 6;
+      for (let i = 0; i < links; i++) {
+        const lk = mesh(G.torusB, i % 3 === 0 ? red : chainM, 0, -i * R * 0.24, 0, R * 0.09, R * 0.13, R * 0.09, ch);
+        lk.rotation.y = (i % 2) * Math.PI / 2;
+      }
+      chains.push(ch);
+    }
+    // 🌌 차원 균열/포털 — 대상 뒤 하늘에 검은 균열과 붉은 테
+    const portal = new THREE.Group(); portal.position.set(0, R * 1.25, -R * 1.35); g.add(portal);
+    const crack = mesh(G.circle, bas(0x0a0210, 0.97), 0, 0, 0, R * 1.05, R * 1.3, 1, portal);
+    crack.material.blending = THREE.NormalBlending;
+    const prim = mesh(G.torusA, bas(0xff2a3a, 0.95), 0, 0, 0.05, R * 0.85, R * 1.05, R * 0.85, portal);
+    mesh(G.torusB, neonP, 0, 0, 0.08, R * 0.62, R * 0.8, R * 0.62, portal);
+    for (let i = 0; i < 8; i++) {   // 균열 가시
+      const a = i / 8 * TAU;
+      const sp = mesh(G.cone, bas(0xff5a6a, 0.85), Math.cos(a) * R * 1.05, Math.sin(a) * R * 1.3, 0, R * 0.07, R * 0.42, R * 0.07, portal);
+      sp.rotation.z = a - Math.PI / 2;
+    }
+    // 🦊 거대 여우 머리 — 흰 얼굴·붉은 갈기/귀끝·붉은 눈·송곳니, 아래턱이 따로 움직여요
+    const head = new THREE.Group(); g.add(head);
+    mesh(G.sphere, white, 0, 0, 0, R * 0.62, R * 0.55, R * 0.66, head);                       // 머리통
+    const snout = mesh(G.cone, white, 0, -R * 0.12, R * 0.72, R * 0.34, R * 0.85, R * 0.3, head);
+    snout.rotation.x = Math.PI / 2 + 0.18;                                                    // 주둥이
+    mesh(G.sphere, dark, 0, -R * 0.2, R * 1.08, R * 0.11, R * 0.09, R * 0.11, head);           // 코
+    for (const sx of [-1, 1]) {
+      const ear = mesh(G.cone, white, sx * R * 0.38, R * 0.72, -R * 0.08, R * 0.24, R * 0.85, R * 0.16, head);
+      ear.rotation.z = -sx * 0.22;
+      const tip = mesh(G.cone, red, sx * R * 0.46, R * 1.08, -R * 0.08, R * 0.13, R * 0.42, R * 0.09, head);
+      tip.rotation.z = -sx * 0.22;
+      mesh(G.sphere, eyeM, sx * R * 0.3, R * 0.14, R * 0.52, R * 0.09, R * 0.13, R * 0.06, head); // 붉은 눈
+      const brow = mesh(G.box, red, sx * R * 0.3, R * 0.3, R * 0.5, R * 0.3, R * 0.06, R * 0.05, head);
+      brow.rotation.z = sx * 0.5;
+      for (let i = 0; i < 3; i++) {   // 볼 갈기 가시
+        const msp = mesh(G.cone, i % 2 ? red : white, sx * R * (0.58 + i * 0.1), -R * (0.05 + i * 0.22), -R * 0.1, R * 0.13, R * 0.55, R * 0.1, head);
+        msp.rotation.z = sx * (1.9 - i * 0.25);
+      }
+      const fang = mesh(G.cone, toothM, sx * R * 0.2, -R * 0.42, R * 0.78, R * 0.07, R * 0.42, R * 0.07, head);
+      fang.rotation.x = Math.PI;                                                              // 위 송곳니
+    }
+    for (let i = 0; i < 5; i++) {   // 이마 붉은 갈기
+      const a = (i - 2) * 0.42;
+      const msp = mesh(G.cone, red, Math.sin(a) * R * 0.5, R * 0.58, -R * 0.3, R * 0.13, R * 0.6, R * 0.1, head);
+      msp.rotation.set(-0.7, 0, -a * 0.8);
+    }
+    const jaw = new THREE.Group(); jaw.position.set(0, -R * 0.34, -R * 0.1); head.add(jaw);
+    const jawMesh = mesh(G.cone, white, 0, -R * 0.08, R * 0.55, R * 0.26, R * 0.8, R * 0.2, jaw);
+    jawMesh.rotation.x = Math.PI / 2 + 0.1;
+    mesh(G.box, red, 0, -R * 0.02, R * 0.5, R * 0.3, R * 0.05, R * 0.7, jaw);                 // 혀/입속
+    for (const sx of [-1, 1]) {
+      const fang = mesh(G.cone, toothM, sx * R * 0.16, R * 0.1, R * 0.8, R * 0.06, R * 0.34, R * 0.06, jaw);
+    }
+    scene.add(g);
+    const e = { kind: 'konfox', m: g, mats, hand, handFingers, chains, portal, prim, head, jaw, t: 0, dur: 3.9, R, pos: pos.clone(), stage: 0, onBite: o.onBite || null, onBlast: o.onBlast || null };
+    fx.push(e); konLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 1.6, 0)), 0xff3040, 9, 34, 1.4);
+    return e;
+  }
+  function stepKonFox(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const seg = (a, b) => ease((t - a) / (b - a));
+    // 수인 손: 0~0.9 떠올라 손가락이 원형으로 말리고, 1.6에 흩어져요
+    const handIn = seg(0, 0.55) * (1 - seg(1.25, 1.7));
+    e.hand.scale.setScalar(Math.max(0.01, handIn));
+    e.hand.rotation.z += dt * (0.6 + seg(0.4, 1.2) * 2.2);
+    e.handFingers.forEach((fg, i) => { fg.rotation.x = -seg(0.35, 1.1) * 1.15; });
+    // 사슬: 0.5~1.4 하강, 물린 뒤 조여들고 폭발 뒤 올라가요
+    const drop = seg(0.5, 1.4), lift = seg(2.8, 3.6);
+    e.chains.forEach((ch, i) => {
+      ch.position.y = R * (2.6 - drop * 1.15 + lift * 1.6);
+      const pull = 1 - seg(2.0, 2.5) * 0.35 + lift * 0.5;
+      const a = i / 4 * TAU + 0.4 + Math.sin(t * 2.4 + i) * 0.05;
+      ch.position.x = Math.cos(a) * R * 0.95 * pull; ch.position.z = Math.sin(a) * R * 0.95 * pull;
+      ch.rotation.z = Math.sin(t * 3 + i * 1.7) * 0.08;
+    });
+    // 포털: 0.8~1.5 열리고 3.1~3.8 닫혀요
+    const open = seg(0.8, 1.5) * (1 - seg(3.05, 3.8));
+    e.portal.scale.setScalar(Math.max(0.01, open));
+    e.portal.rotation.z += dt * 0.7;
+    e.prim.rotation.z -= dt * 1.6;
+    // 머리: 포털에서 나와(1.1~1.8) 돌진해 물고(1.8~2.05) 조인 뒤(2.05~2.55) 물러나 사라져요
+    const emerge = seg(1.1, 1.8), lunge = seg(1.8, 2.05), retreat = seg(2.7, 3.5);
+    const hx = 0, hy = R * (1.25 - emerge * 0.35 - lunge * 0.42 + retreat * 0.55);
+    const hz = -R * 1.35 + emerge * R * 0.75 + lunge * R * 0.62 - retreat * R * 1.5;
+    e.head.position.set(hx + Math.sin(t * 22) * R * 0.012 * seg(2.05, 2.2) * (1 - seg(2.4, 2.6)), hy, hz);
+    e.head.scale.setScalar(Math.max(0.01, (0.35 + emerge * 0.75) * (1 - retreat * 0.75)));
+    e.head.rotation.x = 0.25 + lunge * 0.5 - retreat * 0.3;   // 고개 숙여 물어요
+    e.head.rotation.y = Math.sin(t * 1.8) * 0.06 * (1 - lunge);
+    const jawOpen = seg(1.45, 1.95) * (1 - seg(2.0, 2.14)) + seg(2.55, 2.8) * 0.7 * (1 - retreat);
+    e.jaw.rotation.x = jawOpen * 0.85;
+    if (t >= 2.08 && e.stage < 1) { e.stage = 1; if (e.onBite) e.onBite(1); onShake(1.4); }
+    if (t >= 2.55 && e.stage < 2) {
+      e.stage = 2;
+      explosion(e.pos.clone().setY(R * 0.45), 0xff6a3a, 2.2);
+      burst(e.pos.clone().setY(R * 0.5), 0xff4a3a, 34, 2.4);
+      burst(e.pos.clone().setY(R * 0.4), 0xffd27a, 22, 1.9);
+      ring(e.pos.clone().setY(0.15), 0xff5a4a, R * 2.1, 0.8);
+      flamePatch(e.pos.clone(), 2.4, 3.2);
+      flashLight(e.pos.clone().add(new THREE.Vector3(0, R, 0)), 0xff5030, 12, 40, 0.9);
+      if (e.onBlast) e.onBlast(1);
+      onShake(2.2);
+    }
+    if (Q && t > 0.8 && t < 3.4 && Math.random() < dt * 26) {   // 붉은 불티·연기 (풀 상한 안)
+      const a = rnd(0, TAU), r = rnd(0.2, 1) * R;
+      const smoke = Math.random() < 0.35;
+      spark(e.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rnd(0.2, R * 0.9), Math.sin(a) * r)),
+        smoke ? 0x3a2a28 : (Math.random() < 0.5 ? 0xff5a3a : 0xffb648),
+        { vy: rnd(0.8, 2.6), g: -0.7, life: rnd(0.7, 1.5), s: smoke ? rnd(1.2, 2.2) : rnd(0.15, 0.45), a: smoke ? 0.3 : 0.9, normal: smoke, bounce: false, shrink: smoke ? -0.9 : 0.5 });
+    }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (konLive === e) konLive = null; return true; }
+    return false;
+  }
+
   function update(dt) {
     // ⚙️ 자동 품질: 느린 프레임이 이어지면 입자·빛을 줄이고, 여유가 생기면 원래 품질로 천천히 복귀
     frameEma = frameEma * 0.92 + Math.min(80, dt * 1000) * 0.08;
@@ -1032,6 +1176,8 @@ export function createVfx(THREE, scene, opts = {}) {
         }
       } else if (e.kind === 'voidgrip') {
         if (stepVoidGrip(e, dt)) done = true;
+      } else if (e.kind === 'konfox') {
+        if (stepKonFox(e, dt)) done = true;
       } else if (e.kind === 'delay') {
         if (done) { try { e.fire(); } catch (err) { } }
       }
@@ -1057,12 +1203,13 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.m) scene.remove(e.m);
       if (e.kind === 'light') lights--;
       if (e.kind === 'mesh') e.m.material.dispose();
-      if (e.kind === 'flame' || e.kind === 'voidgrip') (e.mats || []).forEach((m) => m.dispose());
+      if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
       if (e.mat2) e.mat2.dispose();
     }
     fx.length = 0;
     flamesLive.length = 0;
+    voidLive = null; konLive = null;
     charge(0, null);
     lights = Math.max(0, lights);
     for (const p of live) { p.m.visible = false; pool.push(p); }
@@ -1080,7 +1227,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, update, clear, dispose,
+    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

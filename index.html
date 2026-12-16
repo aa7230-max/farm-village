@@ -388,12 +388,13 @@ body.has-upd #login .topbar{display:none}
       </div>
       <label>내 캐릭터 색 (친구와 구분)</label>
       <div class="swatches" id="colorPick"><button class="sw on" data-k="0" style="background:#ffd34d"></button><button class="sw" data-k="1" style="background:#ff8fb8"></button><button class="sw" data-k="2" style="background:#7fd0ff"></button><button class="sw" data-k="3" style="background:#8fe08a"></button><button class="sw" data-k="4" style="background:#b99cff"></button><button class="sw" data-k="5" style="background:#ff9f5a"></button></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="skinTwin"> 👧 보라 트윈테일·흰 드레스 스킨 <span style="opacity:.7;font-weight:600;font-size:11px">연습장·1:1에서 적용</span></label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="endless"> ♾ 무한 밤 모드 <span id="endNote" style="opacity:.7;font-weight:600;font-size:11px"></span></label>
       <button class="btn leaf" id="bStart"><span class="bs-ic">🌱⚔️</span><b>모험 시작</b><small>마을을 지키고 번성시키러 떠나요</small></button>
       <div class="modes">
         <button class="btn mode m-duel" id="bDuel"><span class="mi">🏢🧙</span><b>아파트 대결</b><small>창을 던져 상대 아파트 맞히기</small></button>
         <button class="btn mode m-mag" id="bMagBattle"><span class="mi">⚔️🔮</span><b>1:1 마법 배틀</b><small>스킬·블랙홀·공중전 · 손동작</small></button>
-        <button class="btn mode m-practice" id="bPractice"><span class="mi">🎯🏢</span><b>기술 연습</b><small>아파트·건물 파괴 · 음성 공격</small></button>
+        <button class="btn mode m-practice" id="bPractice"><span class="mi">🎯🏢</span><b>기술 연습</b><small>아파트·건물 파괴 · 🦊 콘 궁극기 · 음성</small></button>
         <button class="btn mode m-hide" id="bHide"><span class="mi">🕯🌙</span><b>촛불 숨바꼭질</b><small>그림자 몰래 촛불 끄기</small></button>
         <button class="btn mode m-coop" id="bCoop"><span class="mi">👥</span><b>함께하기</b><small>초대 링크로 같은 마을</small></button>
       </div>
@@ -631,9 +632,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.16.1"></script>
-<script type="module" src="battle/boot.js?v=2026.12.16.1"></script>
-<script src="pwa.js?v=2026.12.16.1"></script>
+<script src="game.js?v=2026.12.16.2"></script>
+<script type="module" src="battle/boot.js?v=2026.12.16.2"></script>
+<script src="pwa.js?v=2026.12.16.2"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -690,6 +691,11 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.16.1"></script>
+<script defer src="integrations.js?v=2026.12.16.2"></script>
+<script>
+(function(){var c=document.getElementById('skinTwin');if(!c)return;
+try{c.checked=localStorage.getItem('farm-skin')==='twin';}catch(e){}
+c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.checked?'twin':'');}catch(e){}});})();
+</script>
 </body>
 </html>

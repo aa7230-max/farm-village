@@ -2440,7 +2440,7 @@ const ADV_SKILLS = {
 };
 const ADV_BLACKHOLE = { key:'blackhole', kr:'블랙홀', em:'🌀', kind:'blackhole', dmg:9, splash:7.5, cd:9, col:0x9b6bff, range:26 };
 let advCd = [0,0,0,0], advLoaded = -1, advHoles = [], advHands = null, advHandOn = false, advHandBusy = false;
-let advVoidCd = 0, advVoice = null;   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
+let advVoidCd = 0, advVoice = null;   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
 let advIntents = [], advLookBase = null, advFocus = false;
 function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), ADV_BLACKHOLE]; }
 function renderAdvSkills() {
@@ -2459,6 +2459,11 @@ function renderAdvSkills() {
   vb.innerHTML = `<b>🌑</b><small>움켜쥠</small>`;
   vb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvVoidGrip(); });
   box.appendChild(vb);
+  const kb = document.createElement('button'); kb.className = 'advSk'; kb.id = 'advKon';
+  kb.title = '콘 — 차원 여우 궁극기 (6키 · 음성 “콘”)';
+  kb.innerHTML = `<b>🦊</b><small>콘</small>`;
+  kb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvKon(); });
+  box.appendChild(kb);
   const mb = document.createElement('button'); mb.className = 'advSk'; mb.id = 'advMic';
   mb.title = '음성 공격 켜기/끄기 — 스킬 이름을 말해요';
   mb.innerHTML = `<b>🎙️</b><small>음성</small>`;
@@ -2647,6 +2652,87 @@ function castAdvVoidGrip() {
   }, 'linear', 0, () => { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
   return true;
 }
+/* 🦊 콘 — 차원 여우 궁극기 (모험판) — battle/skills.js KON_ULT와 같은 정의.
+   수인 네온 손 → 붉은 색조·사슬 → 차원 균열에서 거대 여우가 물어버리고 폭발해요. */
+let advKonCd = 0;
+function castAdvKon() {
+  if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
+  if (advKonCd > 0) { toast(`🦊 콘 · ${advKonCd.toFixed(1)}초 뒤에 다시`); return false; }
+  advKonCd = 18;
+  const tp = advTargetPoint({ range: 26 }, 0), R = 6.5;
+  toast('🦊 콘! 다른 차원의 여우가 와요'); vib('ult'); sfx('hole');
+  screenFlash('#ff2a3a', .34, 1.6);
+  const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
+  const lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const bas = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op ?? .95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const white = lam(0xf6f1ea), red = lam(0xc22a2a), dark = lam(0x2a1420);
+  const mesh = (geo, m, x, y, z, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); (parent || grp).add(q); return q; };
+  // 하늘 네온 손 수인
+  const hand = new THREE.Group(); hand.position.set(0, R * 2.5, -R * .3); hand.rotation.x = .5; grp.add(hand);
+  mesh(new THREE.TorusGeometry(R * .52, .07, 6, 40), bas(0x7ff3ff), 0, 0, 0, hand);
+  const handFingers = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2 - Math.PI / 2, fg = new THREE.Group();
+    fg.position.set(Math.cos(a) * R * .5, Math.sin(a) * R * .5, 0); fg.rotation.z = a + Math.PI / 2; hand.add(fg);
+    mesh(new THREE.CylinderGeometry(.09, .09, R * .6, 6), bas(i % 2 ? 0xff7ad9 : 0x7ff3ff), 0, R * .3, 0, fg);
+    handFingers.push(fg);
+  }
+  // 사슬 4줄
+  const chains = [];
+  for (let c = 0; c < 4; c++) {
+    const a = c / 4 * Math.PI * 2 + .4, ch = new THREE.Group();
+    ch.position.set(Math.cos(a) * R * .95, R * 2.6, Math.sin(a) * R * .95); grp.add(ch);
+    for (let i = 0; i < 7; i++) { const lk = mesh(new THREE.TorusGeometry(.22, .06, 5, 12), i % 3 ? lam(0x3a3f4a) : red, 0, -i * R * .24, 0, ch); lk.rotation.y = (i % 2) * Math.PI / 2; }
+    chains.push(ch);
+  }
+  // 차원 균열 포털
+  const portal = new THREE.Group(); portal.position.set(0, R * 1.25, -R * 1.35); grp.add(portal);
+  const crack = mesh(new THREE.CircleGeometry(R * 1.05, 36), new THREE.MeshBasicMaterial({ color: 0x0a0210, transparent: true, opacity: .97, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, portal);
+  crack.scale.y = 1.25;
+  mesh(new THREE.TorusGeometry(R * .92, .1, 6, 44), bas(0xff2a3a), 0, 0, .05, portal).scale.y = 1.2;
+  // 거대 여우 머리
+  const head = new THREE.Group(); grp.add(head);
+  const skull = mesh(new THREE.SphereGeometry(1, 16, 12), white, 0, 0, 0, head); skull.scale.set(R * .62, R * .55, R * .66);
+  const snout = mesh(new THREE.ConeGeometry(R * .34, R * .85, 10), white, 0, -R * .12, R * .72, head); snout.rotation.x = Math.PI / 2 + .18;
+  mesh(new THREE.SphereGeometry(R * .11, 10, 8), dark, 0, -R * .2, R * 1.08, head);
+  for (const sx of [-1, 1]) {
+    const ear = mesh(new THREE.ConeGeometry(R * .24, R * .85, 8), white, sx * R * .38, R * .72, -R * .08, head); ear.rotation.z = -sx * .22;
+    const tip = mesh(new THREE.ConeGeometry(R * .13, R * .42, 8), red, sx * R * .46, R * 1.08, -R * .08, head); tip.rotation.z = -sx * .22;
+    const eye = mesh(new THREE.SphereGeometry(R * .1, 10, 8), bas(0xff2233, 1), sx * R * .3, R * .14, R * .52, head); eye.scale.y = 1.4;
+    const fang = mesh(new THREE.ConeGeometry(R * .07, R * .42, 6), lam(0xffffff), sx * R * .2, -R * .42, R * .78, head); fang.rotation.x = Math.PI;
+    for (let i = 0; i < 3; i++) { const msp = mesh(new THREE.ConeGeometry(R * .13, R * .55, 6), i % 2 ? red : white, sx * R * (.58 + i * .1), -R * (.05 + i * .22), -R * .1, head); msp.rotation.z = sx * (1.9 - i * .25); }
+  }
+  const jaw = new THREE.Group(); jaw.position.set(0, -R * .34, -R * .1); head.add(jaw);
+  const jawMesh = mesh(new THREE.ConeGeometry(R * .26, R * .8, 10), white, 0, -R * .08, R * .55, jaw); jawMesh.rotation.x = Math.PI / 2 + .1;
+  mesh(new THREE.BoxGeometry(R * .3, R * .05, R * .7), red, 0, -R * .02, R * .5, jaw);
+  let stage = 0;
+  tweenTo(0, 1, 3.9, v => {
+    const t = v * 3.9, ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, seg = (a, b) => ease((t - a) / (b - a));
+    hand.scale.setScalar(Math.max(.01, seg(0, .55) * (1 - seg(1.25, 1.7))));
+    hand.rotation.z += .03 + seg(.4, 1.2) * .06;
+    handFingers.forEach(fg => { fg.rotation.x = -seg(.35, 1.1) * 1.15; });
+    const drop = seg(.5, 1.4), lift = seg(2.8, 3.6);
+    chains.forEach((ch, i) => { ch.position.y = R * (2.6 - drop * 1.15 + lift * 1.6); ch.rotation.z = Math.sin(t * 3 + i * 1.7) * .08; });
+    portal.scale.setScalar(Math.max(.01, seg(.8, 1.5) * (1 - seg(3.05, 3.8))));
+    portal.rotation.z += .012;
+    const emerge = seg(1.1, 1.8), lunge = seg(1.8, 2.05), retreat = seg(2.7, 3.5);
+    head.position.set(0, R * (1.25 - emerge * .35 - lunge * .42 + retreat * .55), -R * 1.35 + emerge * R * .75 + lunge * R * .62 - retreat * R * 1.5);
+    head.scale.setScalar(Math.max(.01, (.35 + emerge * .75) * (1 - retreat * .75)));
+    head.rotation.x = .25 + lunge * .5 - retreat * .3;
+    jaw.rotation.x = (seg(1.45, 1.95) * (1 - seg(2.0, 2.14)) + seg(2.55, 2.8) * .7 * (1 - retreat)) * .85;
+    if (t >= 2.08 && stage < 1) {   // 물어버리는 순간
+      stage = 1; advDamageAt(tp.x, tp.z, 11, 26 * skillDmgMul(), { kb: 1.4, slow: 1.2 });
+      puff(tp.x, tp.z, 26, 0xff5a3a); puff(tp.x, tp.z, 14, 0x8a7a66); shockwave(tp.x, tp.z, 8); hitFx(.9); hitStop(.07); vib('ult');
+    }
+    if (t >= 2.55 && stage < 2) {   // 폭발·지형 불태우기
+      stage = 2; advDamageAt(tp.x, tp.z, 11, 18 * skillDmgMul(), { kb: 1.8 });
+      glowAt(tp.x, 1.2, tp.z, 16, 0xff5030, .55); puff(tp.x, tp.z, 30, 0xff7a24); puff(tp.x, tp.z, 16, 0x4a3a30);
+      shockwave(tp.x, tp.z, 11); igniteAt(tp.x, tp.z); igniteAt(tp.x + 2, tp.z + 1); igniteAt(tp.x - 2, tp.z - 1);
+      screenFlash('#ff6a4a', .4, .5); hitFx(1); hitStop(.08);
+    }
+  }, 'linear', 0, () => { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
+  return true;
+}
 /* 🎙️ 음성 공격 (모험) — battle/voice.js 공유 모듈, 스킬 이름을 말하면 발동 */
 function paintAdvVoice() {
   const b = $('advMic'); if (!b) return;
@@ -2657,11 +2743,12 @@ function paintAdvVoice() {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.1');
+      const mod = await import('./battle/voice.js?v=2026.12.16.2');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip'],
+        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon'],
         onSkill: (key, text) => {
           if (key === 'voidgrip') { castAdvVoidGrip(); return; }
+          if (key === 'kon') { castAdvKon(); return; }
           const i = advSkills().findIndex(s => s.key === key);
           if (i >= 0) castAdvSkill(i, .9, 0); else toast(`🎙️ “${text}” — 지금 직업 스킬이 아니에요`);
         },
@@ -2672,7 +2759,7 @@ async function toggleAdvVoice() {
   }
   if (!advVoice.supported) { toast('🎙️ 이 브라우저는 음성 인식을 지원하지 않아요. 버튼으로 공격해 주세요.'); return; }
   const on = advVoice.toggle();
-  toast(on ? '🎙️ 음성 공격 켜짐 — “화염구”, “움켜쥐어”처럼 말해 보세요 (음성은 기기/브라우저 처리)' : '🎙️ 음성 공격 꺼짐');
+  toast(on ? '🎙️ 음성 공격 켜짐 — “화염구”, “움켜쥐어”, “콘”처럼 말해 보세요 (음성은 기기/브라우저 처리)' : '🎙️ 음성 공격 꺼짐');
   paintAdvVoice();
 }
 function castAdvSkill(slot, power, depth) {
@@ -2772,6 +2859,7 @@ function castAdvSkill(slot, power, depth) {
 function updateAdv(dt) {
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGather ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
+  if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
   if (advHoles.length) {
     for (let i = advHoles.length - 1; i >= 0; i--) {
       const h = advHoles[i]; h.t += dt;
@@ -2842,7 +2930,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.1');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.2');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3466,6 +3554,7 @@ function setupInput() {
     if (e.code === 'KeyQ') { e.preventDefault(); camTurn(-1); return; }
     if (/^Digit[1-4]$/.test(e.code)) { e.preventDefault(); const slot = +e.code.slice(5) - 1; flashKey(String(slot + 1), advSkills()[slot].kr); castAdvSkill(slot, .9, 0); return; }
     if (e.code === 'Digit5') { e.preventDefault(); castAdvVoidGrip(); return; }
+    if (e.code === 'Digit6') { e.preventDefault(); castAdvKon(); return; }
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
@@ -4684,7 +4773,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.1';
+const APP_VERSION = '2026.12.16.2';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
