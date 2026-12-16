@@ -2457,7 +2457,7 @@ const ADV_SKILLS = {
 };
 const ADV_BLACKHOLE = { key:'blackhole', kr:'블랙홀', em:'🌀', kind:'blackhole', dmg:9, splash:7.5, cd:9, col:0x9b6bff, range:26 };
 let advCd = [0,0,0,0], advLoaded = -1, advHoles = [], advHands = null, advHandOn = false, advHandBusy = false;
-let advVoidCd = 0, advVoice = null;   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
+let advVoidCd = 0, advSinkCd = 0, advSlashCd = 0, advVoice = null;   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
 let advIntents = [], advLookBase = null, advFocus = false;
 function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), ADV_BLACKHOLE]; }
 function renderAdvSkills() {
@@ -2481,6 +2481,16 @@ function renderAdvSkills() {
   kb.innerHTML = `<b>🦊</b><small>콘</small>`;
   kb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvKon(); });
   box.appendChild(kb);
+  const sb = document.createElement('button'); sb.className = 'advSk'; sb.id = 'advSink';
+  sb.title = '싱크홀 (7키 · 음성 “싱크홀”)';
+  sb.innerHTML = `<b>🕳️</b><small>싱크홀</small>`;
+  sb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvSinkhole(); });
+  box.appendChild(sb);
+  const bb = document.createElement('button'); bb.className = 'advSk'; bb.id = 'advSlash';
+  bb.title = '베기 — 네 조각으로 베기 (8키 · 음성 “베기”)';
+  bb.innerHTML = `<b>🗡️</b><small>베기</small>`;
+  bb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvBigSlash(); });
+  box.appendChild(bb);
   const mb = document.createElement('button'); mb.className = 'advSk'; mb.id = 'advMic';
   mb.title = '음성 공격 켜기/끄기 — 스킬 이름을 말해요';
   mb.innerHTML = `<b>🎙️</b><small>음성</small>`;
@@ -2750,22 +2760,123 @@ function castAdvKon() {
   }, 'linear', 0, () => { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
   return true;
 }
+
+/* 🕳️ 싱크홀 (모험판) — battle/skills.js SINKHOLE과 같은 정의.
+   소용돌이 구멍이 적을 삼켰다가 2초 뒤 하늘에서 떨어뜨려 낙하 데미지. */
+function castAdvSinkhole() {
+  if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
+  if (advSinkCd > 0) { toast(`🕳️ 싱크홀 · ${advSinkCd.toFixed(1)}초 뒤에 다시`); return false; }
+  advSinkCd = 8;
+  const tp = advTargetPoint({ range: 26 }, 0), R = 5.2;
+  toast('🕳️ 싱크홀! 바닥이 열려요'); vib('ult'); sfx('hole');
+  const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
+  const bas = (c, op, add) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: add === false ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(R, 40), bas(0x07030f, .98, false));
+  hole.rotation.x = -Math.PI / 2; hole.position.y = .06; grp.add(hole);
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const r = new THREE.Mesh(new THREE.RingGeometry(R * (.72 - i * .2), R * (.8 - i * .2), 44), bas(i % 2 ? 0xb06bff : 0x7fe8ff, .9 - i * .18));
+    r.rotation.x = -Math.PI / 2; r.position.y = .1 + i * .07; grp.add(r); rings.push(r);
+  }
+  const arms = new THREE.Group(); grp.add(arms);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(R * .85, .09, R * .16), bas(i % 2 ? 0x9b6bff : 0x5a3fd8, .75));
+    const a = i / 4 * Math.PI * 2;
+    arm.position.set(Math.cos(a) * R * .55, .14, Math.sin(a) * R * .55); arm.rotation.y = -a + .7; arms.add(arm);
+  }
+  const caught = mons.filter(m => !m.dead && m.obj && Math.hypot(m.obj.position.x - tp.x, m.obj.position.z - tp.z) <= 6.8);
+  let stage = 0;
+  tweenTo(0, 1, 4.3, v => {
+    const t = v * 4.3, ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, seg = (a, b) => ease((t - a) / (b - a));
+    const open = seg(0, .5) * (1 - seg(3.3, 4.1));
+    grp.scale.set(Math.max(.01, open), 1, Math.max(.01, open));
+    arms.rotation.y -= .05 + seg(.4, 1.2) * .12;
+    rings.forEach((r, i) => { r.rotation.z += (i % 2 ? -.06 : .045); });
+    if (t > .3 && t < 2.5 && Math.random() < .8) puff(tp.x + rnd(-R, R), tp.z + rnd(-R, R), 2, Math.random() < .5 ? 0xb06bff : 0x8a7a66);
+    if (t >= .55 && stage < 1) {   // 삼켜요 — 적이 구멍으로 떨어져 사라져요
+      stage = 1; hitFx(.6); shockwave(tp.x, tp.z, R * 1.4);
+      for (const m of caught) { if (!m.dead) { m.obj.position.x = tp.x + rnd(-1, 1); m.obj.position.z = tp.z + rnd(-1, 1); m.obj.visible = false; } }
+    }
+    if (t >= 2.55 && stage < 2) {   // 2초 뒤 하늘에서 떨어져요
+      stage = 2;
+      for (const m of caught) {
+        if (m.dead) continue;
+        m.obj.visible = true; m.obj.position.y = 12;
+        tweenTo(12, 0, .55, vv => { m.obj.position.y = vv; }, 'in', 0, () => {
+          m.obj.position.y = 0;
+          hitEnemy(m, 16 * skillDmgMul() * bossDmgMul(m), { kb: 1.6, slow: 1 });
+        });
+      }
+      advDamageAt(tp.x, tp.z, 6.8, 8 * skillDmgMul(), { kb: 1.2 });
+      glowAt(tp.x, 1, tp.z, 13, 0xb06bff, .5); puff(tp.x, tp.z, 26, 0x8a7a66); puff(tp.x, tp.z, 14, 0xb06bff);
+      shockwave(tp.x, tp.z, 9); screenFlash('#b06bff', .3, .4); hitFx(.9); hitStop(.07); vib('ult');
+    }
+  }, 'linear', 0, () => { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
+  return true;
+}
+/* 🗡️ 베기 (모험판) — battle/skills.js BIG_SLASH와 같은 정의.
+   거대한 X자 궤적이 적을 베고 멀리 날려요. */
+function castAdvBigSlash() {
+  if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
+  if (advSlashCd > 0) { toast(`🗡️ 베기 · ${advSlashCd.toFixed(1)}초 뒤에 다시`); return false; }
+  advSlashCd = 7;
+  const tp = advTargetPoint({ range: 26 }, 0), R = 6;
+  toast('🗡️ 베기! 네 조각으로 갈라요'); vib('ult'); sfx('wave');
+  const grp = new THREE.Group(); grp.position.set(tp.x, 2.2, tp.z); scene.add(grp);
+  const bas = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const cuts = [];
+  for (let c = 0; c < 2; c++) {
+    const cut = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.BoxGeometry(R * 2.6, R * .16, .08), bas(0xffffff, .98)); cut.add(core);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(R * 2.75, R * .42, .05), bas(c ? 0xffd27a : 0x7fe8ff, .75)); cut.add(edge);
+    cut.rotation.z = c ? -.72 : .72; cut.visible = false; grp.add(cut); cuts.push(cut);
+  }
+  const seamV = new THREE.Mesh(new THREE.BoxGeometry(.14, R * 1.7, .08), bas(0xfff3b0, .9)); seamV.visible = false; grp.add(seamV);
+  const seamH = new THREE.Mesh(new THREE.BoxGeometry(R * 1.9, .14, .08), bas(0xfff3b0, .9)); seamH.visible = false; grp.add(seamH);
+  let stage = 0;
+  tweenTo(0, 1, 2.1, v => {
+    const t = v * 2.1;
+    cuts.forEach((cut, c) => {
+      const a = c ? .42 : .05, k = clamp((t - a) / .34, 0, 1);
+      cut.visible = t >= a && t < a + .85;
+      if (!cut.visible) return;
+      cut.position.set((c ? 1 : -1) * (k - .5) * R * .9, R * .3 - k * R * .2, 0);
+      cut.scale.setScalar(.55 + k * .6);
+      cut.children.forEach(ch => { ch.material.opacity = .95 * (1 - Math.max(0, (t - a - .4) / .45)); });
+      if (Math.random() < .8) puff(tp.x + rnd(-R, R) * .8, tp.z + rnd(-1, 1), 2, Math.random() < .5 ? 0xffffff : 0x7fe8ff);
+    });
+    if (t >= .3 && stage < 1) { stage = 1; seamV.visible = true; hitFx(.5); }
+    if (t >= .68 && stage < 2) {
+      stage = 2; seamH.visible = true;
+      advDamageAt(tp.x, tp.z, 8.5, 18 * skillDmgMul(), { kb: 3.6 });   // 멀리 날아가요
+      glowAt(tp.x, 1.4, tp.z, 15, 0xbfefff, .5); puff(tp.x, tp.z, 24, 0xffffff); puff(tp.x, tp.z, 12, 0x7fe8ff);
+      shockwave(tp.x, tp.z, 10); screenFlash('#bfefff', .32, .35); hitFx(.95); hitStop(.08); vib('ult');
+    }
+    const fade = t > 1.25 ? Math.max(0, 1 - (t - 1.25) / .8) : 1;
+    seamV.material.opacity = .9 * fade; seamH.material.opacity = .9 * fade;
+  }, 'linear', 0, () => { scene.remove(grp); grp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
+  return true;
+}
 /* 🎙️ 음성 공격 (모험) — battle/voice.js 공유 모듈, 스킬 이름을 말하면 발동 */
 function paintAdvVoice() {
   const b = $('advMic'); if (!b) return;
+  const st = advVoice ? advVoice.state() : { status: 'idle' };
   const on = !!(advVoice && advVoice.on);
-  b.style.background = on ? 'rgba(210,58,74,.85)' : '';
-  const sm = b.querySelector('small'); if (sm) sm.textContent = on ? '듣는 중' : '음성';
+  b.style.background = on ? 'rgba(210,58,74,.85)' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? 'rgba(160,84,30,.85)' : '';
+  const sm = b.querySelector('small');
+  if (sm) sm.textContent = on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.3');
+      const mod = await import('./battle/voice.js?v=2026.12.16.4');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon'],
+        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash'],
         onSkill: (key, text) => {
           if (key === 'voidgrip') { castAdvVoidGrip(); return; }
           if (key === 'kon') { castAdvKon(); return; }
+          if (key === 'sinkhole') { castAdvSinkhole(); return; }
+          if (key === 'bigslash') { castAdvBigSlash(); return; }
           const i = advSkills().findIndex(s => s.key === key);
           if (i >= 0) castAdvSkill(i, .9, 0); else toast(`🎙️ “${text}” — 지금 직업 스킬이 아니에요`);
         },
@@ -2774,9 +2885,10 @@ async function toggleAdvVoice() {
       });
     } catch (e) { toast('🎙️ 음성 모듈을 못 불러왔어요. 버튼으로 공격해 주세요.'); return; }
   }
-  if (!advVoice.supported) { toast('🎙️ 이 브라우저는 음성 인식을 지원하지 않아요. 버튼으로 공격해 주세요.'); return; }
-  const on = advVoice.toggle();
-  toast(on ? '🎙️ 음성 공격 켜짐 — “화염구”, “움켜쥐어”, “콘”처럼 말해 보세요 (음성은 기기/브라우저 처리)' : '🎙️ 음성 공격 꺼짐');
+  paintAdvVoice();
+  const on = await advVoice.toggle();   // 마이크 권한 명시 요청
+  if (on) toast('🎙️ 음성 공격 켜짐 — “불꽃”, “싱크홀”, “베기”처럼 말해 보세요');
+  else if (advVoice.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐');
   paintAdvVoice();
 }
 function castAdvSkill(slot, power, depth) {
@@ -2877,6 +2989,8 @@ function updateAdv(dt) {
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGather ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
+  if (advSinkCd > 0) { advSinkCd = Math.max(0, advSinkCd - dt); const sb = $('advSink'); if (sb) sb.style.opacity = advSinkCd > 0 ? .55 : 1; }
+  if (advSlashCd > 0) { advSlashCd = Math.max(0, advSlashCd - dt); const bb = $('advSlash'); if (bb) bb.style.opacity = advSlashCd > 0 ? .55 : 1; }
   if (advHoles.length) {
     for (let i = advHoles.length - 1; i >= 0; i--) {
       const h = advHoles[i]; h.t += dt;
@@ -2947,7 +3061,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.3');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.4');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3572,6 +3686,8 @@ function setupInput() {
     if (/^Digit[1-4]$/.test(e.code)) { e.preventDefault(); const slot = +e.code.slice(5) - 1; flashKey(String(slot + 1), advSkills()[slot].kr); castAdvSkill(slot, .9, 0); return; }
     if (e.code === 'Digit5') { e.preventDefault(); castAdvVoidGrip(); return; }
     if (e.code === 'Digit6') { e.preventDefault(); castAdvKon(); return; }
+    if (e.code === 'Digit7') { e.preventDefault(); castAdvSinkhole(); return; }
+    if (e.code === 'Digit8') { e.preventDefault(); castAdvBigSlash(); return; }
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
@@ -4790,7 +4906,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.3';
+const APP_VERSION = '2026.12.16.4';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

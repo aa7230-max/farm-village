@@ -249,6 +249,7 @@ export function createVfx(THREE, scene, opts = {}) {
   function castRing(pos, color) {
     meshFx(G.thinRing, { color, opacity: 0.85 }, pos.clone().setY(0.06), { flat: true, scale: 0.9, grow: 2.2, dur: 0.55, spin: 3 });
     if (Q) meshFx(G.disc, { color, opacity: 0.35 }, pos.clone().setY(0.05), { flat: true, scale: 1.2, grow: 0.8, dur: 0.45, spin: -2 });
+    if (Q >= 1) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5)), color, { vy: rnd(2.2, 3.6), g: 0, life: 0.5, s: 0.32, bounce: false }); }
     if (Q >= 2) {
       meshFx(G.hex, { color, opacity: 0.55 }, pos.clone().setY(0.07), { flat: true, scale: 1.6, grow: 0.6, dur: 0.6, spin: 1.5 });
       for (let i = 0; i < 6; i++) {
@@ -263,6 +264,10 @@ export function createVfx(THREE, scene, opts = {}) {
     burst(pos, 0xffffff, Math.round(7 * power), power * 0.8);
     meshFx(G.sphere, { color, opacity: 0.55 }, pos, { scale: 0.4 * power, grow: 2.2 * power, dur: 0.28 });
     ring(pos, color, 2.4 + 2.4 * power, 0.5);
+    if (Q >= 1) {   // ✨ 보통 품질부터: 하얀 충격파 + 빛기둥 (풀·동시 상한 안에서만)
+      meshFx(G.thinRing, { color: 0xffffff, opacity: 0.75 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 3.6 * power, dur: 0.36 });
+      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.34, s: 3.8 * power, a: 0.65, bounce: false, shrink: -0.3 });
+    }
     if (Q >= 2) {
       // ✨ 고화질: 하얀 충격파 고리 + 솟구치는 빛기둥 + 천천히 떠오르는 불씨
       meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 4.2 * power, dur: 0.38 });
@@ -1105,6 +1110,145 @@ export function createVfx(THREE, scene, opts = {}) {
     return false;
   }
 
+  /* 🕳️ 싱크홀 — 바닥 소용돌이 구멍이 대상을 삼켰다가 2초 뒤 하늘에서 떨어뜨려요.
+     onSwallow(삼키는 순간) → 2초 → onDrop(하늘에서 떨어져 착지). 동시 1개, 절차적 도형만. */
+  let sinkLive = null;
+  function sinkhole(pos, R = 5, o = {}) {
+    if (sinkLive) sinkLive.t = sinkLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos); g.position.y = 0;
+    const mats = [];
+    const bas = (c, op = 0.95, add = true) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const lam = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); mats.push(m); return m; };
+    const hole = new THREE.Mesh(G.circle, bas(0x07030f, 0.98, false));
+    hole.rotation.x = -Math.PI / 2; hole.position.y = 0.06; hole.scale.setScalar(R); g.add(hole);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R * 0.35, R * 1.1, 24, 1, true), bas(0x1a0d2e, 0.55, false));
+    mats.push(shaft.geometry); shaft.position.y = -R * 0.5; g.add(shaft);
+    const rings = [];
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Mesh(G.thinRing, bas(i % 2 ? 0xb06bff : 0x7fe8ff, 0.9 - i * 0.18));
+      r.rotation.x = -Math.PI / 2; r.position.y = 0.1 + i * 0.07; r.scale.setScalar(R * (1 - i * 0.24));
+      g.add(r); rings.push(r);
+    }
+    const arms = new THREE.Group(); g.add(arms);
+    for (let i = 0; i < 4; i++) {   // 소용돌이 팔 — 회전하며 안쪽으로 말려요
+      const arm = new THREE.Mesh(G.box, bas(i % 2 ? 0x9b6bff : 0x5a3fd8, 0.75));
+      arm.scale.set(R * 0.85, 0.09, R * 0.16);
+      const a = (i / 4) * TAU;
+      arm.position.set(Math.cos(a) * R * 0.55, 0.14, Math.sin(a) * R * 0.55);
+      arm.rotation.y = -a + 0.7;
+      arms.add(arm);
+    }
+    const rocks = [];
+    for (let i = 0; i < (Q ? 10 : 6); i++) {   // 가장자리 바위·흙덩이가 빨려 들어가요
+      const rock = new THREE.Mesh(G.ico, lam(i % 2 ? 0x6a5a48 : 0x8a7a66));
+      rock.scale.setScalar(rnd(R * 0.07, R * 0.15));
+      g.add(rock);
+      rocks.push({ m: rock, a: rnd(0, TAU), r: rnd(R * 0.75, R * 1.15), sp: rnd(1.6, 2.6), y: rnd(0.1, 0.7) });
+    }
+    scene.add(g);
+    const e = { kind: 'sinkhole', m: g, mats, hole, shaft, rings, arms, rocks, t: 0, dur: 4.3, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null };
+    fx.push(e); sinkLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, 2, 0)), 0x9b6bff, 8, 26, 0.8);
+    return e;
+  }
+  function stepSinkhole(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const seg = (a, b) => ease((t - a) / (b - a));
+    // 열림 0~0.5 → 삼킴 0.55 → 소용돌이 0.5~2.3 → 닫힘 대기 → 2.55 낙하(삼킨 뒤 2초) → 닫힘 3.3~4.1
+    const open = seg(0, 0.5) * (1 - seg(3.3, 4.1));
+    e.m.scale.set(Math.max(0.01, open), 1, Math.max(0.01, open));
+    e.arms.rotation.y -= dt * (2.2 + seg(0.4, 1.2) * 5.5) * (t > 2.55 ? 0.45 : 1);
+    e.rings.forEach((r, i) => { r.rotation.z += dt * (i % 2 ? -3.4 : 2.6); const p = 1 + Math.sin(t * 6 + i * 2) * 0.05; r.scale.setScalar(R * (1 - i * 0.24) * p); });
+    e.shaft.rotation.y += dt * 1.8;
+    for (const rk of e.rocks) {
+      rk.a += dt * rk.sp * (t < 2.4 ? 1.6 : 0.5);
+      rk.r = Math.max(R * 0.12, rk.r - dt * (t < 2.4 ? R * 0.34 : -R * 0.2));
+      rk.m.position.set(Math.cos(rk.a) * rk.r, rk.y * (0.4 + rk.r / R) + Math.sin(t * 7 + rk.a) * 0.08, Math.sin(rk.a) * rk.r);
+      rk.m.rotation.x += dt * 4; rk.m.rotation.y += dt * 3;
+    }
+    if (t >= 0.55 && e.stage < 1) { e.stage = 1; if (e.onSwallow) e.onSwallow(1); onShake(1.1); }
+    if (Q && t > 0.3 && t < 2.5 && Math.random() < dt * 30) {   // 흡입 먼지·빛 (풀 상한 안)
+      const a = rnd(0, TAU), r = rnd(R * 0.7, R * 1.25);
+      spark(e.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rnd(0.15, 1.4), Math.sin(a) * r)),
+        Math.random() < 0.5 ? 0xb06bff : 0x8a7a66, { life: rnd(0.5, 0.9), s: rnd(0.18, 0.5), a: 0.85, bounce: false, attract: e.pos.clone().setY(0.25) });
+    }
+    if (t >= 2.55 && e.stage < 2) {
+      e.stage = 2;
+      explosion(e.pos.clone().setY(0.7), 0xb06bff, 1.9);
+      burst(e.pos.clone().setY(0.5), 0x8a7a66, 26, 2.1);
+      ring(e.pos.clone(), 0xb06bff, R * 1.9, 0.8);
+      flashLight(e.pos.clone().add(new THREE.Vector3(0, 3, 0)), 0xb06bff, 11, 34, 0.8);
+      if (e.onDrop) e.onDrop(1);
+      onShake(1.9);
+    }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (sinkLive === e) sinkLive = null; return true; }
+    return false;
+  }
+
+  /* 🗡️ 베기 — 거대한 빛 궤적 두 번(X자)이 건물을 4조각으로 가르는 연출.
+     onCut(조각 수 단계)는 각 베기마다 불려요. 동시 1개, 절차적 도형만. */
+  let slashLive = null;
+  function bigSlash(pos, R = 6, o = {}) {
+    if (slashLive) slashLive.t = slashLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos);
+    const mats = [];
+    const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const cuts = [];
+    for (let c = 0; c < 2; c++) {
+      const cut = new THREE.Group();
+      const core = new THREE.Mesh(G.box, bas(0xffffff, 0.98));
+      core.scale.set(R * 2.6, R * 0.16, 0.08); cut.add(core);
+      const edge = new THREE.Mesh(G.box, bas(c ? 0xffd27a : 0x7fe8ff, 0.75));
+      edge.scale.set(R * 2.75, R * 0.42, 0.05); cut.add(edge);
+      const arc = new THREE.Mesh(G.blade, bas(c ? 0xffe9b0 : 0xbfefff, 0.85));
+      arc.scale.setScalar(R * 0.52); arc.rotation.z = c ? 2.4 : 0.4; cut.add(arc);
+      cut.rotation.z = c ? -0.72 : 0.72;      // X자로 두 번 베어 4조각
+      cut.rotation.y = (o.yaw || 0) + (c ? 0.35 : -0.1);
+      cut.visible = false;
+      g.add(cut); cuts.push(cut);
+    }
+    // 갈라진 틈 빛 — 십자 균열선이 건물에 남아요
+    const seamV = new THREE.Mesh(G.box, bas(0xfff3b0, 0.9)); seamV.scale.set(0.14, R * 1.7, 0.08); seamV.visible = false; g.add(seamV);
+    const seamH = new THREE.Mesh(G.box, bas(0xfff3b0, 0.9)); seamH.scale.set(R * 1.9, 0.14, 0.08); seamH.visible = false; g.add(seamH);
+    scene.add(g);
+    const e = { kind: 'bigslash', m: g, mats, cuts, seamV, seamH, t: 0, dur: 2.1, R, pos: pos.clone(), stage: 0, onCut: o.onCut || null };
+    fx.push(e); slashLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 0.6, 0)), 0xbfefff, 10, 34, 0.7);
+    return e;
+  }
+  function stepBigSlash(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return 1 - (1 - x) * (1 - x) * (1 - x); };
+    e.cuts.forEach((cut, c) => {
+      const a = c ? 0.42 : 0.05, k = ease((t - a) / 0.34);
+      cut.visible = t >= a && t < a + 0.85;
+      if (!cut.visible) return;
+      const sweep = (k - 0.5) * R * 1.5;
+      cut.position.set(c ? sweep * 0.7 : -sweep * 0.7, R * 0.55 - k * R * 0.25, 0);
+      cut.scale.setScalar(0.55 + k * 0.6);
+      cut.children.forEach((ch) => { ch.material.opacity = (ch === cut.children[0] ? 0.98 : 0.8) * (1 - Math.max(0, (t - a - 0.4) / 0.45)); });
+      if (Q && Math.random() < dt * 40) {
+        spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.8, rnd(0.2, R * 1.1), rnd(-1, 1))),
+          Math.random() < 0.5 ? 0xffffff : 0x7fe8ff, { vx: rnd(-4, 4), vy: rnd(-1, 2), vz: rnd(-2, 2), g: 3, life: rnd(0.3, 0.7), s: rnd(0.16, 0.42), bounce: false });
+      }
+    });
+    if (t >= 0.3 && e.stage < 1) { e.stage = 1; e.seamV.visible = true; if (e.onCut) e.onCut(1); onShake(1.2); }
+    if (t >= 0.68 && e.stage < 2) {
+      e.stage = 2; e.seamH.visible = true;
+      explosion(e.pos.clone().setY(R * 0.5), 0xbfefff, 1.7);
+      burst(e.pos.clone().setY(R * 0.5), 0xffffff, 24, 2.2);
+      ring(e.pos.clone(), 0x7fe8ff, R * 1.8, 0.7);
+      if (e.onCut) e.onCut(2);
+      onShake(1.8);
+    }
+    const seamFade = t > 1.25 ? Math.max(0, 1 - (t - 1.25) / 0.8) : 1;
+    e.seamV.material.opacity = 0.9 * seamFade; e.seamH.material.opacity = 0.9 * seamFade;
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (slashLive === e) slashLive = null; return true; }
+    return false;
+  }
+
+
   function update(dt) {
     // ⚙️ 자동 품질: 느린 프레임이 이어지면 입자·빛을 줄이고, 여유가 생기면 원래 품질로 천천히 복귀
     frameEma = frameEma * 0.92 + Math.min(80, dt * 1000) * 0.08;
@@ -1178,6 +1322,10 @@ export function createVfx(THREE, scene, opts = {}) {
         if (stepVoidGrip(e, dt)) done = true;
       } else if (e.kind === 'konfox') {
         if (stepKonFox(e, dt)) done = true;
+      } else if (e.kind === 'sinkhole') {
+        if (stepSinkhole(e, dt)) done = true;
+      } else if (e.kind === 'bigslash') {
+        if (stepBigSlash(e, dt)) done = true;
       } else if (e.kind === 'delay') {
         if (done) { try { e.fire(); } catch (err) { } }
       }
@@ -1203,13 +1351,13 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.m) scene.remove(e.m);
       if (e.kind === 'light') lights--;
       if (e.kind === 'mesh') e.m.material.dispose();
-      if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox') (e.mats || []).forEach((m) => m.dispose());
+      if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
       if (e.mat2) e.mat2.dispose();
     }
     fx.length = 0;
     flamesLive.length = 0;
-    voidLive = null; konLive = null;
+    voidLive = null; konLive = null; sinkLive = null; slashLive = null;
     charge(0, null);
     lights = Math.max(0, lights);
     for (const p of live) { p.m.visible = false; pool.push(p); }
@@ -1227,7 +1375,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, update, clear, dispose,
+    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

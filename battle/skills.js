@@ -87,6 +87,20 @@ export const KON_ULT = {
   desc: '수인 → 하늘 네온 손 → 붉은 색조·사슬 → 차원 균열에서 거대 여우가 물어버리고 폭발해요 (6키·음성 “콘”)',
 };
 
+/* 🕳️ 싱크홀 — 바닥 소용돌이 구멍이 대상을 삼켰다가 2초 뒤 하늘에서 떨어뜨려요. */
+export const SINKHOLE = {
+  key: 'sinkhole', kr: '싱크홀', krShort: '싱크홀', em: '🕳️', kind: 'sinkhole',
+  dmg: 58, splash: 6.8, bld: 2.0, cd: 8, ki: 40, speed: 0, size: 1.8, col: 0x2a1a3a, glow: 0xb06bff, range: 64,
+  desc: '바닥에 소용돌이 구멍이 뚫려 대상이 떨어졌다가 2초 뒤 하늘에서 떨어져요 (7키·음성 “싱크홀”)',
+};
+
+/* 🗡️ 베기 — 거대한 빛의 궤적 두 번이 건물을 4조각으로 갈라 무너뜨리고, 맞은 적은 멀리 날아가요. */
+export const BIG_SLASH = {
+  key: 'bigslash', kr: '베기', krShort: '베기', em: '🗡️', kind: 'bigslash',
+  dmg: 66, splash: 8.5, bld: 2.5, cd: 7, ki: 40, speed: 0, size: 2.0, col: 0xfff6d6, glow: 0x7fe8ff, range: 64,
+  desc: '거대한 베기 궤적이 건물을 4조각으로 깔끔하게 베어 버리고 적은 멀리 날아가요 (8키·음성 “베기”)',
+};
+
 export const SHIELD = {
   key: 'ward', kr: '결계', em: '🛡️', cd: 1.2, reduce: 0.78, reflect: 0.22,
   desc: '손바닥/손등을 보이면 결계가 펴져요 — 닿기 직전에 펴면 반사!',
@@ -103,7 +117,7 @@ export function skillsFor(cls) {
 /* 예전 이름(1판)과의 호환 — 다른 파일이 SKILLS를 읽어도 깨지지 않게 */
 export const SKILLS = skillsFor('mage');
 export const SKILL_BY_KEY = Object.fromEntries(
-  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE, VOID_GRIP, KON_ULT].map((s) => [s.key, s]),
+  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH].map((s) => [s.key, s]),
 );
 export const SLOT_NUM = [1, 2, 3, 4];
 
