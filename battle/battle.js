@@ -3489,7 +3489,7 @@ function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
 
 /* ── 차징: 버튼·키는 누르고 있는 동안, 손은 주먹 쥔 동안 ── */
 function beginCharge(slot, src, pid) {
-  if (!B.ready || B.over || !B.player.alive) return;
+  if (!B.ready || B.over || !B.player.alive || B.player.stun > 0) return;   // 경직 중 차징 불가
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   if (!B.practice && B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
   const need = B.practice ? 0 : (KI_COST[slot] ?? 50);
@@ -3791,9 +3791,12 @@ function knockUnit(f, sk, power = 1, pos = null) {
   const dir = pos ? V(f.pos.x - pos.x, 0, f.pos.z - pos.z) : V(Math.random() - 0.5, 0, Math.random() - 0.5);
   if (dir.lengthSq() < 0.0001) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5);
   dir.normalize();
-  f.kv.addScaledVector(dir, KNOCK.min + (KNOCK.max - KNOCK.min) * kp);
-  f.kvY = Math.max(f.kvY || 0, Math.min(8, 1.1 + 9.5 * kp));
-  f.stun = Math.max(f.stun || 0, 0.1 + 0.36 * kp);
+  f.kv.addScaledVector(dir, (KNOCK.min + (KNOCK.max - KNOCK.min) * kp) * (1 + kp * 0.9));   // 세면 멀리 날아가요
+  f.kvY = Math.max(f.kvY || 0, Math.min(10, 1.4 + 11 * kp));
+  f.stun = Math.max(f.stun || 0, 0.5 + 0.85 * kp);   // 🥴 피격 경직: 맞는 동안 스킬 못 써요 (연타면 갱신)
+  f.spinV = (f.spinV || 0) + (5 + 15 * kp) * (Math.random() < 0.5 ? -1 : 1);   // 🌀 휘말리면 빙글빙글
+  if (f === B.player) { B.chg = null; buzz(kp > 0.55 ? HAPTIC.heavy : HAPTIC.hit); }   // 내가 맞을 때 햅틱
+  else { f.chg = null; f.rest = Math.max(f.rest || 0, 0.5 + 0.7 * kp); buzz(kp > 0.55 ? [0, 22, 16, 30] : HAPTIC.hit); }   // 상대 맞을 때 햅틱
   f.jumping = false; f.jv = 0; f.flyMode = false; f.flyHold = false; f.hoverT = 0; f.landing = null;
   if (f === B.player) { shake(0.3 + 0.8 * kp); hitVignette(kp); }
   else { shake(0.1 + 0.28 * kp); }
@@ -3894,6 +3897,7 @@ function explodeFor(sk, pos, isP, power = 1) {
 
 function castSkill(who, sk, power, tgt, o = {}) {
   const u = unitOf(who);
+  if (u.stun > 0) return;   // 🥴 경직 중에는 스킬 못 써요 (플레이어/AI/온라인 공통)
   const isP = who === 'player';
   u.castT = 0.35;
   const from = u.pos.clone().add(V(0, 1.15 + u.air, 0));
@@ -4234,7 +4238,8 @@ function damageUnit(side, dmg, by, quiet = false) {
     const t = performance.now();
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
     dmg = Math.round(dmg * (1 + comboBonus()));
-    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); buzz(16); }
+    if (!quiet) buzz(dmg >= 40 ? [0, 22, 16, 30] : HAPTIC.hit);   // 상대 맞으면 햅틱
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
   if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); }
@@ -5294,6 +5299,7 @@ function step(dt) {
     if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dt);
     if (u.dashCd > 0) u.dashCd = Math.max(0, u.dashCd - dt);
     if (u.stun > 0) u.stun = Math.max(0, u.stun - dt);
+    if (u.spinV) { u.spinA = (u.spinA || 0) + u.spinV * dt; u.spinV *= Math.max(0, 1 - 2.6 * dt); if (Math.abs(u.spinV) < 0.4) { u.spinV = 0; u.spinA = 0; } }   // 🌀 회전 감쇠
   }
   stepCharge(dt);
   safe('aim', () => updateAim(dt));
@@ -5359,7 +5365,7 @@ function step(dt) {
   P.face = lerpAngle(P.face, P.castT > 0 ? faceTarget : (P.moveYaw != null ? P.moveYaw : idleFace), Math.min(1, dt * 10));
 
   B.hero.position.set(P.pos.x, P.air + Math.abs(Math.sin(P.bob)) * 0.06, P.pos.z);
-  B.hero.rotation.y = P.face + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
+  B.hero.rotation.y = P.face + (P.spinA || 0) + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
   // 💥 넉백 자세: 위로 뜨면 뒤로 젖혀지고, 착지하면 자세를 되찾아요
   const heroTilt = clamp((P.kvY || 0) * 0.055, -0.6, 0.6) - (P.running ? 0.12 : 0);
   if (P.castT > 0) { P.castT = Math.max(0, P.castT - dt); B.hero.rotation.x = -0.18 * (P.castT / 0.35); B.hero.rotation.z = lerp(B.hero.rotation.z, 0, dt * 8); }
@@ -5373,7 +5379,7 @@ function step(dt) {
   const eBase = (E.seen === false && E.scanYaw !== undefined) ? E.scanYaw : Math.atan2(P.pos.x - E.pos.x, P.pos.z - E.pos.z);
   const eFace = eBase + ((E.dizzy || 0) > 0 ? Math.sin(performance.now() / 140) * 0.9 : 0);
   E.face = lerpAngle(E.face, eFace, Math.min(1, dt * (E.seen === false ? 3 : 6)));
-  B.bot.rotation.y = E.face;
+  B.bot.rotation.y = E.face + (E.spinA || 0);
   if (B.foeParts) { const _t = performance.now() / 1000; B.foeParts.sun.rotation.z = _t * 0.35; B.foeParts.runes.rotation.z = -_t * 0.8; B.foeParts.orb.position.y = 1.74 + Math.sin(_t * 2.4) * 0.06; }
   if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16 + clamp(-E.kv.x * 0.02, -0.2, 0.2); B.bot.rotation.x = clamp((E.kvY || 0) * 0.05, -0.5, 0.5); }
   else if (isTired(E)) { B.bot.rotation.x = lerp(B.bot.rotation.x, 0.32 + Math.sin(performance.now() / 130) * 0.05, Math.min(1, dt * 10)); B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); }
