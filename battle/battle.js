@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT } from './skills.js?v=2026.12.16.2';
-import { createVoice } from './voice.js?v=2026.12.16.2';
-import { createVfx } from './vfx.js?v=2026.12.16.2';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.2';
-import { createHands } from './gesture.js?v=2026.12.16.2';
-import { Sfx } from './audio.js?v=2026.12.16.2';
-import { createCompass } from './radar.js?v=2026.12.16.2';
-import { createAtmos } from './atmos.js?v=2026.12.16.2';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT } from './skills.js?v=2026.12.16.3';
+import { createVoice } from './voice.js?v=2026.12.16.3';
+import { createVfx } from './vfx.js?v=2026.12.16.3';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.3';
+import { createHands } from './gesture.js?v=2026.12.16.3';
+import { Sfx } from './audio.js?v=2026.12.16.3';
+import { createCompass } from './radar.js?v=2026.12.16.3';
+import { createAtmos } from './atmos.js?v=2026.12.16.3';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -27,8 +27,8 @@ const GEST_GUIDE = [
   ['🖐️', '→ ✊ 전격(기본 공격)'],
   ['🤙', '새끼 = 시선 이동 · 상대 초점'],
   ['👍', '번개 내리꽂기'],
-  ['🤟', '대시 · 돌진'],
-  ['✋', '손바닥 = 날개 · 비행'],
+  ['🤟', '날개 · 비행 (유지)'],
+  ['✋', '손바닥 = 대시 · 돌진'],
   ['🤚', '손등·손날(|) = 하강'],
   ['👌', '맞대면 기 모으기'],
   ['📏', '손 앞뒤로 사거리 조절'],
@@ -613,11 +613,24 @@ const UP = V(0, 1, 0);
 export const GFX_KEY = 'mb-gfx';
 export function getGfx() {
   const q = new URLSearchParams(location.search).get('gfx');
-  let v = q;
-  if (!v) { try { v = localStorage.getItem(GFX_KEY); } catch (e) { v = null; } }
-  return ['auto', 'high', 'mid', 'low'].includes(v) ? v : 'auto';
+  if (['auto', 'high', 'mid', 'low'].includes(q)) return q;
+  // 🎨 공통 품질(farm-quality): 가볍게→low, 고품질→high(터치 기기는 속도 위해 auto 상한), 자동→auto
+  try {
+    const fq = localStorage.getItem('farm-quality');
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+    if (fq === 'light') return 'low';
+    if (fq === 'high') return coarse ? 'auto' : 'high';
+    if (fq === 'auto') return 'auto';
+    const v = localStorage.getItem(GFX_KEY);
+    return ['auto', 'high', 'mid', 'low'].includes(v) ? v : 'auto';
+  } catch (e) { return 'auto'; }
 }
-export function setGfx(v) { try { localStorage.setItem(GFX_KEY, v); } catch (e) { } }
+export function setGfx(v) {
+  try {
+    localStorage.setItem(GFX_KEY, v);
+    localStorage.setItem('farm-quality', v === 'low' ? 'light' : v === 'high' ? 'high' : 'auto');
+  } catch (e) { }
+}
 export function getFpsShow() { try { return new URLSearchParams(location.search).get('fps') === '1' || localStorage.getItem('mb-fps') === '1'; } catch (e) { return false; } }
 export function setFpsShow(on) { try { localStorage.setItem('mb-fps', on ? '1' : '0'); } catch (e) { } }
 // 단계별 세부값: 그림자 · 해상도 상한 · 이펙트 품질(vfx Q) · 떠다니는 빛가루 수
@@ -625,7 +638,7 @@ function gfxTier(gfx, lite) {
   if (gfx === 'high') return { lite: false, shadow: true, dpr: 2, q: 2, motes: 220, label: '고' };
   if (gfx === 'mid') return { lite: false, shadow: false, dpr: 1.5, q: 1, motes: 120, label: '중' };
   if (gfx === 'low') return { lite: true, shadow: false, dpr: 1, q: 0, motes: 40, label: '저' };
-  return lite ? { lite: true, shadow: false, dpr: 1.25, q: 0, motes: 70, label: '자동·저' }
+  return lite ? { lite: true, shadow: false, dpr: 1.0, q: 0, motes: 50, label: '자동·저' }   // 모바일·패드 자동: 해상도·파티클 엄격
     : { lite: false, shadow: true, dpr: 2, q: 1, motes: 160, label: '자동·고' };
 }
 
@@ -2084,16 +2097,16 @@ function quickLand(from = 'button') {
 }
 
 /* ══════════════════════ 🖐️ v6 새 손 제스처 3종 ══════════════════════
-   🤟 엄지·검지·새끼 → 💨 대시(돌진) · 🤚 손등 보이기 → 🪂 하늘에서 하강(착륙) · 👍 엄지척 → ⚡ 번개 */
+   🤟 엄지·검지·새끼 → 🪽 날개·비행 · ✋ 손바닥 → 💨 대시 · 🤚 손등 → 🪂 하강 · 👍 엄지척 → ⚡ 번개 */
 const ZAP_SK = {
   key: 'zap', kr: '번개', kind: 'bolt', dmg: 15, splash: 3.2, bld: 0.8,
   col: 0xcfe8ff, glow: 0x9fe6ff, size: 1, range: 30, vis: 'bolt', cd: 0,
 };
-/** 🤟 대시 — 내가 보는 쪽으로 짧게 돌진해요(무적 0.3초) */
+/** ✋ 손바닥 대시 — 내가 보는 쪽으로 짧게 돌진해요(무적 0.3초) */
 function gestureDash() {
   const yaw = B.camYaw;
   const ok = dash('player', V(Math.sin(yaw), 0, Math.cos(yaw)));
-  if (ok) toast('🤟 대시!', 700);
+  if (ok) toast('✋ 대시!', 700);
   return ok;
 }
 /** 🤚 손등 보이기 — 하늘(공중)에 있을 때 곧장 내려와 착륙해요 */
@@ -2145,7 +2158,7 @@ function flyPress(down, src = 'btn') {
     }
   }
 }
-/* ✋ 손바닥으로 날게 되면 날개 버튼이 반짝 올라와요 */
+/* 🤟 날개로 날게 되면 날개 버튼이 반짝 올라와요 */
 function flyByGesture(src, on) {
   const btn = el('mb-fly'); if (!btn) return;
   if (!on) return;
@@ -4958,7 +4971,7 @@ async function toggleHands() {
   B.handOn = ok;
   el('mb-video-wrap').classList.toggle('on', ok);
   if (!ok) el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
-  else toast('✋ 1~4 → 기술 장전 · ✊ 차징 · ✋ 손바닥 → 날개 · 🤙 → 시선 이동·상대 초점 · 🖐️→✊ 전격', 3600);
+  else toast('✋ 1~4 → 기술 장전 · ✊ 차징 · 🤟 → 날개 · ✋ 손바닥 → 대시 · 🤙 → 시선·초점 · 🖐️→✊ 전격', 3600);
   return ok;
 }
 

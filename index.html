@@ -388,6 +388,12 @@ body.has-upd #login .topbar{display:none}
       </div>
       <label>내 캐릭터 색 (친구와 구분)</label>
       <div class="swatches" id="colorPick"><button class="sw on" data-k="0" style="background:#ffd34d"></button><button class="sw" data-k="1" style="background:#ff8fb8"></button><button class="sw" data-k="2" style="background:#7fd0ff"></button><button class="sw" data-k="3" style="background:#8fe08a"></button><button class="sw" data-k="4" style="background:#b99cff"></button><button class="sw" data-k="5" style="background:#ff9f5a"></button></div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px">🎨 품질
+        <select id="qualitySel" style="flex:1;padding:7px;border-radius:10px;border:2px solid var(--line);font-weight:800">
+          <option value="auto">🤖 자동 (기기·속도 맞춤)</option>
+          <option value="light">🔋 가볍게 (모바일·패드 추천)</option>
+          <option value="high">✨ 고품질 (노트북에서만)</option>
+        </select></label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="skinTwin"> 👧 보라 트윈테일·흰 드레스 스킨 <span style="opacity:.7;font-weight:600;font-size:11px">연습장·1:1에서 적용</span></label>
       <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="endless"> ♾ 무한 밤 모드 <span id="endNote" style="opacity:.7;font-weight:600;font-size:11px"></span></label>
       <button class="btn leaf" id="bStart"><span class="bs-ic">🌱⚔️</span><b>모험 시작</b><small>마을을 지키고 번성시키러 떠나요</small></button>
@@ -503,6 +509,7 @@ body.has-upd #login .topbar{display:none}
     <label>🔊 효과음 크기 <span id="sfxVal"></span></label>
     <input type="range" id="sfxVol" min="0" max="100" step="5" style="width:100%">
     <div class="row"><button class="btn" id="bSetSound">효과음 켬/끔</button><button class="btn" id="bSetVib">진동 켬/끔</button></div>
+    <div class="row"><button class="btn" id="bSetQuality">🎨 품질: 자동</button></div>
     <div class="row"><button class="btn" id="bSetAnim">🐢 애니메이션 0.5배속 끔</button></div>
     <div class="row"><button class="btn" id="bBtnEdit">🎮 공격·스킬 버튼 위치 조작</button><button class="btn" id="bBtnReset">↺ 버튼 기본 위치</button></div>
     <div class="row"><button class="btn leaf" id="bUpdate">🔄 업데이트 확인</button><button class="btn" id="bResetPatch" style="display:none">🧹 패치 되돌리기</button></div>
@@ -632,9 +639,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.16.2"></script>
-<script type="module" src="battle/boot.js?v=2026.12.16.2"></script>
-<script src="pwa.js?v=2026.12.16.2"></script>
+<script src="game.js?v=2026.12.16.3"></script>
+<script type="module" src="battle/boot.js?v=2026.12.16.3"></script>
+<script src="pwa.js?v=2026.12.16.3"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -691,9 +698,12 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.16.2"></script>
+<script defer src="integrations.js?v=2026.12.16.3"></script>
 <script>
-(function(){var c=document.getElementById('skinTwin');if(!c)return;
+(function(){var q=document.getElementById('qualitySel');
+if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}
+q.addEventListener('change',function(){try{localStorage.setItem('farm-quality',q.value);}catch(e){}});}
+var c=document.getElementById('skinTwin');if(!c)return;
 try{c.checked=localStorage.getItem('farm-skin')==='twin';}catch(e){}
 c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.checked?'twin':'');}catch(e){}});})();
 </script>
