@@ -2929,7 +2929,7 @@ function paintAdvVoice() {
 
 /* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
 const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
-let advKiCells = 2;   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
+let advKiCells = 2, advDomainUsed = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
 const advTenCd = {};
 /* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
 function castAdvBarrier() {
@@ -3073,12 +3073,16 @@ function castAdvExtra(key) {
   return true;
 }
 /* 💀 영역전개 (모험) — 기 칸 4개 다에서만, 하늘이 조각나고 거대 해골이 물어 으깨요 */
+const ADV_DOMAIN_RANGE = 28;
 function castAdvDomainUlt() {
   if (!G || !running || window.__MB_ON) return false;
+  if (advDomainUsed >= 2) { toast('💀 영역전개는 한 게임에 두 번만 쓸 수 있어요 (남은 0회)'); vib('skill'); paintAdvDomainBtn(); return false; }
+  const _near = nearestMon(ADV_DOMAIN_RANGE);
+  if (!_near) { const _any = nearestMon(999); toast(_any ? `💀 상대가 사거리 밖이에요 (${Math.round(Math.hypot(_any.obj.position.x-px,_any.obj.position.z-pz))}m / 사거리 ${ADV_DOMAIN_RANGE}m) — 가까이 가서 써요 · 남은 ${2-advDomainUsed}회` : '💀 사거리 안에 상대가 없어요'); vib('skill'); return false; }
   if (advKiCells < 4) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${Math.floor(advKiCells)}칸) — 기 모으기로 채워요`); vib('skill'); return false; }
   const now = performance.now();
   if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
-  advTenCd.domain = now + 30000; advKiCells = 0; paintAdvDomainBtn();
+  advTenCd.domain = now + 30000; advKiCells = 0; advDomainUsed++; paintAdvDomainBtn();
   const tp = advTargetPoint({ range: 28 }, 0);
   toast('💀 영역전개!'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
   const advCls = (G && G.cls) || profile.cls || 'mage';
@@ -3170,7 +3174,8 @@ function castAdvDomainUlt() {
 function paintAdvDomainBtn() {
   let b = $('advDomainUlt');
   if (!b) return;
-  b.style.display = advKiCells >= 4 ? 'block' : 'none';
+  b.textContent = `💀 영역전개 · 남은 ${Math.max(0, 2 - advDomainUsed)}회`;   // 버튼 옆 남은 횟수
+  b.style.display = advKiCells >= 4 && advDomainUsed < 2 ? 'block' : 'none';
 }
 function advFingerSkills() {
   try { const a = JSON.parse(localStorage.getItem('mb-finger-skills-v1') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(k => ADV_TEN.includes(k))) return a; } catch (e) { }
@@ -4701,6 +4706,7 @@ function startGame(cont) {
   px = G.px !== undefined ? G.px : 0; pz = G.pz !== undefined ? G.pz : 5;
   $('login').classList.add('hidden');
   $('topR').classList.remove('hidden'); $('hud').classList.remove('hidden'); $('pad').classList.remove('hidden'); $('bPadAtk').classList.remove('hidden'); $('actions').classList.remove('hidden');
+  advDomainUsed = 0; advKiCells = 2;   // 새 게임: 영역전개 두 번 리셋
   running = true;
   buildWorld();
   if (!cont) spaceFx('intro', () => { storyQueue = (STORY[0]).slice(); openDialog(); });

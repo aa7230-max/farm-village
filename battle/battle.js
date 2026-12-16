@@ -2164,8 +2164,11 @@ function castBarrier(from = 'button') {
   paintPractice(); return true;
 }
 function kiCells() { return Math.floor((B.player ? B.player.ki : 0) / 25); }   // 기 칸 1개 = 기 25 (최대 4칸)
-function domainReady() { return B.practice || kiCells() >= 4; }   // 기 4칸 다 모아야
-function paintDomainBtn() { const b = el('mb-domain-ult'); if (b) b.classList.toggle('show', !!(B.open && B.ready && !B.over && domainReady())); }
+const DOMAIN_RANGE = 28;   // 내 사거리 안에 상대가 들어왔을 때만 영역전개 가능
+function domainLeft() { return B.practice ? Infinity : Math.max(0, 2 - (B.domainUsed || 0)); }   // 한 게임 두 번만
+function domainInRange() { return B.practice || (B.enemy && B.enemy.alive && B.player && Math.hypot(B.enemy.pos.x - B.player.pos.x, B.enemy.pos.z - B.player.pos.z) <= DOMAIN_RANGE); }
+function domainReady() { return (B.practice || kiCells() >= 4) && domainLeft() > 0; }   // 기 4칸 다 + 남은 횟수
+function paintDomainBtn() { const b = el('mb-domain-ult'); if (!b) return; b.textContent = `💀 영역전개 · 남은 ${B.practice ? '∞' : domainLeft()}회`; b.classList.toggle('show', !!(B.open && B.ready && !B.over && domainReady())); }   // 버튼 옆 남은 횟수 표시
 const GROUND_KEYS = new Set(['terra', 'sinkhole', 'aptdrop', 'firewave', 'tidal']);
 function isAirborne(u) { return !!u && ((u.air || 0) - (typeof roofUnder === 'function' ? roofUnder(u) : 0) > 1.2 || u.flyMode || u.flying); }
 function blastAt(c, sk, power = 1, ground = null) {
@@ -2241,10 +2244,12 @@ function castExtra(key, from = 'button') {
 function castDomainUlt(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   const now = performance.now();
+  if (domainLeft() <= 0) { toast('💀 영역전개는 한 게임에 두 번만 쓸 수 있어요 (남은 0회)', 1600); buzz(24); paintDomainBtn(); return false; }
   if (!domainReady()) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${kiCells()}칸 · 기 ${Math.floor(B.player.ki)}) — ⚡ 꾹 눌러 모아요`, 1800); kiWarn(); buzz(24); return false; }
+  if (!domainInRange()) { const d = Math.round(Math.hypot(B.enemy.pos.x - B.player.pos.x, B.enemy.pos.z - B.player.pos.z)); toast(`💀 상대가 사거리 밖이에요 (${d}m / 사거리 ${DOMAIN_RANGE}m) — 가까이 가서 써요 · 남은 ${domainLeft()}회`, 1800); buzz(24); return false; }
   if (!B.practice && (B.tenCdUntil.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((B.tenCdUntil.domain - now) / 1000)}초 뒤`, 1000); return false; }
   const t = currentTarget(); if (!t) { toast('💀 으깰 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, DOMAIN_ULT.ki);
+  if (!B.practice) { spendKi(B.player, DOMAIN_ULT.ki); B.domainUsed = (B.domainUsed || 0) + 1; }
   B.tenCdUntil.domain = B.practice ? 0 : now + DOMAIN_ULT.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   toast('💀 영역전개!', 2000); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
@@ -2570,6 +2575,7 @@ export async function open(opts = {}) {
 }
 
 function resetMatch() {
+  B.domainUsed = 0;   // 영역전개 한 게임 두 번
   B.over = false; B.result = '';
   B.time = CFG.timeLimit;
   B.cds = B.skills.map(() => 0); B.botCds = B.botSkills.map(() => 0); B.gcd = 0;
