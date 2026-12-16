@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, BOOK_SKILLS, BOOK_BY_KEY } from './skills.js?v=2026.12.16.7';
-import { createVoice } from './voice.js?v=2026.12.16.7';
-import { createVfx } from './vfx.js?v=2026.12.16.7';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.7';
-import { createHands } from './gesture.js?v=2026.12.16.7';
-import { Sfx } from './audio.js?v=2026.12.16.7';
-import { createCompass } from './radar.js?v=2026.12.16.7';
-import { createAtmos } from './atmos.js?v=2026.12.16.7';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, BOOK_SKILLS, BOOK_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.16.8';
+import { createVoice } from './voice.js?v=2026.12.16.8';
+import { createVfx } from './vfx.js?v=2026.12.16.8';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.8';
+import { createHands } from './gesture.js?v=2026.12.16.8';
+import { Sfx } from './audio.js?v=2026.12.16.8';
+import { createCompass } from './radar.js?v=2026.12.16.8';
+import { createAtmos } from './atmos.js?v=2026.12.16.8';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -366,7 +366,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 }
 #mb-exit{position:absolute;right:12px;top:100px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
 /* 🔎 카메라 줌 — 탈출 버튼 바로 아래, 엄지로 가까이·멀리 */
-#mb-zoom{position:absolute;right:12px;top:142px;z-index:9;display:flex;flex-direction:column;gap:5px;align-items:center}
+#mb-zoom{position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 148px);z-index:9;display:flex;flex-direction:row;gap:4px;align-items:center}
 #mb-zoom button{width:36px;height:32px;border-radius:11px;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.62);color:#fff8ea;font-size:15px;font-weight:900;touch-action:manipulation;padding:0;line-height:1}
 #mb-zoom button:active{background:rgba(60,120,170,.8)}
 #mb-zoom span{font-size:9px;font-weight:900;color:#dff6ff;text-shadow:0 1px 2px #000;letter-spacing:-.2px;white-space:nowrap}
@@ -377,7 +377,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-zoom button.fpnext{border-color:rgba(255,180,143,.85);background:rgba(96,50,34,.72);color:#fff2e8}
 @media (max-width:520px){#mb-zoom #mb-view{width:52px;height:31px;font-size:9.5px}}
 #mb-video-wrap.low #mb-video{filter:brightness(1.5) contrast(1.1) saturate(.9)}
-@media (max-width:520px){#mb-zoom{right:8px;top:138px}#mb-zoom button{width:32px;height:29px;font-size:14px}}
+@media (max-width:520px){#mb-zoom{right:8px;top:calc(env(safe-area-inset-top,0px) + 144px)}#mb-zoom button{width:30px;height:28px;font-size:13px}}
 #mb-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,32,.78);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 18px;font-size:14px;font-weight:900;opacity:0;transition:opacity .18s;pointer-events:none;text-align:center;max-width:76vw;line-height:1.4}
 #mb-toast.on{opacity:1}
 #mb-fps{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);z-index:8;background:rgba(10,16,28,.62);border-radius:8px;padding:1px 8px;font:800 10.5px/1.5 ui-monospace,monospace;color:#9dffb0;pointer-events:none;display:none;white-space:nowrap}
@@ -403,7 +403,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb.practice .mb-ki{height:8px;margin-top:2px}
 #mb.practice .mb-sub{font-size:9.5px;margin-top:1px}
 #mb.practice #mb-radar{opacity:.82}
-#mb-practice{position:absolute;top:calc(env(safe-area-inset-top,0px) + 104px);right:52px;left:auto;transform:none;z-index:9;display:none;flex-direction:column;gap:4px;width:min(72vw,640px);touch-action:none}padding:5px 6px;border-radius:14px;background:rgba(10,16,30,.52);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(7px);box-sizing:border-box}
+#mb-practice{position:absolute;top:calc(env(safe-area-inset-top,0px) + 104px);right:52px;left:auto;transform:none;z-index:9;display:none;flex-direction:column;gap:4px;width:min(72vw,640px);touch-action:none;padding:5px 6px;border-radius:14px;background:rgba(10,16,30,.52);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(7px);box-sizing:border-box}
 #mb.practice #mb-practice{display:flex}
 #mb-practice-head{display:flex;align-items:center;gap:4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #mb-practice-head:active{cursor:grabbing}
@@ -422,10 +422,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-practice #mb-slash{background:linear-gradient(160deg,#155e75,#0a2436);border-color:#7fe8ff}
 #mb-practice button.off{opacity:.5}
 #mb-konred{position:absolute;inset:0;z-index:6;pointer-events:none;background:radial-gradient(circle,rgba(255,30,40,.12) 30%,rgba(160,0,20,.55));opacity:0;transition:opacity .45s}
-#mb-voicebar{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);left:50%;transform:translateX(-50%);z-index:40;display:none;gap:6px;align-items:center;width:auto;max-width:96vw;box-sizing:border-box}
+#mb-voicebar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 132px);left:152px;z-index:40;display:none;gap:5px;align-items:center;width:auto;max-width:calc(100vw - 164px);box-sizing:border-box}
 #mb-voicebar.show{display:flex}
 
-#mb-mic{flex:0 0 auto;white-space:nowrap;border:2.5px solid #ffd34d;background:rgba(160,30,50,.92);color:#fff;border-radius:999px;padding:10px 18px;font-family:inherit;font-weight:900;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.45);line-height:1.15;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
+#mb-mic{flex:0 0 auto;white-space:nowrap;border:2.5px solid #ffd34d;background:rgba(160,30,50,.92);color:#fff;border-radius:999px;padding:7px 12px;font-family:inherit;font-weight:900;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.45);line-height:1.15;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
 #mb-mic.on{background:rgba(210,58,74,.85);border-color:#ffd34d;animation:mbmic 1.2s infinite}
 #mb-mic.err{background:rgba(120,52,20,.88);border-color:#ffb066}
 @keyframes mbmic{50%{box-shadow:0 0 0 6px rgba(255,90,90,.25)}}
@@ -456,6 +456,35 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-practice{top:calc(env(safe-area-inset-top,0px) + 86px)}
   #mb-practice button{font-size:10.5px;padding:4px 6px}
 }
+
+/* 🎙️ 음성 명령 목록(접기) + 🎮 모드 전환 레일 + 📚 스킬 창 */
+#mb-cmd-btn{flex:0 0 auto;white-space:nowrap;border:2px solid rgba(255,255,255,.5);background:rgba(12,20,32,.72);color:#fff8ea;border-radius:999px;padding:7px 10px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer}
+#mb-cmdlist{position:absolute;top:calc(env(safe-area-inset-top,0px) + 172px);left:152px;z-index:41;display:none;width:min(300px,calc(100vw - 164px));max-height:46dvh;overflow-y:auto;background:rgba(9,16,27,.88);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:7px;backdrop-filter:blur(8px);color:#eaf6ff}
+#mb-cmdlist.on{display:block}
+#mb-cmdlist h4{margin:2px 2px 6px;font-size:12px}
+#mb-cmdlist .it{display:flex;gap:6px;align-items:center;width:100%;text-align:left;border:0;background:rgba(255,255,255,.07);color:#fff8ea;border-radius:9px;padding:5px 7px;margin-bottom:3px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
+#mb-cmdlist .it b{color:#ffe28a;flex:0 0 66px;white-space:nowrap}
+#mb-cmdlist .it span{opacity:.85;font-weight:700;font-size:11px}
+#mb-modes{position:absolute;left:10px;top:46%;transform:translateY(-50%);z-index:9;display:none;flex-direction:column;gap:5px}
+#mb.practice #mb-modes{display:flex}
+#mb-modes button{border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.66);color:#fff8ea;border-radius:12px;padding:7px 8px;font-family:inherit;font-weight:900;font-size:11px;white-space:nowrap;cursor:pointer;backdrop-filter:blur(6px)}
+#mb-modes button.on{background:rgba(42,157,143,.8);border-color:#7fe8d8}
+#mb-book{position:absolute;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:rgba(6,12,20,.66);backdrop-filter:blur(4px);padding:10px}
+#mb-book.hidden{display:none}
+#mb-book .card{background:#fff8ea;color:#4a3424;border-radius:20px;padding:14px;width:min(94vw,460px);max-height:88dvh;overflow-y:auto;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#mb-book h3{margin:0 0 4px;font-size:16px}
+#mb-book p{margin:0 0 8px;font-size:11.5px;font-weight:700;opacity:.8}
+#mb-book-slots{display:flex;gap:5px;margin-bottom:8px}
+#mb-book-slots button{flex:1;border:2px solid #ecd3a2;background:#fff;border-radius:11px;padding:6px 2px;font-size:17px;cursor:pointer;font-family:inherit}
+#mb-book-slots button small{display:block;font-size:9px;font-weight:900;opacity:.7}
+#mb-book-slots button.sel{border-color:#8f74ff;background:#efe8ff}
+#mb-book-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mb-book-item{text-align:left;border:2px solid #f0dfba;background:#fff;border-radius:12px;padding:7px 8px;font-family:inherit;cursor:pointer;color:#4a3424}
+.mb-book-item .no{color:#6a4be0;font-weight:900;font-size:11px}
+.mb-book-item .cd{float:right;font-size:10px;font-weight:800;opacity:.65}
+.mb-book-item p{margin:3px 0 0;font-size:10.5px}
+#mb-book-close{width:100%;margin-top:9px;border:0;border-radius:12px;padding:11px;font-size:14px;font-weight:900;background:#fff1d4;color:#4a3424;cursor:pointer;font-family:inherit}
+@media (max-width:560px){#mb-voicetxt{max-width:92px}#mb-voicebar{left:122px;max-width:calc(100vw - 132px);top:calc(env(safe-area-inset-top,0px) + 122px)}#mb-cmdlist{left:122px;width:calc(100vw - 132px);top:calc(env(safe-area-inset-top,0px) + 160px)}#mb-modes{left:6px}#mb-modes button{font-size:10px;padding:6px 6px}}
 #mb-load{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0f1a2a;color:#dff3ff;font-weight:900;font-size:14px}
 #mb-load .spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#8fe0ff;animation:mb-spin .9s linear infinite}
 @keyframes mb-spin{to{transform:rotate(360deg)}}
@@ -718,10 +747,12 @@ function ensureDom() {
       <div class="prow">
         <button id="mb-skin" title="보라 트윈테일·흰 드레스 스킨 켜기/끄기">👧 스킨</button>
         <button id="mb-reset-bld" title="건물 다시 세우기">🏢 건물 리셋</button>
-        <button id="mb-idea-open">💡 기술 아이디어</button>
+        <button id="mb-book-btn">📚 스킬 창 20</button><button id="mb-idea-open">💡 기술 아이디어</button>
       </div>
     </div>
-    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 켜기/끄기 — 스킬 이름을 말해요">🎙️ 음성</button><span id="mb-voicetxt">“불꽃”처럼 말해 보세요</span></div>
+    <div id="mb-modes" aria-label="게임 종류"><button data-mode="adventure">🌱 모험</button><button data-mode="duel">🏢 아파트</button><button data-mode="battle">⚔️ 1:1</button><button data-mode="practice" class="on">🎯 연습</button><button data-mode="hide">🕯 숨바꼭질</button></div>
+    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 켜기/끄기 — 스킬 이름을 말해요">🎙️ 음성</button><span id="mb-voicetxt">“불꽃”처럼 말해 보세요</span><button id="mb-cmd-btn" type="button" aria-expanded="false" title="음성 명령 목록 접기·펼치기">📋 명령</button></div>
+    <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
     <div id="mb-idea"><div class="card">
       <h3>💡 기술 아이디어</h3>
       <p>여기에 적은 아이디어를 다음 기술로 구현해요. 이 기기에만 저장돼요. 예: 이름·색상·어떻게 움직이고 터지는지.</p>
@@ -730,6 +761,7 @@ function ensureDom() {
       <div class="row"><button class="b" id="mb-idea-save">저장</button><button class="b ghost" id="mb-idea-close">닫기</button></div>
       <div id="mb-idea-list"></div>
     </div></div>
+    <div id="mb-book" class="hidden"><div class="card"><h3>📚 스킬 창 20종</h3><p>탭하면 바로 발동 · 길게 누르면 선택한 칸에 장착 · 음성은 이름이나 1~20번으로 불러요. 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-slots"></div><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
     <div id="mb-bars"></div>
     <div id="mb-nums"></div>
@@ -1671,10 +1703,10 @@ function resetPracticeBuildings() {
 /** 🌑 공허의 움켜쥠 — 포털에서 거대한 팔이 나와 대상을 조여요 (연습장·1:1 공용) */
 function castVoidGrip(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
-  if (B.voidCd > 0.02) { toast(`🌑 공허의 움켜쥠 · ${B.voidCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
+  if (!B.practice && B.voidCd > 0.02) { toast(`🌑 공허의 움켜쥠 · ${B.voidCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🌑 움켜쥘 대상이 없어요', 900); return false; }
-  B.voidCd = VOID_GRIP.cd;
+  B.voidCd = B.practice ? 0 : VOID_GRIP.cd;
   B.player.castT = 0.4;
   const isBld = tgt.kind === 'building';
   const center = isBld ? V(tgt.b.x, Math.min(tgt.b.top * 0.55, 5), tgt.b.z) : tgt.pos.clone();
@@ -1736,12 +1768,12 @@ function toggleSkin() {
 /** 🦊 콘 — 차원 여우 궁극기 (연습장·1:1 공용, 모험은 game.js 같은 정의) */
 function castKon(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
-  if (B.konCd > 0.02) { toast(`🦊 콘 · ${B.konCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
+  if (!B.practice && B.konCd > 0.02) { toast(`🦊 콘 · ${B.konCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
   if (!B.practice && B.player.ki < KON_ULT.ki - 0.01) { toast(`⚡ 기가 모자라요 · 콘은 ${KON_ULT.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🦊 물 대상이 없어요', 900); return false; }
   if (!B.practice) spendKi(B.player, KON_ULT.ki);
-  B.konCd = KON_ULT.cd;
+  B.konCd = B.practice ? 0 : KON_ULT.cd;
   B.player.castT = 0.55;
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
   const R = clamp(KON_ULT.splash * 0.62, 5, 8);
@@ -1783,12 +1815,12 @@ function castKon(src = 'button') {
 /** 🕳️ 싱크홀 — 소용돌이 구멍이 삼켰다가 2초 뒤 하늘에서 떨어뜨려요 (연습장·1:1 공용) */
 function castSinkhole(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
-  if (B.sinkCd > 0.02) { toast(`🕳️ 싱크홀 · ${B.sinkCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
+  if (!B.practice && B.sinkCd > 0.02) { toast(`🕳️ 싱크홀 · ${B.sinkCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
   if (!B.practice && B.player.ki < SINKHOLE.ki - 0.01) { toast(`⚡ 기가 모자라요 · 싱크홀은 ${SINKHOLE.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🕳️ 삼킬 대상이 없어요', 900); return false; }
   if (!B.practice) spendKi(B.player, SINKHOLE.ki);
-  B.sinkCd = SINKHOLE.cd;
+  B.sinkCd = B.practice ? 0 : SINKHOLE.cd;
   B.player.castT = 0.5;
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
   const R = clamp(SINKHOLE.splash * 0.82, 4.2, 6.2);
@@ -1850,12 +1882,12 @@ function castSinkhole(src = 'button') {
 /** 🗡️ 베기 — 거대한 궤적 두 번이 건물을 4조각으로 가르고, 맞은 적은 멀리 날아가요 (연습장·1:1 공용) */
 function castBigSlash(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
-  if (B.slashCd > 0.02) { toast(`🗡️ 베기 · ${B.slashCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
+  if (!B.practice && B.slashCd > 0.02) { toast(`🗡️ 베기 · ${B.slashCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
   if (!B.practice && B.player.ki < BIG_SLASH.ki - 0.01) { toast(`⚡ 기가 모자라요 · 베기는 ${BIG_SLASH.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🗡️ 벨 대상이 없어요', 900); return false; }
   if (!B.practice) spendKi(B.player, BIG_SLASH.ki);
-  B.slashCd = BIG_SLASH.cd;
+  B.slashCd = B.practice ? 0 : BIG_SLASH.cd;
   B.player.castT = 0.5;
   const isBld = tgt.kind === 'building';
   const center = isBld ? V(tgt.b.x, Math.min(tgt.b.top * 0.5, 4.5), tgt.b.z) : tgt.pos.clone();
@@ -1900,6 +1932,10 @@ function castBigSlash(src = 'button') {
 /* 🎙️ 음성 공격 — 스킬 이름을 말하면 발동 (연습장·1:1 공용, 모험은 game.js가 같은 모듈 사용) */
 function voiceSkill(key, text) {
   if (!B.open || !B.ready || B.over) return;
+  const book = BOOK_BY_KEY[key];
+  const nm = book ? `${book.n}번 ${book.kr}` : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
+  B.voiceMatch = nm; paintVoice();
+  if (book) { castBookSkill(book, 'voice'); return; }
   if (key === 'voidgrip') { castVoidGrip('voice'); return; }
   if (key === 'kon') { castKon('voice'); return; }
   if (key === 'sinkhole') { castSinkhole('voice'); return; }
@@ -1954,7 +1990,7 @@ function castBookSkill(sk, from = 'book') {
   if (!sk || !B.open || B.paused) return false;
   const now = performance.now();
   if ((B.bookCdUntil[sk.key] || 0) > now && !B.practice) { toast(`${sk.em} ${sk.kr} · ${Math.ceil(((B.bookCdUntil[sk.key] - now) / 1000))}초 뒤`, 900); return false; }
-  B.bookCdUntil[sk.key] = now + sk.cd * 1000; renderEquip(); setTimeout(renderEquip, sk.cd * 1000 + 30);
+  B.bookCdUntil[sk.key] = B.practice ? 0 : now + sk.cd * 1000; renderEquip(); setTimeout(renderEquip, sk.cd * 1000 + 30);
   const t = currentTarget();
   const c = t ? t.pos.clone() : B.player.pos.clone().add(V(Math.sin(B.camYaw) * 12, 0, Math.cos(B.camYaw) * 12));
   c.y = 0;
@@ -2004,7 +2040,7 @@ function paintVoice() {
     : st.status === 'requesting' ? '🎙️ 권한 요청 중…'
     : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '🎙️ 다시 시도'
     : '🎙️ 음성';
-  if (txt) txt.textContent = st.lastText ? `“${st.lastText}”`
+  if (txt) txt.textContent = st.lastText ? `“${st.lastText}”${B.voiceMatch ? ' → ' + B.voiceMatch : ''}`
     : st.status === 'denied' ? '마이크 권한 꺼짐 — 설정 → 앱 → 팜게임 → 권한 → 마이크 허용 후 다시 눌러요'
     : st.status === 'unsupported' ? '음성 인식 미지원 — 새 팜게임 APK를 설치하거나 크롬에서 열어 주세요'
     : st.status === 'error' ? `인식 오류 (${st.lastError || '?'}) — 다시 눌러 보세요`
@@ -2032,6 +2068,29 @@ function wirePractice() {
     saveIdeas(a); el('mb-idea-name').value = ''; el('mb-idea-memo').value = '';
     renderIdeas(); toast('💡 아이디어 저장했어요 — 다음 기술로 구현할게요', 1800);
   });
+  // 📋 음성 명령 목록 — 번호+이름 같이 보고, 눌러서 바로 발동도 돼요
+  const cmdBox = el('mb-cmdlist');
+  if (cmdBox && !cmdBox.dataset.done) {
+    cmdBox.dataset.done = '1';
+    const specials = [['불꽃·얼음', '직업 스킬 이름'], ['블랙홀', '공통 궁극기'], ['5번 움켜쥠', '“움켜쥐어”'], ['6번 콘', '“콘”'], ['7번 싱크홀', '“싱크홀”'], ['8번 베기', '“베기/배기”']];
+    cmdBox.innerHTML = '<h4>🎙️ 음성 명령 — 번호로도, 이름으로도 돼요</h4>' +
+      specials.map(([a, b]) => `<div class="it"><b>${a}</b><span>${b}</span></div>`).join('') +
+      BOOK_SKILLS.map((sk) => `<button type="button" class="it" data-cmd="${sk.key}"><b>${sk.n}번</b>${sk.em} ${sk.kr}<span>“${sk.n}번” 또는 “${sk.kr}”</span></button>`).join('');
+    cmdBox.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => castBookSkill(BOOK_BY_KEY[b.dataset.cmd], 'cmdlist')));
+  }
+  el('mb-cmd-btn')?.addEventListener('click', () => {
+    const on = cmdBox.classList.toggle('on');
+    el('mb-cmd-btn').setAttribute('aria-expanded', on ? 'true' : 'false');
+    el('mb-cmd-btn').textContent = on ? '📋 접기' : '📋 명령';
+  });
+  // 🎮 옆 버튼으로 게임 종류 전환 (캐릭터는 그대로 보여요)
+  document.querySelectorAll('#mb-modes [data-mode]').forEach((b) => b.addEventListener('click', () => {
+    const mode = b.dataset.mode;
+    if (mode === 'practice') { toast('🎯 지금 기술 연습장이에요', 1000); return; }
+    const id = { adventure: 'bStart', duel: 'bDuel', battle: 'bMagBattle', hide: 'bHide' }[mode];
+    close();
+    setTimeout(() => document.getElementById(id)?.click(), 80);
+  }));
   el('mb-mic')?.addEventListener('click', async () => {
     const v = ensureVoice();
     paintVoice();
@@ -2807,7 +2866,28 @@ const foeOf = (who) => (who === 'player' ? B.enemy : B.player);
 function unitTarget(u, id) { return { kind: 'unit', u, pos: u.pos.clone().add(V(0, 1.05 + u.air, 0)), id }; }
 function buildingTarget(b) { return { kind: 'building', b, pos: b.pos.clone(), id: b.id }; }
 
+function frontTarget() {
+  // 🎯 연습장: 내가 바라보는 정면 방향에서 가장 먼저 닿는 건물·적을 골라요
+  const P = B.player; if (!P) return null;
+  const fx = Math.sin(B.camYaw), fz = Math.cos(B.camYaw);
+  let best = null, bestAlong = 1e9;
+  const consider = (x, z, r, tgt) => {
+    const dx = x - P.pos.x, dz = z - P.pos.z;
+    const along = dx * fx + dz * fz;              // 정면 방향 거리
+    if (along < 1.5 || along > 70) return;
+    const lat = Math.abs(dx * fz - dz * fx);      // 정면에서 벗어난 정도
+    if (lat > (r || 2) + 2.2) return;
+    if (along < bestAlong) { bestAlong = along; best = tgt; }
+  };
+  for (const b of B.buildings) if (b.alive && b.side === 'enemy') consider(b.x, b.z, b.radius, buildingTarget(b));
+  if (B.enemy && B.enemy.alive) consider(B.enemy.pos.x, B.enemy.pos.z, 1.2, unitTarget(B.enemy, 'bot'));
+  if (best) return best;
+  const pos = P.pos.clone().add(V(fx * 14, 0.08, fz * 14));
+  pos.x = clamp(pos.x, -WALK_RX * 0.97, WALK_RX * 0.97); pos.z = clamp(pos.z, -WALK_RZ * 0.97, WALK_RZ * 0.97);
+  return { kind: 'point', pos, id: 'front' };
+}
 function currentTarget() {
+  if (B.practice) return frontTarget();
   const fp = B.fp ? fpTarget() : null;
   if (fp) return fp;
   if (B.lockId === 'bot' && B.enemy.alive) return unitTarget(B.enemy, 'bot');
@@ -3102,11 +3182,11 @@ function markArmed(slot) {
 
 function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
   if (!B.ready || B.over || !B.player.alive) return;
-  if (isTired(B.player)) { toast('😮‍💨 숨이 차서 지금은 기술을 못 써요', 900); return; }
+  if (!B.practice && isTired(B.player)) { toast('😮‍💨 숨이 차서 지금은 기술을 못 써요', 900); return; }
   if (netOn() && !B.net.started) { toast('👥 친구가 들어오면 시작해요', 900); return; }
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   const sk = B.skills[slot];
-  if (B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
+  if (!B.practice && B.cds[slot] > 0.02) { toast(`⏳ ${sk.kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
   // 🥊 손 거리(가까이/멀리)는 먼저 재둬요 — 초점이 없을 때 조준 거리를 정해요
   const dp = clamp(depth === null || depth === undefined ? handDepth() : depth, -1, 1);
   // 🎯 당겨서 잰 자리(aimAt)가 있으면 초점·예측 없이 바로 그 자리로 발사해요
@@ -3123,13 +3203,13 @@ function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
     }
   }
   if (!tgt) { toast('부술 상대 건물이 없어요', 900); return; }
-  const cost = KI_COST[slot] ?? 50;
+  const cost = B.practice ? 0 : (KI_COST[slot] ?? 50);
   if (B.player.ki < cost - 0.01) {
     toast(`⚡ 기가 모자라요 · ${cost} 필요 (지금 ${Math.floor(B.player.ki)}) — ⚡ 버튼을 꾹 눌러 모아요`, 1200);
     kiWarn(); buzz(20); return;
   }
   spendKi(B.player, cost);
-  B.cds[slot] = sk.cd;
+  B.cds[slot] = B.practice ? 0 : sk.cd;
   B.pressed = slot;
   B.target = tgt;
   // 🥊 손을 앞뒤로 옮긴 거리 → 사거리·탄속·크기를 키워 입체감을 줘요
@@ -3150,8 +3230,8 @@ function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
 function beginCharge(slot, src, pid) {
   if (!B.ready || B.over || !B.player.alive) return;
   slot = clamp(slot | 0, 0, B.skills.length - 1);
-  if (B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
-  const need = KI_COST[slot] ?? 50;
+  if (!B.practice && B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
+  const need = B.practice ? 0 : (KI_COST[slot] ?? 50);
   if (B.player.ki < need - 0.01) { toast(`⚡ 기가 모자라요 · ${need} 필요 (지금 ${Math.floor(B.player.ki)})`, 1000); kiWarn(); return; }
   B.chg = { slot, src, pid, t0: performance.now() };
   B.chgFull = false;

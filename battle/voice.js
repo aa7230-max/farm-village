@@ -4,28 +4,28 @@
    켤 때 마이크 권한을 명시적으로 요청하고, 거부·미지원이면 이유와 해결법을 알려요. */
 
 export const VOICE_ALIASES = {
-  fire: ['화염구', '화염', '불꽃', '불덩이', '파이어', '불'],
-  frost: ['서리 창', '서리창', '서리', '얼음 창', '얼음창', '얼음'],
-  meteor: ['유성 낙하', '유성', '운석', '별똥별'],
+  fire: ['화염구', '화염', '불꽃', '불덩이', '파이어', '불꽂', '불꽃아', '불'],
+  frost: ['서리 창', '서리창', '서리', '얼음 창', '얼음창', '얼음', '어름', '얼름'],
+  meteor: ['유성 낙하', '유성', '운석', '별똥별', '운색', '운석아'],
   volley: ['삼연사', '연사', '화살 세 발'],
   rain: ['화살비', '화살 비'],
   pierce: ['바람 관통', '관통', '바람 화살'],
   wave: ['검기', '초승달'],
   whirl: ['회오리 베기', '회오리'],
   slam: ['대지 강타', '강타', '내려찍기'],
-  blackhole: ['블랙홀', '검은 구멍', '검정 구멍', '공허'],
-  voidgrip: ['공허의 움켜쥠', '움켜쥐어', '움켜쥠', '거대한 팔', '공허의 손'],
-  kon: ['차원 여우', '여우 소환', '물어버려', '콘', '여우'],
-  sinkhole: ['싱크홀', '소용돌이 구멍', '바닥 구멍', '구멍으로 떨어져'],
-  bigslash: ['크게 베어', '베어버려', '네 조각', '사등분', '베기'],
-  book1: ['무한방어막', '무한', '방어막'], book2: ['푸른인력구', '인력구'], book3: ['붉은척력구', '척력구'],
+  blackhole: ['블랙홀', '블랙 홀', '블렉홀', '검은 구멍', '검정 구멍'],
+  voidgrip: ['공허의 움켜쥠', '움켜쥐어', '움켜쥠', '움켜줘', '움켜쥐', '거대한 팔', '공허의 손', '공허'],
+  kon: ['차원 여우', '여우 소환', '물어버려', '콘', '콩', '여우'],
+  sinkhole: ['싱크홀', '싱크 홀', '씽크홀', '소용돌이 구멍', '바닥 구멍', '구멍으로 떨어져'],
+  bigslash: ['크게 베어', '베어버려', '네 조각', '사등분', '베기', '배기', '베어', '배어'],
+  book1: ['무한방어막', '무한 방어막', '무한', '방어막'], book2: ['푸른인력구', '인력구'], book3: ['붉은척력구', '척력구'],
   book4: ['보라허식구', '허식구'], book5: ['검은섬광', '섬광'], book6: ['그림자소환', '소환'], book7: ['그림자이동'],
   book8: ['피의칼날', '칼날'], book9: ['피의소용돌이'], book10: ['저주못박기', '못박기'], book11: ['공간베기'],
-  book12: ['영역전개', '영역'], book13: ['정지영역'], book14: ['참격영역', '참격'], book15: ['얼음결정', '결정'],
+  book12: ['영역전개', '영역 전개', '영역'], book13: ['정지영역'], book14: ['참격영역', '참격'], book15: ['얼음결정', '결정'],
   book16: ['화염화살'], book17: ['번개창', '번개'], book18: ['중력압축', '중력'], book19: ['반중력도약', '반중력'],
-  book20: ['반전회복', '회복'],
+  book20: ['반전회복', '반전 회복', '회복'],
 };
-const norm = (s) => String(s || '').replace(/[\s.,!?~]/g, '').toLowerCase();
+const norm = (s) => String(s || '').replace(/[\s.,!?~]/g, '').toLowerCase().replace(/(해줘|해라|스킬|공격|발동|써줘|써라|아|야)$/, '');
 
 /** 인식 문장에서 스킬 키 찾기 — 긴 별칭부터(예: '화살비'가 '화살'보다 먼저) */
 const NUM_WORDS = { '1': 0, '일': 0, '하나': 0, '첫': 0, '2': 1, '이': 1, '둘': 1, '두': 1, '3': 2, '삼': 2, '셋': 2, '세': 2, '4': 3, '사': 3, '넷': 3, '네': 3, '5': 4, '오': 4, '다섯': 4, '6': 5, '육': 5, '여섯': 5, '7': 6, '칠': 6, '일곱': 6, '8': 7, '팔': 7, '여덟': 7 };
@@ -48,6 +48,11 @@ export function matchVoiceSkill(text, allowedKeys = null) {
   }
   pairs.sort((a, b) => b[0].length - a[0].length);
   for (const [a, key] of pairs) if (a && t.includes(a)) return key;
+  // 🎧 유사 발음 보정 — 한 글자 틀린 인식도 후보로 잡아요(긴 별칭만, 오인식 방지)
+  const dist1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else { if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } }
+    return d + (a.length - i) + (b.length - j) <= 1; };
+  for (const [a, key] of pairs) if (a.length >= 3 && dist1(t, a)) return key;
   return null;
 }
 
@@ -95,7 +100,7 @@ export function createVoice(opts = {}) {
     text = String(text || '').trim();
     if (!text) return;
     lastText = text; emit();
-    if (!isFinal) return;
+    // 부분 인식에서도 정확한 명령이면 바로 발동해요(쿨다운이 최종 결과 중복을 막아요)
     const keys = opts.allowedKeys ? opts.allowedKeys() : null;
     const key = matchVoiceSkill(text, keys);
     if (!key) return;
@@ -130,13 +135,13 @@ export function createVoice(opts = {}) {
     rec.lang = 'ko-KR';
     rec.continuous = true;
     rec.interimResults = true;
-    rec.maxAlternatives = 3;
+    rec.maxAlternatives = 5;
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
         const text = (r[0] && r[0].transcript || '').trim();
         if (text) { lastText = text; emit(); }
-        if (!r.isFinal || !text) continue;
+        if (!text) continue;   // 부분 인식(interim)도 명령이면 바로 발동
         const keys = opts.allowedKeys ? opts.allowedKeys() : null;
         let key = matchVoiceSkill(text, keys);
         if (!key && r.length > 1) for (let j = 1; j < r.length && !key; j++) key = matchVoiceSkill(r[j].transcript, keys);
