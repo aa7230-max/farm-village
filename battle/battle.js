@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.14';
-import { createVoice } from './voice.js?v=2026.12.17.14';
-import { createVfx } from './vfx.js?v=2026.12.17.14';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.14';
-import { createHands } from './gesture.js?v=2026.12.17.14';
-import { Sfx } from './audio.js?v=2026.12.17.14';
-import { createCompass } from './radar.js?v=2026.12.17.14';
-import { createAtmos } from './atmos.js?v=2026.12.17.14';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.15';
+import { createVoice } from './voice.js?v=2026.12.17.15';
+import { createVfx } from './vfx.js?v=2026.12.17.15';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.15';
+import { createHands } from './gesture.js?v=2026.12.17.15';
+import { Sfx } from './audio.js?v=2026.12.17.15';
+import { createCompass } from './radar.js?v=2026.12.17.15';
+import { createAtmos } from './atmos.js?v=2026.12.17.15';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2245,7 +2245,7 @@ function castDomainUlt(from = 'button') {
   if (!B.practice) { spendKi(B.player, DOMAIN_ULT.ki); B.domainUsed = (B.domainUsed || 0) + 1; }
   B.tenCdUntil.domain = B.practice ? 0 : now + DOMAIN_ULT.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
-  toast('💀 영역전개!', 2000); window.mangaFx && mangaFx('영역전개',1); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
+  toast('💀 영역전개!', 2000); window.mangaFx && mangaFx('영역전개',1); if(window.mangaLine)mangaLine('나: “'+({archer:'하늘이여, 쏟아져라!',warrior:'땅이여, 갈라져라!'}[B.cls]||'하늘이 조각나는 걸 봐라!')+'”'); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
   const redEl = el('mb-konred');
   if (redEl) { redEl.style.opacity = '1'; clearTimeout(castDomainUlt._rt); castDomainUlt._rt = setTimeout(() => { redEl.style.opacity = '0'; }, 4200); }
   const cls = B.cls || 'mage';
@@ -3923,6 +3923,8 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
   Sfx.cast(sk.key);
+  if (window.mangaSfx) { const _mw={fire:'화르륵!',frost:'쩌저적!',meteor:'슈우웅!',blackhole:'우우웅…',voidgrip:'콰직!',kon:'크르릉!',sinkhole:'쿠구구…',bigslash:'슉! 서걱!',aptdrop:'쿠구구구!',tidal:'콰아아!',runebeam:'파지지직!',firewave:'화아아악!',terra:'쩌어억!',barrier:'우웅!'}[sk.key]; if(_mw) mangaSfx(_mw); }
+  if (!isP && !netOn() && (sk.dmg||0)>=55 && window.mangaLine) mangaLine(foeName()+': “받아라!”');
   const follow = () => aim.clone();   // 시전한 순간의 자리(경고 원이 보이니 피할 수 있어요)
   // 🥊 주먹을 뻗은 깊이만큼 사거리·탄속·크기가 커져요 (입체감 · 공간감)
   const dpt = clamp(o.depth || 0, -1, 1);
@@ -4241,10 +4243,10 @@ function damageUnit(side, dmg, by, quiet = false) {
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
     dmg = Math.round(dmg * (1 + comboBonus()));
     if (!quiet) buzz(dmg >= 40 ? [0, 22, 16, 30] : HAPTIC.hit);   // 상대 맞으면 햅틱
-    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); window.mangaFx && mangaFx(dmg>=80?'콰앙!!':'쾅!', dmg>=80?1:0.6); }
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); window.mangaFx && mangaFx(dmg>=80?'콰앙!!':'쾅!', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
-  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); }
+  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if(dmg>=40&&window.mangaSfx)mangaSfx('콰앙!'); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
   if (side === 'enemy') hitBot(dmg, quiet); else hitPlayer(dmg, quiet);
 }
 
@@ -4369,7 +4371,7 @@ function botDomainUlt(){
   const d=Math.hypot(B.player.pos.x-e.pos.x,B.player.pos.z-e.pos.z); if(d>DOMAIN_RANGE) return false;
   e.ki=0; e.domainUsed=(e.domainUsed||0)+1; e.domainPlan=false; e.gather=false;
   const c=B.player.pos.clone().setY(0), cls=B.enemyCls||'mage';
-  toast(`💀 ${foeName()}의 영역전개! 결계·대쉬로 피해요`,2200); window.mangaFx && mangaFx('영역전개',1); Sfx.skill&&Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.1);
+  toast(`💀 ${foeName()}의 영역전개! 결계·대쉬로 피해요`,2200); window.mangaFx && mangaFx('영역전개',1); if(window.mangaLine)mangaLine(foeName()+': “영역전개… 피할 수 있을까?”'); Sfx.skill&&Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.1);
   const onHit=(stage)=>{ const power=cls==='archer'?0.34:stage===1?0.9:cls==='warrior'?0.45:0.4; blastAtBot(c,DOMAIN_ULT,power,cls==='warrior'); B.arena.scorch(c.x,c.z,DOMAIN_ULT.splash*1.2,1.5); };
   const onEnd=()=>toast('🌤️ 하늘이 원래대로 돌아왔어요',1200);
   const RR=clamp(DOMAIN_ULT.splash*0.85,8,12);
