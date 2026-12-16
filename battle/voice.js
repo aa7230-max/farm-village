@@ -69,9 +69,10 @@ export function createVoice(opts = {}) {
   const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
   let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = '';
   let status = (SR || native) ? 'idle' : 'unsupported';
+  let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
   const coolMs = opts.coolMs ?? 900;   // 연속 인식 중복 발동 방지
-  function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, status, lastError, webview: isWebView() }; }
+  function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
   function fail(kind, msg) {
     wantOn = false; on = false; status = kind === 'denied' ? 'denied' : kind === 'unsupported' ? 'unsupported' : 'error';
@@ -97,12 +98,14 @@ export function createVoice(opts = {}) {
     }
   }
   function handleText(text, isFinal) {
-    text = String(text || '').trim();
-    if (!text) return;
-    lastText = text; emit();
-    // 부분 인식에서도 정확한 명령이면 바로 발동해요(쿨다운이 최종 결과 중복을 막아요)
+    const cands = (Array.isArray(text) ? text : [text]).map((x) => String(x || '').trim()).filter(Boolean);
+    if (!cands.length) return;
+    text = cands[0];
+    lastText = text; lastHeardAt = performance.now(); reason = ''; emit();
+    // 후보 5개 전부 검사 — 짧은 명령은 1순위 후보가 틀리는 일이 잦아요
     const keys = opts.allowedKeys ? opts.allowedKeys() : null;
-    const key = matchVoiceSkill(text, keys);
+    let key = null;
+    for (const c of cands) { key = matchVoiceSkill(c, keys); if (key) { lastText = c; break; } }
     if (!key) return;
     const now = performance.now();
     if (now - lastFireAt < coolMs) return;
@@ -111,10 +114,12 @@ export function createVoice(opts = {}) {
   }
   function startNative() {
     window.__farmVoiceResult = (text, isFinal) => { if (wantOn) handleText(text, !!isFinal); };
-    window.__farmVoiceState = (st) => {
+    window.__farmVoiceState = (st, extra) => {
       if (!wantOn) return;
       if (st === 'listening') { on = true; status = 'listening'; lastError = ''; }
       else if (st === 'requesting') { status = 'requesting'; }
+      else if (st === 'rms') { level = Math.max(0, Math.min(1, ((+extra || 0) + 2) / 12)); }
+      else if (st === 'reason') { reason = String(extra || ''); }
       emit();
     };
     window.__farmVoiceError = (code) => {
@@ -122,7 +127,7 @@ export function createVoice(opts = {}) {
       if (code === 'denied') fail('denied', DENIED_MSG);
       else if (code === 'no-mic') fail('no-mic', '마이크를 찾지 못했어요. 연결을 확인하고 다시 눌러 주세요.');
       else if (code === 'unsupported') fail('unsupported', unsupportedMsg());
-      else { lastError = String(code || 'error'); status = 'error'; if (opts.onError) opts.onError(lastError, `음성 인식 오류 (${lastError}). 다시 눌러 보세요.`); emit(); }
+      else { lastError = String(code || 'error'); reason = lastError; status = 'listening'; emit(); } // 일시 오류는 앱이 자동 재시작 — 이유만 표시
     };
     try {
       const ok = native.start();
@@ -172,14 +177,16 @@ export function createVoice(opts = {}) {
   async function start() {
     if (!SR && !native) return fail('unsupported', unsupportedMsg());
     if (wantOn) return true;
-    wantOn = true; status = 'requesting'; emit();
+    wantOn = true; status = 'requesting'; reason = ''; lastHeardAt = performance.now(); emit();
+    clearInterval(silenceTimer);
+    silenceTimer = setInterval(() => { if (wantOn && performance.now() - lastHeardAt > 7000 && !reason) { reason = 'no-speech'; emit(); } }, 1000);
     if (native) return startNative();   // 앱: 네이티브가 RECORD_AUDIO 권한 요청 + 인식
     const ok = await requestMic();
     if (!ok || !wantOn) { wantOn = false; emit(); return false; }
     return startRec();
   }
   function stop() {
-    wantOn = false; on = false; status = (SR || native) ? 'idle' : 'unsupported';
+    wantOn = false; on = false; status = (SR || native) ? 'idle' : 'unsupported'; reason = ''; level = 0; clearInterval(silenceTimer);
     try { native && native.stop(); } catch (e) { }
     try { rec && rec.stop(); } catch (e) { }
     rec = null; emit();
