@@ -2123,15 +2123,12 @@ function castTenSkill(key, from = 'ten') {
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
-  if (key === 'barrier') return castBarrier(from);
-  if (key === 'voidgrip') return castVoidGrip(from);
-  if (key === 'kon') return castKon(from);
-  if (key === 'sinkhole') return castSinkhole(from);
-  if (key === 'bigslash') return castBigSlash(from);
-  if (key === 'aptdrop') return castAptDrop(from);
-  if (key === 'tidal') return castTidal(from);
-  if (key === 'runebeam' || key === 'firewave' || key === 'terra') return castExtra(key, from);
-  if (key === 'domain') return castDomainUlt(from);
+  const _tenFn = { barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
+  if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
+    const ok = _tenFn ? _tenFn(from) : castExtra(key, from);
+    if (ok && netOn()) netTenEvent(key, cp);   // 🌐 번호·영역전개·결계·음성 스킬 전부 상대 화면에 전송·재생
+    return ok;
+  }
   const sk = SKILL_BY_KEY[key];
   if (!sk) return false;
   const i = B.skills.findIndex((x) => x.key === key);
@@ -4555,11 +4552,48 @@ function botThink(dt) {
      그래서 내 화면에서 피했으면 정말 피한 거예요(늦게 와도 억울하지 않게).
    · 상대 기술은 받은 '겨눈 자리' 그대로 내 화면에서 다시 쏴요(같은 모양·같은 경고 원).
    · 8초 넘게 소식이 없거나 상대가 나가면 AI가 이어받아요 — 게임이 멈추지 않게. */
-const NET_SEND = 1 / 12, NET_LOST = 8000, NET_WAIT = 30000;
+const NET_SEND = 1 / 12, NET_LOST = 15000, NET_WAIT = 30000;   // 끊김 판정 15초 + 재연결 시도
 function netSend(m) {
   const N = B.net;
   if (!N || !N.ch || !N.sub || (N.fallback && m.k !== 'bye')) return;
+  if (['c','d','zap','e'].includes(m.k) && m.q === undefined) N.seq = (N.seq || 0) + 1; m.q = N.seq;   // 순서 번호
   try { N.ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ f: N.me }, m) }); } catch (e) { }
+}
+function netTenEvent(key, cp) {
+  const m = { k: 'e', s: key, a: [+cp.x.toFixed(2), 0, +(-cp.z).toFixed(2)], x: +B.player.pos.x.toFixed(2), z: +(-B.player.pos.z).toFixed(2) };
+  netSend(m);
+  const q = m.q; setTimeout(() => { if (netOn()) netSend({ ...m, q }); }, 380);   // 재전송 1회 (수신 쪽 중복 제거)
+}
+function netReplayTen(key, a) {
+  const E = B.enemy, P = B.player;
+  if (B.over || !E.alive) return;
+  const sk = SKILL_BY_KEY[key] || { dmg: 30, splash: 8, glow: 0xffffff, kr: key, em: '✨' };
+  const c = V(a[0], 0, a[2]);
+  E.castT = 0.45;
+  toast(`${sk.em || '✨'} 상대 ${sk.kr}!`, 1100);
+  B.vfx.cleanFx && B.vfx.cleanFx(c, sk.glow || 0xffffff, CLEAN_MODE[key] ?? 0, 1.6);
+  if (key === 'barrier') { E.ward = (BARRIER.dur || 3.5); B.vfx.ring(E.pos.clone().setY(0.1), 0x57b6ff, 3.6, 0.6); return; }
+  const hit = () => {
+    if (!P.alive) return;
+    if (Math.hypot(P.pos.x - c.x, P.pos.z - c.z) <= (sk.splash || 8) + 1.5) {
+      if (GROUND_KEYS.has(key) && isAirborne(P)) { dmgText(P.pos.clone().add(V(0, 2.1, 0)), '🪽 공중 회피!', '#dff6ff', true); return; }
+      damageUnit('player', Math.round(sk.dmg || 30), 'bot');
+      knockUnit(P, sk, 1.1, c);
+    }
+    B.vfx.explosion && B.vfx.explosion(c.clone().add(V(0, 1, 0)), sk.glow || 0xffffff, 1.3);
+    shake(0.55); buzz(HAPTIC.heavy);
+  };
+  if (key === 'kon' && B.vfx.konFox) B.vfx.konFox(c, 7, { onHit: hit });
+  else if (key === 'voidgrip' && B.vfx.voidGrip) B.vfx.voidGrip(c, 3, { onHit: hit });
+  else if (key === 'sinkhole' && B.vfx.sinkhole) B.vfx.sinkhole(c, 7, { onHit: hit });
+  else if (key === 'bigslash' && B.vfx.bigSlash) B.vfx.bigSlash(c, 8, { onHit: hit });
+  else if (key === 'aptdrop' && B.vfx.aptDrop) B.vfx.aptDrop(c, 8, { onHit: hit });
+  else if (key === 'tidal' && B.vfx.tidalWave) B.vfx.tidalWave(c, 9, { onHit: hit });
+  else if (key === 'runebeam' && B.vfx.runeBeam) B.vfx.runeBeam(c, 7.5, { onHit: hit });
+  else if (key === 'firewave' && B.vfx.fireWave) B.vfx.fireWave(c, 9.5, { onHit: hit });
+  else if (key === 'terra' && B.vfx.terraSplit) B.vfx.terraSplit(c, 10, { onHit: hit });
+  else if (key === 'domain') { const cls = B.foeCls || 'mage'; if (cls === 'archer' && B.vfx.domainArcher) B.vfx.domainArcher(c, 11, { onHit: hit, onEnd: () => {} }); else if (cls === 'warrior' && B.vfx.domainWarrior) B.vfx.domainWarrior(c, 11, { onHit: hit, onEnd: () => {} }); else if (B.vfx.domainSkull) B.vfx.domainSkull(c, 11, { onBite: hit, onEnd: () => {} }); else setTimeout(hit, 900); }
+  else setTimeout(hit, 420);
 }
 function swapId(id) { return /_p$/.test(id) ? id.slice(0, -2) + '_e' : /_e$/.test(id) ? id.slice(0, -2) + '_p' : id; }
 function netConnect() {
@@ -4572,7 +4606,7 @@ function netConnect() {
   N.ch.on('broadcast', { event: 'm' }, (msg) => safe('netrx', () => netRecv(msg && msg.payload)));
   N.ch.subscribe((st) => {
     if (st === 'SUBSCRIBED') { N.sub = true; N.hiT = 0; }
-    else if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && !N.started) netFallback('온라인 연결이 끊겼어요 · AI와 할게요');
+    else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { N.sub = false; if (!N.started && (N.reconN || 0) >= 2) netFallback('온라인 연결이 끊겼어요 · AI와 할게요'); else N.rxAt = Math.min(N.rxAt || performance.now(), performance.now() - 6500); }
   });
   paintNetWait();
 }
@@ -4637,6 +4671,13 @@ function netStep(dt) {
     if (now - N.openAt > NET_WAIT) netFallback('친구가 들어오지 않아서 AI와 할게요');
     return;
   }
+  N.hbT = (N.hbT || 0) - dt;
+  if (N.hbT <= 0) { N.hbT = 2; netSend({ k: 'hb', seq: N.seq || 0 }); }   // 하트비트 2초
+  if (now - N.rxAt > 6000 && now - (N.reconAt || 0) > 5000 && (N.reconN || 0) < 3) {   // 재연결 시도
+    N.reconAt = now; N.reconN = (N.reconN || 0) + 1;
+    toast('👥 친구 연결이 약해요 — 다시 연결 중…', 1600);
+    try { const F = window.FarmNet, sb = F && F.client && F.client(); if (sb && N.ch) { sb.removeChannel(N.ch); N.sub = false; netConnect(); } } catch (e) { }
+  }
   if (now - N.rxAt > NET_LOST) { netFallback('친구 연결이 끊겨서 AI가 이어받아요'); return; }
   // 내 상태(10~12번/초) — 체력이 바뀌면 sendT=0이 되어 바로 가요
   N.sendT -= dt;
@@ -4673,7 +4714,8 @@ function netRecv(m) {
   const N = B.net;
   if (!m || !N || N.fallback || m.f === N.me) return;
   if (N.peer && m.f && m.f !== N.peer && m.k !== 'hi') return;
-  N.rxAt = performance.now();
+  N.rxAt = performance.now(); N.reconN = 0;
+  if (m.q !== undefined) { N.seen = N.seen || new Set(); if (N.seen.has(m.q)) return; N.seen.add(m.q); if (N.seen.size > 300) N.seen = new Set([...N.seen].slice(-150)); }   // 중복 제거
   const E = B.enemy;
   switch (m.k) {
     case 'hi':
@@ -4692,8 +4734,16 @@ function netRecv(m) {
       el('mb-over').classList.remove('on'); resetMatch(); toast('⚔️ 친구가 한 판 더! 다시 시작', 1500);
       return;
   }
+  if (m.k === 'hb') return;
   if (!N.started) return;
   switch (m.k) {
+    case 'e': {
+      const a = Array.isArray(m.a) ? m.a.map(Number) : null;
+      if (!a || a.some((v) => !Number.isFinite(v))) return;
+      if (Number.isFinite(+m.x) && Number.isFinite(+m.z)) { E.pos.x = +m.x; E.pos.z = +m.z; }
+      netReplayTen(m.s, a);
+      return;
+    }
     case 's': {
       const x = +m.x, z = +m.z;
       if (!Number.isFinite(x) || !Number.isFinite(z)) return;
