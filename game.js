@@ -2551,9 +2551,11 @@ function renderAdvSkills() {
   const db = document.createElement('button'); db.id = 'advDomainUlt';
   db.textContent = '💀 영역전개';
   db.title = '영역전개 — 기 칸 4개 다에서만 (음성 “영역전개”)';
-  db.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:60;display:none;border:2.5px solid #ff5a7a;background:linear-gradient(160deg,#3a0512,#14041f);color:#ffe9ee;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 0 22px rgba(255,42,74,.8)';
+  db.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translateX(-50%);z-index:60;display:none;border:2.5px solid #ff5a7a;background:linear-gradient(160deg,#3a0512,#14041f);color:#ffe9ee;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 0 22px rgba(255,42,74,.8)';
   db.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvDomainUlt(); });
   box.appendChild(gb);   // ⚡ 기 모으기는 제일 오른쪽 끝 (오른손 조작)
+  const oldDb=$('advDomainUlt'); if(oldDb&&oldDb!==db)oldDb.remove();
+  let kg=$('advKiGauge'); if(!kg){kg=document.createElement('div');kg.id='advKiGauge';kg.innerHTML='⚡ 기 <span class="cell"><i></i></span><span class="cell"><i></i></span><span class="cell"><i></i></span><span class="cell"><i></i></span><b></b>';document.body.appendChild(kg);}
   document.body.appendChild(db); paintAdvDomainBtn();
   paintAdvVoice();
   updAdvSkills();
@@ -3124,7 +3126,7 @@ function castAdvDomainUlt() {
       hits.forEach((at, i) => {
         if (t2 >= at && stage2 < i + 1) {
           stage2 = i + 1;
-          advDamageAt(tp.x, tp.z, 14, (advCls === 'archer' ? 38 : i === 0 ? 95 : 48) * skillDmgMul(), { kb: 2.2, slow: 1.2 });
+          advDamageAt(tp.x, tp.z, 14, (advCls === 'archer' ? 30 : i === 0 ? 72 : 36) * skillDmgMul(), { kb: 2.2, slow: 1.2 });
           puff(tp.x, tp.z, 50, advCls === 'archer' ? 0xdff6ff : 0xff8a3a); glowAt(tp.x, 3, tp.z, 15, advCls === 'archer' ? 0x9fe4ff : 0xff8a3a, .9); shockwave(tp.x, tp.z, 17); hitFx(1.1); vib('ult');
           if (i === 0) toast(advCls === 'archer' ? '🏹 하늘 소용돌이에서 우박이 쏟아져요!' : '⚔️ 지형이 반으로 갈라져 검게 그을려요!');
         }
@@ -3163,7 +3165,7 @@ function castAdvDomainUlt() {
     skull.position.y = 40 - descend * 25 + rise * 28;
     jaw.rotation.x = (t > 1.4 && t < 2.05 ? Math.min(1, (t - 1.4) / .6) : t >= 2.05 && t < 3 ? Math.max(0, 1 - (t - 2.05) / .15) : 0) * .6;
     if (t >= 2.15 && !bit) {
-      bit = true; advDamageAt(tp.x, tp.z, 14, 95 * skillDmgMul(), { kb: 2.4, slow: 1.6 });
+      bit = true; advDamageAt(tp.x, tp.z, 14, 72 * skillDmgMul(), { kb: 2.4, slow: 1.6 });
       puff(tp.x, tp.z, 70, 0xf2ead8); glowAt(tp.x, 3, tp.z, 16, 0xff2a4a, .9); shockwave(tp.x, tp.z, 18);
       screenFlash('#ff2a4a', .45, .45); hitFx(1.2); vib('ult'); toast('💀 해골이 이빨로 물어 으깨요!');
     }
@@ -3171,7 +3173,15 @@ function castAdvDomainUlt() {
   }, 50);
   return true;
 }
+function paintAdvKi(){
+  const kg=$('advKiGauge'); if(!kg)return;
+  kg.classList.toggle('show',!!($('advSkills')&&$('advSkills').classList.contains('show')));
+  kg.classList.toggle('full',advKiCells>=4);
+  kg.querySelectorAll('.cell i').forEach((el,i)=>{el.style.width=Math.round(Math.max(0,Math.min(1,advKiCells-i))*100)+'%';});
+  const t=kg.querySelector('b'); if(t)t.textContent=`${Math.floor(advKiCells*25)}/100 · ${Math.floor(advKiCells)}칸`;
+}
 function paintAdvDomainBtn() {
+  paintAdvKi();
   let b = $('advDomainUlt');
   if (!b) return;
   b.textContent = `💀 영역전개 · 남은 ${Math.max(0, 2 - advDomainUsed)}회`;   // 버튼 옆 남은 횟수
@@ -3237,7 +3247,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.12');
+      const mod = await import('./battle/voice.js?v=2026.12.17.13');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
@@ -3395,7 +3405,7 @@ function updateAdv(dt) {
 function advDash() {
   if (!running || mode !== 'FIELD' || modalOpen) return;
   const d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
-  vx += d.x / L * 9; vz += d.z / L * 9; if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
+  vx += d.x / L * 16; vz += d.z / L * 16;   // 대쉬 더 멀리 if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
 }
 function advZap() {
   if (!running || mode !== 'FIELD' || modalOpen) return;
@@ -3430,7 +3440,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.12');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.13');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4680,7 +4690,7 @@ function goHome() {
   netPending = null;
   netLeave();
   closePause();
-  running = false; NET.started = false; buildMode = false; stopAdvHands(); const advBox = $('advSkills'); if (advBox) advBox.classList.remove('show');
+  running = false; NET.started = false; buildMode = false; stopAdvHands(); const advBox = $('advSkills'); if (advBox) advBox.classList.remove('show'); const kg=$('advKiGauge'); if(kg)kg.classList.remove('show'); const db2=$('advDomainUlt'); if(db2)db2.style.display='none';
   ['hud', 'topR', 'actions', 'pad', 'bPadAtk'].forEach(id => $(id).classList.add('hidden'));
   $('palette').style.display = 'none';
   $('login').classList.remove('hidden');
@@ -5320,7 +5330,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.12';
+const APP_VERSION = '2026.12.17.13';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
