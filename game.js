@@ -2538,8 +2538,8 @@ function renderAdvSkills() {
   mkAdv('🔥','12 화염파도','12번 화염 파도',()=>castAdvTen('firewave'));
   mkAdv('⛰️','13 지형','13번 지형 가르기',()=>castAdvTen('terra'));
   const gb=mkAdv('⚡','기 모으기','누르고 있으면 기 모으기 (영역전개는 4칸)',()=>{},'advGatherBtn');
-  const gOn=e=>{e.preventDefault();e.stopPropagation();advGatherBtn=true;gb.classList.add('loaded');try{gb.setPointerCapture(e.pointerId);}catch(_){}};
-  const gOff=()=>{advGatherBtn=false;gb.classList.remove('loaded');};
+  let gPid=null; const gOn=e=>{e.preventDefault();e.stopPropagation();gPid=e.pointerId;advGatherBtn=true;gb.classList.add('loaded');try{gb.setPointerCapture(e.pointerId);}catch(_){}};
+  const gOff=e=>{if(e&&gPid!==null&&e.pointerId!==gPid)return;gPid=null;advGatherBtn=false;gb.classList.toggle('loaded',advGathering());};   // 다른 손가락 떼도 기 모으기 유지 (멀티터치 동시 사용)
   gb.addEventListener('pointerdown',gOn);gb.addEventListener('pointerup',gOff);gb.addEventListener('pointerleave',gOff);gb.addEventListener('pointercancel',gOff);
   const fb=mkAdv('▾','접기','스킬 바 접기/펴기',()=>{const f=box.classList.toggle('folded');try{localStorage.setItem('adv-dock-fold',f?'1':'0');}catch(e){}fb.querySelector('b').textContent=f?'▸':'▾';fb.querySelector('small').textContent=f?'펴기':'접기';},'advFoldBtn');
   try{if(localStorage.getItem('adv-dock-fold')==='1'){box.classList.add('folded');fb.querySelector('b').textContent='▸';fb.querySelector('small').textContent='펴기';}}catch(e){}
@@ -4120,8 +4120,9 @@ app.addEventListener('pointerdown', e => {
   });
   // 버튼
   const runBtn = $('bRun');
-  runBtn.addEventListener('pointerdown', e => { e.stopPropagation(); runKey = true; runBtn.classList.add('on'); });
-  const runOff = () => { runKey = false; runBtn.classList.remove('on'); };
+  let runPid = null;
+  runBtn.addEventListener('pointerdown', e => { e.stopPropagation(); runPid = e.pointerId; runKey = true; runBtn.classList.add('on'); });
+  const runOff = e => { if (e && runPid !== null && e.pointerId !== runPid) return; runPid = null; runKey = false; runBtn.classList.remove('on'); };   // 다른 터치 떼도 달리기 유지
   const rl = $('bRunLock');
   if (rl) rl.onclick = () => { runLock = !runLock; rl.textContent = runLock ? '🏃 고정 켬' : '🏃 고정 끔'; rl.style.background = runLock ? '#ffe2a8' : ''; };
   window.addEventListener('pointerup', runOff); window.addEventListener('pointercancel', runOff);

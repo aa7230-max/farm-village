@@ -236,7 +236,7 @@ export function createHands(opts = {}) {
     // 📏 손날 — 손바닥을 옆으로 세워 | 자로 보이면 하강 (다 핀 손을 세운 모습)
     if (h.blade && f >= 3) return 'blade';
     // 🤟 사랑 표시: 엄지·검지·새끼는 펴고 중지·약지는 접어요 → 💨 대시(돌진)
-    if (f === 2 && h.ext[1] && h.ext[4] && h.thumb) return 'love';
+    if (f === 2 && h.ext[1] && h.ext[4] && h.thumb && h.conf[1] > 0.62 && h.conf[4] > 0.62 && h.conf[0] > 0.55 && h.conf[2] < 0.45 && h.conf[3] < 0.45) return 'love';   // 🤟 엄격 판정: 중지·약지가 확실히 접혀야 비행 (오인식 방지)
     // 👌 (엄지+검지 맞대기): 나머지 세 손가락이 펴져 있고 엄지끝·검지끝이 붙어 있어요
     if (!h.edge && h.pinch !== undefined && h.pinch < 0.42 && h.ext[2] && h.ext[3]) return 'ok';
     // 🤙 새끼손가락 — 검지·중지가 접혀 있고 새끼가 펴져 있으면 '새끼'로 봐요.
@@ -387,7 +387,8 @@ export function createHands(opts = {}) {
       }
       if (h.shape !== 'palm') h.dashFired = false;
     }
-    const want = !!love && t - (love.loveAt || 0) > 250;
+    if (love) S.loveSeenAt = t;
+    const want = S.fly ? (t - (S.loveSeenAt || 0) < 500) : (!!love && t - (love.loveAt || 0) > 180);   // 히스테리시스: 켜짐 180ms 확인, 꺼짐은 500ms 유예(순간 오인식에도 안 떨어짐)
     if (want !== S.fly) {
       S.fly = want; S.flySrc = want ? 'love' : '';
       onFly(want, S.flySrc);
@@ -510,8 +511,8 @@ export function createHands(opts = {}) {
       else {
         h.rawN = (h.rawN || 0) + 1;
         if (raw !== h.shape) {
-          const dwell = raw === 'fist' ? 45 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 100 : raw === 'two' ? 80 : raw === 'ok' ? 120 : raw === 'blade' ? 140 : 65;
-          const need = raw === 'blade' || raw === 'ok' || raw === 'thumbup' ? 2 : 1;
+          const dwell = raw === 'love' ? 90 : raw === 'fist' ? 45 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 100 : raw === 'two' ? 80 : raw === 'ok' ? 120 : raw === 'blade' ? 140 : 65;
+          const need = raw === 'blade' || raw === 'ok' || raw === 'thumbup' || raw === 'love' ? 2 : 1;
           if (h.rawN >= need && t - h.rawAt > dwell) onShape(h, raw, t);
         }
       }
