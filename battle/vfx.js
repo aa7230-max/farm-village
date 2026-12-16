@@ -125,6 +125,7 @@ export function createVfx(THREE, scene, opts = {}) {
     // 초승달 칼날: 반쪽 고리
     crescent: add(new THREE.RingGeometry(1.3, 2.0, 24, 1, -Math.PI * 0.42, Math.PI * 0.84)),
     blade: add(new THREE.RingGeometry(2.6, 3.4, 24, 1, 0, Math.PI * 0.7)),
+    plane: add(new THREE.PlaneGeometry(2, 2)),   // 셰이더 링용 공유 평면(모델·텍스처 없음)
   };
   const addMat = (o) => add(new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, o)));
   const chunkMat = add(new THREE.MeshLambertMaterial({ color: 0xb8a892 }));
@@ -257,6 +258,41 @@ export function createVfx(THREE, scene, opts = {}) {
         spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.4, 0.15, Math.sin(a) * 1.4)), color, { vy: rnd(2, 3.4), g: 0, life: 0.5, s: 0.3, bounce: false });
       }
     }
+  }
+  /* ✨ 깔끔한 실루엣 연출 — 셰이더 링 + 그라데이션 스프라이트 + 얇은 궤적 + 소수 입자.
+     무거운 모델·텍스처 없이 강한 대비만으로 스킬마다 다르게 보여요. mode: 0링 1육각 2소용돌이 3발톱 4돔 5번개 */
+  function cleanFx(pos, color, mode = 0, scale = 1) {
+    if (fx.length > (Q >= 2 ? 110 : Q ? 76 : 44)) return;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uT; uniform float uM;
+        void main(){ float r = length(vP); float a = atan(vP.y, vP.x);
+          float ring = smoothstep(0.10, 0.0, abs(r - 0.72 - 0.18 * uT));
+          float core = smoothstep(0.05, 0.0, abs(r - 0.72 - 0.18 * uT));
+          float pat = 1.0;
+          if (uM > 0.5 && uM < 1.5) pat = 0.55 + 0.45 * step(0.0, sin(a * 6.0));            // 얼음 육각
+          else if (uM > 1.5 && uM < 2.5) pat = 0.35 + 0.65 * smoothstep(0.0, 1.0, sin(a * 3.0 + r * 14.0 - uT * 9.0)); // 블랙홀 소용돌이
+          else if (uM > 2.5 && uM < 3.5) pat = step(0.25, abs(sin(a * 1.5)));               // 발톱·베기 궤적
+          else if (uM > 3.5 && uM < 4.5) pat = 0.5 + 0.5 * sin(r * 22.0 - uT * 6.0);       // 영역 돔 물결
+          else if (uM > 4.5) pat = step(0.55, abs(sin(a * 4.0 + r * 6.0)));                 // 번개 갈래
+          float glow = smoothstep(1.0, 0.0, r) * 0.16;
+          float alpha = (ring * pat * 0.85 + core + glow) * (1.0 - uT);
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(mix(uC, vec3(1.0), core * 0.85), alpha); }`,
+    });
+    const m = new THREE.Mesh(G.plane, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.copy(pos).setY(0.1);
+    m.scale.setScalar(2.6 * scale);
+    scene.add(m);
+    fx.push({ kind: 'clean', m, mat, t: 0, dur: 0.65, s0: 2.6 * scale });
+    meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.6 * scale, grow: 2.4 * scale, dur: 0.4 });
+    spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 3.2 * scale, a: 0.55, bounce: false, shrink: -0.4 });
+    const n = Q ? 6 : 3;
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.2 * scale, 0.2, Math.sin(a) * 1.2 * scale)), color, { vx: Math.cos(a) * 2.4, vy: rnd(1.6, 2.8), vz: Math.sin(a) * 2.4, g: -1.2, life: 0.5, s: 0.26, bounce: false }); }
+    if (mode === 3) for (let i = -1; i <= 1; i++) meshFx(G.crescent, { color, opacity: 0.85 }, pos.clone().add(new THREE.Vector3(i * 0.9 * scale, 1.1, 0)), { scale: 0.55 * scale, grow: 0.5 * scale, dur: 0.42, spin: i * 2.2 });
   }
   function explosion(pos, color = 0xffb066, power = 1) {
     flashLight(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), color, 9 * power, 18 * power, 0.32);
@@ -1282,7 +1318,12 @@ export function createVfx(THREE, scene, opts = {}) {
       e.t += dt;
       const k = Math.min(1, e.t / e.dur);
       let done = k >= 1;
-      if (e.kind === 'mesh') {
+      if (e.kind === 'clean') {
+        e.mat.uniforms.uT.value = k;
+        e.m.scale.setScalar(e.s0 * (1 + k * 0.9));
+        e.m.rotation.z += dt * 1.6;
+        if (done) { scene.remove(e.m); e.mat.dispose(); }
+      } else if (e.kind === 'mesh') {
         e.m.scale.setScalar(e.s0 + e.grow * (1 - (1 - k) * (1 - k)));
         e.m.material.opacity = e.a0 * (1 - k);
         if (e.spin) e.m.rotation.z += e.spin * dt;
@@ -1394,7 +1435,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, update, clear, dispose,
+    explosion, castRing, cleanFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

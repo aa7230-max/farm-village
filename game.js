@@ -1246,6 +1246,33 @@ function makeEnemyAura(kind, boss, scale) {
   const ring = new THREE.Mesh(enemyRingGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: boss ? .72 : .34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .045; ring.scale.setScalar(scale * .62); world.add(ring); return ring;
 }
+/* ☀️ Small Magic풍 재해석 — 보스=태양 머리 거인, 정예=마법사 (절차적 부위만, 가볍게) */
+const _partGeo = {};
+function makeEnemyParts(boss, elite, sc) {
+  if (!boss && !elite) return null;
+  _partGeo.disc = _partGeo.disc || new THREE.CircleGeometry(.5, 28);
+  _partGeo.ray = _partGeo.ray || new THREE.ConeGeometry(.09, .5, 4);
+  _partGeo.robe = _partGeo.robe || new THREE.ConeGeometry(.8, 1.9, 9, 1, true);
+  _partGeo.hat = _partGeo.hat || new THREE.ConeGeometry(.42, .9, 9);
+  _partGeo.orb = _partGeo.orb || new THREE.SphereGeometry(.17, 12, 9);
+  const gold = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: .92, side: THREE.DoubleSide });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x241430, emissive: 0x1a0a2e });
+  const g = new THREE.Group();
+  if (boss) {
+    const sun = new THREE.Group(); sun.position.y = sc * 1.02;
+    sun.add(new THREE.Mesh(_partGeo.disc, gold));
+    const face = new THREE.Mesh(new THREE.CircleGeometry(.3, 24), new THREE.MeshBasicMaterial({ color: 0x2a1408, side: THREE.DoubleSide }));
+    face.position.z = .015; sun.add(face);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, ray = new THREE.Mesh(_partGeo.ray, gold); ray.position.set(Math.cos(a) * .68, Math.sin(a) * .68, 0); ray.rotation.z = a - Math.PI / 2; sun.add(ray); }
+    sun.scale.setScalar(sc * .62); g.add(sun); g.userData.sun = sun;
+    const robe = new THREE.Mesh(_partGeo.robe, dark); robe.position.y = sc * .42; robe.scale.setScalar(sc * .62); g.add(robe);
+  } else {
+    const hat = new THREE.Mesh(_partGeo.hat, dark); hat.position.y = sc * .98; hat.rotation.z = .18; g.add(hat);
+    const orb = new THREE.Mesh(_partGeo.orb, new THREE.MeshBasicMaterial({ color: 0xb98cff })); orb.position.set(sc * .42, sc * .72, 0); g.add(orb); g.userData.orb = orb;
+  }
+  world.add(g);
+  return g;
+}
 function makeMon(kind, x, z, opts) {
   const d = opts && opts.boss ? BOSS[kind] : MON[kind];
   if (d.model) return makeMon3D(kind, x, z, d, opts);
@@ -1269,6 +1296,7 @@ function makeMon(kind, x, z, opts) {
     fly: d.fly || 0, ph: rnd(0, 6), kx: 0, kz: 0, flash: 0, touchCd: 0, ringCd: 2.4, aura, elite, abilityCd: rnd(2.2, 4.2), windup: 0, animAcc: 0, baseScale: sc, texs: [A.move, A.atk, A.hit, A.death]
   };
   if (elite) { m.obj.scale.multiplyScalar(1.22); m.shadow.scale.multiplyScalar(1.22); aura.material.opacity = .78; popup(x, 2.2, z, '★ 정예', '#ffd34d'); }
+  m.parts = makeEnemyParts(m.boss, elite, sc);
   setAnim(m, 'move', true);
   return m;
 }
@@ -1290,6 +1318,7 @@ function makeMon3D(kind, x, z, d, opts) {
     hp: hpMax, hpMax, state: 'walk', tk: pickTarget(x, z, kind), carry: 0, cd: rnd(.4, 1.2), hitLock: 0, dead: false,
     fly: d.fly || 0, ph: rnd(0, 6), kx: 0, kz: 0, flash: 0, touchCd: 0, ringCd: 2.4, aura, elite, abilityCd: rnd(2.2, 4.2), windup: 0, animAcc: 0, baseScale: d.sc, texs: [] };
   if (elite) { m.obj.scale.multiplyScalar(1.2); m.shadow.scale.multiplyScalar(1.2); aura.material.opacity = .78; popup(x, 2.4, z, '★ 정예', '#ffd34d'); }
+  m.parts = makeEnemyParts(boss, elite, d.sc);
   setAnim(m, 'move', true);
   return m;
 }
@@ -1325,7 +1354,7 @@ function stepAnim(m, dt) {
   tx.repeat.x = m.face > 0 ? 1 / n : -1 / n;
 }
 function removeMon(m) {
-  world.remove(m.obj); if (m.obj.material) m.obj.material.dispose(); if (m.mx) m.mx.stopAllAction(); world.remove(m.shadow); if (m.aura) { world.remove(m.aura); m.aura.material.dispose(); }
+  world.remove(m.obj); if (m.parts) world.remove(m.parts); if (m.obj.material) m.obj.material.dispose(); if (m.mx) m.mx.stopAllAction(); world.remove(m.shadow); if (m.aura) { world.remove(m.aura); m.aura.material.dispose(); }
   if (m.texs) { m.texs.forEach(t => t.dispose()); m.texs = null; }
   const i = mons.indexOf(m); if (i >= 0) mons.splice(i, 1);
   if (m.boss && bossRef === m) { bossRef = null; $('bossBar').style.display = 'none'; }
@@ -1829,6 +1858,7 @@ function updMon(m, dt) {
   // 넉백 감쇠
   if (Math.abs(m.kx) + Math.abs(m.kz) > .001) { o.position.x += m.kx * dt * 4; o.position.z += m.kz * dt * 4; m.kx *= Math.pow(.02, dt); m.kz *= Math.pow(.02, dt); }
   if (o.center) o.center.set(.5, 0); o.position.y = (m.fly ? m.fly : .09) - (m.padY || 0); m.shadow.position.set(o.position.x, .02, o.position.z);   // 발이 땅에 붙도록 기준점을 아래로   // 날개 있는 몬스터만 떠 있어요
+  if (m.parts) { m.parts.position.set(o.position.x, o.position.y, o.position.z); m.parts.rotation.y = Math.atan2(px - o.position.x, pz - o.position.z); if (m.parts.userData.sun) m.parts.userData.sun.rotation.z = gameT * .35; if (m.parts.userData.orb) m.parts.userData.orb.position.y = (m.baseScale || 2) * .72 + Math.sin(gameT * 2.4 + m.ph) * .08; m.parts.visible = !m.dead; }
   if (m.aura) { m.aura.position.set(o.position.x, .045, o.position.z); const pulse = 1 + Math.sin(gameT * (m.windup > 0 ? 18 : 5) + m.ph) * (m.windup > 0 ? .16 : .05); m.aura.scale.setScalar((m.baseScale || 3) * .62 * pulse); m.aura.material.opacity = m.dead ? 0 : (m.windup > 0 ? .9 : (m.elite || m.boss ? .68 : .3)); }
   applyMonSquash(m, dt);
   if (m.dead) { stepAnim(m, dt); if (m.done) removeMon(m); return; }
@@ -2895,7 +2925,20 @@ function advFingerSkills() {
   try { const a = JSON.parse(localStorage.getItem('mb-finger-skills-v1') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(k => ADV_TEN.includes(k))) return a; } catch (e) { }
   return ['fire', 'frost', 'meteor', 'blackhole', 'voidgrip'];
 }
+function advCleanFx(x, z, col, big) {
+  // ✨ 얇은 링 + 초승달 궤적만으로 깔끔한 실루엣 (모델·텍스처 없음, 입자는 기존 puff 소수)
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, .12, z); scene.add(ring);
+  tweenTo(1, big ? 9 : 5.5, .55, v => ring.scale.setScalar(v), 'out');
+  tweenTo(.9, 0, .55, v => ring.material.opacity = v, 'in', 0, () => { scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); });
+  const arc = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.05, 28, 1, 0, Math.PI * .8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  arc.position.set(x, 1.2, z); scene.add(arc);
+  tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
+}
 function castAdvTen(key) {
+  const _tp = advTargetPoint({ range: 26 }, 0);
+  const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, domain: 0x5a2aff, lightning: 0xffd81a };
+  advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain');
   if (key === 'voidgrip') return castAdvVoidGrip();
   if (key === 'kon') return castAdvKon();
   if (key === 'sinkhole') return castAdvSinkhole();
@@ -2917,7 +2960,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.3');
+      const mod = await import('./battle/voice.js?v=2026.12.17.5');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN])],
         onSkill: (key, text) => {
@@ -3106,7 +3149,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.3');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.5');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4987,7 +5030,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.3';
+const APP_VERSION = '2026.12.17.5';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, DOMAIN, LIGHTNING, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.3';
-import { createVoice } from './voice.js?v=2026.12.17.3';
-import { createVfx } from './vfx.js?v=2026.12.17.3';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.3';
-import { createHands } from './gesture.js?v=2026.12.17.3';
-import { Sfx } from './audio.js?v=2026.12.17.3';
-import { createCompass } from './radar.js?v=2026.12.17.3';
-import { createAtmos } from './atmos.js?v=2026.12.17.3';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, DOMAIN, LIGHTNING, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.5';
+import { createVoice } from './voice.js?v=2026.12.17.5';
+import { createVfx } from './vfx.js?v=2026.12.17.5';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.5';
+import { createHands } from './gesture.js?v=2026.12.17.5';
+import { Sfx } from './audio.js?v=2026.12.17.5';
+import { createCompass } from './radar.js?v=2026.12.17.5';
+import { createAtmos } from './atmos.js?v=2026.12.17.5';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1609,6 +1609,30 @@ function addFoeLook(root, cls, top) {
   cape.position.set(0, 0.12 + ch / 2, -0.34); cape.rotation.x = 0.16; cape.userData.part = 'cape';
   cape.castShadow = !B.lite;
   g.add(cape);
+  /* ☀️ Small Magic풍 재해석 — 태양 머리 거인·마법사 적 (절차적 부위만, 모델·텍스처 없음) */
+  const gold = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x241430, emissive: 0x1a0a2e });
+  const sun = new THREE.Group(); sun.position.set(0, hy + 0.34, -0.06);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), gold); sun.add(disc);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshBasicMaterial({ color: 0x2a1408, side: THREE.DoubleSide }));
+  face.position.z = 0.012; sun.add(face);
+  for (let i = 0; i < 8; i++) {
+    const ray = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.3, 4), gold);
+    const a = (i / 8) * Math.PI * 2;
+    ray.position.set(Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0);
+    ray.rotation.z = a - Math.PI / 2;
+    sun.add(ray);
+  }
+  g.add(sun);
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.25, 9, 1, true), dark);
+  robe.position.set(0, 0.62, -0.05); g.add(robe);
+  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.5, 6), dark);
+  staff.position.set(0.52, 0.95, 0.1); staff.rotation.z = -0.16; g.add(staff);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9), new THREE.MeshBasicMaterial({ color: 0xb98cff }));
+  orb.position.set(0.64, 1.74, 0.1); g.add(orb);
+  const runes = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 36), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  runes.rotation.x = -Math.PI / 2; runes.position.y = 0.06; g.add(runes);
+  B.foeParts = { sun, orb, runes };
   root.add(g);
   return g;
 }
@@ -2070,8 +2094,14 @@ function openBook() {
   grid.innerHTML = TEN_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-ten="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
   grid.querySelectorAll('[data-ten]').forEach((b) => b.addEventListener('click', () => { el('mb-book').classList.add('hidden'); castTenSkill(b.dataset.ten, 'book'); }));
 }
+const CLEAN_MODE = { fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, domain: 4, lightning: 5 };
 function castTenSkill(key, from = 'ten') {
   if (!B.open || !B.ready || B.over || B.paused) return false;
+  // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
+  const ct = currentTarget();
+  const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
+  const csk = SKILL_BY_KEY[key];
+  B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
   if (key === 'voidgrip') return castVoidGrip(from);
   if (key === 'kon') return castKon(from);
   if (key === 'sinkhole') return castSinkhole(from);
@@ -2383,6 +2413,7 @@ export async function open(opts = {}) {
   tintHero(B.bot, foeCol, B.net ? foeCol : 0xff4d4d, 0.5);
   addGear(B.bot, B.enemyCls, B.net ? foeCol : 0x8a3a5a, true);
   if (!B.net) addFoeLook(B.bot, B.enemyCls, foeTop);
+  if (B.practice && !B.net) B.bot.scale.setScalar(1.35);   // 🎯 연습장 표적 = 태양 머리 거인처럼 크게
   B.scene.add(B.bot);
   el('mb-top').querySelector('.mb-hpwrap.e .mb-name').textContent = `${foeIcon()} ${foeName()}`;
   el('mb-foeplate').querySelector('b').textContent = `${foeIcon()} ${foeName()}`;
@@ -5240,6 +5271,7 @@ function step(dt) {
   const eFace = eBase + ((E.dizzy || 0) > 0 ? Math.sin(performance.now() / 140) * 0.9 : 0);
   E.face = lerpAngle(E.face, eFace, Math.min(1, dt * (E.seen === false ? 3 : 6)));
   B.bot.rotation.y = E.face;
+  if (B.foeParts) { const _t = performance.now() / 1000; B.foeParts.sun.rotation.z = _t * 0.35; B.foeParts.runes.rotation.z = -_t * 0.8; B.foeParts.orb.position.y = 1.74 + Math.sin(_t * 2.4) * 0.06; }
   if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16 + clamp(-E.kv.x * 0.02, -0.2, 0.2); B.bot.rotation.x = clamp((E.kvY || 0) * 0.05, -0.5, 0.5); }
   else if (isTired(E)) { B.bot.rotation.x = lerp(B.bot.rotation.x, 0.32 + Math.sin(performance.now() / 130) * 0.05, Math.min(1, dt * 10)); B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); }
   else { B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); B.bot.rotation.x = lerp(B.bot.rotation.x, clamp((E.kvY || 0) * 0.05, -0.5, 0.5), dt * 8); }
