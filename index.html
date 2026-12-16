@@ -354,7 +354,7 @@ body.has-upd #login .topbar{display:none}
 @media (min-width:900px){#advSkills{bottom:calc(env(safe-area-inset-bottom,0px) + 14px);gap:8px;padding:7px 10px}.advSk{width:52px;height:52px}.advSk b{font-size:20px}.advSk small{font-size:9.5px}}
 @media (orientation:landscape) and (max-height:520px){#advSkills{bottom:8px;gap:5px;padding:5px 7px}.advSk{width:42px;height:42px}}
 
-/* ═══ 2026.12.17.5 · 메인 화면 틀 안에 쏙 (시계·노치 안 가리게) ═══ */
+/* ═══ 2026.12.17.6 · 메인 화면 틀 안에 쏙 (시계·노치 안 가리게) ═══ */
 #login{padding:calc(env(safe-area-inset-top,0px) + 10px) 10px calc(env(safe-area-inset-bottom,0px) + 10px);align-items:flex-start}
 #login .sheet{width:min(430px,calc(100vw - 20px));max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 14px;margin:0 auto}
 #login .topbar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:0 0 6px;flex-wrap:nowrap}
@@ -372,7 +372,7 @@ body.has-upd #login .topbar{display:none}
 #login .btn.mode .mi{font-size:21px}#login .btn.mode b{font-size:14px}
 @media (max-width:380px){#login .btn.pill{font-size:10px}#login .logo{font-size:30px}}
 
-/* ═══ 2026.12.17.5 · 홈 왼쪽 바 개편 ═══ */
+/* ═══ 2026.12.17.6 · 홈 왼쪽 바 개편 ═══ */
 #login .sheet{width:min(860px,calc(100vw - 16px));padding:0;overflow:hidden}
 .home-wrap{display:grid;grid-template-columns:168px 1fr;min-height:min(640px,calc(100dvh - 36px))}
 .home-rail{background:linear-gradient(180deg,#23402e,#16281d);color:#eaffea;padding:14px 10px;display:flex;flex-direction:column;gap:7px}
@@ -406,6 +406,18 @@ body.has-upd #login .topbar{display:none}
   .hero-card h2{font-size:16px}
 }
 @media (prefers-reduced-motion:reduce){.hero-face,.rail-btn.main{animation:none}}
+/* 홈 밑 여백 없이 화면 꽉 채우기 + 가로모드 넓게 */
+#login .sheet{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}
+.home-wrap{height:100%;min-height:0}
+.home-main{max-height:none;height:100%}
+@media (orientation:landscape) and (max-height:560px){
+  #login .sheet{width:calc(100vw - 12px);height:calc(100dvh - 12px)}
+  .home-wrap{grid-template-columns:150px 1fr}
+  .home-rail{padding:8px 7px;gap:5px}.home-rail .logo{font-size:20px}.home-rail .tag{display:none}
+  .rail-btn{padding:7px 8px;font-size:12px}.rail-btn small{display:none}
+  .home-main{padding:9px 12px}
+  .hero-card{padding:8px 12px}.hero-face{width:54px;height:54px;font-size:32px}
+}
 </style>
 </head>
 <body>
@@ -431,7 +443,7 @@ body.has-upd #login .topbar{display:none}
         <div class="logo">🌿 <b>팜</b>게임</div>
         <div class="tag">왼쪽에서 골라 바로 들어가요</div>
         <button class="rail-btn main" id="bStart"><span class="mi">🌱</span><span>모험<small>마을 지키기</small></span></button>
-        <button class="rail-btn" id="bPractice"><span class="mi">🎯</span><span>기술 연습<small>건물 파괴·음성 1~10번</small></span></button>
+        <button class="rail-btn" id="bPractice"><span class="mi">🎯</span><span>기술 연습<small>건물 파괴·음성 1~13번</small></span></button>
         <button class="rail-btn" id="bMagBattle"><span class="mi">⚔️</span><span>1:1 마법 배틀<small>손동작·음성 대결</small></span></button>
         <button class="rail-btn" id="bDuel"><span class="mi">🏢</span><span>아파트 대결<small>창 던지기</small></span></button>
         <button class="rail-btn" id="bHide"><span class="mi">🕯</span><span>촛불 숨바꼭질<small>그림자 몰래</small></span></button>
@@ -704,9 +716,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.17.5"></script>
-<script type="module" src="battle/boot.js?v=2026.12.17.5"></script>
-<script src="pwa.js?v=2026.12.17.5"></script>
+<script src="game.js?v=2026.12.17.6"></script>
+<script type="module" src="battle/boot.js?v=2026.12.17.6"></script>
+<script src="pwa.js?v=2026.12.17.6"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -763,7 +775,7 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.17.5"></script>
+<script defer src="integrations.js?v=2026.12.17.6"></script>
 <script>
 (function(){var q=document.getElementById('qualitySel');
 if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}

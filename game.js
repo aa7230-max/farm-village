@@ -2526,6 +2526,12 @@ function renderAdvSkills() {
   mb.innerHTML = `<b>🎙️</b><small>음성</small>`; mb.style.background='rgba(160,30,50,.92)'; mb.style.borderColor='#ffd34d'; mb.style.color='#fff';
   mb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleAdvVoice(); });
   box.appendChild(mb);
+  const db = document.createElement('button'); db.id = 'advDomainUlt';
+  db.textContent = '💀 영역전개';
+  db.title = '영역전개 — 기 칸 3개 이상에서만 (음성 “영역전개”)';
+  db.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:60;display:none;border:2.5px solid #ff5a7a;background:linear-gradient(160deg,#3a0512,#14041f);color:#ffe9ee;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 0 22px rgba(255,42,74,.8)';
+  db.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvDomainUlt(); });
+  document.body.appendChild(db); paintAdvDomainBtn();
   paintAdvVoice();
   updAdvSkills();
 }
@@ -2897,29 +2903,170 @@ function paintAdvVoice() {
   if (sm) sm.textContent = on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
 
-/* 🔟 핵심 스킬 10종 (모험) — 번호 음성 1~10번, 연습장·1:1과 같은 번호 */
-const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','domain','lightning'];
+/* 🔟 핵심 스킬 13종 (모험) — 번호 음성 1~13번, 연습장·1:1과 같은 번호 */
+const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
+let advKiCells = 0;   // 💀 영역전개 조건: 기 모으기로 칸 3개 이상
 const advTenCd = {};
-function castAdvDomain() {
+function castAdvAptDrop() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
-  if ((advTenCd.domain || 0) > now) { toast(`🔮 영역 전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
-  advTenCd.domain = now + 14000;
+  if ((advTenCd.aptdrop || 0) > now) { toast(`🏢 아파트 낙하 · ${Math.ceil((advTenCd.aptdrop - now) / 1000)}초 뒤`); return false; }
+  advTenCd.aptdrop = now + 12000;
   const tp = advTargetPoint({ range: 26 }, 0);
-  toast('🔮 9번 영역 전개!'); sfx('hole'); vib('ult'); shockwave(tp.x, tp.z, 14); screenFlash('#8a5cff', .3, .4);
-  [0, 550, 1100, 1650, 2200].forEach(ms => setTimeout(() => { if (running && !window.__farmPaused) { advDamageAt(tp.x, tp.z, 10, 10 * skillDmgMul(), { kb: 1.2 }); puff(tp.x, tp.z, 26, 0xb89bff); glowAt(tp.x, 1.6, tp.z, 12, 0x5a2aff, .6); shockwave(tp.x, tp.z, 10); } }, ms));
+  toast('🏢 9번 아파트 낙하!'); sfx('meteor'); vib('ult');
+  const apt = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(7, 15, 5), new THREE.MeshLambertMaterial({ color: 0xe8ddc8 })); apt.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.2, 5.4), new THREE.MeshLambertMaterial({ color: 0x8a4a3a })); roof.position.y = 8; apt.add(roof);
+  for (let r2 = 0; r2 < 6; r2++) for (let c2 = 0; c2 < 4; c2++) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1, 1.4, .1), new THREE.MeshLambertMaterial({ color: (r2 + c2) % 3 ? 0x3a6a9a : 0xffe9a8 }));
+    w.position.set(-2.6 + c2 * 1.75, -6 + r2 * 2.4, 2.55); apt.add(w);
+  }
+  apt.position.set(tp.x, 34, tp.z); apt.rotation.z = .16; scene.add(apt);
+  glowAt(tp.x, .4, tp.z, 9, 0xff8a3a, .7); shockwave(tp.x, tp.z, 8);
+  tweenTo(34, 6.2, .95, v => { apt.position.y = v; apt.rotation.z = .16 * Math.max(0, (v - 6.2) / 28); }, 'in', .45, () => {
+    advDamageAt(tp.x, tp.z, 10.5, 46 * skillDmgMul(), { kb: 2.2 }); puff(tp.x, tp.z, 60, 0xd8c8ae); glowAt(tp.x, 2, tp.z, 13, 0xff8a3a, .8);
+    shockwave(tp.x, tp.z, 15); screenFlash('#ffd9a0', .4, .4); hitFx(1); vib('ult');
+    tweenTo(6.2, -4, 1.1, v => { apt.position.y = v; apt.rotation.x += .004; }, 'in', .5, () => scene.remove(apt));
+  });
   return true;
 }
-function castAdvLightning() {
+function castAdvTidal() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
-  if ((advTenCd.lightning || 0) > now) { toast(`🔱 번개 창 · ${Math.ceil((advTenCd.lightning - now) / 1000)}초 뒤`); return false; }
-  advTenCd.lightning = now + 6000;
+  if ((advTenCd.tidal || 0) > now) { toast(`🌊 차원 파도 · ${Math.ceil((advTenCd.tidal - now) / 1000)}초 뒤`); return false; }
+  advTenCd.tidal = now + 11000;
   const tp = advTargetPoint({ range: 26 }, 0);
-  toast('🔱 10번 번개 창!'); sfx('meteor'); vib('ult');
-  advDamageAt(tp.x, tp.z, 4.5, 22 * skillDmgMul(), { kb: 1.4, slow: 1.4 });
-  puff(tp.x, tp.z, 34, 0xfff6a8); glowAt(tp.x, 2.2, tp.z, 9, 0xffd81a, .8); shockwave(tp.x, tp.z, 7); screenFlash('#fff3a0', .35, .3); hitFx(.8);
+  toast('🌊 10번 차원 파도!'); sfx('hole'); vib('ult');
+  const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
+  const rings = [];
+  for (let i = 0; i < 6; i++) {
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(3.4 - i * .35, .28, 6, 36), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xbff2ff : 0x1a9fff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    r2.rotation.x = Math.PI / 2; r2.position.y = .5 + i * 1.5; grp.add(r2); rings.push(r2);
+  }
+  const foam = new THREE.Mesh(new THREE.RingGeometry(.3, 1, 40), new THREE.MeshBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  foam.rotation.x = -Math.PI / 2; foam.position.y = .12; grp.add(foam);
+  glowAt(tp.x, 2, tp.z, 12, 0x1a9fff, .7); shockwave(tp.x, tp.z, 11); screenFlash('#9fe8ff', .3, .35);
+  let t = 0;
+  const iv = setInterval(() => {
+    t += .05; grp.rotation.y += .45; foam.scale.setScalar(2 + t * 6);
+    rings.forEach((r2, i) => { r2.rotation.z += .3 + i * .08; r2.scale.setScalar(.4 + Math.min(1, t / .7) * .9); });
+    puff(tp.x + rnd(-4, 4), tp.z + rnd(-4, 4), 4, 0x9fe8ff);
+    if (t > 1.1 && t < 1.2) advDamageAt(tp.x, tp.z, 11, 38 * skillDmgMul(), { kb: 2.6, slow: 1.2 });
+    if (t >= 2.2) { clearInterval(iv); scene.remove(grp); }
+  }, 50);
   return true;
+}
+/* 🔮11 룬 빔 · 🔥12 화염 파도 · 🌍13 지형 가르기 (모험) */
+function castAdvExtra(key) {
+  if (!G || !running || window.__MB_ON) return false;
+  const meta = { runebeam: [11, '🔮', '룬 빔', 9000, 0xd6b8ff, 40], firewave: [12, '🔥', '화염 파도', 10000, 0xffa04a, 38], terra: [13, '🌍', '지형 가르기', 12000, 0xffa04a, 44] }[key];
+  const now = performance.now();
+  if ((advTenCd[key] || 0) > now) { toast(`${meta[1]} ${meta[2]} · ${Math.ceil((advTenCd[key] - now) / 1000)}초 뒤`); return false; }
+  advTenCd[key] = now + meta[3];
+  const tp = advTargetPoint({ range: 26 }, 0);
+  toast(`${meta[1]} ${meta[0]}번 ${meta[2]}!`); sfx('hole'); vib('ult');
+  const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
+  const layers = [];
+  if (key === 'runebeam') {
+    for (let i = 0; i < 3; i++) {
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(2.6 + i * 1.15, .16, 6, 40), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd27a : 0xb89bff, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false }));
+      r2.rotation.x = Math.PI / 2.6; r2.position.y = 13; grp.add(r2); layers.push(r2);
+    }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.6, 13, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xd6b8ff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 6.5; beam.visible = false; grp.add(beam); layers.push(beam);
+  } else if (key === 'firewave') {
+    for (let i = 0; i < 6; i++) {
+      const sh = new THREE.Mesh(new THREE.TorusGeometry(3.2 + i * .5, .5, 6, 24, Math.PI * .85), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd27a : 0xff5a2a, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      sh.position.set(0, 2.4, -7 + i * 2.4); grp.add(sh); layers.push(sh);
+    }
+  } else {
+    const cols = [0x7a9a4a, 0x8a6a3a, 0x6a4a2a, 0x4a3a2a, 0x2e241c];
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, 21), new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.position.y = .07; grp.add(glow); layers.push(glow);
+    for (const side of [-1, 1]) for (let i = 0; i < cols.length; i++) {
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(11 - i * 1.2, .55 - i * .06, 21), new THREE.MeshLambertMaterial({ color: cols[i] }));
+      slab.position.set(side * (5.5 - i * .6), .28 - i * .5, 0);
+      slab.userData = { side, i, w: 11 - i * 1.2, y0: slab.position.y };
+      grp.add(slab); layers.push(slab);
+    }
+  }
+  glowAt(tp.x, 2, tp.z, 12, meta[4], .75); shockwave(tp.x, tp.z, 12);
+  let t = 0, hit1 = false, hit2 = false;
+  const dur = key === 'terra' ? 4.2 : 2.7;
+  const iv = setInterval(() => {
+    t += .05;
+    if (key === 'runebeam') {
+      layers.forEach((r2, i) => { if (i < 3) { r2.rotation.z += .14 * (i % 2 ? -1 : 1); r2.scale.setScalar(Math.min(1, t / .55) * 1.3); } else r2.visible = t > .75 && t < 1.85; });
+    } else if (key === 'firewave') {
+      layers.forEach((sh, i) => { sh.position.z = -7 + i * 2.4 + Math.min(1, t / .85) * 9; sh.rotation.z += .12; sh.material.opacity = .6 * Math.min(1, t / .5) * (t > 2.2 ? Math.max(0, 1 - (t - 2.2) / .5) : 1); });
+    } else {
+      const open = Math.min(1, t / .8) * (t > 3.3 ? Math.max(0, 1 - (t - 3.3) / .8) : 1);
+      layers.forEach((L) => {
+        if (!L.userData.side) { L.scale.x = .2 + open * 5; return; }
+        const u = L.userData;
+        L.position.x = u.side * (u.w / 2 + open * (3 + u.i * .5));
+        L.position.y = u.y0 - open * u.i * .14;
+        L.rotation.z = -u.side * open * (.16 + u.i * .05);
+      });
+    }
+    puff(tp.x + rnd(-5, 5), tp.z + rnd(-5, 5), 4, meta[4]);
+    if (t >= .85 && !hit1) { hit1 = true; advDamageAt(tp.x, tp.z, 11, meta[5] * skillDmgMul(), { kb: 2.4, slow: key === 'terra' ? 1.2 : .6 }); shockwave(tp.x, tp.z, 15); hitFx(1); }
+    if (t >= 1.7 && !hit2) { hit2 = true; advDamageAt(tp.x, tp.z, 10, meta[5] * .55 * skillDmgMul(), { kb: 1.8 }); }
+    if (t >= dur) { clearInterval(iv); scene.remove(grp); if (key === 'terra') toast('🌍 지형이 원래대로 복구됐어요'); }
+  }, 50);
+  return true;
+}
+/* 💀 영역전개 (모험) — 기 칸 3개 이상에서만, 하늘이 조각나고 거대 해골이 물어 으깨요 */
+function castAdvDomainUlt() {
+  if (!G || !running || window.__MB_ON) return false;
+  if (advKiCells < 3) { toast(`💀 영역전개는 기 칸 3개 이상에서 열려요 (지금 ${Math.floor(advKiCells)}칸) — 기 모으기로 채워요`); vib('skill'); return false; }
+  const now = performance.now();
+  if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
+  advTenCd.domain = now + 30000; advKiCells = 0; paintAdvDomainBtn();
+  const tp = advTargetPoint({ range: 28 }, 0);
+  toast('💀 영역전개!'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
+  const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(46, 20, 12), new THREE.MeshBasicMaterial({ color: 0x14041f, transparent: true, opacity: .82, side: THREE.BackSide, depthWrite: false }));
+  dome.position.y = 6; grp.add(dome);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * 6.28, cr = new THREE.Mesh(new THREE.BoxGeometry(rnd(10, 20), .14, .14), new THREE.MeshBasicMaterial({ color: 0xff2a4a, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    cr.position.set(Math.cos(a) * 17, rnd(15, 25), Math.sin(a) * 17); cr.rotation.set(rnd(-.5, .5), -a, rnd(-.7, .7)); grp.add(cr);
+  }
+  const bone = new THREE.MeshLambertMaterial({ color: 0xf2ead8 }), dark = new THREE.MeshLambertMaterial({ color: 0x12060d });
+  const skull = new THREE.Group(); grp.add(skull);
+  const add = (geo, m, x, y, z, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); (parent || skull).add(q); return q; };
+  const cranium = add(new THREE.SphereGeometry(7.5, 18, 14), bone, 0, 0, 0); cranium.scale.set(.95, 1.05, 1);
+  add(new THREE.BoxGeometry(8.4, 4.6, 5.6), bone, 0, -5.8, 3.2);
+  for (const sx of [-1, 1]) {
+    add(new THREE.SphereGeometry(2.3, 12, 10), dark, sx * 3, .1, 6.6);
+    const eye = add(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff1a2a }), sx * 3, 0, 7.6); eye.scale.z = .5;
+    for (let i = 0; i < 3; i++) { const h = add(new THREE.ConeGeometry(.85, 4.6, 6), bone, sx * (4.4 + i * 1.5), 6.4 - i * .8, -1.4); h.rotation.z = -sx * (.5 + i * .3); }
+  }
+  for (let i = 0; i < 8; i++) { const th = add(new THREE.ConeGeometry(.62, i % 2 ? 2.6 : 3.8, 6), bone, -4.2 + i * 1.2, -9.2, 5.2); th.rotation.x = Math.PI; }
+  const jaw = new THREE.Group(); jaw.position.set(0, -8.2, -1); skull.add(jaw);
+  add(new THREE.BoxGeometry(8, 2.6, 6.6), bone, 0, -1.6, 3.2, jaw);
+  for (let i = 0; i < 8; i++) add(new THREE.ConeGeometry(.55, i % 2 ? 3 : 2.1, 6), bone, -4 + i * 1.15, .7, 5.6, jaw);
+  skull.position.y = 40; skull.scale.setScalar(.3);
+  let t = 0, bit = false;
+  const iv = setInterval(() => {
+    t += .05;
+    const descend = Math.min(1, Math.max(0, (t - .6) / 1.1)), rise = Math.min(1, Math.max(0, (t - 3.2) / 1.1));
+    skull.scale.setScalar(Math.max(.05, (.3 + descend) * (1 - rise * .85)));
+    skull.position.y = 40 - descend * 25 + rise * 28;
+    jaw.rotation.x = (t > 1.4 && t < 2.05 ? Math.min(1, (t - 1.4) / .6) : t >= 2.05 && t < 3 ? Math.max(0, 1 - (t - 2.05) / .15) : 0) * .6;
+    if (t >= 2.15 && !bit) {
+      bit = true; advDamageAt(tp.x, tp.z, 14, 95 * skillDmgMul(), { kb: 2.4, slow: 1.6 });
+      puff(tp.x, tp.z, 70, 0xf2ead8); glowAt(tp.x, 3, tp.z, 16, 0xff2a4a, .9); shockwave(tp.x, tp.z, 18);
+      screenFlash('#ff2a4a', .45, .45); hitFx(1.2); vib('ult'); toast('💀 해골이 이빨로 물어 으깨요!');
+    }
+    if (t >= 4.5) { clearInterval(iv); scene.remove(grp); toast('🌤️ 하늘이 원래대로 돌아왔어요'); }
+  }, 50);
+  return true;
+}
+function paintAdvDomainBtn() {
+  let b = $('advDomainUlt');
+  if (!b) return;
+  b.style.display = advKiCells >= 3 ? 'block' : 'none';
 }
 function advFingerSkills() {
   try { const a = JSON.parse(localStorage.getItem('mb-finger-skills-v1') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(k => ADV_TEN.includes(k))) return a; } catch (e) { }
@@ -2937,14 +3084,16 @@ function advCleanFx(x, z, col, big) {
 }
 function castAdvTen(key) {
   const _tp = advTargetPoint({ range: 26 }, 0);
-  const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, domain: 0x5a2aff, lightning: 0xffd81a };
-  advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain');
+  const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
+  advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal');
   if (key === 'voidgrip') return castAdvVoidGrip();
   if (key === 'kon') return castAdvKon();
   if (key === 'sinkhole') return castAdvSinkhole();
   if (key === 'bigslash') return castAdvBigSlash();
-  if (key === 'domain') return castAdvDomain();
-  if (key === 'lightning') return castAdvLightning();
+  if (key === 'aptdrop') return castAdvAptDrop();
+  if (key === 'tidal') return castAdvTidal();
+  if (key === 'runebeam' || key === 'firewave' || key === 'terra') return castAdvExtra(key);
+  if (key === 'domain') return castAdvDomainUlt();
   const i = advSkills().findIndex(sk => sk.key === key);
   if (i >= 0) return castAdvSkill(i, .95, 0);
   // 다른 직업이어도 1~4번은 같은 번호로 나가요
@@ -2960,9 +3109,9 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.5');
+      const mod = await import('./battle/voice.js?v=2026.12.17.6');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN])],
+        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'domain'])],
         onSkill: (key, text) => {
           const t = aimTarget(34) || (advFocus ? nearestMon(30) : null);
           if (!t) { toast('🎯 정면에 상대가 없어요 — 상대를 바라보고 외쳐 보세요'); vib('skill'); return; }
@@ -3074,6 +3223,7 @@ function castAdvSkill(slot, power, depth) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
+  if (advGather && advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * 0.55); if (advKiCells >= 3) paintAdvDomainBtn(); }
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGather ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
@@ -3149,7 +3299,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.5');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.6');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3776,8 +3926,8 @@ function setupInput() {
     if (e.code === 'Digit6') { e.preventDefault(); castAdvKon(); return; }
     if (e.code === 'Digit7') { e.preventDefault(); castAdvSinkhole(); return; }
     if (e.code === 'Digit8') { e.preventDefault(); castAdvBigSlash(); return; }
-    if (e.code === 'Digit9') { e.preventDefault(); castAdvDomain(); return; }
-    if (e.code === 'Digit0') { e.preventDefault(); castAdvLightning(); return; }
+    if (e.code === 'Digit9') { e.preventDefault(); castAdvAptDrop(); return; }
+    if (e.code === 'Digit0') { e.preventDefault(); castAdvTidal(); return; }
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
@@ -5030,7 +5180,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.5';
+const APP_VERSION = '2026.12.17.6';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

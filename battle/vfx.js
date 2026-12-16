@@ -1253,9 +1253,9 @@ export function createVfx(THREE, scene, opts = {}) {
     for (let c = 0; c < 2; c++) {
       const cut = new THREE.Group();
       const core = new THREE.Mesh(G.box, bas(0xffffff, 0.98));
-      core.scale.set(R * 3.3, R * 0.045, 0.05);   // 얇고 날카로운 빛 선 cut.add(core);
+      core.scale.set(R * 5.2, R * 0.05, 0.05);   // 얇고 날카로운 빛 선 cut.add(core);
       const edge = new THREE.Mesh(G.box, bas(c ? 0xffd27a : 0x7fe8ff, 0.75));
-      edge.scale.set(R * 3.45, R * 0.13, 0.04); cut.add(edge);
+      edge.scale.set(R * 5.4, R * 0.16, 0.04); cut.add(edge);
       const arc = new THREE.Mesh(G.blade, bas(c ? 0xffe9b0 : 0xbfefff, 0.85));
       arc.scale.setScalar(R * 0.52); arc.rotation.z = c ? 2.4 : 0.4; cut.add(arc);
       cut.rotation.z = c ? -0.72 : 0.72;      // X자로 두 번 베어 4조각
@@ -1264,8 +1264,8 @@ export function createVfx(THREE, scene, opts = {}) {
       g.add(cut); cuts.push(cut);
     }
     // 갈라진 틈 빛 — 십자 균열선이 건물에 남아요
-    const seamV = new THREE.Mesh(G.box, bas(0xffffff, 0.98)); seamV.scale.set(0.07, R * 1.9, 0.06); seamV.visible = false; g.add(seamV);
-    const seamH = new THREE.Mesh(G.box, bas(0xffffff, 0.98)); seamH.scale.set(R * 2.1, 0.07, 0.06); seamH.visible = false; g.add(seamH);
+    const seamV = new THREE.Mesh(G.box, bas(0xffffff, 0.98)); seamV.scale.set(0.14, R * 3.4, 0.08); seamV.visible = false; g.add(seamV);
+    const seamH = new THREE.Mesh(G.box, bas(0xffffff, 0.98)); seamH.scale.set(R * 3.8, 0.14, 0.08); seamH.visible = false; g.add(seamH);
     scene.add(g);
     const e = { kind: 'bigslash', m: g, mats, cuts, seamV, seamH, t: 0, dur: 2.1, R, pos: pos.clone(), stage: 0, onCut: o.onCut || null };
     fx.push(e); slashLive = e;
@@ -1300,6 +1300,414 @@ export function createVfx(THREE, scene, opts = {}) {
     const seamFade = t > 1.25 ? Math.max(0, 1 - (t - 1.25) / 0.8) : 1;
     e.seamV.material.opacity = 0.9 * seamFade; e.seamH.material.opacity = 0.9 * seamFade;
     if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (slashLive === e) slashLive = null; return true; }
+    return false;
+  }
+
+
+  /* 🏢 9번 아파트 낙하 — 거대한 아파트 블록이 하늘에서 떨어져 부숴져요 */
+  let aptLive = null;
+  function aptDrop(pos, R = 8, o = {}) {
+    if (aptLive) aptLive.t = aptLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(0);
+    const mats = [];
+    const lam = (c, e = 0) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: e }); mats.push(m); return m; };
+    const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const apt = new THREE.Group(); apt.position.y = 46; apt.rotation.z = 0.16; g.add(apt);
+    const W = R * 1.15, H = R * 2.5, D = R * 0.8;
+    const body = new THREE.Mesh(G.box, lam(0xe8ddc8)); body.scale.set(W, H, D); apt.add(body);
+    const roof = new THREE.Mesh(G.box, lam(0x8a4a3a)); roof.scale.set(W * 1.06, R * 0.22, D * 1.08); roof.position.y = H / 2; apt.add(roof);
+    const winM = lam(0x3a6a9a, 0x11283a), winL = lam(0xffe9a8, 0x664411);
+    const cols = Q ? 5 : 4, rows = Q ? 8 : 6;
+    for (let r2 = 0; r2 < rows; r2++) for (let c2 = 0; c2 < cols; c2++) {
+      const w = new THREE.Mesh(G.box, (r2 * cols + c2) % 3 ? winM : winL);
+      w.scale.set(W / cols * 0.55, H / rows * 0.5, 0.08);
+      w.position.set(-W / 2 + W / cols * (c2 + 0.5), -H / 2 + H / rows * (r2 + 0.5), D / 2 + 0.03);
+      apt.add(w);
+    }
+    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(G.box, lam(0xd8c8ae)); b.scale.set(W * 0.9, R * 0.1, R * 0.3); b.position.set(0, -H / 2 + H / 6 * i, D / 2 + R * 0.14); apt.add(b); }
+    const shadow = new THREE.Mesh(G.circle, bas(0x000000, 0.4)); shadow.material.blending = THREE.NormalBlending;
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.06; shadow.scale.setScalar(R * 0.4); g.add(shadow);
+    const warn = new THREE.Mesh(G.thinRing, bas(0xff5a3a, 0.9)); warn.rotation.x = -Math.PI / 2; warn.position.y = 0.1; warn.scale.setScalar(R); g.add(warn);
+    scene.add(g);
+    const e = { kind: 'aptdrop', m: g, mats, apt, shadow, warn, t: 0, dur: 2.6, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null, H };
+    fx.push(e); aptLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, 14, 0)), 0xffb066, 8, 40, 1.2);
+    return e;
+  }
+  function stepAptDrop(e, dt) {
+    const t = e.t, R = e.R;
+    const fall = clamp((t - 0.55) / 0.85, 0, 1);
+    const y = 46 - fall * fall * (46 - e.H / 2 - 0.4);
+    e.apt.position.y = Math.max(e.H / 2 - 1.2, y);
+    e.apt.rotation.z = 0.16 * (1 - fall) + (t > 1.4 ? Math.sin((t - 1.4) * 9) * 0.03 * Math.max(0, 1 - (t - 1.4)) : 0);
+    e.shadow.scale.setScalar(R * (0.4 + fall * 0.85)); e.shadow.material.opacity = 0.18 + fall * 0.4;
+    e.warn.material.opacity = t < 1.4 ? 0.45 + 0.45 * Math.sin(t * 16) : Math.max(0, 0.9 - (t - 1.4) * 2);
+    e.warn.scale.setScalar(R * (1.15 - fall * 0.15));
+    if (Q && fall > 0 && fall < 1 && Math.random() < dt * 30)
+      spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.5, e.apt.position.y + e.H * 0.4, rnd(-R, R) * 0.4)), 0xffd9a0, { vy: 6, g: 2, life: 0.5, s: 0.3, bounce: false });
+    if (t >= 1.4 && e.stage < 1) {
+      e.stage = 1;
+      explosion(e.pos.clone().setY(1.6), 0xffa04a, 3.0);
+      burst(e.pos.clone().setY(1.2), 0xd8c8ae, 44, 3.0);
+      debris(e.pos.clone().setY(1), 0xcbb694, Q ? 40 : 22);
+      ring(e.pos.clone().setY(0.15), 0xff8a3a, R * 2.3, 0.9);
+      smoke(e.pos.x, e.pos.z, R * 1.1, 3.2);
+      flashLight(e.pos.clone().add(new THREE.Vector3(0, 5, 0)), 0xff9040, 14, 46, 1.0);
+      if (e.onHit) e.onHit(1);
+      onShake(2.6);
+    }
+    if (t > 1.4) { const k = clamp((t - 1.4) / 1.1, 0, 1); e.apt.position.y = e.H / 2 - 1.2 - k * k * e.H * 0.55; e.apt.rotation.x = k * 0.22; }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (aptLive === e) aptLive = null; return true; }
+    return false;
+  }
+
+  /* 🌊 10번 차원 파도 — 균열에서 파도가 쏟아져 물 회오리로 날려버려요 */
+  let tidalLive = null;
+  function tidalWave(pos, R = 9, o = {}) {
+    if (tidalLive) tidalLive.t = tidalLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(0);
+    const mats = [];
+    const bas = (c, op = 0.8) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const portal = new THREE.Group(); portal.position.set(0, R * 1.15, -R * 0.9); g.add(portal);
+    const crack = new THREE.Mesh(G.circle, bas(0x06283a, 0.95)); crack.material.blending = THREE.NormalBlending;
+    crack.scale.set(R * 1.1, R * 0.75, 1); portal.add(crack);
+    const prim = new THREE.Mesh(G.torusA, bas(0x2ac8ff, 0.95)); prim.scale.set(R * 0.9, R * 0.62, R * 0.9); portal.add(prim);
+    const wave = new THREE.Group(); g.add(wave);
+    const sheets = [];
+    for (let i = 0; i < (Q ? 7 : 5); i++) {
+      const sh = new THREE.Mesh(G.crescent, bas(i % 2 ? 0x7fe0ff : 0x1a9fff, 0.55));
+      sh.position.set(0, R * 0.28, -R * 0.7 + i * R * 0.24);
+      sh.scale.setScalar(R * (0.62 + i * 0.05)); sh.rotation.z = 0.4;
+      wave.add(sh); sheets.push(sh);
+    }
+    const vortex = new THREE.Group(); vortex.position.set(0, 0, R * 0.25); g.add(vortex);
+    const rings = [];
+    for (let i = 0; i < 6; i++) {
+      const r2 = new THREE.Mesh(G.torusB, bas(i % 2 ? 0xbff2ff : 0x2ac8ff, 0.8));
+      r2.rotation.x = Math.PI / 2; r2.position.y = 0.4 + i * R * 0.3;
+      r2.scale.setScalar(R * (0.55 - i * 0.055));
+      vortex.add(r2); rings.push(r2);
+    }
+    const foam = new THREE.Mesh(G.disk, bas(0xe8fbff, 0.5)); foam.rotation.x = -Math.PI / 2; foam.position.y = 0.12; foam.scale.setScalar(R * 0.2); g.add(foam);
+    scene.add(g);
+    const e = { kind: 'tidal', m: g, mats, portal, prim, wave, sheets, vortex, rings, foam, t: 0, dur: 3.0, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
+    fx.push(e); tidalLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R, 0)), 0x2ac8ff, 10, 42, 1.4);
+    return e;
+  }
+  function stepTidal(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const open = ease(t / 0.6) * (1 - ease((t - 2.4) / 0.55));
+    e.portal.scale.setScalar(Math.max(0.01, open * 1.5)); e.portal.rotation.z += dt * 0.9; e.prim.rotation.z -= dt * 2;
+    const surge = ease((t - 0.45) / 0.8), drain = ease((t - 2.35) / 0.6);
+    e.wave.position.z = surge * R * 0.85; e.wave.position.y = Math.sin(Math.min(1, surge) * Math.PI) * R * 0.32 * (1 - drain);
+    e.sheets.forEach((sh, i) => { sh.rotation.z = 0.4 + t * (1.4 + i * 0.18); sh.material.opacity = 0.55 * surge * (1 - drain); sh.scale.setScalar(R * (0.62 + i * 0.05) * (0.5 + surge * 0.7)); });
+    const spin = ease((t - 0.9) / 0.6) * (1 - drain);
+    e.vortex.rotation.y += dt * (3 + spin * 9);
+    e.vortex.scale.setScalar(Math.max(0.01, spin * 1.35));
+    e.rings.forEach((r2, i) => { r2.rotation.z += dt * (2 + i); r2.material.opacity = 0.8 * spin; });
+    e.foam.scale.setScalar(R * (0.2 + surge * 1.15)); e.foam.material.opacity = 0.5 * surge * (1 - drain);
+    if (Q && surge > 0.2 && drain < 0.6 && Math.random() < dt * 55)
+      spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.8, rnd(0.2, R * 0.7), rnd(-R, R) * 0.7)), Math.random() < 0.5 ? 0xbff2ff : 0x2ac8ff, { vx: rnd(-5, 5), vy: rnd(2, 8), vz: rnd(2, 9), g: 7, life: rnd(0.4, 0.9), s: rnd(0.16, 0.4), bounce: false });
+    if (t >= 1.25 && e.stage < 1) {
+      e.stage = 1;
+      ring(e.pos.clone().setY(0.15), 0x2ac8ff, R * 2.2, 0.9);
+      burst(e.pos.clone().setY(1.4), 0x9fe8ff, 40, 2.8);
+      if (e.onHit) e.onHit(1);
+      onShake(2.0);
+    }
+    if (t >= 2.0 && e.stage < 2) { e.stage = 2; if (e.onHit) e.onHit(2); onShake(1.4); }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (tidalLive === e) tidalLive = null; return true; }
+    return false;
+  }
+
+  /* 💀 영역전개 최종필살기 — 하늘이 조각나고 거대 해골이 이빨로 물어 으깨요 */
+  let domainLive = null;
+  function domainSkull(pos, R = 12, o = {}) {
+    if (domainLive) domainLive.t = domainLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(0);
+    const mats = [];
+    const lam = (c, e2 = 0) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: e2 }); mats.push(m); return m; };
+    const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    // 🌌 조각나는 하늘 — 거대한 어둠 돔 + 균열선 + 떨어지는 하늘 파편
+    const dome = new THREE.Mesh(G.sphere, bas(0x14041f, 0.88)); dome.material.blending = THREE.NormalBlending; dome.material.side = THREE.BackSide;
+    dome.scale.setScalar(R * 4.2); dome.position.y = R * 0.4; g.add(dome);
+    const cracks = [];
+    for (let i = 0; i < (Q ? 14 : 9); i++) {
+      const a = i / 14 * TAU + rnd(-0.2, 0.2);
+      const cr = new THREE.Mesh(G.box, bas(0xff2a4a, 0.95));
+      cr.scale.set(R * rnd(1.2, 2.4), 0.09, 0.09);
+      cr.position.set(Math.cos(a) * R * 1.7, R * rnd(1.6, 2.6), Math.sin(a) * R * 1.7);
+      cr.rotation.set(rnd(-0.5, 0.5), -a, rnd(-0.7, 0.7));
+      cr.visible = false; g.add(cr); cracks.push(cr);
+    }
+    const shards = [];
+    for (let i = 0; i < (Q ? 16 : 10); i++) {
+      const sh = new THREE.Mesh(G.shard, bas(i % 3 ? 0x8a5cff : 0xff5a7a, 0.9));
+      const a = rnd(0, TAU), rr = rnd(R * 0.5, R * 2.1);
+      sh.position.set(Math.cos(a) * rr, R * rnd(2.2, 3.4), Math.sin(a) * rr);
+      sh.scale.setScalar(rnd(R * 0.1, R * 0.3)); sh.userData = { vy: rnd(2, 6), rot: rnd(1, 4) };
+      sh.visible = false; g.add(sh); shards.push(sh);
+    }
+    // 💀 거대 해골 — 두개골·눈구멍(붉은 눈)·코·이빨·아래턱
+    const bone = lam(0xf2ead8), boneD = lam(0xcbbfa4), dark = lam(0x12060d), eyeM = bas(0xff1a2a, 1);
+    const skull = new THREE.Group(); g.add(skull);
+    const mesh = (geo, m, x, y, z, sx, sy, sz, parent) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.scale.set(sx, sy, sz); (parent || skull).add(q); return q; };
+    mesh(G.sphere, bone, 0, 0, 0, R * 0.95, R * 1.05, R * 1.0);                                  // 두개골
+    mesh(G.box, bone, 0, -R * 0.78, R * 0.42, R * 1.05, R * 0.62, R * 0.72);                      // 얼굴 아래
+    for (const sx of [-1, 1]) {
+      mesh(G.sphere, dark, sx * R * 0.38, R * 0.02, R * 0.86, R * 0.3, R * 0.36, R * 0.2);        // 눈구멍
+      mesh(G.sphere, eyeM, sx * R * 0.38, R * 0.0, R * 0.98, R * 0.13, R * 0.16, R * 0.08);      // 붉은 눈
+      const cheek = mesh(G.cone, boneD, sx * R * 0.82, -R * 0.55, R * 0.35, R * 0.18, R * 0.7, R * 0.14);
+      cheek.rotation.z = sx * 0.5;
+      for (let i = 0; i < 4; i++) { const horn = mesh(G.cone, boneD, sx * R * (0.55 + i * 0.2), R * (0.85 - i * 0.1), -R * 0.2, R * 0.11, R * 0.6, R * 0.09); horn.rotation.z = -sx * (0.5 + i * 0.3); }
+    }
+    const nose = mesh(G.cone, dark, 0, -R * 0.42, R * 0.82, R * 0.16, R * 0.4, R * 0.1); nose.rotation.x = Math.PI;
+    const teeth = Q ? 9 : 7;
+    for (let i = 0; i < teeth; i++) {   // 위 이빨
+      const x = (i / (teeth - 1) - 0.5) * R * 1.05;
+      const th = mesh(G.cone, bone, x, -R * 1.18, R * 0.66, R * 0.085, R * (i % 2 ? 0.34 : 0.5), R * 0.07);
+      th.rotation.x = Math.PI;
+    }
+    const jaw = new THREE.Group(); jaw.position.set(0, -R * 1.05, -R * 0.15); skull.add(jaw);
+    mesh(G.box, bone, 0, -R * 0.22, R * 0.42, R * 1.0, R * 0.34, R * 0.85, jaw);
+    for (let i = 0; i < teeth; i++) {
+      const x = (i / (teeth - 1) - 0.5) * R * 0.95;
+      mesh(G.cone, bone, x, R * 0.08, R * 0.72, R * 0.075, R * (i % 2 ? 0.4 : 0.28), R * 0.065, jaw);
+    }
+    mesh(G.box, lam(0x7a0a18, 0x2a0206), 0, -R * 0.95, R * 0.3, R * 0.85, R * 0.4, R * 0.6);      // 입속 어둠
+    skull.position.y = R * 4.6; skull.scale.setScalar(0.01);
+    const ringM = new THREE.Mesh(G.torusA, bas(0xff2a4a, 0.95)); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.2; ringM.scale.setScalar(R * 1.4); g.add(ringM);
+    scene.add(g);
+    const e = { kind: 'domainult', m: g, mats, dome, cracks, shards, skull, jaw, ringM, t: 0, dur: 4.6, R, pos: pos.clone(), stage: 0, onBite: o.onBite || null, onEnd: o.onEnd || null };
+    fx.push(e); domainLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 2, 0)), 0xff2a4a, 14, 60, 2.2);
+    return e;
+  }
+  function stepDomainSkull(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const seg = (a, b) => ease((t - a) / (b - a));
+    const dark = seg(0, 0.7) * (1 - seg(3.9, 4.55));
+    e.dome.material.opacity = 0.88 * dark;
+    e.dome.scale.setScalar(R * (4.6 - seg(0, 0.9) * 0.5 + seg(3.9, 4.55) * 0.8));
+    e.cracks.forEach((cr, i) => { cr.visible = t > 0.35 + i * 0.06 && t < 4.1; cr.material.opacity = 0.95 * dark; });
+    e.shards.forEach((sh) => {
+      sh.visible = t > 0.6 && t < 4.2;
+      if (!sh.visible) return;
+      sh.position.y -= sh.userData.vy * dt; sh.rotation.x += dt * sh.userData.rot; sh.rotation.y += dt * sh.userData.rot * 0.7;
+      if (sh.position.y < 0.3) sh.position.y = R * 3.2;
+      sh.material.opacity = 0.9 * dark;
+    });
+    // 해골: 하늘에서 내려와(0.7~1.7) 입 벌리고(1.5~2.1) 물어 으깨고(2.15) 조인 뒤(2.15~3.0) 올라가 사라져요
+    const descend = seg(0.7, 1.75), bite = seg(2.02, 2.18), rise = seg(3.25, 4.3);
+    e.skull.scale.setScalar(Math.max(0.01, (0.25 + descend * 1.05) * (1 - rise * 0.85)));
+    e.skull.position.y = R * (4.6 - descend * 3.05 + rise * 3.4) + Math.sin(t * 26) * R * 0.015 * seg(2.18, 2.35) * (1 - seg(2.9, 3.2));
+    e.skull.rotation.x = 0.18 + bite * 0.34 - rise * 0.2;
+    e.skull.rotation.y = Math.sin(t * 1.4) * 0.05 * (1 - bite);
+    const jawOpen = seg(1.45, 2.02) * (1 - seg(2.1, 2.24)) + seg(3.0, 3.35) * 0.55 * (1 - rise);
+    e.jaw.rotation.x = jawOpen * 0.62;
+    e.ringM.scale.setScalar(R * (1.4 + seg(0, 1) * 0.5 + Math.sin(t * 6) * 0.05));
+    e.ringM.material.opacity = 0.95 * dark;
+    if (Q && t > 0.7 && t < 3.6 && Math.random() < dt * 36)
+      spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 1.2, rnd(0.3, R * 1.6), rnd(-R, R) * 1.2)), Math.random() < 0.5 ? 0xff5a7a : 0xb89bff, { vy: rnd(1, 5), g: 2, life: rnd(0.5, 1.1), s: rnd(0.2, 0.5), bounce: false });
+    if (t >= 2.2 && e.stage < 1) {
+      e.stage = 1;
+      explosion(e.pos.clone().setY(R * 0.5), 0xff2a4a, 3.4);
+      burst(e.pos.clone().setY(R * 0.4), 0xf2ead8, 46, 3.2);
+      debris(e.pos.clone().setY(1), 0x9a8a76, Q ? 44 : 24);
+      ring(e.pos.clone().setY(0.15), 0xff2a4a, R * 2.4, 1.1);
+      smoke(e.pos.x, e.pos.z, R * 1.2, 3.6);
+      if (e.onBite) e.onBite(1);
+      onShake(3.2);
+    }
+    if (t >= 3.0 && e.stage < 2) { e.stage = 2; if (e.onBite) e.onBite(2); onShake(1.8); }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (domainLive === e) domainLive = null; if (e.onEnd) e.onEnd(); return true; }
+    return false;
+  }
+
+
+  /* 🔮 11번 룬 빔 — 하늘 룬 원이 열리고 에너지 빔이 내리꽂혀요 (릴스 연출 원리 재해석) */
+  let runeLive = null;
+  function runeBeam(pos, R = 7, o = {}) {
+    if (runeLive) runeLive.t = runeLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(0);
+    const mats = [];
+    const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const circle = new THREE.Group(); circle.position.y = R * 2.1; circle.rotation.x = Math.PI / 2.6; g.add(circle);
+    const rings = [];
+    for (let i = 0; i < 3; i++) {
+      const r2 = new THREE.Mesh(G.torusA, bas(i % 2 ? 0xffd27a : 0xb89bff, 0.95));
+      r2.scale.setScalar(R * (0.55 + i * 0.28)); circle.add(r2); rings.push(r2);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * TAU, rune = new THREE.Mesh(G.box, bas(0xffe9a8, 0.95));
+      rune.scale.set(R * 0.09, R * 0.22, 0.06);
+      rune.position.set(Math.cos(a) * R * 0.95, Math.sin(a) * R * 0.95, 0); rune.rotation.z = a;
+      circle.add(rune);
+    }
+    const beam = new THREE.Mesh(G.cyl, bas(0xd6b8ff, 0.85));
+    beam.scale.set(R * 0.34, R * 2.1, R * 0.34); beam.position.y = R * 1.05; beam.visible = false; g.add(beam);
+    const core = new THREE.Mesh(G.cyl, bas(0xffffff, 0.98));
+    core.scale.set(R * 0.15, R * 2.1, R * 0.15); core.position.y = R * 1.05; core.visible = false; g.add(core);
+    scene.add(g);
+    const e = { kind: 'runebeam', m: g, mats, circle, rings, beam, core, t: 0, dur: 2.4, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
+    fx.push(e); runeLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 1.6, 0)), 0xb89bff, 11, 42, 1.4);
+    return e;
+  }
+  function stepRuneBeam(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const open = ease(t / 0.55) * (1 - ease((t - 1.9) / 0.45));
+    e.circle.scale.setScalar(Math.max(0.01, open * 1.35));
+    e.circle.rotation.z += dt * 2.4;
+    e.rings.forEach((r2, i) => { r2.rotation.z += dt * (i % 2 ? -3 : 3); });
+    const firing = t >= 0.75 && t < 1.85;
+    e.beam.visible = e.core.visible = firing;
+    if (firing) {
+      const flick = 0.85 + Math.random() * 0.35;
+      e.beam.scale.x = e.beam.scale.z = R * 0.34 * flick;
+      e.core.scale.x = e.core.scale.z = R * 0.15 * flick;
+      if (Q && Math.random() < dt * 50)
+        spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.4, rnd(0.2, R * 0.5), rnd(-R, R) * 0.4)), Math.random() < 0.5 ? 0xd6b8ff : 0xffe9a8, { vx: rnd(-6, 6), vy: rnd(2, 9), vz: rnd(-6, 6), g: 8, life: rnd(0.35, 0.8), s: rnd(0.16, 0.42), bounce: false });
+    }
+    if (t >= 0.8 && e.stage < 1) {
+      e.stage = 1;
+      explosion(e.pos.clone().setY(1), 0xb89bff, 2.4);
+      ring(e.pos.clone().setY(0.15), 0xb89bff, R * 2.0, 0.8);
+      if (e.onHit) e.onHit(1);
+      onShake(1.9);
+    }
+    if (t >= 1.45 && e.stage < 2) { e.stage = 2; if (e.onHit) e.onHit(2); onShake(1.2); }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (runeLive === e) runeLive = null; return true; }
+    return false;
+  }
+
+  /* 🔥 12번 화염 파도 — 붉은 하늘 아래 화염 물결이 쓸고 지나가요 */
+  let fireWaveLive = null;
+  function fireWave(pos, R = 9, o = {}) {
+    if (fireWaveLive) fireWaveLive.t = fireWaveLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(0);
+    const mats = [];
+    const bas = (c, op = 0.8) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const sheets = [];
+    for (let i = 0; i < (Q ? 8 : 6); i++) {
+      const sh = new THREE.Mesh(G.crescent, bas(i % 2 ? 0xffd27a : 0xff5a2a, 0.6));
+      sh.position.set(0, R * 0.3, -R * 0.85 + i * R * 0.26);
+      sh.scale.setScalar(R * (0.6 + i * 0.05)); sh.rotation.z = 0.5;
+      g.add(sh); sheets.push(sh);
+    }
+    const ground = new THREE.Mesh(G.disk, bas(0xff7a2a, 0.45));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = 0.12; ground.scale.setScalar(R * 0.2); g.add(ground);
+    scene.add(g);
+    const e = { kind: 'firewave', m: g, mats, sheets, ground, t: 0, dur: 2.8, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
+    fx.push(e); fireWaveLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 0.8, 0)), 0xff7a2a, 12, 44, 1.5);
+    return e;
+  }
+  function stepFireWave(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const surge = ease(t / 0.85), drain = ease((t - 2.2) / 0.55);
+    e.sheets.forEach((sh, i) => {
+      sh.position.z = -R * 0.85 + i * R * 0.26 + surge * R * 0.95;
+      sh.position.y = R * 0.3 + Math.sin(Math.min(1, surge) * Math.PI) * R * 0.3 * (1 - drain);
+      sh.rotation.z = 0.5 + t * (1.6 + i * 0.2);
+      sh.material.opacity = 0.6 * surge * (1 - drain);
+      sh.scale.setScalar(R * (0.6 + i * 0.05) * (0.45 + surge * 0.8));
+    });
+    e.ground.scale.setScalar(R * (0.2 + surge * 1.2)); e.ground.material.opacity = 0.45 * surge * (1 - drain);
+    if (Q && surge > 0.2 && drain < 0.6 && Math.random() < dt * 55)
+      spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.85, rnd(0.2, R * 0.65), rnd(-R, R) * 0.8)), Math.random() < 0.5 ? 0xffd27a : 0xff5a2a, { vx: rnd(-4, 4), vy: rnd(2, 8), vz: rnd(2, 8), g: 6, life: rnd(0.4, 0.9), s: rnd(0.18, 0.45), bounce: false });
+    if (t >= 0.9 && e.stage < 1) {
+      e.stage = 1;
+      ring(e.pos.clone().setY(0.15), 0xff7a2a, R * 2.1, 0.85);
+      burst(e.pos.clone().setY(1.2), 0xffa04a, 38, 2.7);
+      flamePatch(e.pos.clone(), 2.2, 3.0);
+      if (e.onHit) e.onHit(1);
+      onShake(1.9);
+    }
+    if (t >= 1.7 && e.stage < 2) { e.stage = 2; if (e.onHit) e.onHit(2); onShake(1.1); }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (fireWaveLive === e) fireWaveLive = null; return true; }
+    return false;
+  }
+
+
+  /* 🌍 13번 지형 가르기 — 홍해 가르듯 땅이 여러 겹 레이어로 갈라지고 무너져요 (가짜 레이어, 끝나면 복구) */
+  let terraLive = null;
+  function terraSplit(pos, R = 10, o = {}) {
+    if (terraLive) terraLive.t = terraLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(0);
+    const mats = [];
+    const lam = (c, op = 1) => { const m = new THREE.MeshLambertMaterial({ color: c, transparent: op < 1, opacity: op }); mats.push(m); return m; };
+    const bas = (c, op = 0.9) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    /* 갈라진 틈 속 붉은 빛 */
+    const glow = new THREE.Mesh(G.box, bas(0xff5a2a, 0.85));
+    glow.scale.set(R * 0.06, 0.1, R * 2.1); glow.position.y = 0.06; g.add(glow);
+    const abyss = new THREE.Mesh(G.box, lam(0x1a0d08));
+    abyss.scale.set(R * 0.06, 1.6, R * 2.1); abyss.position.y = -0.8; g.add(abyss);
+    /* 양쪽 지형 레이어: 겹겹이 쌓인 판들이 바깥으로 벌어지고 기울어요 */
+    const layers = [];
+    const cols = [0x7a9a4a, 0x8a6a3a, 0x6a4a2a, 0x4a3a2a, 0x2e241c];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < cols.length; i++) {
+        const slab = new THREE.Mesh(G.box, lam(cols[i]));
+        const w = R * (1.15 - i * 0.13), thick = 0.55 - i * 0.06;
+        slab.scale.set(w, thick, R * 2.1);
+        slab.position.set(side * w / 2, -i * 0.5 + 0.28, 0);
+        slab.userData = { side, i, w, y0: slab.position.y };
+        g.add(slab); layers.push(slab);
+      }
+      /* 가장자리 바위 덩어리들 */
+      for (let i = 0; i < (Q ? 7 : 5); i++) {
+        const rock = new THREE.Mesh(G.ico, lam(0x5a4632));
+        const s2 = rnd(R * 0.1, R * 0.26);
+        rock.scale.set(s2, s2 * rnd(0.7, 1.3), s2);
+        rock.position.set(side * rnd(R * 0.15, R * 0.9), s2 * 0.3, rnd(-R, R));
+        rock.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+        rock.userData = { side, i: 2, w: 0, y0: rock.position.y, rock: true, x0: rock.position.x };
+        g.add(rock); layers.push(rock);
+      }
+    }
+    scene.add(g);
+    const e = { kind: 'terrasplit', m: g, mats, layers, glow, abyss, t: 0, dur: 4.2, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
+    fx.push(e); terraLive = e;
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 0.5, 0)), 0xff7a2a, 10, 40, 1.2);
+    return e;
+  }
+  function stepTerraSplit(e, dt) {
+    const t = e.t, R = e.R;
+    const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const open = ease(t / 0.8) * (1 - ease((t - 3.3) / 0.8));       /* 벌어짐 → 복구 */
+    const heave = Math.sin(Math.min(1, t / 0.9) * Math.PI) * (1 - ease((t - 3.3) / 0.8));
+    e.glow.scale.x = R * (0.06 + open * 0.62);
+    e.abyss.scale.x = R * (0.06 + open * 0.6);
+    e.layers.forEach((L) => {
+      const u = L.userData;
+      if (u.rock) {
+        L.position.x = u.x0 + u.side * open * R * 0.34;
+        L.position.y = u.y0 + heave * R * 0.16 - open * 0.2;
+        L.rotation.z = u.side * open * 0.35;
+      } else {
+        L.position.x = u.side * (u.w / 2 + open * R * (0.3 + u.i * 0.05));
+        L.position.y = u.y0 + heave * (0.5 - u.i * 0.08) - open * u.i * 0.14;
+        L.rotation.z = -u.side * open * (0.16 + u.i * 0.05);
+      }
+    });
+    if (Q && open > 0.25 && t < 3.3 && Math.random() < dt * 45)
+      spark(e.pos.clone().add(new THREE.Vector3(rnd(-R * 0.3, R * 0.3), rnd(0.2, R * 0.3), rnd(-R, R))), Math.random() < 0.5 ? 0xffa04a : 0x8a6a4a, { vx: rnd(-5, 5), vy: rnd(3, 10), vz: rnd(-3, 3), g: 12, life: rnd(0.5, 1.1), s: rnd(0.2, 0.5), bounce: true });
+    if (t >= 0.75 && e.stage < 1) {
+      e.stage = 1;
+      ring(e.pos.clone().setY(0.15), 0xffa04a, R * 2.2, 0.9);
+      burst(e.pos.clone().setY(1), 0x8a6a4a, 44, 3);
+      if (e.onHit) e.onHit(1);
+      onShake(2.4);
+    }
+    if (t >= 1.8 && e.stage < 2) { e.stage = 2; if (e.onHit) e.onHit(2); onShake(1.4); }
+    if (t >= 3.9 && e.stage < 3) { e.stage = 3; ring(e.pos.clone().setY(0.15), 0xffe9a8, R * 1.6, 0.7); }
+    if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (terraLive === e) terraLive = null; return true; }
     return false;
   }
 
@@ -1386,6 +1794,18 @@ export function createVfx(THREE, scene, opts = {}) {
         if (stepSinkhole(e, dt)) done = true;
       } else if (e.kind === 'bigslash') {
         if (stepBigSlash(e, dt)) done = true;
+      } else if (e.kind === 'aptdrop') {
+        if (stepAptDrop(e, dt)) done = true;
+      } else if (e.kind === 'tidal') {
+        if (stepTidal(e, dt)) done = true;
+      } else if (e.kind === 'domainult') {
+        if (stepDomainSkull(e, dt)) done = true;
+      } else if (e.kind === 'runebeam') {
+        if (stepRuneBeam(e, dt)) done = true;
+      } else if (e.kind === 'firewave') {
+        if (stepFireWave(e, dt)) done = true;
+      } else if (e.kind === 'terrasplit') {
+        if (stepTerraSplit(e, dt)) done = true;
       } else if (e.kind === 'delay') {
         if (done) { try { e.fire(); } catch (err) { } }
       }
@@ -1411,13 +1831,13 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.m) scene.remove(e.m);
       if (e.kind === 'light') lights--;
       if (e.kind === 'mesh') e.m.material.dispose();
-      if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash') (e.mats || []).forEach((m) => m.dispose());
+      if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash' || e.kind === 'aptdrop' || e.kind === 'tidal' || e.kind === 'domainult' || e.kind === 'runebeam' || e.kind === 'firewave' || e.kind === 'terrasplit') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
       if (e.mat2) e.mat2.dispose();
     }
     fx.length = 0;
     flamesLive.length = 0;
-    voidLive = null; konLive = null; sinkLive = null; slashLive = null;
+    voidLive = null; konLive = null; sinkLive = null; slashLive = null; aptLive = null; tidalLive = null; domainLive = null; runeLive = null; fireWaveLive = null; terraLive = null;
     charge(0, null);
     lights = Math.max(0, lights);
     for (const p of live) { p.m.visible = false; pool.push(p); }
@@ -1435,7 +1855,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, update, clear, dispose,
+    explosion, castRing, cleanFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, runeBeam, fireWave, terraSplit, update, clear, dispose,
     setQuality(q) { Q = q; }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

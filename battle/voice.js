@@ -18,8 +18,12 @@ export const VOICE_ALIASES = {
   kon: ['차원 여우', '여우 소환', '물어버려', '콘', '콩', '여우'],
   sinkhole: ['싱크홀', '싱크 홀', '씽크홀', '소용돌이 구멍', '바닥 구멍', '구멍으로 떨어져'],
   bigslash: ['크게 베어', '베어버려', '네 조각', '사등분', '베기', '배기', '베어', '배어'],
-  domain: ['영역전개', '영역 전개', '영역', '돔'],
-  lightning: ['번개창', '번개 창', '번개', '제우스'],
+  domain: ['영역전개', '영역 전개'],
+  aptdrop: ['아파트 낙하', '아파트 떨어져', '아파트'],
+  tidal: ['차원 파도', '물 회오리', '파도'],
+  runebeam: ['룬 빔', '룬빔', '에너지 빔', '룬'],
+  firewave: ['화염 파도', '불 파도', '화염 물결'],
+  terra: ['지형 가르기', '땅 가르기', '지형', '홍해'],
 };
 const norm = (s) => String(s || '').replace(/[\s.,!?~]/g, '').toLowerCase().replace(/(해줘|해라|스킬|공격|발동|써줘|써라|아|야)$/, '');
 
@@ -29,9 +33,9 @@ export function matchVoiceSkill(text, allowedKeys = null) {
   const t = norm(text);
   if (!t) return null;
   // 🔢 번호 명령: '1번'~'10번' → 핵심 스킬 10종 (번호가 이름보다 우선, 오인식 방지)
-  const TEN_KEYS = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','domain','lightning'];
-  const KNUM = { 열:10, 십:10, 아홉:9, 구:9, 여덟:8, 팔:8, 일곱:7, 칠:7, 여섯:6, 육:6, 다섯:5, 오:5, 넷:4, 사:4, 셋:3, 삼:3, 둘:2, 이:2, 하나:1, 일:1 };
-  const num = t.match(/(?:^|[^0-9])(10|[1-9]|열|십|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|오|사|삼|이|일)번/);
+  const TEN_KEYS = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
+  const KNUM = { 열셋:13, 열둘:12, 열하나:11, 열:10, 십:10, 아홉:9, 구:9, 여덟:8, 팔:8, 일곱:7, 칠:7, 여섯:6, 육:6, 다섯:5, 오:5, 넷:4, 사:4, 셋:3, 삼:3, 둘:2, 이:2, 하나:1, 일:1 };
+  const num = t.match(/(?:^|[^0-9])(13|12|11|10|[1-9]|열셋|열둘|열하나|열|십|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|오|사|삼|이|일)번/);
   if (num) {
     const n = /^\d+$/.test(num[1]) ? +num[1] : KNUM[num[1]];
     const key = TEN_KEYS[n - 1];
