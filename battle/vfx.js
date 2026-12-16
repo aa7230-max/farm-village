@@ -263,7 +263,8 @@ export function createVfx(THREE, scene, opts = {}) {
     burst(pos, color, Math.round(16 * power), power);
     burst(pos, 0xffffff, Math.round(7 * power), power * 0.8);
     meshFx(G.sphere, { color, opacity: 0.55 }, pos, { scale: 0.4 * power, grow: 2.2 * power, dur: 0.28 });
-    ring(pos, color, 2.4 + 2.4 * power, 0.5);
+    ring(pos, color, 3.4 + 3.6 * power, 0.62);
+    ring(pos, 0xffffff, 2.2 + 2.6 * power, 0.45);   // 이중 충격파
     if (Q >= 1) {   // ✨ 보통 품질부터: 하얀 충격파 + 빛기둥 (풀·동시 상한 안에서만)
       meshFx(G.thinRing, { color: 0xffffff, opacity: 0.75 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 3.6 * power, dur: 0.36 });
       spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.34, s: 3.8 * power, a: 0.65, bounce: false, shrink: -0.3 });
@@ -871,9 +872,10 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /** 건물 파편 먼지 (블록이 실제로 날아가니 여기선 먼지·불티만) */
   function debris(pos, color = 0xb8a892, n = 22) {
-    burst(pos, color, Math.round(n * 0.7), 1.3);
+    burst(pos, color, Math.round(n * 1.05), 1.9);
     if (Q) for (let i = 0; i < 8; i++) spark(pos.clone().add(new THREE.Vector3(rnd(-2, 2), rnd(0, 2), rnd(-2, 2))), 0x9a8a78, { vy: rnd(0.5, 2), g: -0.5, life: 1.4, s: rnd(1.5, 3), a: 0.35, shrink: -0.8, bounce: false });
-    ring(pos, 0xffe0a8, 5.5, 0.7);
+    ring(pos, 0xffe0a8, 8.5, 0.85);
+    ring(pos, 0xffffff, 5.5, 0.55);
     onShake(1);
   }
 
@@ -886,7 +888,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const g = new THREE.Group(); g.position.copy(pos);
     const mats = [];
     const mat = (c, op = 1) => { const m = new THREE.MeshLambertMaterial({ color: c, transparent: op < 1, opacity: op }); mats.push(m); return m; };
-    const skin = mat(0x3a2a55), skin2 = mat(0x4a3670), claw = mat(0xd8ccff);
+    const skin = mat(0xd9a077), skin2 = mat(0xc98a5e), claw = mat(0xf3e2d4), sleeve = mat(0x2a1a4a), tendon = mat(0xb57a52);
     const portal = new THREE.Group();
     portal.position.set(-R * 1.15, R * 1.55, -R * 0.4);
     const disc = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ color: 0x05030d, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false }));
@@ -910,12 +912,19 @@ export function createVfx(THREE, scene, opts = {}) {
     const shoulder = portal.position.clone();
     const elbow = new THREE.Vector3(-R * 0.55, R * 1.25, -R * 0.15);
     const wrist = new THREE.Vector3(0, R * 0.92, 0);
-    limb(shoulder, elbow, R * 0.30, skin);
-    limb(elbow, wrist, R * 0.24, skin2);
+    limb(shoulder, elbow, R * 0.34, sleeve);   // 소매
+    limb(elbow, wrist, R * 0.25, skin);
+    limb(elbow.clone().lerp(wrist, 0.12), elbow.clone().lerp(wrist, 0.3), R * 0.3, sleeve);   // 소매 끝단
     const joint = (p, r, m) => { const s = new THREE.Mesh(G.sphere, m); s.scale.setScalar(r); s.position.copy(p); arm.add(s); return s; };
     joint(elbow, R * 0.32, skin); joint(wrist, R * 0.27, skin2);
     const palm = new THREE.Mesh(G.sphere, skin2);
     palm.scale.set(R * 0.62, R * 0.34, R * 0.62); palm.position.set(0, R * 0.82, 0); arm.add(palm);
+    for (let i = 0; i < 4; i++) {   // 손등 힘줄 음영선
+      const td = new THREE.Mesh(G.cyl, tendon);
+      td.scale.set(R * 0.035, R * 0.55, R * 0.035);
+      td.position.set((i - 1.5) * R * 0.18, R * 1.08, (i - 1.5) * R * 0.1);
+      td.rotation.z = 0.5; td.rotation.x = (i - 1.5) * 0.22; arm.add(td);
+    }
     // 손가락 5개 × 2마디 — 조일 때 안쪽으로 말려요
     const fingers = [];
     for (let i = 0; i < 5; i++) {
@@ -928,8 +937,11 @@ export function createVfx(THREE, scene, opts = {}) {
       const knuckle = new THREE.Group(); knuckle.position.set(R * 0.52, -R * 0.55, 0);
       const seg2 = new THREE.Mesh(G.cyl, skin2);
       seg2.scale.set(R * 0.11, R * 0.55, R * 0.11); seg2.position.set(R * 0.1, -R * 0.26, 0); seg2.rotation.z = 0.35;
-      const tip = new THREE.Mesh(G.cone, claw);
-      tip.scale.set(R * 0.1, R * 0.3, R * 0.1); tip.position.set(R * 0.02, -R * 0.62, 0); tip.rotation.x = Math.PI;
+      const kn = new THREE.Mesh(G.sphere, skin2); kn.scale.setScalar(R * 0.14); kn.position.set(0, 0, 0); knuckle.add(kn);
+      const tip = new THREE.Mesh(G.sphere, skin);   // 손가락 끝
+      tip.scale.set(R * 0.11, R * 0.16, R * 0.11); tip.position.set(R * 0.02, -R * 0.58, 0);
+      const nail = new THREE.Mesh(G.box, claw);   // 손톱
+      nail.scale.set(R * 0.09, R * 0.16, R * 0.03); nail.position.set(R * 0.1, -R * 0.6, 0); nail.rotation.z = 0.3; knuckle.add(nail);
       knuckle.add(seg2, tip); base.add(seg1, knuckle); arm.add(base);
       fingers.push({ base, knuckle });
     }
@@ -1138,6 +1150,13 @@ export function createVfx(THREE, scene, opts = {}) {
       arm.rotation.y = -a + 0.7;
       arms.add(arm);
     }
+    for (let i = 0; i < (Q ? 12 : 7); i++) {   // 가장자리 균열선
+      const a = (i / 12) * TAU + rnd(-0.15, 0.15);
+      const crack = new THREE.Mesh(G.box, bas(0x140a20, 0.9, false));
+      crack.scale.set(R * rnd(0.35, 0.7), 0.03, R * 0.045);
+      crack.position.set(Math.cos(a) * R * 1.12, 0.045, Math.sin(a) * R * 1.12);
+      crack.rotation.y = -a; g.add(crack);
+    }
     const rocks = [];
     for (let i = 0; i < (Q ? 10 : 6); i++) {   // 가장자리 바위·흙덩이가 빨려 들어가요
       const rock = new THREE.Mesh(G.ico, lam(i % 2 ? 0x6a5a48 : 0x8a7a66));
@@ -1146,7 +1165,7 @@ export function createVfx(THREE, scene, opts = {}) {
       rocks.push({ m: rock, a: rnd(0, TAU), r: rnd(R * 0.75, R * 1.15), sp: rnd(1.6, 2.6), y: rnd(0.1, 0.7) });
     }
     scene.add(g);
-    const e = { kind: 'sinkhole', m: g, mats, hole, shaft, rings, arms, rocks, t: 0, dur: 4.3, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null };
+    const e = { kind: 'sinkhole', m: g, mats, hole, shaft, rings, arms, rocks, t: 0, dur: 4.3, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null, dropPos: o.dropPos ? o.dropPos.clone().setY(0) : pos.clone().setY(0) };
     fx.push(e); sinkLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, 2, 0)), 0x9b6bff, 8, 26, 0.8);
     return e;
@@ -1175,10 +1194,10 @@ export function createVfx(THREE, scene, opts = {}) {
     }
     if (t >= 2.55 && e.stage < 2) {
       e.stage = 2;
-      explosion(e.pos.clone().setY(0.7), 0xb06bff, 1.9);
-      burst(e.pos.clone().setY(0.5), 0x8a7a66, 26, 2.1);
-      ring(e.pos.clone(), 0xb06bff, R * 1.9, 0.8);
-      flashLight(e.pos.clone().add(new THREE.Vector3(0, 3, 0)), 0xb06bff, 11, 34, 0.8);
+      explosion(e.dropPos.clone().setY(0.7), 0xb06bff, 2.3);
+      burst(e.dropPos.clone().setY(0.5), 0x8a7a66, 34, 2.6);
+      ring(e.dropPos.clone(), 0xb06bff, R * 2.4, 0.9);
+      flashLight(e.dropPos.clone().add(new THREE.Vector3(0, 3, 0)), 0xb06bff, 13, 38, 0.8);
       if (e.onDrop) e.onDrop(1);
       onShake(1.9);
     }
@@ -1198,9 +1217,9 @@ export function createVfx(THREE, scene, opts = {}) {
     for (let c = 0; c < 2; c++) {
       const cut = new THREE.Group();
       const core = new THREE.Mesh(G.box, bas(0xffffff, 0.98));
-      core.scale.set(R * 2.6, R * 0.16, 0.08); cut.add(core);
+      core.scale.set(R * 3.3, R * 0.045, 0.05);   // 얇고 날카로운 빛 선 cut.add(core);
       const edge = new THREE.Mesh(G.box, bas(c ? 0xffd27a : 0x7fe8ff, 0.75));
-      edge.scale.set(R * 2.75, R * 0.42, 0.05); cut.add(edge);
+      edge.scale.set(R * 3.45, R * 0.13, 0.04); cut.add(edge);
       const arc = new THREE.Mesh(G.blade, bas(c ? 0xffe9b0 : 0xbfefff, 0.85));
       arc.scale.setScalar(R * 0.52); arc.rotation.z = c ? 2.4 : 0.4; cut.add(arc);
       cut.rotation.z = c ? -0.72 : 0.72;      // X자로 두 번 베어 4조각
@@ -1209,8 +1228,8 @@ export function createVfx(THREE, scene, opts = {}) {
       g.add(cut); cuts.push(cut);
     }
     // 갈라진 틈 빛 — 십자 균열선이 건물에 남아요
-    const seamV = new THREE.Mesh(G.box, bas(0xfff3b0, 0.9)); seamV.scale.set(0.14, R * 1.7, 0.08); seamV.visible = false; g.add(seamV);
-    const seamH = new THREE.Mesh(G.box, bas(0xfff3b0, 0.9)); seamH.scale.set(R * 1.9, 0.14, 0.08); seamH.visible = false; g.add(seamH);
+    const seamV = new THREE.Mesh(G.box, bas(0xffffff, 0.98)); seamV.scale.set(0.07, R * 1.9, 0.06); seamV.visible = false; g.add(seamV);
+    const seamH = new THREE.Mesh(G.box, bas(0xffffff, 0.98)); seamH.scale.set(R * 2.1, 0.07, 0.06); seamH.visible = false; g.add(seamH);
     scene.add(g);
     const e = { kind: 'bigslash', m: g, mats, cuts, seamV, seamH, t: 0, dur: 2.1, R, pos: pos.clone(), stage: 0, onCut: o.onCut || null };
     fx.push(e); slashLive = e;

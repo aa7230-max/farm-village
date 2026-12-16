@@ -45,18 +45,19 @@ export function matchVoiceSkill(text, allowedKeys = null) {
 const isWebView = () => /; wv\)|WebView/i.test(navigator.userAgent || '');
 function unsupportedMsg() {
   return isWebView()
-    ? '앱 안 화면(WebView)은 음성 인식을 지원하지 않아요. 크롬 브라우저에서 이 페이지를 열어 주세요.'
+    ? '이 앱 버전은 음성 인식을 지원하지 않아요. 마이크 권한이 들어간 새 팜게임 APK를 설치해 주세요.'
     : '이 브라우저는 음성 인식을 지원하지 않아요. 크롬에서 열거나 버튼으로 공격해 주세요.';
 }
-const DENIED_MSG = '마이크 권한이 꺼져 있어요. 주소창 🔒/설정 → 사이트 설정 → 마이크 허용 후 다시 눌러 주세요. 앱이면 설정 → 앱 → 마이크 권한도 켜 주세요.';
+const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → 앱 → 팜게임 → 권한 → 마이크를 허용하고, 브라우저면 주소창 🔒 → 마이크 허용 후 다시 눌러 주세요.';
 
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
   let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = '';
-  let status = SR ? 'idle' : 'unsupported';   // idle|requesting|listening|denied|unsupported|error
-  let lastError = SR ? '' : 'unsupported';
+  let status = (SR || native) ? 'idle' : 'unsupported';
+  let lastError = (SR || native) ? '' : 'unsupported';
   const coolMs = opts.coolMs ?? 900;   // 연속 인식 중복 발동 방지
-  function state() { return { supported: !!SR, on, wantOn, lastText, status, lastError, webview: isWebView() }; }
+  function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, status, lastError, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
   function fail(kind, msg) {
     wantOn = false; on = false; status = kind === 'denied' ? 'denied' : kind === 'unsupported' ? 'unsupported' : 'error';
@@ -80,6 +81,40 @@ export function createVoice(opts = {}) {
       if (name === 'NotReadableError') return fail('busy', '마이크를 다른 앱이 쓰고 있어요. 그 앱을 닫고 다시 눌러 주세요.');
       return fail('error', `마이크를 열지 못했어요 (${name || '알 수 없음'}). 다시 눌러 보세요.`);
     }
+  }
+  function handleText(text, isFinal) {
+    text = String(text || '').trim();
+    if (!text) return;
+    lastText = text; emit();
+    if (!isFinal) return;
+    const keys = opts.allowedKeys ? opts.allowedKeys() : null;
+    const key = matchVoiceSkill(text, keys);
+    if (!key) return;
+    const now = performance.now();
+    if (now - lastFireAt < coolMs) return;
+    lastFireAt = now;
+    if (opts.onSkill) opts.onSkill(key, text);
+  }
+  function startNative() {
+    window.__farmVoiceResult = (text, isFinal) => { if (wantOn) handleText(text, !!isFinal); };
+    window.__farmVoiceState = (st) => {
+      if (!wantOn) return;
+      if (st === 'listening') { on = true; status = 'listening'; lastError = ''; }
+      else if (st === 'requesting') { status = 'requesting'; }
+      emit();
+    };
+    window.__farmVoiceError = (code) => {
+      if (!wantOn) return;
+      if (code === 'denied') fail('denied', DENIED_MSG);
+      else if (code === 'no-mic') fail('no-mic', '마이크를 찾지 못했어요. 연결을 확인하고 다시 눌러 주세요.');
+      else if (code === 'unsupported') fail('unsupported', unsupportedMsg());
+      else { lastError = String(code || 'error'); status = 'error'; if (opts.onError) opts.onError(lastError, `음성 인식 오류 (${lastError}). 다시 눌러 보세요.`); emit(); }
+    };
+    try {
+      const ok = native.start();
+      if (ok === false) return fail('unsupported', unsupportedMsg());
+      status = 'requesting'; emit(); return true;
+    } catch (e) { return fail('error', '앱 음성 인식을 시작하지 못했어요. 다시 눌러 보세요.'); }
   }
   function startRec() {
     rec = new SR();
@@ -121,21 +156,23 @@ export function createVoice(opts = {}) {
     catch (err) { on = false; return fail('error', '음성 인식을 시작하지 못했어요. 다시 눌러 보세요.'); }
   }
   async function start() {
-    if (!SR) return fail('unsupported', unsupportedMsg());
+    if (!SR && !native) return fail('unsupported', unsupportedMsg());
     if (wantOn) return true;
     wantOn = true; status = 'requesting'; emit();
+    if (native) return startNative();   // 앱: 네이티브가 RECORD_AUDIO 권한 요청 + 인식
     const ok = await requestMic();
     if (!ok || !wantOn) { wantOn = false; emit(); return false; }
     return startRec();
   }
   function stop() {
-    wantOn = false; on = false; status = SR ? 'idle' : 'unsupported';
+    wantOn = false; on = false; status = (SR || native) ? 'idle' : 'unsupported';
+    try { native && native.stop(); } catch (e) { }
     try { rec && rec.stop(); } catch (e) { }
     rec = null; emit();
   }
   return {
     start, stop,
     toggle: async () => (wantOn ? (stop(), false) : start()),
-    state, get on() { return wantOn; }, get supported() { return !!SR; },
+    state, get on() { return wantOn; }, get supported() { return !!(SR || native); },
   };
 }

@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH } from './skills.js?v=2026.12.16.4';
-import { createVoice } from './voice.js?v=2026.12.16.4';
-import { createVfx } from './vfx.js?v=2026.12.16.4';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.4';
-import { createHands } from './gesture.js?v=2026.12.16.4';
-import { Sfx } from './audio.js?v=2026.12.16.4';
-import { createCompass } from './radar.js?v=2026.12.16.4';
-import { createAtmos } from './atmos.js?v=2026.12.16.4';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH } from './skills.js?v=2026.12.16.5';
+import { createVoice } from './voice.js?v=2026.12.16.5';
+import { createVfx } from './vfx.js?v=2026.12.16.5';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.16.5';
+import { createHands } from './gesture.js?v=2026.12.16.5';
+import { Sfx } from './audio.js?v=2026.12.16.5';
+import { createCompass } from './radar.js?v=2026.12.16.5';
+import { createAtmos } from './atmos.js?v=2026.12.16.5';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -33,11 +33,11 @@ const GEST_GUIDE = [
   ['👌', '맞대면 기 모으기'],
   ['📏', '손 앞뒤로 사거리 조절'],
 ];
-const GG_KEY = 'mb-gg-fold';   // 가이드를 접어 뒀는지 기억(기본 = 펼침)
+const GG_KEY = 'mb-gg-fold-v2';   // 가이드를 접어 뒀는지 기억(기본 = 접힘, 시야 확보)
 const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
-const GG_OP = 'mb-gg-op';         // 가이드 투명도 (기본 0.72 = 은은하게)
+const GG_OP = 'mb-gg-op-v2';      // 가이드 투명도 (기본 0.55 = 반투명)
 const GG_POS = 'mb-gg-pos';       // 끌어다 놓은 자리 {l, t}
-const GG_OP_DEF = 0.72;           // 게임을 가리지 않는 기본 투명도
+const GG_OP_DEF = 0.55;           // 게임을 가리지 않는 기본 투명도
 
 /* 🖐️ 왼손·오른손 모드 — 조이스틱을 어느 손 엄지로 잡는지에 맞춰 조작부를 좌우로 뒤집어요(수평 미러).
    기본은 오른손 모드(조이스틱 왼쪽 · 스킬·액션 오른쪽). 고른 것은 이 기기에 저장돼 다음에도 그대로예요. */
@@ -327,7 +327,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-handtoggle{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — 손 이모지 + 한 줄 설명 · 은은한 반투명(기본 72%) · 끌어서 옮기고 · 접고 · ✕로 가려요 */
-#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(46vw,168px);display:flex;flex-direction:column;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto;opacity:var(--gg-op,.72);transition:opacity .15s,border-color .15s;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(46vw,168px);display:flex;flex-direction:column;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto;opacity:var(--gg-op,.55);transition:opacity .15s,border-color .15s;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #mb-gestguide.on{border-color:rgba(143,224,255,.5)}
 #mb-gestguide.drag{cursor:grabbing;opacity:1;border-color:rgba(143,224,255,.85);box-shadow:0 10px 24px rgba(0,10,25,.4)}
 #mb-gestguide.gone{display:none}
@@ -403,8 +403,14 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb.practice .mb-ki{height:8px;margin-top:2px}
 #mb.practice .mb-sub{font-size:9.5px;margin-top:1px}
 #mb.practice #mb-radar{opacity:.82}
-#mb-practice{position:absolute;top:calc(env(safe-area-inset-top,0px) + 104px);left:50%;transform:translateX(-50%);z-index:9;display:none;flex-direction:column;gap:4px;width:min(97vw,640px);padding:5px 6px;border-radius:14px;background:rgba(10,16,30,.52);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(7px);box-sizing:border-box}
+#mb-practice{position:absolute;top:calc(env(safe-area-inset-top,0px) + 104px);right:52px;left:auto;transform:none;z-index:9;display:none;flex-direction:column;gap:4px;width:min(72vw,640px);touch-action:none}padding:5px 6px;border-radius:14px;background:rgba(10,16,30,.52);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(7px);box-sizing:border-box}
 #mb.practice #mb-practice{display:flex}
+#mb-practice-head{display:flex;align-items:center;gap:4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#mb-practice-head:active{cursor:grabbing}
+#mb-practice-drag{flex:1 1 auto;text-align:left;background:rgba(255,255,255,.1)!important;border-color:rgba(255,255,255,.25)!important}
+#mb-practice.fold{width:auto!important}
+#mb-practice.fold .prow{display:none}
+#mb-practice.drag{box-shadow:0 10px 24px rgba(0,10,25,.45)}
 #mb.practice .mb-hpwrap.e,#mb.practice #mb-timer,#mb.practice #mb-foeplate,#mb.practice #mb-arrow{display:none}
 #mb-practice .prow{display:flex;gap:4px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #mb-practice .prow::-webkit-scrollbar{display:none}
@@ -441,7 +447,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-idea-list small{display:block;font-size:11.5px;font-weight:700;opacity:.75;line-height:1.4}
 #mb-idea-list button{margin-left:auto;border:0;background:#ffe1e1;border-radius:8px;padding:5px 8px;font-weight:900;cursor:pointer;font-family:inherit}
 @media (max-width:560px){
-  #mb-practice{top:calc(env(safe-area-inset-top,0px) + 100px);width:calc(100vw - 8px);padding:4px}
+  #mb-practice{top:calc(env(safe-area-inset-top,0px) + 100px);right:8px;width:calc(100vw - 16px);padding:4px}
   #mb-practice button{font-size:9.5px;padding:5px 4px;border-radius:9px;border-width:1.5px}
   #mb.practice #mb-voicebar{top:calc(env(safe-area-inset-top,0px) + 168px);width:calc(100vw - 8px)}
   #mb-mic{font-size:10.5px;padding:5px 9px}
@@ -703,6 +709,7 @@ function ensureDom() {
     </div>
     <div id="mb-obj"></div>
     <div id="mb-practice" aria-label="기술 연습">
+      <div id="mb-practice-head"><button id="mb-practice-drag" type="button" title="끌어서 메뉴바 이동">⠿ 기술·캐릭터</button><button id="mb-practice-fold" type="button" aria-expanded="true" title="메뉴바 접기·펼치기">접기 ▾</button></div>
       <div class="prow">
         <button data-pcls="mage">🧙 마법사</button><button data-pcls="archer">🏹 궁수</button><button data-pcls="warrior">⚔️ 전사</button>
         <button id="mb-void" title="공허의 움켜쥠 (5키 · 음성 “움켜쥐어”)">🌑 움켜쥠</button>
@@ -820,8 +827,8 @@ function ensureDom() {
     const readNum = (k, d) => { try { const s = localStorage.getItem(k); const v = Number(s); return (s !== null && Number.isFinite(v)) ? v : d; } catch (e) { return d; } };
 
     /* ― 상태 (기기별로 기억) ― */
-    let fold = false;
-    try { fold = localStorage.getItem(GG_KEY) === '1'; } catch (e) { }
+    let fold = true;   // 기본 접힘 — 작은 버튼만 보여 시야 확보
+    try { const v = localStorage.getItem(GG_KEY); if (v !== null) fold = v === '1'; } catch (e) { }
     if (window.innerHeight <= 620) fold = true;      // 가로로 눕힌 폰은 시야를 위해 접힌 채로
     let hidden = false;
     try { hidden = localStorage.getItem(GG_HIDE) === '1'; } catch (e) { }
@@ -970,7 +977,75 @@ function ensureDom() {
     paint();
   })();
 
-  el('mb-ward').addEventListener('pointerdown', (e) => { e.preventDefault(); toggleWard('button'); });
+  // 🎯 연습장 메뉴바 — 접기/펼치기 + 끌어 이동(위치·상태 저장), 카메라 미리보기(왼쪽)와 겹치지 않는 오른쪽 기본 자리
+  (function initPracticeUi() {
+    const panel = el('mb-practice'), head = el('mb-practice-head'), foldBtn = el('mb-practice-fold'), vb = el('mb-voicebar');
+    if (!panel || !head || !foldBtn) return;
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+    let fold = window.innerWidth <= 560;   // 폰은 기본 접힘으로 시야 확보
+    try { const v = localStorage.getItem('mb-practice-fold'); if (v !== null) fold = v === '1'; } catch (e) { }
+    let pos = null;
+    try { const p = JSON.parse(localStorage.getItem('mb-practice-pos') || 'null'); if (p && Number.isFinite(p.l) && Number.isFinite(p.t)) pos = p; } catch (e) { }
+    function clampPos(l, t) {
+      const w = panel.offsetWidth || 200, h = panel.offsetHeight || 40;
+      const maxT = Math.max(4, window.innerHeight - h - 150);   // 조이스틱·스킬 버튼 위쪽까지만
+      return { l: Math.round(clamp(l, 4, Math.max(4, window.innerWidth - w - 4))), t: Math.round(clamp(t, 4, maxT)) };
+    }
+    function paint() {
+      panel.classList.toggle('fold', fold);
+      foldBtn.textContent = fold ? '펼치기 ▸' : '접기 ▾';
+      foldBtn.setAttribute('aria-expanded', fold ? 'false' : 'true');
+    }
+    function layout(topBottom) {
+      if (!B.practice) { if (vb) { vb.style.left = ''; vb.style.width = ''; vb.style.transform = ''; } return; }
+      if (pos) { const c = clampPos(pos.l, pos.t); panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto'; }
+      else if (topBottom !== undefined) panel.style.top = Math.round(topBottom + 30) + 'px';
+      if (vb) {
+        const r = panel.getBoundingClientRect();
+        vb.style.left = Math.round(r.left) + 'px'; vb.style.width = Math.round(r.width) + 'px';
+        vb.style.transform = 'none'; vb.style.top = Math.round(r.bottom + 5) + 'px';
+      }
+    }
+    B.layoutPractice = layout;
+    paint();
+    foldBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    foldBtn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      fold = !fold; save('mb-practice-fold', fold ? '1' : '0');
+      paint();
+      if (pos) { const c = clampPos(pos.l, pos.t); panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; }
+      requestAnimationFrame(() => layout());
+      buzz(HAPTIC.tap);
+    });
+    let drag = null;
+    head.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.target.closest('#mb-practice-fold')) return;
+      const r = panel.getBoundingClientRect();
+      drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: 0 };
+      try { head.setPointerCapture(e.pointerId); } catch (err) { }
+      panel.classList.add('drag');
+    });
+    head.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      drag.moved++;
+      const c = clampPos(e.clientX - drag.ox, e.clientY - drag.oy);
+      panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto';
+      layout();
+    });
+    const end = (e) => {
+      if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+      const moved = drag.moved > 2; drag = null;
+      panel.classList.remove('drag');
+      try { head.releasePointerCapture(e.pointerId); } catch (err) { }
+      if (moved) { const r = panel.getBoundingClientRect(); pos = clampPos(r.left, r.top); save('mb-practice-pos', JSON.stringify(pos)); layout(); buzz(HAPTIC.tap); }
+    };
+    head.addEventListener('pointerup', end);
+    head.addEventListener('pointercancel', end);
+    window.addEventListener('resize', () => layout());
+  })();
+
+  el('mb-ward').addEventListener('pointerdown' , (e) => { e.preventDefault(); toggleWard('button'); });
   // 👁 상대 찾기 — 길게 눌러야 락온 (짧게 누르면 안내) · 맞아서 초점이 풀리면 다시 길게
   const fb = el('mb-find');
   const findTick = () => {
@@ -1611,10 +1686,10 @@ function castVoidGrip(src = 'button') {
   const center = isBld ? V(tgt.b.x, Math.min(tgt.b.top * 0.55, 5), tgt.b.z) : tgt.pos.clone();
   const R = isBld ? clamp(tgt.b.radius * 0.85, 2.6, 6.5) : 2.2;
   toast('🌑 공허의 움켜쥠!', 1100);
-  Sfx.cast && Sfx.cast('hole');
+  Sfx.skill && Sfx.skill('portal');
   B.vfx.voidGrip(center, R, {
     onGrip: (power) => {
-      shake(0.5 + power * 0.5); buzz(HAPTIC.heavy);
+      shake(0.5 + power * 0.5); buzz(HAPTIC.heavy); if (power >= 1) Sfx.skill && Sfx.skill('grip');
       if (isBld) {
         if (tgt.b.alive) {
           hitBuilding(tgt.b, Math.round(VOID_GRIP.dmg * VOID_GRIP.bld * power), center.clone(), 'player', 1.2);
@@ -1677,7 +1752,7 @@ function castKon(src = 'button') {
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
   const R = clamp(KON_ULT.splash * 0.62, 5, 8);
   toast('🦊 콘! 다른 차원의 여우가 와요', 1400);
-  Sfx.cast && Sfx.cast('blackhole');
+  Sfx.skill && Sfx.skill('kon');
   const redEl = el('mb-konred');
   if (redEl) { redEl.style.opacity = '1'; clearTimeout(castKon._rt); castKon._rt = setTimeout(() => { redEl.style.opacity = '0'; }, 2900); }
   buzz(HAPTIC.heavy);
@@ -1724,10 +1799,12 @@ function castSinkhole(src = 'button') {
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
   const R = clamp(SINKHOLE.splash * 0.82, 4.2, 6.2);
   toast('🕳️ 싱크홀! 바닥이 열려요', 1300);
-  Sfx.cast && Sfx.cast('hole');
+  Sfx.skill && Sfx.skill('sinkhole');
   buzz(HAPTIC.heavy);
+  const dropCenter = center.clone(); dropCenter.x += 4.5; dropCenter.z += 3.5;   // 다른 위치 공중에서 떨어져요
   const foeIn = () => B.enemy.alive && Math.hypot(B.enemy.pos.x - center.x, B.enemy.pos.z - center.z) <= SINKHOLE.splash;
   B.vfx.sinkhole(center, R, {
+    dropPos: dropCenter,
     onSwallow: () => {   // 삼키는 순간 — 범위 건물 붕괴 시작, 적은 중심으로 끌려가 사라져요
       shake(1.0); buzz(HAPTIC.heavy);
       for (const b of B.buildings) {
@@ -1756,13 +1833,13 @@ function castSinkhole(src = 'button') {
         const fall = clamp(1.15 - d / (SINKHOLE.splash * 1.5), 0.35, 1.15);
         hitBuilding(b, Math.round(SINKHOLE.dmg * SINKHOLE.bld * 0.75 * fall), V(b.x, Math.min(b.top * 0.4, 3), b.z), 'player', 1.6, !!b.cover);
       }
-      B.arena.blast(center.x, 1.2, center.z, SINKHOLE.splash, 1.25, null, B.lite ? 26 : 60);
-      B.arena.crater(center.x, center.z, R * 0.62, 1.3);
-      B.arena.scorch(center.x, center.z, R * 1.1, 0.9);
-      B.vfx.debris(center.clone().setY(0.8), 0x8a7a66, 24);
+      B.arena.blast(dropCenter.x, 1.2, dropCenter.z, SINKHOLE.splash, 1.5, null, B.lite ? 34 : 80);
+      B.arena.crater(dropCenter.x, dropCenter.z, R * 0.75, 1.5);
+      B.arena.scorch(dropCenter.x, dropCenter.z, R * 1.25, 1);
+      B.vfx.debris(dropCenter.clone().setY(0.8), 0x8a7a66, 32);
       if (B.enemy.alive && (foeIn() || (B.enemy.obj && !B.enemy.obj.visible))) {
-        B.enemy.pos.x = center.x; B.enemy.pos.z = center.z;
-        B.enemy.air = 13; B.enemy.kvY = -3; B.enemy.flying = false; B.enemy.flyMode = false;   // 하늘에서 떨어져요
+        B.enemy.pos.x = dropCenter.x; B.enemy.pos.z = dropCenter.z;
+        B.enemy.air = 15; B.enemy.kvY = -3; B.enemy.flying = false; B.enemy.flyMode = false;   // 하늘에서 떨어져요
         if (B.enemy.obj) B.enemy.obj.visible = true;
         if (B.bot) B.bot.visible = true;
         damageUnit('enemy', SINKHOLE.dmg, 'player');
@@ -1791,7 +1868,7 @@ function castBigSlash(src = 'button') {
   const R = isBld ? clamp((tgt.b.radius || 3) * 1.5, 4.5, 8) : 4.5;
   const yaw = Math.atan2(center.x - B.player.pos.x, center.z - B.player.pos.z);
   toast('🗡️ 베기! 네 조각으로 갈라요', 1300);
-  Sfx.cast && Sfx.cast('wave');
+  Sfx.skill && Sfx.skill('slash');
   buzz(HAPTIC.heavy);
   B.vfx.bigSlash(center, R, {
     yaw,
@@ -1860,8 +1937,8 @@ function paintVoice() {
     : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '🎙️ 다시 시도'
     : '🎙️ 음성 공격';
   if (txt) txt.textContent = st.lastText ? `“${st.lastText}”`
-    : st.status === 'denied' ? '마이크 권한 꺼짐 — 🔒 설정에서 허용 후 다시 눌러요'
-    : st.status === 'unsupported' ? '음성 인식 미지원 — 크롬 브라우저에서 열어 주세요'
+    : st.status === 'denied' ? '마이크 권한 꺼짐 — 설정 → 앱 → 팜게임 → 권한 → 마이크 허용 후 다시 눌러요'
+    : st.status === 'unsupported' ? '음성 인식 미지원 — 새 팜게임 APK를 설치하거나 크롬에서 열어 주세요'
     : st.status === 'error' ? `인식 오류 (${st.lastError || '?'}) — 다시 눌러 보세요`
     : listening ? '듣는 중 — “불꽃·얼음·운석·블랙홀·싱크홀·베기”'
     : '“불꽃”처럼 말해 보세요';
@@ -1926,6 +2003,7 @@ export async function open(opts = {}) {
   el('mb').classList.remove('hidden');
   el('mb').classList.toggle('practice', B.practice);
   el('mb-voicebar')?.classList.add('show');
+  requestAnimationFrame(() => { layoutHud(); });
   wirePractice(); paintPractice(); paintVoice();
   el('mb-load').classList.remove('hide');
   el('mb-over').classList.remove('on');
@@ -4435,10 +4513,7 @@ function layoutHud() {
   obj.style.top = Math.round(bottom + 34) + 'px';
   if (B.practice) {   // 🎯 연습장: 나침반은 작게, 두 줄 패널+음성바는 상단 바 아래에 차례로 (겹침 방지)
     if (B.compass) B.compass.resize(Math.min(w, 240), 20);
-    const panel = el('mb-practice'), vb = el('mb-voicebar');
-    const pTop = Math.round(bottom + 30);
-    if (panel) panel.style.top = pTop + 'px';
-    if (vb) vb.style.top = Math.round(pTop + (panel ? panel.offsetHeight : 64) + 5) + 'px';
+    if (B.layoutPractice) B.layoutPractice(bottom);
   }
   obj.style.maxWidth = Math.max(150, window.innerWidth - gutter * 2) + 'px';
   // ✋ 버튼은 상단 바 바로 아래에 (바 높이가 기기마다 달라요)
@@ -4468,7 +4543,7 @@ function loop(now) {
   B.raf = requestAnimationFrame(loop);
   const raw = Math.max(0.001, (now - B.last) / 1000);
   B.last = now;
-  if (!B.ready) return;
+  if (B.paused || !B.ready) return;   // ⏸️ 백그라운드 일시정지
   B.frameMs = B.frameMs * 0.92 + Math.min(raw * 1000, 200) * 0.08;
   // ① 손 의도 처리 → ② 이동(실제 경과 시간, 작게 쪼개서) → ③ 나머지 게임 → ④ 그리기
   //    이동은 어떤 기술·손 인식·이펙트가 무거워도 '실제 시간'만큼 정확히 움직여요.
@@ -5194,6 +5269,30 @@ function armHandRetry() {
   box.addEventListener('pointerdown', once, true);
 }
 
+
+/* ⏸️ 백그라운드 일시정지 — 음악·효과음·음성·카메라·루프 정지, 복귀 시 재개 */
+let bgHandsWasOn = false;
+function bgPause() {
+  if (B.paused) return; B.paused = true;
+  try { Sfx.suspend(); } catch (e) { }
+  try { B.voice && B.voice.stop(); paintVoice(); } catch (e) { }
+  bgHandsWasOn = !!(B.hands && B.hands.on);
+  try { if (bgHandsWasOn) B.hands.stop(); } catch (e) { }
+  if (B.open) toast('⏸️ 일시정지 — 돌아오면 이어서 해요', 1500);
+}
+function bgResume() {
+  if (!B.paused) return; B.paused = false; B.last = performance.now();
+  try { Sfx.resume(); } catch (e) { }
+  if (B.open && bgHandsWasOn && B.hands && !B.hands.on) { bgHandsWasOn = false; toggleHands().then((ok) => paintHandToggle(ok)).catch(() => { }); }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('farm-pause', bgPause);
+  window.addEventListener('farm-resume', bgResume);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bgPause(); else bgResume(); });
+  window.addEventListener('pagehide', bgPause);
+  window.addEventListener('blur', bgPause);
+  window.addEventListener('focus', bgResume);
+}
 
 /* ══════════════════════ 닫기 · 정리 ══════════════════════ */
 export function close() {
