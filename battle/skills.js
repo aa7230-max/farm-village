@@ -136,12 +136,12 @@ export const TIDAL = {
   dmg: 74, splash: 11, bld: 2.4, cd: 11, ki: 60, speed: 0, size: 2.4, col: 0x9fe8ff, glow: 0x1a9fff, range: 64,
   desc: '차원 균열에서 거대한 파도가 쏟아져 물 회오리로 날려버려요 (10번)',
 };
-/* 💀 영역전개 — 조건부 최종필살기(번호 없음). 기 칸 3개 이상(기 75+) 모으면 버튼이 뜨고,
+/* 💀 영역전개 — 조건부 최종필살기(번호 없음). 기 칸 4개 다(기 100, 4칸 다) 모으면 버튼이 뜨고,
    버튼 클릭 또는 '영역전개' 음성으로 발동. 하늘이 조각나고 거대 해골이 이빨로 물어 으깨요. */
 export const DOMAIN_ULT = {
   key: 'domain', kr: '영역전개', krShort: '영역전개', em: '💀', kind: 'domainult',
-  dmg: 220, splash: 14, bld: 4.2, cd: 30, ki: 75, speed: 0, size: 3.2, col: 0xf2ead8, glow: 0xff2a4a, range: 70,
-  desc: '기 칸 3개 이상에서만 — 하늘이 조각나고 거대 해골이 이빨로 물어 으깨는 최종필살기',
+  dmg: 220, splash: 14, bld: 4.2, cd: 30, ki: 100, speed: 0, size: 3.2, col: 0xf2ead8, glow: 0xff2a4a, range: 70,
+  desc: '기 칸 4개 다에서만 — 하늘이 조각나고 거대 해골이 이빨로 물어 으깨는 최종필살기',
 };
 
 /* 🔟 핵심 스킬 14종 — 번호 음성 명령 중심(0~13번). 이름으로도 불러요.
