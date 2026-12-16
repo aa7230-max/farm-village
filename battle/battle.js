@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, DOMAIN, LIGHTNING, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.1';
-import { createVoice } from './voice.js?v=2026.12.17.1';
-import { createVfx } from './vfx.js?v=2026.12.17.1';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.1';
-import { createHands } from './gesture.js?v=2026.12.17.1';
-import { Sfx } from './audio.js?v=2026.12.17.1';
-import { createCompass } from './radar.js?v=2026.12.17.1';
-import { createAtmos } from './atmos.js?v=2026.12.17.1';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, DOMAIN, LIGHTNING, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.3';
+import { createVoice } from './voice.js?v=2026.12.17.3';
+import { createVfx } from './vfx.js?v=2026.12.17.3';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.3';
+import { createHands } from './gesture.js?v=2026.12.17.3';
+import { Sfx } from './audio.js?v=2026.12.17.3';
+import { createCompass } from './radar.js?v=2026.12.17.3';
+import { createAtmos } from './atmos.js?v=2026.12.17.3';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,7 +22,7 @@ const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
 const GEST_GUIDE = [
-  ['☝️', '손가락 1~4개 = 1~4번 기술'],
+  ['☝️', '손가락 1~5개 = 아래 지정 스킬'],
   ['✊', '쥐면 차징 · 펴면 발동'],
   ['🖐️', '→ ✊ 전격(기본 공격)'],
   ['🤙', '새끼 = 시선 이동 · 상대 초점'],
@@ -38,6 +38,33 @@ const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
 const GG_OP = 'mb-gg-op-v2';      // 가이드 투명도 (기본 0.55 = 반투명)
 const GG_POS = 'mb-gg-pos';       // 끌어다 놓은 자리 {l, t}
 const GG_OP_DEF = 0.55;           // 게임을 가리지 않는 기본 투명도
+/* 🖐️ 손가락 1~5개 지정 스킬 (10종 중 선택·저장) — 손 기술 접기 안에서 바꿔요 */
+const FINGER_KEY = 'mb-finger-skills-v1';
+const FINGER_DEF = ['fire', 'frost', 'meteor', 'blackhole', 'voidgrip'];
+function fingerSkills() {
+  try {
+    const a = JSON.parse(localStorage.getItem(FINGER_KEY) || 'null');
+    if (Array.isArray(a) && a.length === 5 && a.every((k) => TEN_BY_KEY[k])) return a;
+  } catch (e) { }
+  return [...FINGER_DEF];
+}
+function setFingerSkill(i, key) {
+  if (!TEN_BY_KEY[key] || i < 0 || i > 4) return;
+  const a = fingerSkills(); a[i] = key;
+  try { localStorage.setItem(FINGER_KEY, JSON.stringify(a)); } catch (e) { }
+  paintFingerSet();
+}
+function paintFingerSet() {
+  const box = el('mb-finger-set'); if (!box) return;
+  const map = fingerSkills();
+  box.innerHTML = '<b>🖐️ 손가락 지정 스킬</b>' + map.map((k, i) =>
+    `<label><span>손가락 ${i + 1}개</span><select data-finger="${i}" aria-label="손가락 ${i + 1}개 스킬">${TEN_SKILLS.map((sk) => `<option value="${sk.key}"${sk.key === k ? ' selected' : ''}>${sk.n}번 ${sk.em} ${sk.kr}</option>`).join('')}</select></label>`).join('') +
+    '<small>손가락 개수만큼 펴면 장전 · ✊ 쥐면 차징 · 펴면 발동</small>';
+  box.querySelectorAll('select[data-finger]').forEach((sel) => {
+    sel.addEventListener('pointerdown', (e) => e.stopPropagation());
+    sel.addEventListener('change', () => { setFingerSkill(+sel.dataset.finger, sel.value); const sk = TEN_BY_KEY[sel.value]; toast(`🖐️ 손가락 ${+sel.dataset.finger + 1}개 = ${sk.n}번 ${sk.em} ${sk.kr}`, 1300); buzz(HAPTIC.tap); });
+  });
+}
 
 /* 🖐️ 왼손·오른손 모드 — 조이스틱을 어느 손 엄지로 잡는지에 맞춰 조작부를 좌우로 뒤집어요(수평 미러).
    기본은 오른손 모드(조이스틱 왼쪽 · 스킬·액션 오른쪽). 고른 것은 이 기기에 저장돼 다음에도 그대로예요. */
@@ -327,7 +354,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-handtoggle{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;font-weight:900;touch-action:manipulation}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — 손 이모지 + 한 줄 설명 · 은은한 반투명(기본 72%) · 끌어서 옮기고 · 접고 · ✕로 가려요 */
-#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(46vw,168px);display:flex;flex-direction:column;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto;opacity:var(--gg-op,.55);transition:opacity .15s,border-color .15s;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(62vw,216px);max-height:62dvh;overflow-y:auto;display:flex;flex-direction:column;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto;opacity:var(--gg-op,.55);transition:opacity .15s,border-color .15s;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #mb-gestguide.on{border-color:rgba(143,224,255,.5)}
 #mb-gestguide.drag{cursor:grabbing;opacity:1;border-color:rgba(143,224,255,.85);box-shadow:0 10px 24px rgba(0,10,25,.4)}
 #mb-gestguide.gone{display:none}
@@ -342,6 +369,15 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-gestguide.fold #mb-gg-tog .car{transform:rotate(-90deg)}
 #mb-gg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
 #mb-gestguide.fold #mb-gg-list{display:none}
+#mb-finger-set{display:flex;flex-direction:column;gap:3px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.18);max-width:196px}
+#mb-gestguide.fold #mb-finger-set{display:none}
+#mb-finger-set label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#mb-finger-set label span{flex:0 0 52px}
+#mb-finger-set select{flex:1;min-width:0;background:rgba(12,20,32,.85);color:#fff8ea;border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:3px 2px;font-family:inherit;font-weight:800;font-size:10px}
+#mb-finger-set small{opacity:.8;white-space:normal}
+.mb-grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;text-align:center;font-weight:900;opacity:.75;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.12);color:#fff8ea;font-size:11px;flex:0 0 auto}
+.mb-grip:active{cursor:grabbing}
+.mb-dragging{box-shadow:0 10px 24px rgba(0,10,25,.45)!important}
 #mb-gg-list li{display:flex;align-items:center;gap:5px;white-space:nowrap}
 #mb-gg-list li em{flex:0 0 15px;width:15px;text-align:center;font-style:normal;font-size:10.5px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 #mb-gg-list li span{flex:1 1 auto;opacity:.9;letter-spacing:-.3px}
@@ -459,10 +495,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 
 /* 🎙️ 음성 명령 목록(접기) + 🎮 모드 전환 레일 + 📚 스킬 창 */
 #mb-cmd-btn{flex:0 0 auto;white-space:nowrap;border:2px solid rgba(255,255,255,.5);background:rgba(12,20,32,.72);color:#fff8ea;border-radius:999px;padding:7px 10px;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer}
-#mb-cmdlist{position:absolute;top:calc(env(safe-area-inset-top,0px) + 172px);left:152px;z-index:41;display:none;width:min(300px,calc(100vw - 164px));max-height:46dvh;overflow-y:auto;background:rgba(9,16,27,.55);border:1.5px solid rgba(255,255,255,.3);border-radius:14px;padding:7px;backdrop-filter:blur(8px);color:#eaf6ff}
+#mb-cmdlist{position:absolute;top:calc(env(safe-area-inset-top,0px) + 172px);left:152px;z-index:41;display:none;width:min(300px,calc(100vw - 164px));max-height:46dvh;overflow-y:auto;background:rgba(9,16,27,.34);border:1.5px solid rgba(255,255,255,.28);border-radius:14px;padding:7px;backdrop-filter:blur(3px);opacity:.94;color:#eaf6ff}
 #mb-cmdlist.on{display:block}
 #mb-cmdlist h4{margin:2px 2px 6px;font-size:12px}
-#mb-cmdlist .it{display:flex;gap:6px;align-items:center;width:100%;text-align:left;border:0;background:rgba(255,255,255,.10);color:#fff8ea;border-radius:9px;padding:5px 7px;margin-bottom:3px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
+#mb-cmdlist .it{display:flex;gap:6px;align-items:center;width:100%;text-align:left;border:0;background:rgba(255,255,255,.07);color:#fff8ea;border-radius:9px;padding:5px 7px;margin-bottom:3px;font-family:inherit;font-weight:800;font-size:12px;cursor:pointer}
 #mb-cmdlist .it b{color:#ffe28a;flex:0 0 66px;white-space:nowrap}
 #mb-cmdlist .it span{opacity:.85;font-weight:700;font-size:11px}
 #mb-modes{position:absolute;left:10px;top:46%;transform:translateY(-50%);z-index:9;display:none;flex-direction:column;gap:5px}
@@ -750,8 +786,8 @@ function ensureDom() {
         <button id="mb-book-btn">🔟 스킬 10</button><button id="mb-idea-open">💡 기술 아이디어</button>
       </div>
     </div>
-    <div id="mb-modes" aria-label="게임 종류"><button data-mode="adventure">🌱 모험</button><button data-mode="duel">🏢 아파트</button><button data-mode="battle">⚔️ 1:1</button><button data-mode="practice" class="on">🎯 연습</button><button data-mode="hide">🕯 숨바꼭질</button></div>
-    <div id="mb-voicebar"><button id="mb-mic" title="음성 공격 — 1번부터 10번까지 외쳐요">🎙️ 음성</button><span id="mb-voicetxt">“1번”처럼 번호로 말해 보세요</span><button id="mb-cmd-btn" type="button" aria-expanded="false" title="음성 명령 목록 접기·펼치기">📋 명령</button></div>
+    <div id="mb-modes" aria-label="게임 종류"><div class="mb-grip" data-drag="mb-modes" title="끌어서 옮기기">⠿</div><button data-mode="adventure">🌱 모험</button><button data-mode="duel">🏢 아파트</button><button data-mode="battle">⚔️ 1:1</button><button data-mode="practice" class="on">🎯 연습</button><button data-mode="hide">🕯 숨바꼭질</button></div>
+    <div id="mb-voicebar"><span class="mb-grip" data-drag="mb-voicebar" title="끌어서 옮기기">⠿</span><button id="mb-mic" title="음성 공격 — 1번부터 10번까지 외쳐요">🎙️ 음성</button><span id="mb-voicetxt">“1번”처럼 번호로 말해 보세요</span><button id="mb-cmd-btn" type="button" aria-expanded="false" title="음성 명령 목록 접기·펼치기">📋 명령</button></div>
     <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
     <div id="mb-idea"><div class="card">
       <h3>💡 기술 아이디어</h3>
@@ -809,6 +845,7 @@ function ensureDom() {
       <button id="mb-hub" type="button" aria-expanded="false" aria-controls="mb-panel" title="손 조작 · 화면 설정 (누르면 펼쳐져요)"><span class="ic">✋</span><span class="st">OFF</span><span class="dot"></span><span class="car">▾</span></button>
       <div id="mb-video-wrap"><video id="mb-video" playsinline muted autoplay></video><canvas id="mb-handdraw" width="320" height="180"></canvas></div>
       <div id="mb-panel">
+        <div class="mb-grip" data-drag="mb-hubcol" title="끌어서 옮기기">⠿ 끌어 옮기기</div>
         <button id="mb-handtoggle" type="button">✋ 손 조작 켜기</button>
         <div class="g2">
           <button id="mb-fp" type="button" title="1인칭 시점 (P)">👤 1인칭</button>
@@ -832,7 +869,7 @@ function ensureDom() {
         <button id="mb-gg-tog" type="button" aria-expanded="true" title="손 기술 가이드 접기 · 펴기"><span class="ic">🖐️</span><b>손 기술</b><span class="car">▾</span></button>
         <button id="mb-gg-x" type="button" title="가이드 가리기 (왼쪽 ✋ 패널에서 다시 켜요)">✕</button>
       </div>
-      <ul id="mb-gg-list">${GEST_GUIDE.map(([em, txt]) => `<li><em>${em}</em><span>${txt}</span></li>`).join('')}</ul>
+      <ul id="mb-gg-list">${GEST_GUIDE.map(([em, txt]) => `<li><em>${em}</em><span>${txt}</span></li>`).join('')}</ul><div id="mb-finger-set"></div>
     </div>
     <button id="mb-exit">✕</button>
     <div id="mb-zoom"><button id="mb-zoomin" title="카메라 가까이 (두 손가락으로 벌려도 돼요) — 끝까지 당기면 1인칭">🔍+</button><span id="mb-zoomlv">보통</span><button id="mb-zoomout" title="카메라 멀리 (두 손가락으로 오므려도 돼요)">🔍−</button><button id="mb-view" type="button" title="시점 바꾸기 (P) — 🔍+로 더 당기면 1인칭, 🔍−로 3인칭">👤 1인칭</button></div>
@@ -1069,6 +1106,43 @@ function ensureDom() {
     head.addEventListener('pointerup', end);
     head.addEventListener('pointercancel', end);
     window.addEventListener('resize', () => layout());
+  })();
+
+  paintFingerSet();
+  /* ⠿ 접기 칸 전부 드래그 이동 — 손 패널·모드 레일·음성 바·명령 목록 (자리 저장) */
+  (function initDragPanels() {
+    document.querySelectorAll('.mb-grip[data-drag]').forEach((grip) => {
+      const box = el(grip.dataset.drag); if (!box) return;
+      const key = 'mb-drag-' + grip.dataset.drag;
+      try {
+        const p = JSON.parse(localStorage.getItem(key) || 'null');
+        if (p && Number.isFinite(p.l) && Number.isFinite(p.t)) { box.style.left = p.l + 'px'; box.style.top = p.t + 'px'; box.style.right = 'auto'; box.style.bottom = 'auto'; box.style.transform = 'none'; }
+      } catch (e) { }
+      let drag = null;
+      grip.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const r = box.getBoundingClientRect();
+        drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top };
+        try { grip.setPointerCapture(e.pointerId); } catch (err) { }
+        box.classList.add('mb-dragging');
+      });
+      grip.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const w = box.offsetWidth || 120, h = box.offsetHeight || 40;
+        box.style.left = Math.round(clamp(e.clientX - drag.ox, 2, Math.max(2, window.innerWidth - w - 2))) + 'px';
+        box.style.top = Math.round(clamp(e.clientY - drag.oy, 2, Math.max(2, window.innerHeight - h - 2))) + 'px';
+        box.style.right = 'auto'; box.style.bottom = 'auto'; box.style.transform = 'none';
+      });
+      const end = (e) => {
+        if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+        drag = null; box.classList.remove('mb-dragging');
+        const r = box.getBoundingClientRect();
+        try { localStorage.setItem(key, JSON.stringify({ l: Math.round(r.left), t: Math.round(r.top) })); } catch (err) { }
+        buzz(HAPTIC.tap);
+      };
+      grip.addEventListener('pointerup', end);
+      grip.addEventListener('pointercancel', end);
+    });
   })();
 
   el('mb-ward').addEventListener('pointerdown' , (e) => { e.preventDefault(); toggleWard('button'); });
@@ -1935,7 +2009,57 @@ function voiceSkill(key, text) {
   const ten = TEN_BY_KEY[key];
   B.voiceMatch = ten ? `${ten.n}번 ${ten.kr}` : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
   paintVoice();
-  castTenSkill(key, 'voice');
+  voiceFocusCast(key);
+}
+/* 🎯 음성 전투 규칙 — 내 앞 초점 상대에게만 나가요.
+   · 상대가 안 보이면(뒤·숨음·정면 건물 없음) 실행하지 않고 안내해요.
+   · 거리 안이면 자동 명중 조준으로 나가요.
+   · 발동 지연(0.45초) 동안 상대가 대쉬하면 회피 판정 — 빗나간 자리에만 연출이 남아요.
+   · 연습장은 정면 초점 건물 기준이에요. */
+function voiceFocusCast(key) {
+  const ten = TEN_BY_KEY[key];
+  const sk = SKILL_BY_KEY[key] || {};
+  const range = sk.range || 64;
+  if (B.practice) {
+    const t = frontTarget();
+    if (!t || t.kind === 'point') { toast('🎯 정면에 대상이 없어요 — 건물을 바라보고 외쳐 보세요', 1500); buzz(18); return false; }
+    B.lockId = t.id;
+    toast(`🎯 정면 ${t.kind === 'building' ? '건물' : '상대'} 초점 — ${ten ? ten.n + '번 ' + ten.kr : key}!`, 900);
+    return castTenSkill(key, 'voice');
+  }
+  const E = B.enemy, P = B.player;
+  if (!E || !E.alive) { toast('🎯 상대가 없어요', 1100); return false; }
+  const dx = E.pos.x - P.pos.x, dz = E.pos.z - P.pos.z;
+  const dist = Math.hypot(dx, dz);
+  const fx = Math.sin(B.camYaw), fz = Math.cos(B.camYaw);
+  const dot = dist > 0.01 ? (dx * fx + dz * fz) / dist : 1;
+  if (E.inside || E.seen === false || dot < 0.35) {
+    toast('🎯 상대가 안 보여요 — 정면으로 초점을 맞추고 외쳐 보세요', 1500); buzz(18); return false;
+  }
+  if (dist > range) {
+    toast(`🎯 상대가 기술 거리 밖이에요 (${Math.round(dist)}m / ${range}m) — 가까이 가서 외쳐 보세요`, 1500); buzz(18); return false;
+  }
+  B.lockId = 'bot';
+  const snap = E.pos.clone();
+  let dodged = false;
+  toast(`🎯 초점 명중 예정 — ${ten ? ten.n + '번 ' + ten.kr : key}! (상대가 대쉬하면 피해요)`, 1000);
+  B.vfx.ring(snap.clone().setY(0.15), 0xffe28a, 2.2, 0.45);
+  const iv = setInterval(() => {
+    if (!B.open) { clearInterval(iv); return; }
+    if (E.dash || E.pos.distanceTo(snap) > 3.5) dodged = true;
+  }, 50);
+  setTimeout(() => {
+    clearInterval(iv);
+    if (!B.open || B.over || B.paused || !E.alive) return;
+    if (dodged || E.dash || E.pos.distanceTo(snap) > 4.5) {
+      toast('💨 상대가 대쉬로 피했어요!', 1300);
+      dmgText(snap.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true);
+      B.vfx.burst(snap.clone().add(V(0, 1, 0)), sk.col || 0xffffff, 18, 0.8);
+      return;
+    }
+    castTenSkill(key, 'voice');   // 거리 안·초점 유지 = 자동 명중 조준
+  }, 450);
+  return true;
 }
 
 /* 🔟 핵심 스킬 10종 — 번호 음성 중심, 탭 발동. 연습장 쿨타임 없음. */
@@ -2071,9 +2195,19 @@ function wirePractice() {
   const cmdBox = el('mb-cmdlist');
   if (cmdBox && !cmdBox.dataset.done) {
     cmdBox.dataset.done = '1';
-    cmdBox.innerHTML = '<h4>🎙️ 음성 명령 — 번호로 외치는 게 가장 정확해요</h4>' +
+    cmdBox.innerHTML = '<h4><span class="mb-grip" id="mb-cmd-grip" title="끌어서 옮기기">⠿</span> 🎙️ 음성 명령 — 번호로 외치는 게 가장 정확해요 <button type="button" id="mb-cmd-fold" style="float:right;border:0;background:rgba(255,255,255,.15);color:#fff8ea;border-radius:8px;padding:2px 8px;font-family:inherit;font-weight:900;cursor:pointer">접기 ▾</button></h4>' +
       TEN_SKILLS.map((sk) => `<button type="button" class="it" data-cmd="${sk.key}"><b>“${sk.n}번”</b>${sk.em} ${sk.kr}<span>또는 “${sk.kr}”</span></button>`).join('');
     cmdBox.querySelectorAll('[data-cmd]').forEach((b) => b.addEventListener('click', () => castTenSkill(b.dataset.cmd, 'cmdlist')));
+    el('mb-cmd-fold')?.addEventListener('click', () => { cmdBox.classList.remove('on'); el('mb-cmd-btn')?.setAttribute('aria-expanded', 'false'); });
+    const cg = el('mb-cmd-grip');
+    if (cg) {
+      try { const p = JSON.parse(localStorage.getItem('mb-drag-mb-cmdlist') || 'null'); if (p && Number.isFinite(p.l)) { cmdBox.style.left = p.l + 'px'; cmdBox.style.top = p.t + 'px'; } } catch (e) { }
+      let cd = null;
+      cg.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const r = cmdBox.getBoundingClientRect(); cd = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top }; try { cg.setPointerCapture(e.pointerId); } catch (err) { } cmdBox.classList.add('mb-dragging'); });
+      cg.addEventListener('pointermove', (e) => { if (!cd || e.pointerId !== cd.id) return; cmdBox.style.left = Math.round(clamp(e.clientX - cd.ox, 2, Math.max(2, window.innerWidth - cmdBox.offsetWidth - 2))) + 'px'; cmdBox.style.top = Math.round(clamp(e.clientY - cd.oy, 2, Math.max(2, window.innerHeight - 60))) + 'px'; });
+      const cend = (e) => { if (!cd) return; cd = null; cmdBox.classList.remove('mb-dragging'); const r = cmdBox.getBoundingClientRect(); try { localStorage.setItem('mb-drag-mb-cmdlist', JSON.stringify({ l: Math.round(r.left), t: Math.round(r.top) })); } catch (err) { } };
+      cg.addEventListener('pointerup', cend); cg.addEventListener('pointercancel', cend);
+    }
   }
   el('mb-cmd-btn')?.addEventListener('click', () => {
     const on = cmdBox.classList.toggle('on');
@@ -2789,9 +2923,9 @@ function drainIntents() {
   const list = B.intents.splice(0, B.intents.length);
   for (const it of list) {
     safe('intent', () => {
-      if (it.k === 'load') { B.pressed = it.slot; markArmed(it.slot); }
-      else if (it.k === 'charge') { B.chgFull = false; toast(`${B.skills[it.slot].em} ${B.skills[it.slot].kr} 차징 — 손을 밀면 멀리 · 당기면 가까이 · 펴면 발동!`, 1400); }
-      else if (it.k === 'cast') cast(it.slot, it.power, 'hand', it.depth || 0);
+      if (it.k === 'load') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); B.pressed = fi >= 0 ? fi : it.slot; if (fi >= 0) markArmed(fi); const fsk = TEN_BY_KEY[fk]; if (fsk) toast(`🖐️ 손가락 ${it.slot + 1}개 = ${fsk.n}번 ${fsk.em} ${fsk.kr} 장전 · ✊ 쥐고 펴면 발동`, 1100); }
+      else if (it.k === 'charge') { B.chgFull = false; const fsk = TEN_BY_KEY[fingerSkills()[it.slot]]; toast(`${fsk ? fsk.em + ' ' + fsk.kr : ''} 차징 — 손을 밀면 멀리 · 당기면 가까이 · 펴면 발동!`, 1400); }
+      else if (it.k === 'cast') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); if (fi >= 0) cast(fi, it.power, 'hand', it.depth || 0); else castTenSkill(fk, 'hand'); }
       else if (it.k === 'basic') { el('mb-basic')?.classList.toggle('chg', !!it.on); if (it.on) el('mb-basic')?.classList.add('tap'); }
       else if (it.k === 'basicCast') basicAttack(it.power, 'hand', it.depth || 0);
       else if (it.k === 'ward') setWard(it.on, 'hand');
