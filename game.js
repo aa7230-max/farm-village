@@ -3354,7 +3354,7 @@ function castAdvSkill(slot, power, depth) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
-  if (advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1 : 0))   // 자연 회복 없음; paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
+  if (advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1 : 0)); paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
