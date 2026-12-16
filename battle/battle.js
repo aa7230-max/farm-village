@@ -2060,6 +2060,7 @@ function voiceSkill(key, text) {
    · 발동 지연(0.45초) 동안 상대가 대쉬하면 회피 판정 — 빗나간 자리에만 연출이 남아요.
    · 연습장은 정면 초점 건물 기준이에요. */
 function voiceFocusCast(key) {
+  if (key === 'dash') { dash('player'); toast('💨 대쉬!', 700); return true; }
   if (key === 'barrier') return castBarrier('voice');   // 🛡️ 방어 스킬은 정면 상대가 없어도 발동
   const ten = TEN_BY_KEY[key];
   const sk = SKILL_BY_KEY[key] || {};
@@ -2281,7 +2282,7 @@ function bookBlast(c, sk, power = 1) {
 function ensureVoice() {
   if (B.voice) return B.voice;
   B.voice = createVoice({
-    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain'])],
+    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain', 'dash'])],
     onSkill: voiceSkill,
     onError: (kind, msg) => { toast('🎙️ ' + msg, 2600); paintVoice(); },
     onState: () => paintVoice(),
