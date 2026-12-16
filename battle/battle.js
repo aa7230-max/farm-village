@@ -1450,7 +1450,7 @@ function toast(text, ms = 1600) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove('on'), ms);
 }
-function shake(power = 1) { B.shake = Math.min(1.4, B.shake + power); }
+function shake(power = 1) { B.shake = Math.min(0.85, B.shake + power * 0.55); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
 function later(sec, fn) { B.timers.push({ t: sec, fn }); }
 
 const _pv = new THREE.Vector3();
@@ -3601,7 +3601,7 @@ function meleeHit(m) {
     B.vfx.burst(foe.pos.clone().add(V(0, 1.2 + foe.air, 0)), heavy ? 0xffd27a : 0xffc8a0, heavy ? 16 : 8, 0.7);
     shake(heavy ? 1 : 0.22);
     buzz(heavy ? HAPTIC.heavy : HAPTIC.hit);
-    if (heavy) { B.hitstop = 0.08; dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
+    if (heavy) { B.hitstop = Math.min(B.hitstop, 0.035); dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
   }
   // 가까운 적 건물·엄폐물도 할퀴어요
   for (const b of [...aliveBuildings('enemy'), ...aliveCovers()]) {
@@ -3810,7 +3810,7 @@ function deflect(p, who, sk, pos, onHit, o) {
   if (parry) Sfx.parry(); else Sfx.ward(true);
   B.deflects = (B.deflects || 0) + 1;
   if (parry) {
-    B.parries++; B.wardAt = 0; B.hitstop = 0.06;
+    B.parries++; B.wardAt = 0; B.hitstop = Math.min(B.hitstop, 0.03);
     B.vfx.explosion(pos.clone(), 0xbfeaff, 1.15);
     B.vfx.ring(pos.clone(), 0xdff6ff, 2.8, 0.42);
     shake(0.9); buzz(HAPTIC.heavy); hitVignette(0.25);
@@ -4182,7 +4182,7 @@ function damageUnit(side, dmg, by, quiet = false) {
     const t = performance.now();
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
     dmg = Math.round(dmg * (1 + comboBonus()));
-    if (dmg >= 40 && !quiet) { B.hitstop = 0.07; buzz(16); }
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); buzz(16); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
   if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); }
@@ -4917,7 +4917,7 @@ function loop(now) {
   const mdt = Math.min(raw, 0.25);
   const n = Math.max(1, Math.ceil(mdt / 0.034));
   for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n));
-  const slow = B.hitstop > 0 ? 0.15 : 1;            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
+  const slow = B.hitstop > 0 ? 0.45 : 1;   // 시야 멈춤 방지: 예전 0.15배속은 연속 타격 시 화면이 멈춘 듯했음            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
   B.hitstop = Math.max(0, B.hitstop - raw);
   safe('step', () => step(clamp(raw, 0.001, 0.05) * slow));
   safe('perf', () => autoQuality(raw));
@@ -5431,7 +5431,7 @@ function step(dt) {
     // 순수 3인칭 — 벽에 끼지 않게 밀어내고 부드럽게 따라가요
     camAvoid(look, camPos);
     if (B.shake > 0.001) {
-      B.shake = Math.max(0, B.shake - dt * 2.4);
+      B.shake = Math.max(0, B.shake - dt * 3.4);
       camPos.x += (Math.random() - 0.5) * B.shake * 0.9;
       camPos.y += (Math.random() - 0.5) * B.shake * 0.6;
     }
@@ -5440,7 +5440,7 @@ function step(dt) {
   } else if (fpK > 0.98) {
     // 순수 1인칭 — 눈이 곧 카메라예요
     const cpos = fpHead.clone();
-    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 2.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
+    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 3.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
     B.camera.position.copy(cpos);
     B.camera.lookAt(cpos.clone().addScaledVector(fwd, 10));
     const xh = el('mb-xh'); if (xh) xh.classList.toggle('lock', !!B.fpTgt);
@@ -5553,10 +5553,11 @@ function airHud(P, E) {
 /* 자동 품질: 2초마다 평균 프레임을 보고 해상도·이펙트를 맞춰요 (폰에서 버벅임 방지) */
 function autoQuality(raw) {
   B.perfT += raw;
-  if (B.perfT < 2) return;
+  if (B.perfT < 1) return;
   B.perfT = 0;
-  if (B.frameMs > 24 && B.dpr > 0.7) {
-    B.dpr = Math.max(0.7, B.dpr - 0.15);
+  const fxLoad = B.vfx && B.vfx.stats ? B.vfx.stats() : null;
+  if ((B.frameMs > 22 || (fxLoad && (fxLoad.fx > 60 || fxLoad.sparks > 200))) && B.dpr > 0.62) {
+    B.dpr = Math.max(0.62, B.dpr - 0.15);
     B.renderer.setPixelRatio(B.dpr); resize();
     // 이펙트는 한 단계씩만 낮춰요(고→보통→경량). 손으로 '고'를 골랐으면 해상도만 낮추고 이펙트는 지켜요
     if (B.vfx.quality && (B.gfx === 'auto' || B.frameMs > 34)) B.vfx.setQuality(B.vfx.quality - 1);

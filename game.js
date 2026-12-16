@@ -636,11 +636,11 @@ function perfGovernor(rawDt) {
   if (!renderer || document.hidden) return;
   perfCooldown = Math.max(0, perfCooldown - rawDt);
   perfAcc += rawDt; perfFrames++;
-  if (perfAcc < 2.5) return;
+  if (perfAcc < 1.4) return;
   const fps = perfFrames / perfAcc; perfAcc = 0; perfFrames = 0;
   if (perfCooldown > 0) return;
   const q = qualityMode(), minTier = q === 'light' ? 2 : 0;
-  if (fps < (IS_PAD ? 50 : 42) && perfTier < 3) { perfTier++; perfCooldown = 5; applyPerfTier(); }
+  if (fps < (IS_PAD ? 52 : 42) && perfTier < 3) { perfTier++; perfCooldown = 3; applyPerfTier(); }
   else if (fps > 57 && perfTier > minTier && !IS_COARSE) { perfTier--; perfCooldown = 8; applyPerfTier(); }
 }
 /* ================= 씬 · 렌더러 · 조명 ================= */
@@ -1209,7 +1209,8 @@ function dropGems(x, z, n) {
 }
 // 화면 흔들림 · 히트스톱
 function hitFx(strength) { shake = Math.max(shake, strength); }
-function hitStop(sec) { hitstop = Math.max(hitstop, sec); }
+let hitStopCd = 0;
+function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); }   // 연속 스킬에도 시야 안 멈추게
 
 /* ================= 몬스터 · 보스 ================= */
 function pickKind() {
@@ -4993,7 +4994,7 @@ function tick(now) {
   const rawDt = Math.min(.05, (now - last) / 1000); last = now;
   perfGovernor(rawDt);
   let dt = rawDt;
-  if (hitstop > 0) { hitstop -= rawDt; dt = rawDt * .08; }
+  if (hitstop > 0) { hitstop -= rawDt; dt = rawDt * .45; }   // 예전 .08배속은 화면이 멈춘 듯했음
   if (running && !freeze && !modalOpen) gameT += dt;
   // 입력 → 목표 속도 (부드럽게 가감속)
   // 줌·저격 중에는 방향키로 시선을 돌립니다(드래그와 같은 방향). 이때 방향키는 이동에 쓰지 않아요.

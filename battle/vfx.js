@@ -145,7 +145,7 @@ export function createVfx(THREE, scene, opts = {}) {
   const pool = [];
   const live = [];
   function spark(pos, color, o = {}) {
-    if (live.length > (Q >= 2 ? 420 : Q ? 260 : 110)) return null;   // 앱 렉 방지 상한
+    if (live.length > (Q >= 2 ? 300 : Q ? 180 : 80)) return null;   // 패드 상한 엄격   // 앱 렉 방지 상한
     let p = pool.pop();
     if (!p) {
       p = {
@@ -204,7 +204,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ── 일반 메시 이펙트 (공유 기하 + 이펙트마다 재질 하나) ── */
   function meshFx(geo, matOpts, pos, o = {}) {
-    if (fx.length > (Q >= 2 ? 110 : Q ? 76 : 44)) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
+    if (fx.length > (Q >= 2 ? 84 : Q ? 56 : 34)) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts)));
     m.position.copy(pos);
     if (o.flat) m.rotation.x = -Math.PI / 2;
@@ -264,7 +264,7 @@ export function createVfx(THREE, scene, opts = {}) {
   /* ✨ 깔끔한 실루엣 연출 — 셰이더 링 + 그라데이션 스프라이트 + 얇은 궤적 + 소수 입자.
      무거운 모델·텍스처 없이 강한 대비만으로 스킬마다 다르게 보여요. mode: 0링 1육각 2소용돌이 3발톱 4돔 5번개 */
   function cleanFx(pos, color, mode = 0, scale = 1) {
-    if (fx.length > (Q >= 2 ? 110 : Q ? 76 : 44)) return;
+    if (fx.length > (Q >= 2 ? 84 : Q ? 56 : 34)) return;
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode } },
@@ -2009,8 +2009,8 @@ export function createVfx(THREE, scene, opts = {}) {
     frameEma = frameEma * 0.92 + Math.min(80, dt * 1000) * 0.08;
     qCool -= dt;
     if (qCool <= 0) {
-      if (frameEma > 30 && Q > 0) { Q--; qCool = 2.5; }
-      else if (frameEma < 17 && Q < Q0) { Q++; qCool = 4; }
+      if ((frameEma > 24 || fx.length > 60 || live.length > 200) && Q > 0) { Q--; qCool = 1.6; }
+      else if (frameEma < 15 && fx.length < 24 && Q < Q0) { Q++; qCool = 5; }
     }
     stepSparks(dt);
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -2153,7 +2153,7 @@ export function createVfx(THREE, scene, opts = {}) {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
     explosion, castRing, cleanFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose,
-    setQuality(q) { Q = q; }, get quality() { return Q; },
+    setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },
   };
