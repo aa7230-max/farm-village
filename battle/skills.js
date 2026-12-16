@@ -75,7 +75,7 @@ export const BLACKHOLE = {
    공중에 검은 포털이 열리고 거대한 팔이 나와 대상을 움켜쥐고 조여요. */
 export const VOID_GRIP = {
   key: 'voidgrip', kr: '공허의 움켜쥠', krShort: '움켜쥠', em: '🌑', kind: 'voidgrip',
-  dmg: 46, splash: 5.5, bld: 1.8, cd: 6, speed: 0, size: 1.6, col: 0x2a1a4a, glow: 0x9b6bff, range: 64,
+  dmg: 46, splash: 5.5, bld: 1.8, cd: 6, ki: 50, speed: 0, size: 1.6, col: 0x2a1a4a, glow: 0x9b6bff, range: 64,
   desc: '공중의 검은 포털에서 거대한 팔이 나와 건물·적을 움켜쥐고 조여요 (음성: “움켜쥐어”)',
 };
 
@@ -90,14 +90,14 @@ export const KON_ULT = {
 /* 🕳️ 싱크홀 — 바닥 소용돌이 구멍이 대상을 삼켰다가 2초 뒤 하늘에서 떨어뜨려요. */
 export const SINKHOLE = {
   key: 'sinkhole', kr: '싱크홀', krShort: '싱크홀', em: '🕳️', kind: 'sinkhole',
-  dmg: 58, splash: 6.8, bld: 2.0, cd: 8, ki: 40, speed: 0, size: 1.8, col: 0x2a1a3a, glow: 0xb06bff, range: 64,
+  dmg: 58, splash: 6.8, bld: 2.0, cd: 8, ki: 55, speed: 0, size: 1.8, col: 0x2a1a3a, glow: 0xb06bff, range: 64,
   desc: '바닥에 소용돌이 구멍이 뚫려 대상이 떨어졌다가 2초 뒤 하늘에서 떨어져요 (7키·음성 “싱크홀”)',
 };
 
 /* 🗡️ 베기 — 거대한 빛의 궤적 두 번이 건물을 4조각으로 갈라 무너뜨리고, 맞은 적은 멀리 날아가요. */
 export const BIG_SLASH = {
   key: 'bigslash', kr: '베기', krShort: '베기', em: '🗡️', kind: 'bigslash',
-  dmg: 66, splash: 8.5, bld: 2.5, cd: 7, ki: 40, speed: 0, size: 2.0, col: 0xfff6d6, glow: 0x7fe8ff, range: 64,
+  dmg: 66, splash: 8.5, bld: 2.5, cd: 7, ki: 55, speed: 0, size: 2.0, col: 0xfff6d6, glow: 0x7fe8ff, range: 64,
   desc: '거대한 베기 궤적이 건물을 4조각으로 깔끔하게 베어 버리고 적은 멀리 날아가요 (8키·음성 “베기”)',
 };
 
@@ -124,21 +124,43 @@ export const SLOT_NUM = [1, 2, 3, 4];
 /* 손가락 수 → 칸 (1~4). 5손가락은 방어막, 0(주먹)은 발동, 새끼손가락만은 시선 */
 export const slotForFingers = (n) => (n >= 1 && n <= 4 ? n - 1 : -1);
 
-/* 🔮 영역 전개 — 검은 돔이 펼쳐져 안에서 참격이 쏟아져요 (9번) */
-export const DOMAIN = {
-  key: 'domain', kr: '영역 전개', krShort: '영역', em: '🔮', kind: 'domain',
-  dmg: 26, splash: 10, bld: 1.9, cd: 14, ki: 50, speed: 0, size: 2.2, col: 0xb89bff, glow: 0x5a2aff, range: 64,
-  desc: '검은 돔이 펼쳐지고 안에서 보이지 않는 참격이 쏟아져요 (9번·음성 “9번/영역”)',
+/* 🏢 9번 아파트 낙하 — 하늘에서 거대한 아파트가 떨어져 부숴져요 */
+export const APT_DROP = {
+  key: 'aptdrop', kr: '아파트 낙하', krShort: '아파트', em: '🏢', kind: 'aptdrop',
+  dmg: 88, splash: 10.5, bld: 3.0, cd: 12, ki: 60, speed: 0, size: 2.4, col: 0xffd9a0, glow: 0xff8a3a, range: 64,
+  desc: '하늘에서 거대한 아파트가 떨어져 통째로 부숴져요 (9번)',
 };
-/* 🔱 번개 창 — 하늘에서 번개 창이 내리꽂혀요 (10번, 제우스 창 원리 재해석) */
-export const LIGHTNING = {
-  key: 'lightning', kr: '번개 창', krShort: '번개', em: '🔱', kind: 'lightning',
-  dmg: 58, splash: 4.5, bld: 1.7, cd: 6, ki: 30, speed: 0, size: 1.4, col: 0xfff6a8, glow: 0xffd81a, range: 64,
-  desc: '하늘에서 번개 창이 내리꽂혀 맞은 적을 마비시켜요 (10번·음성 “10번/번개”)',
+/* 🌊 10번 차원 파도 — 차원에서 파도를 불러내 물 회오리로 날려버려요 */
+export const TIDAL = {
+  key: 'tidal', kr: '차원 파도', krShort: '파도', em: '🌊', kind: 'tidal',
+  dmg: 74, splash: 11, bld: 2.4, cd: 11, ki: 60, speed: 0, size: 2.4, col: 0x9fe8ff, glow: 0x1a9fff, range: 64,
+  desc: '차원 균열에서 거대한 파도가 쏟아져 물 회오리로 날려버려요 (10번)',
+};
+/* 💀 영역전개 — 조건부 최종필살기(번호 없음). 기 칸 3개 이상(기 75+) 모으면 버튼이 뜨고,
+   버튼 클릭 또는 '영역전개' 음성으로 발동. 하늘이 조각나고 거대 해골이 이빨로 물어 으깨요. */
+export const DOMAIN_ULT = {
+  key: 'domain', kr: '영역전개', krShort: '영역전개', em: '💀', kind: 'domainult',
+  dmg: 220, splash: 14, bld: 4.2, cd: 30, ki: 75, speed: 0, size: 3.2, col: 0xf2ead8, glow: 0xff2a4a, range: 70,
+  desc: '기 칸 3개 이상에서만 — 하늘이 조각나고 거대 해골이 이빨로 물어 으깨는 최종필살기',
 };
 
-/* 🔟 핵심 스킬 10종 — 번호 음성 명령 중심(1~10번). 이름으로도 불러요.
+/* 🔟 핵심 스킬 13종 — 번호 음성 명령 중심(1~13번). 이름으로도 불러요.
    Small Magic 연출 원리(모으기·던지기·소용돌이·베기 궤적·창 던지기)를 팜게임식으로 재해석. */
+export const RUNE_BEAM = {
+  key: 'runebeam', kr: '룬 빔', krShort: '룬 빔', em: '🔮', kind: 'runebeam',
+  dmg: 70, splash: 7.5, bld: 2.1, cd: 9, ki: 55, speed: 0, size: 2.0, col: 0xd6b8ff, glow: 0x8a5cff, range: 64,
+  desc: '하늘 룬 원이 열리고 에너지 빔이 내리꽂혀요 (11번)',
+};
+export const FIRE_WAVE = {
+  key: 'firewave', kr: '화염 파도', krShort: '화염 파도', em: '🔥', kind: 'firewave',
+  dmg: 68, splash: 10, bld: 2.2, cd: 10, ki: 55, speed: 0, size: 2.2, col: 0xffa04a, glow: 0xff5a2a, range: 64,
+  desc: '화염 물결이 쓸고 지나가며 건물을 불태워요 (12번)',
+};
+export const TERRA = {
+  key: 'terra', kr: '지형 가르기', krShort: '지형 가르기', em: '🌍', kind: 'terra',
+  dmg: 76, splash: 10.5, bld: 2.3, cd: 12, ki: 60, speed: 0, size: 2.2, col: 0xffa04a, glow: 0xff5a2a, range: 64,
+  desc: '땅이 여러 겹으로 갈라져 무너지고, 끝나면 복구돼요 (13번)',
+};
 export const TEN_SKILLS = [
   { n:1, key:'fire', kr:'불꽃', em:'🔥', cd:0.9, desc:'모아서 던지는 화염구 — 주위까지 번져요' },
   { n:2, key:'frost', kr:'얼음', em:'❄️', cd:1.6, desc:'서리 창 — 얼음 가시가 솟고 느려져요' },
@@ -148,9 +170,12 @@ export const TEN_SKILLS = [
   { n:6, key:'kon', kr:'콘', em:'🦊', cd:18, desc:'다른 차원의 거대 여우가 물어버려요' },
   { n:7, key:'sinkhole', kr:'싱크홀', em:'🕳️', cd:8, desc:'바닥 구멍에 빠졌다가 하늘에서 떨어져요' },
   { n:8, key:'bigslash', kr:'베기', em:'🗡️', cd:7, desc:'건물을 4조각으로 베고 적은 멀리 날아가요' },
-  { n:9, key:'domain', kr:'영역 전개', em:'🔮', cd:14, desc:'검은 돔 안에서 참격이 쏟아져요' },
-  { n:10, key:'lightning', kr:'번개 창', em:'🔱', cd:6, desc:'하늘에서 번개 창이 내리꽂혀요' },
+  { n:9, key:'aptdrop', kr:'아파트 낙하', em:'🏢', cd:12, desc:'하늘에서 거대한 아파트가 떨어져 부숴져요' },
+  { n:10, key:'tidal', kr:'차원 파도', em:'🌊', cd:11, desc:'차원 파도가 물 회오리로 날려버려요' },
+  { n:11, key:'runebeam', kr:'룬 빔', em:'🔮', cd:9, desc:'하늘 룬 원에서 에너지 빔이 내리꽂혀요' },
+  { n:12, key:'firewave', kr:'화염 파도', em:'🔥', cd:10, desc:'화염 물결이 쓸고 지나가요' },
+  { n:13, key:'terra', kr:'지형 가르기', em:'🌍', cd:12, desc:'땅이 여러 겹으로 갈라져 무너져요' },
 ];
 export const TEN_BY_KEY = Object.fromEntries(TEN_SKILLS.map((s) => [s.key, s]));
 
-Object.assign(SKILL_BY_KEY, { domain: DOMAIN, lightning: LIGHTNING });
+Object.assign(SKILL_BY_KEY, { aptdrop: APT_DROP, tidal: TIDAL, runebeam: RUNE_BEAM, firewave: FIRE_WAVE, terra: TERRA, domain: DOMAIN_ULT });
