@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.6';
-import { createVoice } from './voice.js?v=2026.12.17.6';
-import { createVfx } from './vfx.js?v=2026.12.17.6';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.6';
-import { createHands } from './gesture.js?v=2026.12.17.6';
-import { Sfx } from './audio.js?v=2026.12.17.6';
-import { createCompass } from './radar.js?v=2026.12.17.6';
-import { createAtmos } from './atmos.js?v=2026.12.17.6';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.7';
+import { createVoice } from './voice.js?v=2026.12.17.7';
+import { createVfx } from './vfx.js?v=2026.12.17.7';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.7';
+import { createHands } from './gesture.js?v=2026.12.17.7';
+import { Sfx } from './audio.js?v=2026.12.17.7';
+import { createCompass } from './radar.js?v=2026.12.17.7';
+import { createAtmos } from './atmos.js?v=2026.12.17.7';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -444,7 +444,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-practice-head{display:flex;align-items:center;gap:4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 #mb-practice-head:active{cursor:grabbing}
 #mb-practice-drag{flex:1 1 auto;text-align:left;background:rgba(255,255,255,.1)!important;border-color:rgba(255,255,255,.25)!important}
-#mb-practice.fold{width:auto!important}
+#mb-practice.fold{width:auto!important;max-width:150px;padding:3px;border-radius:999px;background:rgba(10,16,30,.42)}
+#mb-practice.fold #mb-practice-head{gap:2px}
+#mb-practice.fold #mb-practice-drag{flex:0 0 auto;padding:3px 7px!important;border-radius:999px}
+#mb-practice.fold #mb-practice-fold{padding:3px 7px!important;border-radius:999px}
 #mb-practice.fold .prow{display:none}
 #mb-practice.drag{box-shadow:0 10px 24px rgba(0,10,25,.45)}
 #mb.practice .mb-hpwrap.e,#mb.practice #mb-timer,#mb.practice #mb-foeplate,#mb.practice #mb-arrow{display:none}
@@ -784,7 +787,7 @@ function ensureDom() {
     <div id="mb-voicebar" style="display:none"><span id="mb-voicetxt"></span><button id="mb-cmd-btn" type="button" aria-expanded="false" style="display:none">📋</button></div>
     <button id="mb-domain-ult" type="button" title="영역전개 — 기 칸 3개 이상에서만 (음성 “영역전개”)">💀 영역전개</button>
     <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
-    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 10종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “1번”부터 “10번”까지. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
+    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 10종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “1번”부터 “13번”까지. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
     <div id="mb-bars"></div>
     <div id="mb-nums"></div>
@@ -815,7 +818,7 @@ function ensureDom() {
     <div id="mb-lact">
       <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
       <button id="mb-land" title="빠른 착륙 — 공중에서 누르면 바로 내려와요 (H)">🛬<small>착륙</small></button>
-      <button id="mb-mic" title="음성 공격 — 1번부터 10번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
+      <button id="mb-mic" title="음성 공격 — 1번부터 13번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
     </div>
     <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
     <div id="mb-combo"></div>
@@ -1043,18 +1046,21 @@ function ensureDom() {
     try { const p = JSON.parse(localStorage.getItem('mb-practice-pos') || 'null'); if (p && Number.isFinite(p.l) && Number.isFinite(p.t)) pos = p; } catch (e) { }
     function clampPos(l, t) {
       const w = panel.offsetWidth || 200, h = panel.offsetHeight || 40;
-      const maxT = Math.max(4, window.innerHeight - h - 150);   // 조이스틱·스킬 버튼 위쪽까지만
+      const reserve = window.innerHeight <= 560 ? 8 : 120; const maxT = Math.max(4, window.innerHeight - h - reserve);
       return { l: Math.round(clamp(l, 4, Math.max(4, window.innerWidth - w - 4))), t: Math.round(clamp(t, 4, maxT)) };
     }
     function paint() {
       panel.classList.toggle('fold', fold);
-      foldBtn.textContent = fold ? '펼치기 ▸' : '접기 ▾';
+      const dragBtn = el('mb-practice-drag'); if (dragBtn) dragBtn.textContent = fold ? '⠿ 기술' : '⠿ 기술·캐릭터';
+      foldBtn.textContent = fold ? '▸' : '접기 ▾';
       foldBtn.setAttribute('aria-expanded', fold ? 'false' : 'true');
     }
     function layout(topBottom) {
       if (!B.practice) { if (vb) { vb.style.left = ''; vb.style.width = ''; vb.style.transform = ''; } return; }
-      if (pos) { const c = clampPos(pos.l, pos.t); panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto'; }
+      if (pos) { const c = clampPos(pos.l, pos.t); pos = c; panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto'; panel.style.bottom = 'auto'; }
       else if (topBottom !== undefined) panel.style.top = Math.round(topBottom + 30) + 'px';
+      // 가로모드/회전 뒤에도 화면 밖으로 나가지 않게 현재 위치를 다시 가둬요
+      if (panel.offsetParent || panel.style.left) { const r = panel.getBoundingClientRect(); if (r.width) { const c = clampPos(r.left, r.top); if (Math.abs(c.l - r.left) > 1 || Math.abs(c.t - r.top) > 1) { panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto'; panel.style.bottom = 'auto'; if (pos) { pos = c; save('mb-practice-pos', JSON.stringify(pos)); } } } }
       if (vb) { vb.style.left = ''; vb.style.width = ''; vb.style.transform = ''; vb.style.top = ''; }   // 🎙️ 음성 버튼은 메뉴 접힘/이동과 무관하게 하단 중앙 고정
     }
     B.layoutPractice = layout;
@@ -1070,30 +1076,37 @@ function ensureDom() {
     });
     let drag = null;
     head.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
       if (e.target.closest('#mb-practice-fold')) return;
+      e.preventDefault(); e.stopPropagation();
       const r = panel.getBoundingClientRect();
-      drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: 0 };
+      drag = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: 0 };
       try { head.setPointerCapture(e.pointerId); } catch (err) { }
       panel.classList.add('drag');
     });
-    head.addEventListener('pointermove', (e) => {
+    const onMove = (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      drag.moved++;
+      e.preventDefault(); e.stopPropagation();
+      if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved++;
+      if (!drag.moved) return;
       const c = clampPos(e.clientX - drag.ox, e.clientY - drag.oy);
-      panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto';
-      layout();
-    });
+      pos = c;
+      panel.style.left = c.l + 'px'; panel.style.top = c.t + 'px'; panel.style.right = 'auto'; panel.style.bottom = 'auto';
+    };
+    head.addEventListener('pointermove', onMove);
+    window.addEventListener('pointermove', onMove, { passive: false });
     const end = (e) => {
       if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
       const moved = drag.moved > 2; drag = null;
       panel.classList.remove('drag');
       try { head.releasePointerCapture(e.pointerId); } catch (err) { }
-      if (moved) { const r = panel.getBoundingClientRect(); pos = clampPos(r.left, r.top); save('mb-practice-pos', JSON.stringify(pos)); layout(); buzz(HAPTIC.tap); }
+      if (moved) { const r = panel.getBoundingClientRect(); pos = clampPos(r.left, r.top); save('mb-practice-pos', JSON.stringify(pos)); panel.style.left = pos.l + 'px'; panel.style.top = pos.t + 'px'; buzz(HAPTIC.tap); }
     };
     head.addEventListener('pointerup', end);
     head.addEventListener('pointercancel', end);
-    window.addEventListener('resize', () => layout());
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    window.addEventListener('resize', () => requestAnimationFrame(() => layout()));
+    window.addEventListener('orientationchange', () => setTimeout(() => layout(), 80));
   })();
 
   paintFingerSet();
@@ -2163,16 +2176,20 @@ function castDomainUlt(from = 'button') {
   toast('💀 영역전개!', 2000); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
   const redEl = el('mb-konred');
   if (redEl) { redEl.style.opacity = '1'; clearTimeout(castDomainUlt._rt); castDomainUlt._rt = setTimeout(() => { redEl.style.opacity = '0'; }, 4200); }
-  B.vfx.domainSkull(c, clamp(DOMAIN_ULT.splash * 0.85, 8, 12), {
-    onBite: (stage) => {
-      blastAt(c, DOMAIN_ULT, stage === 1 ? 1 : 0.45);
-      B.arena.scorch(c.x, c.z, DOMAIN_ULT.splash * 1.25, 1.6);
-      B.arena.crater(c.x, c.z, DOMAIN_ULT.splash * 0.6, 1.8);
-      const burnt = B.arena.burnTrees ? B.arena.burnTrees(c.x, c.z, DOMAIN_ULT.splash) : 0;
-      if (stage === 1) toast('💀 해골이 이빨로 물어 으깨요!', 1600);
-    },
-    onEnd: () => { if (redEl) redEl.style.opacity = '0'; toast('🌤️ 하늘이 원래대로 돌아왔어요', 1400); },
-  });
+  const cls = B.cls || 'mage';
+  const onHit = (stage) => {
+    const power = cls === 'archer' ? 0.38 : stage === 1 ? 1 : cls === 'warrior' ? 0.5 : 0.45;
+    blastAt(c, DOMAIN_ULT, power);
+    B.arena.scorch(c.x, c.z, DOMAIN_ULT.splash * (cls === 'warrior' ? 1.7 : 1.25), 1.6);
+    B.arena.crater(c.x, c.z, DOMAIN_ULT.splash * 0.6, 1.8);
+    if (B.arena.burnTrees) B.arena.burnTrees(c.x, c.z, DOMAIN_ULT.splash);
+    if (stage === 1) toast(cls === 'archer' ? '🏹 하늘 소용돌이에서 우박이 쏟아져요!' : cls === 'warrior' ? '⚔️ 지형이 반으로 갈라져 검게 그을려요!' : '💀 해골이 이빨로 물어 으깨요!', 1600);
+  };
+  const onEnd = () => { if (redEl) redEl.style.opacity = '0'; toast(cls === 'warrior' ? '🌍 갈라진 지형이 원래대로 복구됐어요' : '🌤️ 하늘이 원래대로 돌아왔어요', 1400); };
+  const RR = clamp(DOMAIN_ULT.splash * 0.85, 8, 12);
+  if (cls === 'archer' && B.vfx.domainArcher) B.vfx.domainArcher(c, RR, { onHit, onEnd });
+  else if (cls === 'warrior' && B.vfx.domainWarrior) B.vfx.domainWarrior(c, RR, { onHit, onEnd });
+  else B.vfx.domainSkull(c, RR, { onBite: onHit, onEnd });
   paintDomainBtn(); paintPractice(); return true;
 }
 function bookBlast(c, sk, power = 1) {
@@ -2213,7 +2230,7 @@ function paintVoice() {
     : listening && st.reason === 'no-speech' ? '안 들려요 — 마이크 가까이서 짧게 “불꽃”처럼 말해 보세요'
     : listening && st.reason === 'network' ? '인식 서버 연결이 약해요 — 자동으로 다시 듣는 중'
     : listening && st.reason ? `다시 듣는 중 (${st.reason}) — 짧게 말해 보세요`
-    : listening ? '듣는 중 — “1번”부터 “10번”까지 외쳐 보세요'
+    : listening ? '듣는 중 — “1번”부터 “13번”까지 외쳐 보세요'
     : '“1번”처럼 번호로 말해 보세요';
 }
 function wirePractice() {
@@ -2260,7 +2277,7 @@ function wirePractice() {
     const v = ensureVoice();
     paintVoice();
     const on = await v.toggle();   // 마이크 권한을 명시 요청하고 결과를 기다려요
-    if (on) toast('🎙️ 음성 공격 켜짐 — “1번”부터 “10번”까지 외쳐 보세요', 2000);
+    if (on) toast('🎙️ 음성 공격 켜짐 — “1번”부터 “13번”까지 외쳐 보세요', 2000);
     else if (v.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐', 1200);
     paintVoice();
   });

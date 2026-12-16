@@ -3025,6 +3025,54 @@ function castAdvDomainUlt() {
   advTenCd.domain = now + 30000; advKiCells = 0; paintAdvDomainBtn();
   const tp = advTargetPoint({ range: 28 }, 0);
   toast('💀 영역전개!'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
+  const advCls = (G && G.cls) || profile.cls || 'mage';
+  if (advCls === 'archer' || advCls === 'warrior') {
+    const grp2 = new THREE.Group(); grp2.position.set(tp.x, 0, tp.z); scene.add(grp2);
+    const dome2 = new THREE.Mesh(new THREE.SphereGeometry(48, 20, 12), new THREE.MeshBasicMaterial({ color: advCls === 'archer' ? 0x061826 : 0x160806, transparent: true, opacity: .88, side: THREE.BackSide, depthWrite: false }));
+    dome2.position.y = 6; grp2.add(dome2);
+    const rings2 = [];
+    for (let i = 0; i < 5; i++) {
+      const mr = new THREE.Mesh(new THREE.TorusGeometry(10 + i * 3.2, .16, 5, 44), new THREE.MeshBasicMaterial({ color: advCls === 'archer' ? [0x9fe4ff, 0xffffff, 0xffd27a][i % 3] : [0xffd27a, 0xff5a2a, 0xffffff][i % 3], transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      mr.rotation.x = Math.PI / 2; mr.position.y = advCls === 'archer' ? 26 - i * 3 : .3 + i * .12; grp2.add(mr); rings2.push(mr);
+    }
+    const pieces = [];
+    if (advCls === 'archer') {
+      for (let i = 0; i < 34; i++) {
+        const h = new THREE.Mesh(new THREE.ConeGeometry(.55, 3.4, 6), new THREE.MeshBasicMaterial({ color: i % 3 ? 0xdff6ff : 0xffffff, transparent: true, opacity: .95 }));
+        h.rotation.x = Math.PI; h.userData = { x: rnd(-11, 11), z: rnd(-11, 11), delay: rnd(.5, 3), speed: rnd(17, 27) };
+        h.visible = false; grp2.add(h); pieces.push(h);
+      }
+    } else {
+      for (const sx of [-1, 1]) {
+        const half = new THREE.Group(); grp2.add(half);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(26, 2.4, 34), new THREE.MeshLambertMaterial({ color: 0x6a7a4a })); top.position.set(sx * 13, -1.2, 0); half.add(top);
+        const soil = new THREE.Mesh(new THREE.BoxGeometry(26, 5, 34), new THREE.MeshLambertMaterial({ color: 0x3a2418 })); soil.position.set(sx * 13, -4.8, 0); half.add(soil);
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(2, 14, 34), new THREE.MeshLambertMaterial({ color: 0x0a0505 })); edge.position.set(sx * .8, -6, 0); half.add(edge);
+        half.userData.sx = sx; pieces.push(half);
+      }
+      const voidBox = new THREE.Mesh(new THREE.BoxGeometry(1, 18, 35), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .96 }));
+      voidBox.position.y = -6; grp2.add(voidBox); pieces.push(voidBox);
+    }
+    let t2 = 0, stage2 = 0;
+    const iv2 = setInterval(() => {
+      t2 += .05;
+      rings2.forEach((mr, i) => { mr.rotation.z += (i % 2 ? -.06 : .045); });
+      const split = Math.min(1, Math.max(0, (t2 - .55) / .9)) * (1 - Math.min(1, Math.max(0, (t2 - 3.55) / .9)));
+      if (advCls === 'archer') pieces.forEach((h) => { const lt = t2 - h.userData.delay; h.visible = lt > 0 && lt < 1.15; if (h.visible) h.position.set(h.userData.x, 27 - lt * h.userData.speed, h.userData.z); });
+      else pieces.forEach((pc) => { if (pc.userData.sx) { pc.position.x = pc.userData.sx * split * 9.5; pc.rotation.z = pc.userData.sx * split * .16; } else pc.scale.x = 1 + split * 17; });
+      const hits = advCls === 'archer' ? [1.15, 1.85, 2.55, 3.25] : [1, 2.4];
+      hits.forEach((at, i) => {
+        if (t2 >= at && stage2 < i + 1) {
+          stage2 = i + 1;
+          advDamageAt(tp.x, tp.z, 14, (advCls === 'archer' ? 38 : i === 0 ? 95 : 48) * skillDmgMul(), { kb: 2.2, slow: 1.2 });
+          puff(tp.x, tp.z, 50, advCls === 'archer' ? 0xdff6ff : 0xff8a3a); glowAt(tp.x, 3, tp.z, 15, advCls === 'archer' ? 0x9fe4ff : 0xff8a3a, .9); shockwave(tp.x, tp.z, 17); hitFx(1.1); vib('ult');
+          if (i === 0) toast(advCls === 'archer' ? '🏹 하늘 소용돌이에서 우박이 쏟아져요!' : '⚔️ 지형이 반으로 갈라져 검게 그을려요!');
+        }
+      });
+      if (t2 >= 4.6) { clearInterval(iv2); scene.remove(grp2); toast(advCls === 'warrior' ? '🌍 갈라진 지형이 원래대로 복구됐어요' : '🌤️ 하늘이 원래대로 돌아왔어요'); }
+    }, 50);
+    return true;
+  }
   const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(46, 20, 12), new THREE.MeshBasicMaterial({ color: 0x14041f, transparent: true, opacity: .82, side: THREE.BackSide, depthWrite: false }));
   dome.position.y = 6; grp.add(dome);
@@ -3109,7 +3157,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.6');
+      const mod = await import('./battle/voice.js?v=2026.12.17.7');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'domain'])],
         onSkill: (key, text) => {
@@ -3299,7 +3347,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.6');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.7');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4125,7 +4173,7 @@ app.addEventListener('pointerdown', e => {
     f.textContent = { mage: '🧙', archer: '🏹', warrior: '⚔️' }[profile.cls] || '🧙';
     f.style.borderColor = heroCols[profile.color | 0] || heroCols[0];
     if (n) n.textContent = profile.nick || '모험가';
-    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “1번”부터 “10번”까지 외치면 나가요.';
+    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “1번”부터 “13번”까지 외치면 나가요.';
   };
   document.querySelectorAll('#colorPick .sw').forEach(b => b.onclick = () => {
     profile.color = +b.dataset.k; saveProfile(); tintPlayer(); paintHero();
@@ -5180,7 +5228,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.6';
+const APP_VERSION = '2026.12.17.7';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
