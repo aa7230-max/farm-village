@@ -2668,11 +2668,11 @@ function castAdvVoidGrip() {
   let grips = 0;
   tweenTo(0, 1, 2.7, v => {
     const t = v * 2.7, ease = x => { x = clamp(x, 0, 1); return x*x*(3-2*x); };
-    portal.scale.setScalar(Math.max(.01, ease(t/.45) * (t > 2.3 ? Math.max(0, 1-(t-2.3)/.4) : 1)));
+    portal.scale.setScalar(Math.max(.01, 2.3 * ease(t/.45) * (t > 2.3 ? Math.max(0, 1-(t-2.3)/.4) : 1)));
     ring.rotation.z += .06;
     const reach = ease((t-.35)/.75), squeeze = ease((t-1.1)/.55) * (t > 2.05 ? Math.max(0, 1-(t-2.05)/.4) : 1);
     arm.position.set(-(1-reach)*R*.72, (1-reach)*R*.68, -(1-reach)*R*.27);
-    arm.scale.setScalar(Math.max(.01, .35 + .65*reach));
+    arm.scale.setScalar(Math.max(.01, (.35 + .65*reach) * 2.7));   // 차원 손 5배급
     fingers.forEach(f => { f.rotation.z = -.25 - squeeze * 1.1; });
     if (squeeze > .4 && grips < 1) { grips = 1; advDamageAt(tp.x, tp.z, R, 9 * skillDmgMul(), { kb:.4, slow:1 }); puff(tp.x, tp.z, 14, 0x9b6bff); hitFx(.5); }
     if (squeeze > .92 && grips < 2) { grips = 2; advDamageAt(tp.x, tp.z, R, 14 * skillDmgMul(), { kb:1.2, slow:1.4 }); shockwave(tp.x, tp.z, R*1.6); puff(tp.x, tp.z, 20, 0x8a7a66); hitFx(.7); hitStop(.06); }
@@ -2735,7 +2735,7 @@ function castAdvKon() {
   let stage = 0;
   tweenTo(0, 1, 3.9, v => {
     const t = v * 3.9, ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, seg = (a, b) => ease((t - a) / (b - a));
-    hand.scale.setScalar(Math.max(.01, seg(0, .55) * (1 - seg(1.25, 1.7))));
+    hand.scale.setScalar(Math.max(.01, 1.5 * seg(0, .55) * (1 - seg(1.25, 1.7))));
     hand.rotation.z += .03 + seg(.4, 1.2) * .06;
     handFingers.forEach(fg => { fg.rotation.x = -seg(.35, 1.1) * 1.15; });
     const drop = seg(.5, 1.4), lift = seg(2.8, 3.6);
@@ -2744,7 +2744,7 @@ function castAdvKon() {
     portal.rotation.z += .012;
     const emerge = seg(1.1, 1.8), lunge = seg(1.8, 2.05), retreat = seg(2.7, 3.5);
     head.position.set(0, R * (1.25 - emerge * .35 - lunge * .42 + retreat * .55), -R * 1.35 + emerge * R * .75 + lunge * R * .62 - retreat * R * 1.5);
-    head.scale.setScalar(Math.max(.01, (.35 + emerge * .75) * (1 - retreat * .75)));
+    head.scale.setScalar(Math.max(.01, (.35 + emerge * .75) * (1 - retreat * .75) * 1.85));   // 콘 머리 크게
     head.rotation.x = .25 + lunge * .5 - retreat * .3;
     jaw.rotation.x = (seg(1.45, 1.95) * (1 - seg(2.0, 2.14)) + seg(2.55, 2.8) * .7 * (1 - retreat)) * .85;
     if (t >= 2.08 && stage < 1) {   // 물어버리는 순간
@@ -2867,49 +2867,56 @@ function paintAdvVoice() {
   if (sm) sm.textContent = on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
 
-/* 📚 스킬 창 20종 (모험) — 이름/1~20번 음성, 연습장·1:1과 같은 번호·이름 */
-const ADV_BOOK = [
-  ['무한 방어막','♾️',8,0,0,0x9fe8ff],['푸른 인력구','🔵',6,26,6,0x6ab8ff],['붉은 척력구','🔴',6,30,6.5,0xff8a7a],['보라 허식구','🟣',12,70,8,0xc89bff],
-  ['검은 섬광','⚡',5,44,3,0xff2a4a],['그림자 소환','🐺',10,18,4,0x8a7aff],['그림자 이동','🌑',6,22,3.5,0x6a5aff],['피의 칼날','🩸',4,34,2.5,0xff6a7a],
-  ['피의 소용돌이','🌪️',8,36,6,0xff8a9a],['저주 못 박기','📌',7,40,3,0xd8c89a],['공간 베기','✂️',7,52,7,0xe8f6ff],['영역 전개','🔮',16,20,10,0xb89bff],
-  ['정지 영역','🧠',14,16,9,0xfff2c8],['참격 영역','🗡️',16,24,10,0xffd8d8],['얼음 결정','🧊',6,36,5,0xcdf2ff],['화염 화살','🏹',6,48,5.5,0xffc86a],
-  ['번개 창','🔱',6,46,4,0xfff6a8],['중력 압축','🪨',9,50,7,0xc8b89a],['반중력 도약','🕊️',6,20,4,0xd8ffe8],['반전 회복','💚',12,0,0,0xa8ffc8],
-];
-const advBookCd = {};
-function castAdvBook(n) {
-  const b = ADV_BOOK[n - 1]; if (!b || !G || !running || window.__MB_ON) return false;
+/* 🔟 핵심 스킬 10종 (모험) — 번호 음성 1~10번, 연습장·1:1과 같은 번호 */
+const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','domain','lightning'];
+const advTenCd = {};
+function castAdvDomain() {
+  if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
-  if ((advBookCd[n] || 0) > now) { toast(`${b[1]} ${b[0]} · ${Math.ceil((advBookCd[n] - now) / 1000)}초 뒤`); return false; }
-  advBookCd[n] = now + b[2] * 1000;
-  toast(`${b[1]} ${n}번 ${b[0]}!`);
-  sfx(n === 20 || n === 1 ? 'skill' : n % 3 === 0 ? 'hole' : 'meteor'); vib('skill');
-  if (n === 20) { G.hp = Math.min(G.maxHp, G.hp + 34); puff(px, pz, 26, b[5]); glowAt(px, 1.6, pz, 3, b[5], .8); return true; }
-  if (n === 1) { puff(px, pz, 30, b[5]); glowAt(px, 1.4, pz, 4, b[5], 1); shockwave(px, pz, 4.5); return true; }
-  if (n === 19) { jv = Math.max(jv || 0, 10); }
+  if ((advTenCd.domain || 0) > now) { toast(`🔮 영역 전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
+  advTenCd.domain = now + 14000;
   const tp = advTargetPoint({ range: 26 }, 0);
-  const hits = advDamageAt(tp.x, tp.z, b[4], b[3] * skillDmgMul(), { kb: 1.1 });
-  puff(tp.x, tp.z, 34, b[5]); glowAt(tp.x, 1.4, tp.z, 4 + b[4] * .5, b[5], .8); shockwave(tp.x, tp.z, b[4] * 1.4);
-  if (n === 6) [500, 1000].forEach(ms => setTimeout(() => { if (running && !window.__farmPaused) { advDamageAt(tp.x, tp.z, b[4], b[3], { kb: .9 }); puff(tp.x, tp.z, 24, b[5]); } }, ms));
-  if (n === 12 || n === 14 || n === 9) [600, 1200, 1800].forEach(ms => setTimeout(() => { if (running && !window.__farmPaused) { advDamageAt(tp.x, tp.z, b[4], b[3] * .7, { kb: .8 }); shockwave(tp.x, tp.z, b[4]); } }, ms));
-  if (n === 7) { px = clamp(tp.x + 1.6, -LIM, LIM); pz = clamp(tp.z + 1.6, -LIM, LIM); }
-  return hits >= 0;
+  toast('🔮 9번 영역 전개!'); sfx('hole'); vib('ult'); shockwave(tp.x, tp.z, 14); screenFlash('#8a5cff', .3, .4);
+  [0, 550, 1100, 1650, 2200].forEach(ms => setTimeout(() => { if (running && !window.__farmPaused) { advDamageAt(tp.x, tp.z, 10, 10 * skillDmgMul(), { kb: 1.2 }); puff(tp.x, tp.z, 26, 0xb89bff); glowAt(tp.x, 1.6, tp.z, 12, 0x5a2aff, .6); shockwave(tp.x, tp.z, 10); } }, ms));
+  return true;
+}
+function castAdvLightning() {
+  if (!G || !running || window.__MB_ON) return false;
+  const now = performance.now();
+  if ((advTenCd.lightning || 0) > now) { toast(`🔱 번개 창 · ${Math.ceil((advTenCd.lightning - now) / 1000)}초 뒤`); return false; }
+  advTenCd.lightning = now + 6000;
+  const tp = advTargetPoint({ range: 26 }, 0);
+  toast('🔱 10번 번개 창!'); sfx('meteor'); vib('ult');
+  advDamageAt(tp.x, tp.z, 4.5, 22 * skillDmgMul(), { kb: 1.4, slow: 1.4 });
+  puff(tp.x, tp.z, 34, 0xfff6a8); glowAt(tp.x, 2.2, tp.z, 9, 0xffd81a, .8); shockwave(tp.x, tp.z, 7); screenFlash('#fff3a0', .35, .3); hitFx(.8);
+  return true;
+}
+function castAdvTen(key) {
+  if (key === 'voidgrip') return castAdvVoidGrip();
+  if (key === 'kon') return castAdvKon();
+  if (key === 'sinkhole') return castAdvSinkhole();
+  if (key === 'bigslash') return castAdvBigSlash();
+  if (key === 'domain') return castAdvDomain();
+  if (key === 'lightning') return castAdvLightning();
+  const i = advSkills().findIndex(sk => sk.key === key);
+  if (i >= 0) return castAdvSkill(i, .95, 0);
+  // 다른 직업이어도 1~4번은 같은 번호로 나가요
+  const mage = [...ADV_SKILLS.mage, ADV_BLACKHOLE];
+  const sk = mage.find(x => x.key === key); if (!sk || !G || !running) return false;
+  const tp = advTargetPoint(sk, 0);
+  toast(`${sk.em} ${ADV_TEN.indexOf(key) + 1}번 ${sk.kr}!`); sfx('meteor'); vib('skill');
+  advDamageAt(tp.x, tp.z, sk.splash, sk.dmg * skillDmgMul(), { kb: 1.2, slow: sk.slow || 0 });
+  puff(tp.x, tp.z, 30, sk.col); glowAt(tp.x, 1.4, tp.z, 4 + sk.splash, sk.glow, .7); shockwave(tp.x, tp.z, sk.splash * 1.5);
+  return true;
 }
 
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.9');
+      const mod = await import('./battle/voice.js?v=2026.12.17.1');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash', ...Array.from({length:20},(_,i)=>'book'+(i+1))],
-        onSkill: (key, text) => {
-          if (key === 'voidgrip') { castAdvVoidGrip(); return; }
-          if (key === 'kon') { castAdvKon(); return; }
-          if (key === 'sinkhole') { castAdvSinkhole(); return; }
-          if (key === 'bigslash') { castAdvBigSlash(); return; }
-          if (/^book\d+$/.test(key)) { castAdvBook(+key.slice(4)); return; }
-          const i = advSkills().findIndex(s => s.key === key);
-          if (i >= 0) castAdvSkill(i, .9, 0); else toast(`🎙️ “${text}” — 지금 직업 스킬이 아니에요`);
-        },
+        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN])],
+        onSkill: (key, text) => { castAdvTen(key); },
         onError: (kind, msg) => { toast('🎙️ ' + msg); paintAdvVoice(); },
         onState: () => paintAdvVoice(),
       });
@@ -3091,7 +3098,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.9');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.1');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3718,6 +3725,8 @@ function setupInput() {
     if (e.code === 'Digit6') { e.preventDefault(); castAdvKon(); return; }
     if (e.code === 'Digit7') { e.preventDefault(); castAdvSinkhole(); return; }
     if (e.code === 'Digit8') { e.preventDefault(); castAdvBigSlash(); return; }
+    if (e.code === 'Digit9') { e.preventDefault(); castAdvDomain(); return; }
+    if (e.code === 'Digit0') { e.preventDefault(); castAdvLightning(); return; }
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
@@ -3909,14 +3918,22 @@ app.addEventListener('pointerdown', e => {
   $('bMenu').onclick = () => { location.reload(); };
   // 이름 · 직업 · 시작
   document.querySelectorAll('#colorPick .sw').forEach(x => x.classList.toggle('on', +x.dataset.k === (profile.color | 0)));
+  const heroCols = ['#ffd34d','#ff8fb8','#7fd0ff','#8fe08a','#b99cff','#ff9f5a'];
+  const paintHero = () => {
+    const f = $('heroFace'), n = $('heroName'), d = $('heroDesc'); if (!f) return;
+    f.textContent = { mage: '🧙', archer: '🏹', warrior: '⚔️' }[profile.cls] || '🧙';
+    f.style.borderColor = heroCols[profile.color | 0] || heroCols[0];
+    if (n) n.textContent = profile.nick || '모험가';
+    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “1번”부터 “10번”까지 외치면 나가요.';
+  };
   document.querySelectorAll('#colorPick .sw').forEach(b => b.onclick = () => {
-    profile.color = +b.dataset.k; saveProfile(); tintPlayer();
+    profile.color = +b.dataset.k; saveProfile(); tintPlayer(); paintHero();
     document.querySelectorAll('#colorPick .sw').forEach(x => x.classList.toggle('on', x === b));
   });
   document.querySelectorAll('#classPick .cbtn').forEach(b => b.onclick = () => {
     profile.cls = b.dataset.c; saveProfile();
     document.querySelectorAll('#classPick .cbtn').forEach(x => x.classList.toggle('on', x === b));
-    $('storyLine').textContent = { mage: '마법사: 번개로 여럿을 한 번에 묶어요.', archer: '궁수: 화살비로 넓은 곳을 쓸어요.', warrior: '전사: 가까이서 회전 베기로 밀어내요.' }[profile.cls];
+    $('storyLine').textContent = { mage: '마법사: 번개로 여럿을 한 번에 묶어요.', archer: '궁수: 화살비로 넓은 곳을 쓸어요.', warrior: '전사: 가까이서 회전 베기로 밀어내요.' }[profile.cls]; paintHero();
   });
   // 모험 시작: 저장된 모험이 있으면 이어서, 없으면 새로 시작
   $('bStart').onclick = () => startGame(!!loadRun());
@@ -3968,7 +3985,7 @@ app.addEventListener('pointerdown', e => {
     netPending = code; enterWaiting();
   };
   $('nick').value = profile.nick || ''; $('joinNick').value = profile.nick || '';
-  $('nick').addEventListener('input', () => { profile.nick = $('nick').value.trim().slice(0, 10); saveProfile(); });
+  $('nick').addEventListener('input', () => { profile.nick = $('nick').value.trim().slice(0, 10); saveProfile(); paintHero(); }); paintHero();
 }
 // 나무·돌·덤불을 쓰러뜨려 아이템을 얻습니다 (벌목 버튼, 공격 키 모두 이 함수를 씀)
 function harvest(n) {
@@ -4962,7 +4979,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.9';
+const APP_VERSION = '2026.12.17.1';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
