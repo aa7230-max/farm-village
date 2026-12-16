@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.11';
-import { createVoice } from './voice.js?v=2026.12.17.11';
-import { createVfx } from './vfx.js?v=2026.12.17.11';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.11';
-import { createHands } from './gesture.js?v=2026.12.17.11';
-import { Sfx } from './audio.js?v=2026.12.17.11';
-import { createCompass } from './radar.js?v=2026.12.17.11';
-import { createAtmos } from './atmos.js?v=2026.12.17.11';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.12';
+import { createVoice } from './voice.js?v=2026.12.17.12';
+import { createVfx } from './vfx.js?v=2026.12.17.12';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.12';
+import { createHands } from './gesture.js?v=2026.12.17.12';
+import { Sfx } from './audio.js?v=2026.12.17.12';
+import { createCompass } from './radar.js?v=2026.12.17.12';
+import { createAtmos } from './atmos.js?v=2026.12.17.12';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -174,7 +174,7 @@ const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.
 const HOVER = 8;   // 날고 손을 떼도 이 시간(초) 동안은 그 자리에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
-const KI = { max: 100, start: 50, gather: 25, passive: 3 };
+const KI = { max: 100, start: 50, gather: 25, passive: 0 };   // 자연 회복 없음 — 기 모으기 행동으로만 충전
 // 😮‍💨 기 탈진: 기를 0까지 다 쓰면 1초 동안 숨을 고르며 느려지고 기술·공격이 막혀요
 const EXHAUST = { dur: 1.0, slow: 0.45, regen: 0.55 };
 const KI_COST = [20, 35, 50, 80];   // 1·2·3·4번 스킬
@@ -2123,15 +2123,12 @@ function castTenSkill(key, from = 'ten') {
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
-  if (key === 'barrier') return castBarrier(from);
-  if (key === 'voidgrip') return castVoidGrip(from);
-  if (key === 'kon') return castKon(from);
-  if (key === 'sinkhole') return castSinkhole(from);
-  if (key === 'bigslash') return castBigSlash(from);
-  if (key === 'aptdrop') return castAptDrop(from);
-  if (key === 'tidal') return castTidal(from);
-  if (key === 'runebeam' || key === 'firewave' || key === 'terra') return castExtra(key, from);
-  if (key === 'domain') return castDomainUlt(from);
+  const _tenFn = { barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
+  if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
+    const ok = _tenFn ? _tenFn(from) : castExtra(key, from);
+    if (ok && netOn()) netTenEvent(key, cp);   // 🌐 번호·영역전개·결계·음성 스킬 전부 상대 화면에 전송·재생
+    return ok;
+  }
   const sk = SKILL_BY_KEY[key];
   if (!sk) return false;
   const i = B.skills.findIndex((x) => x.key === key);
@@ -2164,8 +2161,11 @@ function castBarrier(from = 'button') {
   paintPractice(); return true;
 }
 function kiCells() { return Math.floor((B.player ? B.player.ki : 0) / 25); }   // 기 칸 1개 = 기 25 (최대 4칸)
-function domainReady() { return B.practice || kiCells() >= 4; }   // 기 4칸 다 모아야
-function paintDomainBtn() { const b = el('mb-domain-ult'); if (b) b.classList.toggle('show', !!(B.open && B.ready && !B.over && domainReady())); }
+const DOMAIN_RANGE = 28;   // 내 사거리 안에 상대가 들어왔을 때만 영역전개 가능
+function domainLeft() { return B.practice ? Infinity : Math.max(0, 2 - (B.domainUsed || 0)); }   // 한 게임 두 번만
+function domainInRange() { return B.practice || (B.enemy && B.enemy.alive && B.player && Math.hypot(B.enemy.pos.x - B.player.pos.x, B.enemy.pos.z - B.player.pos.z) <= DOMAIN_RANGE); }
+function domainReady() { return (B.practice || kiCells() >= 4) && domainLeft() > 0; }   // 기 4칸 다 + 남은 횟수
+function paintDomainBtn() { const b = el('mb-domain-ult'); if (!b) return; b.textContent = `💀 영역전개 · 남은 ${B.practice ? '∞' : domainLeft()}회`; b.classList.toggle('show', !!(B.open && B.ready && !B.over && domainReady())); }   // 버튼 옆 남은 횟수 표시
 const GROUND_KEYS = new Set(['terra', 'sinkhole', 'aptdrop', 'firewave', 'tidal']);
 function isAirborne(u) { return !!u && ((u.air || 0) - (typeof roofUnder === 'function' ? roofUnder(u) : 0) > 1.2 || u.flyMode || u.flying); }
 function blastAt(c, sk, power = 1, ground = null) {
@@ -2241,10 +2241,12 @@ function castExtra(key, from = 'button') {
 function castDomainUlt(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   const now = performance.now();
+  if (domainLeft() <= 0) { toast('💀 영역전개는 한 게임에 두 번만 쓸 수 있어요 (남은 0회)', 1600); buzz(24); paintDomainBtn(); return false; }
   if (!domainReady()) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${kiCells()}칸 · 기 ${Math.floor(B.player.ki)}) — ⚡ 꾹 눌러 모아요`, 1800); kiWarn(); buzz(24); return false; }
+  if (!domainInRange()) { const d = Math.round(Math.hypot(B.enemy.pos.x - B.player.pos.x, B.enemy.pos.z - B.player.pos.z)); toast(`💀 상대가 사거리 밖이에요 (${d}m / 사거리 ${DOMAIN_RANGE}m) — 가까이 가서 써요 · 남은 ${domainLeft()}회`, 1800); buzz(24); return false; }
   if (!B.practice && (B.tenCdUntil.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((B.tenCdUntil.domain - now) / 1000)}초 뒤`, 1000); return false; }
   const t = currentTarget(); if (!t) { toast('💀 으깰 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, DOMAIN_ULT.ki);
+  if (!B.practice) { spendKi(B.player, DOMAIN_ULT.ki); B.domainUsed = (B.domainUsed || 0) + 1; }
   B.tenCdUntil.domain = B.practice ? 0 : now + DOMAIN_ULT.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   toast('💀 영역전개!', 2000); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
@@ -2570,6 +2572,7 @@ export async function open(opts = {}) {
 }
 
 function resetMatch() {
+  B.domainUsed = 0;   // 영역전개 한 게임 두 번
   B.over = false; B.result = '';
   B.time = CFG.timeLimit;
   B.cds = B.skills.map(() => 0); B.botCds = B.botSkills.map(() => 0); B.gcd = 0;
@@ -2906,7 +2909,7 @@ function stepKi(dt) {
   const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather);
   P.gather = !!g;
   const before = P.ki;
-  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive) * (tired ? EXHAUST.regen : 1) * dt);
+  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : 0) * dt);   // 스스로 안 모임
   if (P.ki !== before) B.hudDirty = true;
   if (g && P.ki < KI.max) {
     B.gT = (B.gT || 0) - dt;
@@ -3489,7 +3492,7 @@ function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
 
 /* ── 차징: 버튼·키는 누르고 있는 동안, 손은 주먹 쥔 동안 ── */
 function beginCharge(slot, src, pid) {
-  if (!B.ready || B.over || !B.player.alive) return;
+  if (!B.ready || B.over || !B.player.alive || B.player.stun > 0) return;   // 경직 중 차징 불가
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   if (!B.practice && B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
   const need = B.practice ? 0 : (KI_COST[slot] ?? 50);
@@ -3791,9 +3794,12 @@ function knockUnit(f, sk, power = 1, pos = null) {
   const dir = pos ? V(f.pos.x - pos.x, 0, f.pos.z - pos.z) : V(Math.random() - 0.5, 0, Math.random() - 0.5);
   if (dir.lengthSq() < 0.0001) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5);
   dir.normalize();
-  f.kv.addScaledVector(dir, KNOCK.min + (KNOCK.max - KNOCK.min) * kp);
-  f.kvY = Math.max(f.kvY || 0, Math.min(8, 1.1 + 9.5 * kp));
-  f.stun = Math.max(f.stun || 0, 0.1 + 0.36 * kp);
+  f.kv.addScaledVector(dir, (KNOCK.min + (KNOCK.max - KNOCK.min) * kp) * (1 + kp * 0.9));   // 세면 멀리 날아가요
+  f.kvY = Math.max(f.kvY || 0, Math.min(10, 1.4 + 11 * kp));
+  f.stun = Math.max(f.stun || 0, 0.5 + 0.85 * kp);   // 🥴 피격 경직: 맞는 동안 스킬 못 써요 (연타면 갱신)
+  f.spinV = (f.spinV || 0) + (5 + 15 * kp) * (Math.random() < 0.5 ? -1 : 1);   // 🌀 휘말리면 빙글빙글
+  if (f === B.player) { B.chg = null; buzz(kp > 0.55 ? HAPTIC.heavy : HAPTIC.hit); }   // 내가 맞을 때 햅틱
+  else { f.chg = null; f.rest = Math.max(f.rest || 0, 0.5 + 0.7 * kp); buzz(kp > 0.55 ? [0, 22, 16, 30] : HAPTIC.hit); }   // 상대 맞을 때 햅틱
   f.jumping = false; f.jv = 0; f.flyMode = false; f.flyHold = false; f.hoverT = 0; f.landing = null;
   if (f === B.player) { shake(0.3 + 0.8 * kp); hitVignette(kp); }
   else { shake(0.1 + 0.28 * kp); }
@@ -3894,6 +3900,7 @@ function explodeFor(sk, pos, isP, power = 1) {
 
 function castSkill(who, sk, power, tgt, o = {}) {
   const u = unitOf(who);
+  if (u.stun > 0) return;   // 🥴 경직 중에는 스킬 못 써요 (플레이어/AI/온라인 공통)
   const isP = who === 'player';
   u.castT = 0.35;
   const from = u.pos.clone().add(V(0, 1.15 + u.air, 0));
@@ -4234,7 +4241,8 @@ function damageUnit(side, dmg, by, quiet = false) {
     const t = performance.now();
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
     dmg = Math.round(dmg * (1 + comboBonus()));
-    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); buzz(16); }
+    if (!quiet) buzz(dmg >= 40 ? [0, 22, 16, 30] : HAPTIC.hit);   // 상대 맞으면 햅틱
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
   if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); }
@@ -4364,8 +4372,8 @@ function botThink(dt) {
   }
   for (let i = 0; i < B.botCds.length; i++) if (B.botCds[i] > 0) B.botCds[i] = Math.max(0, B.botCds[i] - dt);
   if (B.botLeap) return;   // 뛰어오른 중엔 생각을 쉬어요
-  // ⚡ AI의 기: 가만히 있어도 조금씩, 모으는 중엔 빠르게 차요 (난이도별 속도의 47% — 템포를 늦춰 난사 방지)
-  e.ki = Math.min(KI.max, (e.ki ?? KI.start) + (e.gather ? B.dc.gather : B.dc.ki) * AI_KI_RATE * (isTired(e) ? EXHAUST.regen : 1) * dt);
+  // ⚡ AI의 기: 자연 회복 없음 — AI도 모으는 행동(e.gather)을 해야만 차요
+  e.ki = Math.min(KI.max, (e.ki ?? KI.start) + (e.gather && !isTired(e) ? B.dc.gather * AI_KI_RATE : 0) * dt);
   if (e.rest > 0) { e.rest -= dt; return; }   // 맞은 직후 잠깐 쉬어요
 
   // 🏠 나(플레이어)가 집 안에 숨었으면 AI는 시야를 잃고, 어느 집인지 모른 채 주변 집을 하나씩 뒤져요
@@ -4544,11 +4552,48 @@ function botThink(dt) {
      그래서 내 화면에서 피했으면 정말 피한 거예요(늦게 와도 억울하지 않게).
    · 상대 기술은 받은 '겨눈 자리' 그대로 내 화면에서 다시 쏴요(같은 모양·같은 경고 원).
    · 8초 넘게 소식이 없거나 상대가 나가면 AI가 이어받아요 — 게임이 멈추지 않게. */
-const NET_SEND = 1 / 12, NET_LOST = 8000, NET_WAIT = 30000;
+const NET_SEND = 1 / 12, NET_LOST = 15000, NET_WAIT = 30000;   // 끊김 판정 15초 + 재연결 시도
 function netSend(m) {
   const N = B.net;
   if (!N || !N.ch || !N.sub || (N.fallback && m.k !== 'bye')) return;
+  if (['c','d','zap','e'].includes(m.k) && m.q === undefined) N.seq = (N.seq || 0) + 1; m.q = N.seq;   // 순서 번호
   try { N.ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ f: N.me }, m) }); } catch (e) { }
+}
+function netTenEvent(key, cp) {
+  const m = { k: 'e', s: key, a: [+cp.x.toFixed(2), 0, +(-cp.z).toFixed(2)], x: +B.player.pos.x.toFixed(2), z: +(-B.player.pos.z).toFixed(2) };
+  netSend(m);
+  const q = m.q; setTimeout(() => { if (netOn()) netSend({ ...m, q }); }, 380);   // 재전송 1회 (수신 쪽 중복 제거)
+}
+function netReplayTen(key, a) {
+  const E = B.enemy, P = B.player;
+  if (B.over || !E.alive) return;
+  const sk = SKILL_BY_KEY[key] || { dmg: 30, splash: 8, glow: 0xffffff, kr: key, em: '✨' };
+  const c = V(a[0], 0, a[2]);
+  E.castT = 0.45;
+  toast(`${sk.em || '✨'} 상대 ${sk.kr}!`, 1100);
+  B.vfx.cleanFx && B.vfx.cleanFx(c, sk.glow || 0xffffff, CLEAN_MODE[key] ?? 0, 1.6);
+  if (key === 'barrier') { E.ward = (BARRIER.dur || 3.5); B.vfx.ring(E.pos.clone().setY(0.1), 0x57b6ff, 3.6, 0.6); return; }
+  const hit = () => {
+    if (!P.alive) return;
+    if (Math.hypot(P.pos.x - c.x, P.pos.z - c.z) <= (sk.splash || 8) + 1.5) {
+      if (GROUND_KEYS.has(key) && isAirborne(P)) { dmgText(P.pos.clone().add(V(0, 2.1, 0)), '🪽 공중 회피!', '#dff6ff', true); return; }
+      damageUnit('player', Math.round(sk.dmg || 30), 'bot');
+      knockUnit(P, sk, 1.1, c);
+    }
+    B.vfx.explosion && B.vfx.explosion(c.clone().add(V(0, 1, 0)), sk.glow || 0xffffff, 1.3);
+    shake(0.55); buzz(HAPTIC.heavy);
+  };
+  if (key === 'kon' && B.vfx.konFox) B.vfx.konFox(c, 7, { onHit: hit });
+  else if (key === 'voidgrip' && B.vfx.voidGrip) B.vfx.voidGrip(c, 3, { onHit: hit });
+  else if (key === 'sinkhole' && B.vfx.sinkhole) B.vfx.sinkhole(c, 7, { onHit: hit });
+  else if (key === 'bigslash' && B.vfx.bigSlash) B.vfx.bigSlash(c, 8, { onHit: hit });
+  else if (key === 'aptdrop' && B.vfx.aptDrop) B.vfx.aptDrop(c, 8, { onHit: hit });
+  else if (key === 'tidal' && B.vfx.tidalWave) B.vfx.tidalWave(c, 9, { onHit: hit });
+  else if (key === 'runebeam' && B.vfx.runeBeam) B.vfx.runeBeam(c, 7.5, { onHit: hit });
+  else if (key === 'firewave' && B.vfx.fireWave) B.vfx.fireWave(c, 9.5, { onHit: hit });
+  else if (key === 'terra' && B.vfx.terraSplit) B.vfx.terraSplit(c, 10, { onHit: hit });
+  else if (key === 'domain') { const cls = B.foeCls || 'mage'; if (cls === 'archer' && B.vfx.domainArcher) B.vfx.domainArcher(c, 11, { onHit: hit, onEnd: () => {} }); else if (cls === 'warrior' && B.vfx.domainWarrior) B.vfx.domainWarrior(c, 11, { onHit: hit, onEnd: () => {} }); else if (B.vfx.domainSkull) B.vfx.domainSkull(c, 11, { onBite: hit, onEnd: () => {} }); else setTimeout(hit, 900); }
+  else setTimeout(hit, 420);
 }
 function swapId(id) { return /_p$/.test(id) ? id.slice(0, -2) + '_e' : /_e$/.test(id) ? id.slice(0, -2) + '_p' : id; }
 function netConnect() {
@@ -4561,7 +4606,7 @@ function netConnect() {
   N.ch.on('broadcast', { event: 'm' }, (msg) => safe('netrx', () => netRecv(msg && msg.payload)));
   N.ch.subscribe((st) => {
     if (st === 'SUBSCRIBED') { N.sub = true; N.hiT = 0; }
-    else if ((st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') && !N.started) netFallback('온라인 연결이 끊겼어요 · AI와 할게요');
+    else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { N.sub = false; if (!N.started && (N.reconN || 0) >= 2) netFallback('온라인 연결이 끊겼어요 · AI와 할게요'); else N.rxAt = Math.min(N.rxAt || performance.now(), performance.now() - 6500); }
   });
   paintNetWait();
 }
@@ -4626,6 +4671,13 @@ function netStep(dt) {
     if (now - N.openAt > NET_WAIT) netFallback('친구가 들어오지 않아서 AI와 할게요');
     return;
   }
+  N.hbT = (N.hbT || 0) - dt;
+  if (N.hbT <= 0) { N.hbT = 2; netSend({ k: 'hb', seq: N.seq || 0 }); }   // 하트비트 2초
+  if (now - N.rxAt > 6000 && now - (N.reconAt || 0) > 5000 && (N.reconN || 0) < 3) {   // 재연결 시도
+    N.reconAt = now; N.reconN = (N.reconN || 0) + 1;
+    toast('👥 친구 연결이 약해요 — 다시 연결 중…', 1600);
+    try { const F = window.FarmNet, sb = F && F.client && F.client(); if (sb && N.ch) { sb.removeChannel(N.ch); N.sub = false; netConnect(); } } catch (e) { }
+  }
   if (now - N.rxAt > NET_LOST) { netFallback('친구 연결이 끊겨서 AI가 이어받아요'); return; }
   // 내 상태(10~12번/초) — 체력이 바뀌면 sendT=0이 되어 바로 가요
   N.sendT -= dt;
@@ -4662,7 +4714,8 @@ function netRecv(m) {
   const N = B.net;
   if (!m || !N || N.fallback || m.f === N.me) return;
   if (N.peer && m.f && m.f !== N.peer && m.k !== 'hi') return;
-  N.rxAt = performance.now();
+  N.rxAt = performance.now(); N.reconN = 0;
+  if (m.q !== undefined) { N.seen = N.seen || new Set(); if (N.seen.has(m.q)) return; N.seen.add(m.q); if (N.seen.size > 300) N.seen = new Set([...N.seen].slice(-150)); }   // 중복 제거
   const E = B.enemy;
   switch (m.k) {
     case 'hi':
@@ -4681,8 +4734,16 @@ function netRecv(m) {
       el('mb-over').classList.remove('on'); resetMatch(); toast('⚔️ 친구가 한 판 더! 다시 시작', 1500);
       return;
   }
+  if (m.k === 'hb') return;
   if (!N.started) return;
   switch (m.k) {
+    case 'e': {
+      const a = Array.isArray(m.a) ? m.a.map(Number) : null;
+      if (!a || a.some((v) => !Number.isFinite(v))) return;
+      if (Number.isFinite(+m.x) && Number.isFinite(+m.z)) { E.pos.x = +m.x; E.pos.z = +m.z; }
+      netReplayTen(m.s, a);
+      return;
+    }
     case 's': {
       const x = +m.x, z = +m.z;
       if (!Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -5294,6 +5355,7 @@ function step(dt) {
     if (u.slowT > 0) u.slowT = Math.max(0, u.slowT - dt);
     if (u.dashCd > 0) u.dashCd = Math.max(0, u.dashCd - dt);
     if (u.stun > 0) u.stun = Math.max(0, u.stun - dt);
+    if (u.spinV) { u.spinA = (u.spinA || 0) + u.spinV * dt; u.spinV *= Math.max(0, 1 - 2.6 * dt); if (Math.abs(u.spinV) < 0.4) { u.spinV = 0; u.spinA = 0; } }   // 🌀 회전 감쇠
   }
   stepCharge(dt);
   safe('aim', () => updateAim(dt));
@@ -5359,7 +5421,7 @@ function step(dt) {
   P.face = lerpAngle(P.face, P.castT > 0 ? faceTarget : (P.moveYaw != null ? P.moveYaw : idleFace), Math.min(1, dt * 10));
 
   B.hero.position.set(P.pos.x, P.air + Math.abs(Math.sin(P.bob)) * 0.06, P.pos.z);
-  B.hero.rotation.y = P.face + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
+  B.hero.rotation.y = P.face + (P.spinA || 0) + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
   // 💥 넉백 자세: 위로 뜨면 뒤로 젖혀지고, 착지하면 자세를 되찾아요
   const heroTilt = clamp((P.kvY || 0) * 0.055, -0.6, 0.6) - (P.running ? 0.12 : 0);
   if (P.castT > 0) { P.castT = Math.max(0, P.castT - dt); B.hero.rotation.x = -0.18 * (P.castT / 0.35); B.hero.rotation.z = lerp(B.hero.rotation.z, 0, dt * 8); }
@@ -5373,7 +5435,7 @@ function step(dt) {
   const eBase = (E.seen === false && E.scanYaw !== undefined) ? E.scanYaw : Math.atan2(P.pos.x - E.pos.x, P.pos.z - E.pos.z);
   const eFace = eBase + ((E.dizzy || 0) > 0 ? Math.sin(performance.now() / 140) * 0.9 : 0);
   E.face = lerpAngle(E.face, eFace, Math.min(1, dt * (E.seen === false ? 3 : 6)));
-  B.bot.rotation.y = E.face;
+  B.bot.rotation.y = E.face + (E.spinA || 0);
   if (B.foeParts) { const _t = performance.now() / 1000; B.foeParts.sun.rotation.z = _t * 0.35; B.foeParts.runes.rotation.z = -_t * 0.8; B.foeParts.orb.position.y = 1.74 + Math.sin(_t * 2.4) * 0.06; }
   if (E.hitT > 0) { E.hitT -= dt; B.bot.rotation.z = 0.16 + clamp(-E.kv.x * 0.02, -0.2, 0.2); B.bot.rotation.x = clamp((E.kvY || 0) * 0.05, -0.5, 0.5); }
   else if (isTired(E)) { B.bot.rotation.x = lerp(B.bot.rotation.x, 0.32 + Math.sin(performance.now() / 130) * 0.05, Math.min(1, dt * 10)); B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); }

@@ -301,6 +301,7 @@ export function createVfx(THREE, scene, opts = {}) {
           float alpha = ((outer + mid + inner) * pat * 0.9 + core + gold * 0.85 + spokes * 0.35 + rays * 0.55 + halo + glow) * (1.0 - uT);
           if (alpha < 0.01) discard;
           vec3 col = mix(uC, vec3(1.0, 0.84, 0.45), clamp(gold, 0.0, 1.0) * 0.75);
+          if (uC.r > 0.7 && uC.g < 0.75 && uC.b < 0.45) col = mix(mix(vec3(1.0), vec3(1.0,0.8,0.25), smoothstep(0.0,0.45,uT)), vec3(0.85,0.16,0.05), smoothstep(0.45,1.0,uT));   // 8 불꽃 식음
           col = mix(col, vec3(1.0), core * 0.85);
           gl_FragColor = vec4(col, alpha); }`,
     });
@@ -311,6 +312,15 @@ export function createVfx(THREE, scene, opts = {}) {
     scene.add(m);
     fx.push({ kind: 'clean', m, mat, t: 0, dur: 0.65, s0: 2.6 * scale });
     meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.6 * scale, grow: 2.4 * scale, dur: 0.4 });
+    // 6 세로 후광 마법진 — 같은 셰이더 평면을 세워 대상 뒤 후광처럼
+    const haloMat = mat.clone(); haloMat.uniforms = { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode } };
+    const halo = new THREE.Mesh(G.plane, haloMat); halo.position.copy(pos).setY(1.5 * scale); halo.scale.setScalar(1.9 * scale); scene.add(halo);
+    fx.push({ kind: 'clean', m: halo, mat: haloMat, t: 0, dur: 0.7, s0: 1.9 * scale });
+    // 10 불씨 흡입 → 7 착탄 깨짐 파편
+    for (let i = 0; i < (Q ? 8 : 4); i++) { const a = (i / 8) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 2.2 * scale, 0.8, Math.sin(a) * 2.2 * scale)), 0xffc86a, { vx: -Math.cos(a) * 5, vz: -Math.sin(a) * 5, vy: 0.4, g: 0, life: 0.32, s: 0.3, bounce: false }); }
+    for (let i = 0; i < (Q ? 6 : 3); i++) { const a = (i / 6) * TAU; meshFx(G.crescent, { color: i % 2 ? 0xffffff : color, opacity: 0.9 }, pos.clone().add(new THREE.Vector3(Math.cos(a) * scale, 0.7, Math.sin(a) * scale)), { scale: 0.35 * scale, grow: 0.4 * scale, dur: 0.45, spin: 6 }); }
+    // 9 아지랑이 왜곡 링 (보통 품질 이상만 — 패드 가볍게)
+    if (Q >= 1) meshFx(G.thinRing, { color: 0xffffff, opacity: 0.22 }, pos.clone().setY(0.5), { flat: true, scale: 1.1 * scale, grow: 0.8 * scale, dur: 0.8, spin: 1.2 });
     spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 3.2 * scale, a: 0.55, bounce: false, shrink: -0.4 });
     const n = Q ? 12 : 5;
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.2 * scale, 0.2, Math.sin(a) * 1.2 * scale)), i % 3 === 0 ? 0xffe9a8 : i % 3 === 1 ? 0xffffff : color, { vx: Math.cos(a) * 2.4, vy: rnd(1.6, 2.8), vz: Math.sin(a) * 2.4, g: -1.2, life: 0.5, s: 0.26, bounce: false }); }

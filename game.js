@@ -189,7 +189,8 @@ let camYaw = 0, camPitch = .12, lastDrag = -10, autoCam = true, shake = 0, hitst
 let attackHeld = false, pointerFired = false;
 let atkCd = 0, skillCd = 0, spawnQ = 0, spawnT = 0, prevNight = false, bossSpawned = false;
 let flameTex = null; const flamePool = [];
-let perfTier = (() => { try { return localStorage.getItem('farm-quality') === 'light' ? 2 : 0; } catch (e) { return 0; } })(), perfAcc = 0, perfFrames = 0, perfCooldown = 0, castPoseT = 0, advFly = false, advGather = false;
+let perfTier = (() => { try { return localStorage.getItem('farm-quality') === 'light' ? 2 : 0; } catch (e) { return 0; } })(), perfAcc = 0, perfFrames = 0, perfCooldown = 0, castPoseT = 0, advFly = false, advGatherBtn = false, advGatherHand = false;
+const advGathering = () => advGatherBtn || advGatherHand;   // 버튼·손 어느 쪽이든 기 모으기 (서로 안 끔)
 let midGiantDone = false, giantRef = null, camYawT = null;
 let pendingRelicDay = null, storyQueue = [], lineIdx = 0, mode = 'FIELD';
 let buildMode = false, selType = 'HOUSE', buildTarget = null, ghostB = null, ghost = null;
@@ -1468,7 +1469,7 @@ function updProjs(dt) {
     else { p.sp.position.x += dx / dd * 6 * dt; p.sp.position.z += dz / dd * 6 * dt; }
   }
 }
-let advBarrierUntil = 0;
+let advBarrierUntil = 0, advStunUntil = 0, advSpinV = 0, advSpinA = 0;
 function hurtPlayer(d, src) {
   if (performance.now() < advBarrierUntil) { popup(px, py + 1.9, pz, '🛡️ 막음!', '#9fe4ff'); glowAt(px, py + 1.2, pz, 3.4, 0x57b6ff, .35); return; }
   if (invul > 0 || !G || G.down) return;
@@ -1476,7 +1477,8 @@ function hurtPlayer(d, src) {
   G.hp = Math.max(0, G.hp - dmg);
   invul = .8; hitFx(.8); hitStop(.09); sfx('hurt'); vib('hurt'); screenFlash('rgba(255,50,50,1)', .45, .45);
   popup(px, py + 1.7, pz, '-' + dmg, '#ff5a5a');
-  if (src) { const dx = px - src.x, dz = pz - src.z, dl = Math.hypot(dx, dz) || 1; vx += dx / dl * 6; vz += dz / dl * 6; }   // 뒤로 밀려요
+  advStunUntil = performance.now() + 450 + Math.min(650, dmg * 45); advSpinV += (5 + dmg * 1.6) * (Math.random() < .5 ? -1 : 1);   // 🥴 경직+🌀 회전
+  if (src) { const dx = px - src.x, dz = pz - src.z, dl = Math.hypot(dx, dz) || 1, kp = 6 + Math.min(13, dmg * 1.5); vx += dx / dl * kp; vz += dz / dl * kp; if (dmg >= 6 && !advFly) jv = Math.max(jv, 4.5); }   // 세면 멀리 날아가요
   if (player) tweenTo(.8, 1, .3, v => player.scale.setScalar(v), 'back');   // 몸이 찌그러졌다 돌아와요
   if (G.hp <= 0) { popup(px, py + 2.4, pz, '쓰러짐', '#ff5a5a'); playerDown(); }
 }
@@ -1861,7 +1863,8 @@ function updMon(m, dt) {
   // 넉백 감쇠
   if (Math.abs(m.kx) + Math.abs(m.kz) > .001) { o.position.x += m.kx * dt * 4; o.position.z += m.kz * dt * 4; m.kx *= Math.pow(.02, dt); m.kz *= Math.pow(.02, dt); }
   if (o.center) o.center.set(.5, 0); o.position.y = (m.fly ? m.fly : .09) - (m.padY || 0); m.shadow.position.set(o.position.x, .02, o.position.z);   // 발이 땅에 붙도록 기준점을 아래로   // 날개 있는 몬스터만 떠 있어요
-  if (m.parts) { m.parts.position.set(o.position.x, o.position.y, o.position.z); m.parts.rotation.y = Math.atan2(px - o.position.x, pz - o.position.z); if (m.parts.userData.sun) m.parts.userData.sun.rotation.z = gameT * .35; if (m.parts.userData.orb) m.parts.userData.orb.position.y = (m.baseScale || 2) * .72 + Math.sin(gameT * 2.4 + m.ph) * .08; m.parts.visible = !m.dead; }
+  if (m.spinV) { m.spinA = (m.spinA || 0) + m.spinV * dt; m.spinV *= Math.pow(.04, dt); if (Math.abs(m.spinV) < .4) { m.spinV = 0; m.spinA = 0; } if (o.material && 'rotation' in o.material) o.material.rotation = m.spinA; }
+  if (m.parts) { m.parts.position.set(o.position.x, o.position.y, o.position.z); m.parts.rotation.y = Math.atan2(px - o.position.x, pz - o.position.z) + (m.spinA || 0); if (m.parts.userData.sun) m.parts.userData.sun.rotation.z = gameT * .35; if (m.parts.userData.orb) m.parts.userData.orb.position.y = (m.baseScale || 2) * .72 + Math.sin(gameT * 2.4 + m.ph) * .08; m.parts.visible = !m.dead; }
   if (m.aura) { m.aura.position.set(o.position.x, .045, o.position.z); const pulse = 1 + Math.sin(gameT * (m.windup > 0 ? 18 : 5) + m.ph) * (m.windup > 0 ? .16 : .05); m.aura.scale.setScalar((m.baseScale || 3) * .62 * pulse); m.aura.material.opacity = m.dead ? 0 : (m.windup > 0 ? .9 : (m.elite || m.boss ? .68 : .3)); }
   applyMonSquash(m, dt);
   if (m.dead) { stepAnim(m, dt); if (m.done) removeMon(m); return; }
@@ -1967,12 +1970,13 @@ function hitEnemy(m, dmg, opt) {
   const o = m.obj, d = Math.hypot(o.position.x - px, o.position.z - pz) || 1;
   m.hp -= dmg; m.flash = .14;
   if (opt.slow) m.slow = opt.slow;
-  const kb = (opt.kb !== undefined ? opt.kb : .5) * (m.boss ? .25 : 1);
+  const kb = (opt.kb !== undefined ? opt.kb : .5) * (1 + Math.min(1.6, dmg / 22)) * (m.boss ? .3 : 1);   // 세면 멀리 날아가요
+  m.spinV = (m.spinV || 0) + (5 + Math.min(16, dmg * .8)) * (Math.random() < .5 ? -1 : 1) * (m.boss ? .35 : 1);   // 🌀 빙글빙글
   m.kx += (o.position.x - px) / d * kb; m.kz += (o.position.z - pz) / d * kb;
   const bossHit = m.boss;
   popup(o.position.x, .6, o.position.z, '-' + Math.max(1, Math.round(dmg)), bossHit ? '#ffd0ff' : '#fff6c2');
   fxBurst(o.position.x, .9, o.position.z, bossHit ? 1.8 : 1.1); glowAt(o.position.x, .5, o.position.z, bossHit ? 2.8 : 1.6, bossHit ? 0xffb3ec : 0xfff1a0, .18);
-  if (m.hp > 0) { m.hitLock = .12; setAnim(m, 'hit', false); sfx('hit'); vib('hit'); hitStop(bossHit ? .04 : .025); hitFx(bossHit ? .18 : .08); return; }
+  if (m.hp > 0) { m.hitLock = Math.max(m.hitLock || 0, (bossHit ? .22 : .42) + Math.min(.8, dmg / 45)); setAnim(m, 'hit', false); sfx('hit'); vib(dmg >= 25 ? 'ult' : 'hit'); hitStop(bossHit ? .04 : .025); hitFx(bossHit ? .18 : .08); return; }   // 🥴 경직: 맞는 동안 공격 못 함, 상대 맞으면 햅틱
   // 처치
   m.dead = true; setAnim(m, 'death', false); m.shadow.visible = false;
   deathBurst(o.position.x, o.position.y, o.position.z, m.boss ? 0xffd0ff : 0xfff1a0); fxBurst(o.position.x, 1.1, o.position.z, m.boss ? 3.4 : 2.2); screenFlash('#fff3c0', .14, .18);
@@ -2534,8 +2538,8 @@ function renderAdvSkills() {
   mkAdv('🔥','12 화염파도','12번 화염 파도',()=>castAdvTen('firewave'));
   mkAdv('⛰️','13 지형','13번 지형 가르기',()=>castAdvTen('terra'));
   const gb=mkAdv('⚡','기 모으기','누르고 있으면 기 모으기 (영역전개는 4칸)',()=>{},'advGatherBtn');
-  const gOn=e=>{e.preventDefault();advGather=true;gb.classList.add('loaded');};
-  const gOff=()=>{advGather=false;gb.classList.remove('loaded');};
+  let gPid=null; const gOn=e=>{e.preventDefault();e.stopPropagation();gPid=e.pointerId;advGatherBtn=true;gb.classList.add('loaded');try{gb.setPointerCapture(e.pointerId);}catch(_){}};
+  const gOff=e=>{if(e&&gPid!==null&&e.pointerId!==gPid)return;gPid=null;advGatherBtn=false;gb.classList.toggle('loaded',advGathering());};   // 다른 손가락 떼도 기 모으기 유지 (멀티터치 동시 사용)
   gb.addEventListener('pointerdown',gOn);gb.addEventListener('pointerup',gOff);gb.addEventListener('pointerleave',gOff);gb.addEventListener('pointercancel',gOff);
   const fb=mkAdv('▾','접기','스킬 바 접기/펴기',()=>{const f=box.classList.toggle('folded');try{localStorage.setItem('adv-dock-fold',f?'1':'0');}catch(e){}fb.querySelector('b').textContent=f?'▸':'▾';fb.querySelector('small').textContent=f?'펴기':'접기';},'advFoldBtn');
   try{if(localStorage.getItem('adv-dock-fold')==='1'){box.classList.add('folded');fb.querySelector('b').textContent='▸';fb.querySelector('small').textContent='펴기';}}catch(e){}
@@ -2549,6 +2553,7 @@ function renderAdvSkills() {
   db.title = '영역전개 — 기 칸 4개 다에서만 (음성 “영역전개”)';
   db.style.cssText = 'position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:60;display:none;border:2.5px solid #ff5a7a;background:linear-gradient(160deg,#3a0512,#14041f);color:#ffe9ee;border-radius:999px;padding:11px 22px;font-family:inherit;font-weight:900;font-size:17px;cursor:pointer;box-shadow:0 0 22px rgba(255,42,74,.8)';
   db.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvDomainUlt(); });
+  box.appendChild(gb);   // ⚡ 기 모으기는 제일 오른쪽 끝 (오른손 조작)
   document.body.appendChild(db); paintAdvDomainBtn();
   paintAdvVoice();
   updAdvSkills();
@@ -2924,7 +2929,7 @@ function paintAdvVoice() {
 
 /* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
 const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
-let advKiCells = 2;   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
+let advKiCells = 2, advDomainUsed = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
 const advTenCd = {};
 /* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
 function castAdvBarrier() {
@@ -3068,12 +3073,16 @@ function castAdvExtra(key) {
   return true;
 }
 /* 💀 영역전개 (모험) — 기 칸 4개 다에서만, 하늘이 조각나고 거대 해골이 물어 으깨요 */
+const ADV_DOMAIN_RANGE = 28;
 function castAdvDomainUlt() {
   if (!G || !running || window.__MB_ON) return false;
+  if (advDomainUsed >= 2) { toast('💀 영역전개는 한 게임에 두 번만 쓸 수 있어요 (남은 0회)'); vib('skill'); paintAdvDomainBtn(); return false; }
+  const _near = nearestMon(ADV_DOMAIN_RANGE);
+  if (!_near) { const _any = nearestMon(999); toast(_any ? `💀 상대가 사거리 밖이에요 (${Math.round(Math.hypot(_any.obj.position.x-px,_any.obj.position.z-pz))}m / 사거리 ${ADV_DOMAIN_RANGE}m) — 가까이 가서 써요 · 남은 ${2-advDomainUsed}회` : '💀 사거리 안에 상대가 없어요'); vib('skill'); return false; }
   if (advKiCells < 4) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${Math.floor(advKiCells)}칸) — 기 모으기로 채워요`); vib('skill'); return false; }
   const now = performance.now();
   if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
-  advTenCd.domain = now + 30000; advKiCells = 0; paintAdvDomainBtn();
+  advTenCd.domain = now + 30000; advKiCells = 0; advDomainUsed++; paintAdvDomainBtn();
   const tp = advTargetPoint({ range: 28 }, 0);
   toast('💀 영역전개!'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
   const advCls = (G && G.cls) || profile.cls || 'mage';
@@ -3165,24 +3174,37 @@ function castAdvDomainUlt() {
 function paintAdvDomainBtn() {
   let b = $('advDomainUlt');
   if (!b) return;
-  b.style.display = advKiCells >= 4 ? 'block' : 'none';
+  b.textContent = `💀 영역전개 · 남은 ${Math.max(0, 2 - advDomainUsed)}회`;   // 버튼 옆 남은 횟수
+  b.style.display = advKiCells >= 4 && advDomainUsed < 2 ? 'block' : 'none';
 }
 function advFingerSkills() {
   try { const a = JSON.parse(localStorage.getItem('mb-finger-skills-v1') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(k => ADV_TEN.includes(k))) return a; } catch (e) { }
   return ['fire', 'frost', 'meteor', 'blackhole', 'voidgrip'];
 }
 function advCleanFx(x, z, col, big) {
-  // ✨ 얇은 링 + 초승달 궤적만으로 깔끔한 실루엣 (모델·텍스처 없음, 입자는 기존 puff 소수)
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  // ✨ 마법진 아이디어 6~10: 세로 후광·착탄 깨짐·불꽃 식음·아지랑이·불씨 흡입 (가볍게, 패드 상한)
+  const R = big ? 9 : 5.5, warm = [0xff7a2a,0xffb04a,0xff8a3a,0xffa04a,0xff5a6a].includes(col);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.92, 1, 48), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, .12, z); scene.add(ring);
-  tweenTo(1, big ? 9 : 5.5, .55, v => ring.scale.setScalar(v), 'out');
+  tweenTo(1, R, .55, v => { ring.scale.setScalar(v); if (warm) ring.material.color.setHSL(.13 - .13 * (v / R), 1, .72 - .22 * (v / R)); }, 'out');   // 8 불꽃 색 식음
   tweenTo(.9, 0, .55, v => ring.material.opacity = v, 'in', 0, () => { scene.remove(ring); ring.geometry.dispose(); ring.material.dispose(); });
+  const halo = new THREE.Group(); halo.position.set(x, big ? 3.4 : 2.2, z); halo.rotation.y = Math.atan2(px - x, pz - z); scene.add(halo);   // 6 세로 후광 마법진
+  const haloRings = [];
+  for (let i = 0; i < 3; i++) { const hr = new THREE.Mesh(new THREE.TorusGeometry((big ? 3.2 : 2) - i * .55, .05, 6, 44), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd27a : col, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); halo.add(hr); haloRings.push(hr); }
+  tweenTo(0, 1, .7, v => { haloRings.forEach((hr, i) => { hr.rotation.z = v * (i % 2 ? -3.2 : 2.4); hr.material.opacity = .9 * (1 - v); hr.scale.setScalar(.55 + v * .75); }); }, 'out', 0, () => { scene.remove(halo); haloRings.forEach(hr => { hr.geometry.dispose(); hr.material.dispose(); }); });
+  for (let i = 0; i < (perfTier >= 2 ? 5 : 10); i++) { const a = i / 10 * 6.283; glowAt(x + Math.cos(a) * R * .55, 1 + (i % 3) * .5, z + Math.sin(a) * R * .55, .8, warm ? 0xffc86a : col, .3); }   // 10 불씨 흡입
+  tweenTo(0, 1, .001, () => {}, 'out', .16, () => glowAt(x, 1.4, z, big ? 7 : 4.5, warm ? 0xffffff : col, .35));
+  for (let i = 0; i < (perfTier >= 2 ? 4 : 8); i++) { const a = i / 8 * 6.283, sh = new THREE.Mesh(new THREE.ConeGeometry(.16, 1.1, 3), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : col, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending })); sh.position.set(x, .5, z); sh.rotation.z = Math.PI / 2; sh.rotation.y = -a; scene.add(sh);   // 7 착탄 깨짐
+    tweenTo(0, 1, .5, v => { sh.position.set(x + Math.cos(a) * v * R * .8, .5 + v * 1.6 - v * v * 1.2, z + Math.sin(a) * v * R * .8); sh.rotation.x = v * 7; sh.material.opacity = .95 * (1 - v); }, 'out', .12, () => { scene.remove(sh); sh.geometry.dispose(); sh.material.dispose(); }); }
+  if (perfTier < 2) for (let i = 0; i < 2; i++) { const hz = new THREE.Mesh(new THREE.TorusGeometry(R * .34, .09, 6, 36), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .28, depthWrite: false, blending: THREE.AdditiveBlending })); hz.rotation.x = Math.PI / 2; hz.position.set(x, .4, z); scene.add(hz);   // 9 아지랑이 (저품질 생략)
+    tweenTo(0, 1, .8, v => { hz.position.y = .4 + v * 2.6; hz.scale.set(1 + v * .5 + Math.sin(v * 14 + i * 2) * .06, 1 + v * .5, 1); hz.material.opacity = .28 * (1 - v); }, 'out', i * .14, () => { scene.remove(hz); hz.geometry.dispose(); hz.material.dispose(); }); }
   const arc = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.05, 28, 1, 0, Math.PI * .8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   arc.position.set(x, 1.2, z); scene.add(arc);
   tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
 const ADV_KI_COST = { barrier:1, voidgrip:2, kon:3.6, sinkhole:2.2, bigslash:2.2, aptdrop:2.4, tidal:2.4, runebeam:2.2, firewave:2.2, terra:2.4 };   // 1:1 기 소모/25
 function castAdvTen(key) {
+  if (performance.now() < advStunUntil) { toast('🥴 경직 중! 맞고 있어 스킬을 못 써요'); return false; }
   const _cost = ADV_KI_COST[key] || 0;
   if (_cost && (advTenCd[key] || 0) <= performance.now()) {
     if (advKiCells < _cost) { toast(`⚡ 기가 모자라요 (${Math.floor(advKiCells * 25)}/${Math.round(_cost * 25)}) — ⚡ 버튼을 눌러 기를 모아요`); vib('skill'); return false; }
@@ -3215,7 +3237,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.11');
+      const mod = await import('./battle/voice.js?v=2026.12.17.12');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
@@ -3237,10 +3259,11 @@ async function toggleAdvVoice() {
   paintAdvVoice();
 }
 function castAdvSkill(slot, power, depth) {
+  if (performance.now() < advStunUntil) return false;   // 🥴 경직 중 스킬 불가
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   const sk = advSkills()[slot]; if (!sk || advCd[slot] > 0) return false;
   power = clamp(power == null ? .85 : power, .35, 1.6);
-  advCd[slot] = sk.cd * (advGather ? .72 : 1); advLoaded = -1;
+  advCd[slot] = sk.cd * (advGathering() ? .72 : 1); advLoaded = -1;
   const dmg = sk.dmg * power * skillDmgMul() * (1 + .08 * (G.skillLv || 0));
   const d = camFwd(); if (Math.hypot(d.x, d.z) > .05) rotY = Math.atan2(d.x, d.z);
   const tp = advTargetPoint(sk, depth);
@@ -3331,8 +3354,8 @@ function castAdvSkill(slot, power, depth) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
-  if (advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * (advGather ? 1 : 0.12)); paintAdvDomainBtn(); }   // 기 모으기 25/초·자연 3/초 (1:1과 동일)
-  for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGather ? 1.8 : 1));
+  if (advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1 : 0)); paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
+  for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
   if (advSinkCd > 0) { advSinkCd = Math.max(0, advSinkCd - dt); const sb = $('advSink'); if (sb) sb.style.opacity = advSinkCd > 0 ? .55 : 1; }
@@ -3372,7 +3395,7 @@ function updateAdv(dt) {
 function advDash() {
   if (!running || mode !== 'FIELD' || modalOpen) return;
   const d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
-  vx += d.x / L * 9; vz += d.z / L * 9; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
+  vx += d.x / L * 9; vz += d.z / L * 9; if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
 }
 function advZap() {
   if (!running || mode !== 'FIELD' || modalOpen) return;
@@ -3407,7 +3430,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.11');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.12');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3419,7 +3442,7 @@ async function toggleAdvHands() {
         onFocus: on => advIntents.push({ k:'focus', on }),
         onLook: d => advIntents.push({ k:'look', d }),
         onFly: on => { advFly = !!on; if (on) { vib('dash'); toast('✋ 날개·비행'); } },
-        onGather: on => { advGather = !!on; if (on) { vib('gather'); toast('👌 기 모으기 · 스킬 쿨이 빨리 돌아요'); } },
+        onGather: on => { advGatherHand = !!on; const gb2=$('advGatherBtn'); if(gb2)gb2.classList.toggle('loaded',advGathering()); if (on) { vib('gather'); toast('👌 손으로 기 모으기 · 기 칸이 차올라요'); } },
         onCam: (kind, msg) => { if (msg) toast(msg); },
         onState: st => { const el = $('advHandState'); if (el && st) { const h = st.right.present ? st.right : st.left; el.textContent = h.present ? `손 인식 중 · 손가락 ${h.fingers}개` : '손을 보여 주세요'; } }
       });
@@ -3430,13 +3453,13 @@ async function toggleAdvHands() {
     $('advHandCard').classList.toggle('show', advHandOn);
     $('advHandBtn').classList.toggle('on', advHandOn);
     $('advHandBtn').textContent = advHandOn ? '✋ 손 켬' : '✋ 손';
-    if (advHandOn) toast('✋ 모험 손 조작 켬 · 1~4 장전, ✊ 쥐고 펴면 발동');
+    if (advHandOn) toast('✋ 모험 손 조작 켬 · 손가락 1~5 장전, ✊ 쥐고 펴면 발동 · 👌 기 모으기 · 🤟 비행 · ✋ 대시');
   } catch (e) { toast('손 조작을 불러오지 못했어요. 버튼으로 놀아 주세요.'); }
   advHandBusy = false;
 }
 function stopAdvHands() {
   try { if (advHands) advHands.stop(); } catch (e) {}
-  advHandOn = false; advFly = false; advGather = false; advFocus = false; advLoaded = -1;
+  advHandOn = false; advFly = false; advGatherHand = false; advFocus = false; advLoaded = -1;
   const card = $('advHandCard'), btn = $('advHandBtn');
   if (card) card.classList.remove('show');
   if (btn) { btn.classList.remove('on'); btn.textContent = '✋ 손'; }
@@ -4062,20 +4085,27 @@ function setupInput() {
   $('bHit').title = '공격 (A · E)'; $('bSkill').title = '스킬 (S)'; $('bBuild').title = '건설 (D) · 놓기 Space';
   $('bGather').title = '채집 (Z)'; $('bTalk').title = '대화/거래 (X)';
   // 화면 드래그로 카메라, 짧게 누르면 공격/건설
-  let ptr = null;
+  let ptr = null; const camPtrs = new Map(); let pinchD = 0;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
   const pickGround = (cx, cy) => { const r = cv.getBoundingClientRect(); ndc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hitP) ? { x: hitP.x, z: hitP.z } : null; };
   app.addEventListener('contextmenu', e => e.preventDefault());
+  app.addEventListener('wheel', e => { if (mode === 'FIELD' && !modalOpen) { settings.camDist = clamp((settings.camDist || 19) + Math.sign(e.deltaY) * 1.6, 10, 32); lastDrag = gameT; } }, { passive: true });   // 🖱️ 휠 줌
 window.addEventListener('pointerup', e => { if (e.button === 2) scopeHold = false; });
 window.addEventListener('pointercancel', () => { scopeHold = false; });
 app.addEventListener('pointerdown', e => {
   if (e.button === 2) { scopeHold = true; e.preventDefault(); return; }
   if (e.button === 0 && scopeOn() && e.target && e.target.tagName === 'CANVAS' && mode === 'FIELD' && !modalOpen) { attackNow(true); }
     if (e.target.closest('button,#palette,#dialog,.modal,#pad,input')) return;
+    camPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (camPtrs.size === 2) { const [a,b] = [...camPtrs.values()]; pinchD = Math.hypot(a.x-b.x, a.y-b.y); ptr = null; return; }   // 🤏 두 손가락 핀치 = 카메라 줌
     ptr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), mv: false };
     if (buildMode && !fpMode) { const p = pickGround(e.clientX, e.clientY); if (p) setBuildTarget(p.x, p.z); }
   });
   window.addEventListener('pointermove', e => {
+    if (camPtrs.has(e.pointerId)) { camPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (camPtrs.size === 2) { const [a,b] = [...camPtrs.values()]; const d2 = Math.hypot(a.x-b.x, a.y-b.y);
+        if (pinchD > 0 && d2 > 0) { settings.camDist = clamp((settings.camDist || 19) * pinchD / d2, 10, 32); lastDrag = gameT; }
+        pinchD = d2; return; } }
     if (buildMode && !fpMode && e.pointerType === 'mouse') { const p = pickGround(e.clientX, e.clientY); if (p) setBuildTarget(p.x, p.z); }
     if (!ptr || e.pointerId !== ptr.id) return;
     const dx = e.clientX - ptr.lx, dy = e.clientY - ptr.ly;
@@ -4084,6 +4114,7 @@ app.addEventListener('pointerdown', e => {
     ptr.lx = e.clientX; ptr.ly = e.clientY;
   });
   window.addEventListener('pointerup', e => {
+    camPtrs.delete(e.pointerId); if (camPtrs.size < 2) pinchD = 0;
     if (!ptr || e.pointerId !== ptr.id) return;
     const tap = !ptr.mv && performance.now() - ptr.t0 < 350;
     if (tap && mode === 'FIELD' && !modalOpen) {
@@ -4094,8 +4125,9 @@ app.addEventListener('pointerdown', e => {
   });
   // 버튼
   const runBtn = $('bRun');
-  runBtn.addEventListener('pointerdown', e => { e.stopPropagation(); runKey = true; runBtn.classList.add('on'); });
-  const runOff = () => { runKey = false; runBtn.classList.remove('on'); };
+  let runPid = null;
+  runBtn.addEventListener('pointerdown', e => { e.stopPropagation(); runPid = e.pointerId; runKey = true; runBtn.classList.add('on'); });
+  const runOff = e => { if (e && runPid !== null && e.pointerId !== runPid) return; runPid = null; runKey = false; runBtn.classList.remove('on'); };   // 다른 터치 떼도 달리기 유지
   const rl = $('bRunLock');
   if (rl) rl.onclick = () => { runLock = !runLock; rl.textContent = runLock ? '🏃 고정 켬' : '🏃 고정 끔'; rl.style.background = runLock ? '#ffe2a8' : ''; };
   window.addEventListener('pointerup', runOff); window.addEventListener('pointercancel', runOff);
@@ -4674,6 +4706,7 @@ function startGame(cont) {
   px = G.px !== undefined ? G.px : 0; pz = G.pz !== undefined ? G.pz : 5;
   $('login').classList.add('hidden');
   $('topR').classList.remove('hidden'); $('hud').classList.remove('hidden'); $('pad').classList.remove('hidden'); $('bPadAtk').classList.remove('hidden'); $('actions').classList.remove('hidden');
+  advDomainUsed = 0; advKiCells = 2;   // 새 게임: 영역전개 두 번 리셋
   running = true;
   buildWorld();
   if (!cont) spaceFx('intro', () => { storyQueue = (STORY[0]).slice(); openDialog(); });
@@ -5047,17 +5080,18 @@ function tick(now) {
     if (walking) { const tgt = Math.atan2(vx, vz); let df = tgt - rotY; while (df < -Math.PI) df += Math.PI * 2; while (df > Math.PI) df -= Math.PI * 2; rotY += df * Math.min(1, dt * 11); }
     if (walking && (runKey || keys.shift || runLock) && Math.random() < dt * 8) puff(px, pz, 1, 0xf6ecd2);
   }
-  if (!sniper) {
+  if (!sniper && !advFly) {
     const gh = groundAt(px, pz);
     if (jv !== 0 || py > gh + .01) { const pv = jv; py += jv * dt; jv -= 24 * dt; if (py <= gh) { py = gh; if (pv < -3) pAnim.land = 1; jv = 0; } }   // 점프·낙하 (착지하면 납작하게 눌려요)
     else { const d = gh - py; py += Math.sign(d) * Math.min(Math.abs(d), (d > 0 ? 7 : 14) * dt); }   // 계단은 부드럽게 올라가요
   }
   if (sniper) { const pc = perchKey && G.b[perchKey] ? perchKey.split(',').map(Number) : null; if (!pc) { sniper = false; perchKey = null; py = 0; toast('건물이 사라져서 지상으로 내려왔어요.'); } else { px = clamp(px, pc[0] - 1.3, pc[0] + 1.3); pz = clamp(pz, pc[1] - 1.3, pc[1] + 1.3); } }
-  if (advFly && running && mode === 'FIELD' && !sniper) { const targetY = groundAt(px, pz) + 3.1; py += (targetY - py) * Math.min(1, dt * 4.5); jv = 0; if (Math.random() < dt * 10) puff(px, pz, 1, 0xd8f4ff); }
+  if (advFly && running && mode === 'FIELD' && !sniper) { const targetY = groundAt(px, pz) + 4.4; py += (targetY - py) * Math.min(1, dt * 5.5); jv = 0; vx *= 1 + dt * .35; vz *= 1 + dt * .35; if (Math.random() < dt * 14) puff(px, pz, 1, 0xd8f4ff); }   // 🤟 비행: 중력 없이 높이·속도 유지
   updateSniperAim(dt);
   if (player) {
     player.position.set(px, py, pz);
-    player.rotation.y = rotY;
+    if (advSpinV) { advSpinA += advSpinV * dt; advSpinV *= Math.max(0, 1 - 2.6 * dt); if (Math.abs(advSpinV) < .4) { advSpinV = 0; advSpinA = 0; } }
+    player.rotation.y = rotY + advSpinA;
     const sp = Math.hypot(vx, vz);
     const adt = dt * animK();   // 🐢 0.5배속이면 움직임만 느려져요
     pAnim.ph += adt * (6 + sp * 1.2);
@@ -5286,7 +5320,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.11';
+const APP_VERSION = '2026.12.17.12';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

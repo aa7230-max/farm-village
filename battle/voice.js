@@ -36,8 +36,9 @@ export function matchVoiceSkill(text, allowedKeys = null) {
   if (!t) return null;
   // 🔢 번호 명령: '1번'~'10번' → 핵심 스킬 10종 (번호가 이름보다 우선, 오인식 방지)
   const TEN_KEYS = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
-  const KNUM = { 영:0, 열셋:13, 열둘:12, 열하나:11, 열:10, 십:10, 아홉:9, 구:9, 여덟:8, 팔:8, 일곱:7, 칠:7, 여섯:6, 육:6, 다섯:5, 오:5, 넷:4, 사:4, 셋:3, 삼:3, 둘:2, 이:2, 하나:1, 일:1 };
-  const num = t.match(/(?:^|[^0-9])(13|12|11|10|[0-9]|열셋|열둘|열하나|열|십|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|오|사|삼|이|일|영)번/);
+  const KNUM = { 영:0, 열셋:13, 십삼:13, 열둘:12, 십이:12, 열하나:11, 십일:11, 열:10, 십:10, 아홉:9, 구:9, 여덟:8, 팔:8, 일곱:7, 칠:7, 여섯:6, 육:6, 다섯:5, 오:5, 넷:4, 사:4, 셋:3, 삼:3, 둘:2, 이:2, 하나:1, 일:1 };
+  // '번'이 뻔/본/번요로 들리거나, 숫자만 말해도(부분 인식) 한 번에 잡아요
+  const num = t.match(/(?:^|[^0-9])(13|12|11|10|[0-9]|열셋|십삼|열둘|십이|열하나|십일|열|십|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|오|사|삼|이|일|영)(?:번|뻔|본|번요|번이요)?(?:$|해|써|공격|스킬)/) || t.match(/(13|12|11|10|[0-9]|열셋|십삼|열둘|십이|열하나|십일|아홉|여덟|일곱|여섯|다섯)(?:번|뻔|본)/);
   if (num) {
     const n = /^\d+$/.test(num[1]) ? +num[1] : KNUM[num[1]];
     const key = n === 0 ? 'barrier' : TEN_KEYS[n - 1];
@@ -69,7 +70,7 @@ const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → �
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
-  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = '';
+  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = ''; const lastKeyAt = {};
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
@@ -110,8 +111,8 @@ export function createVoice(opts = {}) {
     for (const c of cands) { key = matchVoiceSkill(c, keys); if (key) { lastText = c; break; } }
     if (!key) return;
     const now = performance.now();
-    if (now - lastFireAt < coolMs) return;
-    lastFireAt = now;
+    if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) return;   // 같은 명령만 중복 방지, 다른 번호는 바로
+    lastFireAt = now; lastKeyAt[key] = now;
     if (opts.onSkill) opts.onSkill(key, text);
   }
   function startNative() {
@@ -154,8 +155,8 @@ export function createVoice(opts = {}) {
         if (!key && r.length > 1) for (let j = 1; j < r.length && !key; j++) key = matchVoiceSkill(r[j].transcript, keys);
         if (!key) continue;
         const now = performance.now();
-        if (now - lastFireAt < coolMs) continue;   // 같은 명령 중복 방지
-        lastFireAt = now;
+        if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) continue;   // 같은 명령만 중복 방지
+        lastFireAt = now; lastKeyAt[key] = now;
         if (opts.onSkill) opts.onSkill(key, text);
       }
     };
