@@ -3086,7 +3086,7 @@ function castAdvDomainUlt() {
   if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
   advTenCd.domain = now + 30000; advKiCells = 0; advDomainUsed++; paintAdvDomainBtn();
   const tp = advTargetPoint({ range: 28 }, 0);
-  toast('💀 영역전개!'); window.mangaFx && mangaFx('영역전개',1); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
+  toast('💀 영역전개!'); window.mangaFx && mangaFx('영역전개',1); if(window.mangaLine)mangaLine('나: “하늘이 조각나는 걸 봐라!”'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
   const advCls = (G && G.cls) || profile.cls || 'mage';
   if (advCls === 'archer' || advCls === 'warrior') {
     const grp2 = new THREE.Group(); grp2.position.set(tp.x, 0, tp.z); scene.add(grp2);
@@ -3223,6 +3223,7 @@ function castAdvTen(key) {
   if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
+  if(window.mangaSfx){const _mw={fire:'화르륵!',frost:'쩌저적!',meteor:'슈우웅!',blackhole:'우우웅…',voidgrip:'콰직!',kon:'크르릉!',sinkhole:'쿠구구…',bigslash:'슉! 서걱!',aptdrop:'쿠구구구!',tidal:'콰아아!',runebeam:'파지지직!',firewave:'화아아악!',terra:'쩌어억!',barrier:'우웅!'}[key];if(_mw)mangaSfx(_mw);}
   advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal');
   if (key === 'voidgrip') return castAdvVoidGrip();
   if (key === 'kon') return castAdvKon();
@@ -3247,7 +3248,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.14');
+      const mod = await import('./battle/voice.js?v=2026.12.17.15');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
@@ -3440,7 +3441,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.14');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.15');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5330,7 +5331,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.14';
+const APP_VERSION = '2026.12.17.15';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
