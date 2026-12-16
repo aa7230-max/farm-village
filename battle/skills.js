@@ -71,6 +71,14 @@ export const BLACKHOLE = {
   desc: '주변의 적·블록을 중심으로 빨아들였다가 한 번에 튕겨 날려요 (모든 직업 공통 궁극기)',
 };
 
+/* 🌑 사용자 아이디어 1호 — 연습장에서 먼저, 같은 정의로 1:1·모험에도 연동해요.
+   공중에 검은 포털이 열리고 거대한 팔이 나와 대상을 움켜쥐고 조여요. */
+export const VOID_GRIP = {
+  key: 'voidgrip', kr: '공허의 움켜쥠', krShort: '움켜쥠', em: '🌑', kind: 'voidgrip',
+  dmg: 46, splash: 5.5, bld: 1.8, cd: 6, speed: 0, size: 1.6, col: 0x2a1a4a, glow: 0x9b6bff, range: 64,
+  desc: '공중의 검은 포털에서 거대한 팔이 나와 건물·적을 움켜쥐고 조여요 (음성: “움켜쥐어”)',
+};
+
 export const SHIELD = {
   key: 'ward', kr: '결계', em: '🛡️', cd: 1.2, reduce: 0.78, reflect: 0.22,
   desc: '손바닥/손등을 보이면 결계가 펴져요 — 닿기 직전에 펴면 반사!',
@@ -87,7 +95,7 @@ export function skillsFor(cls) {
 /* 예전 이름(1판)과의 호환 — 다른 파일이 SKILLS를 읽어도 깨지지 않게 */
 export const SKILLS = skillsFor('mage');
 export const SKILL_BY_KEY = Object.fromEntries(
-  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE].map((s) => [s.key, s]),
+  [...CLASS_SKILLS.mage, ...CLASS_SKILLS.archer, ...CLASS_SKILLS.warrior, BLACKHOLE, VOID_GRIP].map((s) => [s.key, s]),
 );
 export const SLOT_NUM = [1, 2, 3, 4];
 

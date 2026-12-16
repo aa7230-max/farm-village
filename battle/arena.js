@@ -118,6 +118,23 @@ for (const C of CENTER) {
   });
 }
 
+/* 🎯 기술 연습장 배치 — 아파트·건물 표적을 앞쪽(z<0)에 줄지어 세워요.
+   side 'enemy' = 조준·피해·체력 막대가 그대로 동작하는 표적, 승패는 연습 모드에서 끕니다.
+   새 표적 종류를 늘리려면 여기에 한 줄 + 아래 생성 함수 하나면 돼요(절차적 블록, 외부 에셋 0). */
+export const PRACTICE_DEFS = [
+  { key:'aptA', type:'APART', name:'연습 아파트 A', em:'🏢', x:-25, z:-32, hp:900,  s:1.25, floors:6, side:'enemy', ry:0 },
+  { key:'aptB', type:'APART', name:'연습 아파트 B', em:'🏢', x:0,   z:-38, hp:1250, s:1.35, floors:8, side:'enemy', ry:0 },
+  { key:'aptC', type:'APART', name:'연습 아파트 C', em:'🏢', x:25,  z:-32, hp:760,  s:1.2,  floors:5, side:'enemy', ry:0 },
+  { key:'pmanor', type:'MANOR', name:'연습 대저택', em:'🏰', x:-39, z:-15, hp:520, s:1.6, side:'enemy', ry:0 },
+  { key:'ptower', type:'TOWER', name:'연습 망루', em:'🗼', x:39,  z:-15, hp:380, s:1.6, side:'enemy', ry:0 },
+  { key:'phut',   type:'HUT',   name:'연습 오두막', em:'🏠', x:-15, z:-17, hp:260, s:1.55, side:'enemy', ry:0 },
+  { key:'pbarn',  type:'BARN',  name:'연습 헛간', em:'🐄', x:15,  z:-17, hp:340, s:1.45, side:'enemy', ry:0 },
+  { key:'pwall',  type:'WALL',  name:'연습 성벽', em:'🧱', x:0,   z:-20, hp:560, s:1.35, side:'enemy', ry:0 },
+  { key:'pcrate', type:'C_CRATE', name:'표적 상자', em:'📦', x:-8, z:-7, hp:150, s:1.2, cover:true, side:'neutral', own:'enemy', ry:0 },
+  { key:'prock',  type:'C_ROCK',  name:'표적 바위', em:'🪨', x:8,  z:-7, hp:300, s:1.2, cover:true, side:'neutral', own:'enemy', ry:0 },
+  { key:'ppil',   type:'C_PILLAR',name:'표적 기둥', em:'🏛️', x:0,  z:-9, hp:220, s:1.2, cover:true, side:'neutral', own:'enemy', ry:0 },
+].map(d=>({ ...d, id:'pr_'+d.key }));
+
 /* ── 캔버스 텍스처 (파일 0개) ── */
 function canvasTex(THREE, draw, size = 64) {
   const c = document.createElement('canvas');
@@ -223,6 +240,7 @@ const PALETTE = {
 
 export function buildArena(THREE, opts = {}) {
   const lite = !!opts.lite;
+  const DEFS = opts.practice ? PRACTICE_DEFS : BUILDING_DEFS;   // 🎯 연습장은 표적 배치만 바꿔요
   const group = new THREE.Group();
   const disposables = [];
   const loader = new THREE.TextureLoader();
@@ -803,14 +821,52 @@ export function buildArena(THREE, opts = {}) {
     add(1.9, 0.28, 1.8, 0.9, 0.56, 0.9, 'stone', 0.5);   // 옆 디딤돌
   }
 
+  /* 🏢 아파트: 층마다 창문·베란다를 단 절차적 블록 건물 (파일 에셋 0, InstancedMesh 그대로) */
+  function apartment(floors = 6) {
+    const W = 7.2, D = 4.4, fh = 1.12;
+    for (let f = 0; f < floors; f++) {
+      const y0 = 0.28 + f * fh;
+      const wallMat = f === 0 ? 'stone' : 'plaster';
+      for (let r = 0; r < 2; r++) {
+        const y = y0 + r * 0.54;
+        for (let x = -W / 2; x <= W / 2 + 0.001; x += SP) {
+          if (!(f === 0 && r === 0 && Math.abs(x) < 0.8)) add(x, y, D / 2, 0.86, 0.52, 0.46, wallMat);
+          add(x, y, -D / 2, 0.86, 0.52, 0.46, wallMat);
+        }
+        for (let z = -D / 2 + SP; z <= D / 2 - SP + 0.001; z += SP) {
+          add(-W / 2, y, z, 0.86, 0.52, 0.46, wallMat, Math.PI / 2);
+          add(W / 2, y, z, 0.86, 0.52, 0.46, wallMat, Math.PI / 2);
+        }
+      }
+      // 창문 4개 + 베란다(앞면) — 층이 쌓일수록 아파트처럼 보여요
+      for (const wx of [-2.7, -0.9, 0.9, 2.7]) {
+        add(wx, y0 + 0.32, D / 2 + 0.26, 0.66, 0.66, 0.07, 'glass');
+        add(wx, y0 + 0.72, D / 2 + 0.27, 0.8, 0.09, 0.1, 'timber');
+      }
+      if (f > 0) for (const bx of [-1.8, 1.8]) {
+        add(bx, y0 - 0.06, D / 2 + 0.55, 2.4, 0.12, 0.95, 'stone');
+        add(bx, y0 + 0.28, D / 2 + 0.98, 2.4, 0.09, 0.08, 'iron');
+      }
+      add(0, y0 + fh - 0.04, D / 2 + 0.05, W + 0.3, 0.1, 0.55, 'tile');   // 층 띠
+    }
+    const topY = 0.28 + floors * fh;
+    add(0, topY + 0.12, 0, W + 0.7, 0.24, D + 0.7, 'tile');               // 옥상 슬래브
+    add(-W / 4, topY + 0.55, 0, 1.4, 0.7, 1.6, 'stone');                  // 옥탑
+    add(W / 4, topY + 0.45, -0.6, 0.9, 0.5, 0.9, 'iron');                 // 물탱크 자리
+    add(0, 0.62, D / 2 + 0.04, 1.3, 1.15, 0.1, 'timber');                 // 현관문
+    add(0, 1.32, D / 2 + 0.35, 2.2, 0.12, 0.8, 'tile');                   // 현관 지붕
+    add(0, topY - 0.35, D / 2 + 0.28, 2.6, 0.5, 0.06, 'banner');          // 간판 띠
+  }
+
   const buildings = [];
-  for (const def of BUILDING_DEFS) {
+  for (const def of DEFS) {
     const b = {
       ...def, max: def.hp, alive: true, blocks: [], top: 0, hitFlash: 0, falling: 0,
       pos: new THREE.Vector3(def.x, 0, def.z),
     };
     curB = b;
-    if (def.type === 'MANOR') manor();
+    if (def.type === 'APART') apartment(def.floors || 6);
+    else if (def.type === 'MANOR') manor();
     else if (def.type === 'MILL') windmill();
     else if (def.type === 'HUT') hut(4.2, 3.4, 4);
     else if (def.type === 'SHACK') hut(2.9, 2.4, 3);
@@ -1044,6 +1100,21 @@ export function buildArena(THREE, opts = {}) {
     return blast(p.x, p.y, p.z, r, 0.55 + power * 0.5, b.id, 22 + Math.round(lost * 30));
   }
 
+  /** 🕸️ 파괴 단계: 체력이 줄면 금이 간 것처럼 블록이 어두워져요 (70%↓ 금 · 40%↓ 짙은 금 → 부분 붕괴 → 잔해) */
+  function crackStage(b) {
+    if (!b || !b.max) return 0;
+    const r = b.hp / b.max;
+    const stage = r <= 0 ? 3 : r < 0.4 ? 2 : r < 0.7 ? 1 : 0;
+    if (b._crack === stage) return stage;
+    b._crack = stage;
+    if (stage > 0) b.blocks.forEach((k, i) => {
+      if (k.loose || k.gone) return;
+      if (stage === 1 && i % 5 === 0 && !k.tint) { k.tint = '#8a7a66'; repaint(k); }
+      if (stage >= 2 && i % 3 === 0) { k.tint = '#5a4a3e'; repaint(k); }
+    });
+    return stage;
+  }
+
   /** 무너짐: 위에서부터 순서대로 블록을 흩어 떨어뜨려요 (붕괴 애니메이션) */
   function collapse(b) {
     b.alive = false;
@@ -1238,7 +1309,7 @@ export function buildArena(THREE, opts = {}) {
     cutList.length = 0; cutB = null;
     awakeN = 0;
     flush();
-    for (const b of buildings) { b.hp = b.max; b.alive = true; b.hitFlash = 0; b._collapse = null; b.falling = 0; }
+    for (const b of buildings) { b.hp = b.max; b.alive = true; b.hitFlash = 0; b._collapse = null; b.falling = 0; b._crack = 0; }
   }
 
   let flagT = 0;
@@ -1271,7 +1342,7 @@ export function buildArena(THREE, opts = {}) {
     cut: { id: cutB ? cutB.id : null, anim: cutList.length, hidden: cutB ? cutB.blocks.filter((k) => (k.cut == null ? 1 : k.cut) < 0.5).length : 0, total: cutB ? cutB.blocks.length : 0 } });
   return Promise.resolve({
     group, buildings, blocks, clouds, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
-    update, dispose, reset, blast, pull, gust, chip, collapse, stats, sky, sun, hemi, setCut,
+    update, dispose, reset, blast, pull, gust, chip, collapse, crackStage, stats, sky, sun, hemi, setCut,
     crater, scorch, groundHit, debrisBurst, enterables: () => buildings.filter((b) => b.enter),
   });
 }
