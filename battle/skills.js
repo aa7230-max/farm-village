@@ -123,3 +123,29 @@ export const SLOT_NUM = [1, 2, 3, 4];
 
 /* 손가락 수 → 칸 (1~4). 5손가락은 방어막, 0(주먹)은 발동, 새끼손가락만은 시선 */
 export const slotForFingers = (n) => (n >= 1 && n <= 4 ? n - 1 : -1);
+
+/* 📚 스킬 창 20종 — 만화풍 개념을 팜게임식으로 재해석한 자체 이름·효과(원작 명칭/에셋 복제 아님).
+   번호 1~20 음성·이름 음성, 장착 슬롯 8개. kind는 battle.js castBookSkill의 연출 분기. */
+export const BOOK_SKILLS = [
+  { n:1, key:'book1', kr:'무한 방어막', em:'♾️', kind:'shield', cd:8, dmg:0, splash:0, bld:0, col:0x9fe8ff, glow:0x4ab8ff, desc:'닿기 직전 멈추는 투명 벽 — 잠시 무적+반사' },
+  { n:2, key:'book2', kr:'푸른 인력구', em:'🔵', kind:'pull', cd:6, dmg:26, splash:6, bld:1.2, col:0x6ab8ff, glow:0x2a6bff, desc:'푸른 구가 적·블록을 중심으로 끌어당겨요' },
+  { n:3, key:'book3', kr:'붉은 척력구', em:'🔴', kind:'push', cd:6, dmg:30, splash:6.5, bld:1.4, col:0xff8a7a, glow:0xff3a2a, desc:'붉은 구가 폭발하며 전부 밀어내요' },
+  { n:4, key:'book4', kr:'보라 허식구', em:'🟣', kind:'voidball', cd:12, dmg:70, splash:8, bld:2.4, col:0xc89bff, glow:0x7a2aff, desc:'인력과 척력이 섞인 보라 구가 길을 지워요' },
+  { n:5, key:'book5', kr:'검은 섬광', em:'⚡', kind:'flash', cd:5, dmg:44, splash:3, bld:1.5, col:0x2a2a3a, glow:0xff2a4a, desc:'공간이 일그러지는 검붉은 타격 한 방' },
+  { n:6, key:'book6', kr:'그림자 소환', em:'🐺', kind:'summon', cd:10, dmg:18, splash:4, bld:1.0, col:0x8a7aff, glow:0x4a3aff, desc:'그림자 개·새·뱀이 차례로 덮쳐요' },
+  { n:7, key:'book7', kr:'그림자 이동', em:'🌑', kind:'shadowstep', cd:6, dmg:22, splash:3.5, bld:0.8, col:0x6a5aff, glow:0x2a1a8a, desc:'그림자로 스며들어 목표 뒤에서 베어요' },
+  { n:8, key:'book8', kr:'피의 칼날', em:'🩸', kind:'bloodblade', cd:4, dmg:34, splash:2.5, bld:1.3, col:0xff6a7a, glow:0xc81a2a, desc:'압축된 붉은 칼날이 일직선으로 꿰뚫어요' },
+  { n:9, key:'book9', kr:'피의 소용돌이', em:'🌪️', kind:'bloodvortex', cd:8, dmg:36, splash:6, bld:1.4, col:0xff8a9a, glow:0xa81a3a, desc:'붉은 소용돌이가 주위를 갈아내요' },
+  { n:10, key:'book10', kr:'저주 못 박기', em:'📌', kind:'nail', cd:7, dmg:40, splash:3, bld:1.6, col:0xd8c89a, glow:0x8a6a2a, desc:'거대한 못이 박히며 대상을 고정해요' },
+  { n:11, key:'book11', kr:'공간 베기', em:'✂️', kind:'spaceslash', cd:7, dmg:52, splash:7, bld:2.2, col:0xe8f6ff, glow:0x6ad8ff, desc:'공간 자체를 얇게 베어 건물이 갈라져요' },
+  { n:12, key:'book12', kr:'영역 전개', em:'🔮', kind:'domain', cd:16, dmg:20, splash:10, bld:1.6, col:0xb89bff, glow:0x5a2aff, desc:'검은 돔이 펼쳐져 안에서 계속 맞아요' },
+  { n:13, key:'book13', kr:'정지 영역', em:'🧠', kind:'stasis', cd:14, dmg:16, splash:9, bld:0.6, col:0xfff2c8, glow:0xffc86a, desc:'정보가 쏟아져 적이 멈춰 서요' },
+  { n:14, key:'book14', kr:'참격 영역', em:'🗡️', kind:'slashdomain', cd:16, dmg:24, splash:10, bld:2.0, col:0xffd8d8, glow:0xff4a4a, desc:'돔 안에서 보이지 않는 참격이 쏟아져요' },
+  { n:15, key:'book15', kr:'얼음 결정', em:'🧊', kind:'ice', cd:6, dmg:36, splash:5, bld:1.2, col:0xcdf2ff, glow:0x6ac8ff, desc:'거대한 얼음 결정이 솟아 얼려요' },
+  { n:16, key:'book16', kr:'화염 화살', em:'🏹', kind:'firearrow', cd:6, dmg:48, splash:5.5, bld:1.8, col:0xffc86a, glow:0xff6a1a, desc:'불꽃을 압축한 화살이 폭발해요' },
+  { n:17, key:'book17', kr:'번개 창', em:'🔱', kind:'lightning', cd:6, dmg:46, splash:4, bld:1.5, col:0xfff6a8, glow:0xffd81a, desc:'하늘에서 번개 창이 내리꽂혀요' },
+  { n:18, key:'book18', kr:'중력 압축', em:'🪨', kind:'gravity', cd:9, dmg:50, splash:7, bld:2.2, col:0xc8b89a, glow:0x6a5a3a, desc:'중력이 짓눌러 건물이 주저앉아요' },
+  { n:19, key:'book19', kr:'반중력 도약', em:'🕊️', kind:'antigrav', cd:6, dmg:20, splash:4, bld:0.8, col:0xd8ffe8, glow:0x5ae8a8, desc:'중력을 거슬러 뛰어올라 내려찍어요' },
+  { n:20, key:'book20', kr:'반전 회복', em:'💚', kind:'heal', cd:12, dmg:0, splash:0, bld:0, col:0xa8ffc8, glow:0x2ae86a, desc:'상처를 되돌리듯 체력을 회복해요' },
+];
+export const BOOK_BY_KEY = Object.fromEntries(BOOK_SKILLS.map((s) => [s.key, s]));
