@@ -2898,7 +2898,7 @@ function castAdvBook(n) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.8');
+      const mod = await import('./battle/voice.js?v=2026.12.16.9');
       advVoice = mod.createVoice({
         allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon', 'sinkhole', 'bigslash', ...Array.from({length:20},(_,i)=>'book'+(i+1))],
         onSkill: (key, text) => {
@@ -3091,7 +3091,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.8');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.9');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4020,7 +4020,7 @@ function ensureRoom() {
       항상 공개 주소(GitHub Pages)로 만들어 링크를 보냅니다. */
 const PUBLIC_SITE = 'https://aa7230-max.github.io/farm-village/';
 // 📱 앱(APK)으로 켰는지 — 앱이면 웹 새로고침 대신 새 APK를 받아 덮어 설치해요
-const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor;
+const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor || location.hostname === 'farmgame.local' || !!window.FarmNativeVoice || !!window.FarmAndroid;
 // 📱 앱 전용 다리(MainActivity 의 window.FarmAndroid) — 있으면 앱 안에서 바로 핫패치해요
 const FARM_APP = (typeof window.FarmAndroid !== 'undefined' && window.FarmAndroid) ? window.FarmAndroid : null;
 const APP_PATCH_READY = IS_APP && !!FARM_APP && typeof FARM_APP.applyPatch === 'function';
@@ -4962,7 +4962,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.8';
+const APP_VERSION = '2026.12.16.9';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -4993,11 +4993,12 @@ function showUpdateBar(ver, note) {
   bar.classList.add('on');
   try { document.body.classList.add('has-upd'); } catch (e) { }
 }
-function hideUpdateBar() { document.getElementById('updBar')?.classList.remove('on'); try { document.body.classList.remove('has-upd'); } catch (e) { } }
+function hideUpdateBar() { document.getElementById('updBar')?.classList.remove('on'); try { document.body.classList.remove('has-upd'); if (updVersion) sessionStorage.setItem('farmUpdDismissed', updVersion); } catch (e) { } }
 function applyUpdate(ver) {
   // 📱 앱: 앱 안에서 바로 핫패치(바뀐 웹 파일만 내려받아 새로 고침)
   if (APP_PATCH_READY) { startAppPatch(ver); return; }
-  if (IS_APP) { try { location.href = APK_URL; } catch (e) { } return; }
+  if (IS_APP) { // 옛 APK(핫패치 없음)는 내장본 새로고침으로는 안 바뀌어요 — 최신 웹판을 앱 안에서 바로 열어요(음성 브릿지는 그대로)
+    try { location.href = PUBLIC_SITE + '?v=' + encodeURIComponent(ver || Date.now()) + '&src=apk'; } catch (e) { } return; }
   // 웹: 새 버전 번호로 다시 열면 서비스 워커가 새 파일을 받아요
   const msg = document.getElementById('patchMsg'); if (msg) msg.textContent = '⬇ 새 버전을 받는 중...';
   const go = () => location.replace(location.pathname + '?v=' + encodeURIComponent(ver || Date.now()));
@@ -5223,6 +5224,7 @@ function silentUpdateCheck() {
     .then(r => r.ok ? r.json() : null)
     .then(j => {
       if (!j || !j.version || cmpVer(j.version, APP_VERSION) <= 0) return;
+      try { if (sessionStorage.getItem('farmUpdDismissed') === j.version) return; } catch (e) { }
       const b = document.getElementById('bSettings'); if (b) b.textContent = '⚙ 설정 🆕';
       // 홈 화면 위에 '받기' 띠를 바로 띄워요 (설정에 들어갈 필요 없이 한 번에 패치)
       try { showUpdateBar(j.version, j.note); } catch (e) { }
