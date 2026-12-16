@@ -97,7 +97,8 @@ function getDiskTex(THREE) {
 export function createVfx(THREE, scene, opts = {}) {
   const glow = getGlow(THREE);
   const onShake = opts.onShake || (() => { });
-  let Q = opts.quality ?? 1;               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
+  let Q = opts.quality ?? 1;
+  const Q0 = Q; let frameEma = 16, qCool = 0;   // 프레임이 느려지면 자동으로 품질을 낮춰요               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
   const owned = [];                         // dispose 대상(공유 기하·재질)
   const add = (o) => { owned.push(o); return o; };
@@ -143,7 +144,7 @@ export function createVfx(THREE, scene, opts = {}) {
   const pool = [];
   const live = [];
   function spark(pos, color, o = {}) {
-    if (live.length > (Q >= 2 ? 620 : Q ? 420 : 160)) return null;
+    if (live.length > (Q >= 2 ? 520 : Q ? 340 : 140)) return null;
     let p = pool.pop();
     if (!p) {
       p = {
@@ -202,6 +203,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ── 일반 메시 이펙트 (공유 기하 + 이펙트마다 재질 하나) ── */
   function meshFx(geo, matOpts, pos, o = {}) {
+    if (fx.length > (Q >= 2 ? 140 : Q ? 100 : 56)) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts)));
     m.position.copy(pos);
     if (o.flat) m.rotation.x = -Math.PI / 2;
@@ -872,6 +874,13 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ── 매 프레임 ── */
   function update(dt) {
+    // ⚙️ 자동 품질: 느린 프레임이 이어지면 입자·빛을 줄이고, 여유가 생기면 원래 품질로 천천히 복귀
+    frameEma = frameEma * 0.92 + Math.min(80, dt * 1000) * 0.08;
+    qCool -= dt;
+    if (qCool <= 0) {
+      if (frameEma > 30 && Q > 0) { Q--; qCool = 2.5; }
+      else if (frameEma < 17 && Q < Q0) { Q++; qCool = 4; }
+    }
     stepSparks(dt);
     for (let i = fx.length - 1; i >= 0; i--) {
       const e = fx[i];
