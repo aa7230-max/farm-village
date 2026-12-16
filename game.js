@@ -2891,6 +2891,10 @@ function castAdvLightning() {
   puff(tp.x, tp.z, 34, 0xfff6a8); glowAt(tp.x, 2.2, tp.z, 9, 0xffd81a, .8); shockwave(tp.x, tp.z, 7); screenFlash('#fff3a0', .35, .3); hitFx(.8);
   return true;
 }
+function advFingerSkills() {
+  try { const a = JSON.parse(localStorage.getItem('mb-finger-skills-v1') || 'null'); if (Array.isArray(a) && a.length === 5 && a.every(k => ADV_TEN.includes(k))) return a; } catch (e) { }
+  return ['fire', 'frost', 'meteor', 'blackhole', 'voidgrip'];
+}
 function castAdvTen(key) {
   if (key === 'voidgrip') return castAdvVoidGrip();
   if (key === 'kon') return castAdvKon();
@@ -2913,10 +2917,14 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.1');
+      const mod = await import('./battle/voice.js?v=2026.12.17.3');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN])],
-        onSkill: (key, text) => { castAdvTen(key); },
+        onSkill: (key, text) => {
+          const t = aimTarget(34) || (advFocus ? nearestMon(30) : null);
+          if (!t) { toast('🎯 정면에 상대가 없어요 — 상대를 바라보고 외쳐 보세요'); vib('skill'); return; }
+          castAdvTen(key);
+        },
         onError: (kind, msg) => { toast('🎙️ ' + msg); paintAdvVoice(); },
         onState: () => paintAdvVoice(),
       });
@@ -3076,8 +3084,8 @@ function processAdvIntents() {
   const list = advIntents.splice(0, advIntents.length);
   for (const it of list) {
     if (window.__MB_ON) continue;
-    if (it.k === 'load') { advLoaded = it.slot; updAdvSkills(); const sk = advSkills()[it.slot]; if (sk) toast(`${sk.em} ${sk.kr} 장전 · ✊ 쥐고 펴면 발동`); }
-    else if (it.k === 'cast') castAdvSkill(it.slot, .55 + clamp(it.power || 0, 0, 1) * .9, it.depth || 0);
+    if (it.k === 'load') { advLoaded = it.slot; updAdvSkills(); const fk = advFingerSkills()[it.slot]; toast(`🖐️ 손가락 ${it.slot + 1}개 = ${ADV_TEN.indexOf(fk) + 1}번 장전 · ✊ 쥐고 펴면 발동`); }
+    else if (it.k === 'cast') castAdvTen(advFingerSkills()[it.slot]);
     else if (it.k === 'basicCast') chargedZap(clamp(.35 + (it.power || 0) * 1.4, .35, 1.8));
     else if (it.k === 'dash') advDash();
     else if (it.k === 'zap') advZap();
@@ -3098,7 +3106,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.1');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.3');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4979,7 +4987,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.1';
+const APP_VERSION = '2026.12.17.3';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

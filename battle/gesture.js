@@ -263,10 +263,10 @@ export function createHands(opts = {}) {
 
   /* ── 손 → 기술 ── */
   function loadSlot(h, slot) {
-    if (slot < 0 || slot > 3 || h.loaded === slot) return;
+    if (slot < 0 || slot > 4 || h.loaded === slot) return;
     h.loaded = slot;
     onLoad(slot, h.side);
-    onLog(`${HAND_KR[h.side]} ${slot + 1}번 장전`);
+    onLog(`${HAND_KR[h.side]} 손가락 ${slot + 1}개 장전`);
   }
   function startCharge(h, t) {
     if (h.loaded < 0 || t < h.rearmAt || h.charging) return false;
@@ -382,7 +382,7 @@ export function createHands(opts = {}) {
     for (const side of ['Right', 'Left']) {
       const h = S.hands[side];
       if (h.present && h.shape === 'love') { love = h; break; }
-      if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 250 && !h.dashFired) {
+      if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 900 && !h.dashFired) {   // 손가락 5개 장전이 먼저, 오래 펴면 대시
         h.dashFired = true; onDash(h.side); onLog('✋ 대시 — 돌진!');
       }
       if (h.shape !== 'palm') h.dashFired = false;
@@ -437,7 +437,7 @@ export function createHands(opts = {}) {
     if (prev === 'pinky') { setFocus(false, h); setLook(false); }
     // ✊ 주먹: 기술이 장전돼 있고 바로 앞이 손바닥이 아니면 기술 차징, 그 외는 기본 전격 차징
     if (shape === 'fist') {
-      if (h.loaded >= 0 && prev !== 'palm' && !prevWasPalm(h, t)) { startCharge(h, t); return; }
+      if (h.loaded >= 0 && (h.loaded === 4 || (prev !== 'palm' && !prevWasPalm(h, t)))) { startCharge(h, t); return; }   // 5개→주먹은 지정 스킬 차징
       startBasic(h, t);
       return;
     }
@@ -449,6 +449,7 @@ export function createHands(opts = {}) {
     }
     if (shape === 'palm') {
       if (h.charging) fire(h);
+      loadSlot(h, 4);   // 🖐️ 손가락 5개 = 지정 스킬 5번 자리 장전
       // ✋ 손바닥이 카메라를 보이면 대시(flyState에서 0.25초 유지 시) · 🤚 손등이 보이면 하강(착륙)
       if (h.face < 0) onLand(h.side);
       return;
@@ -653,7 +654,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.17.1', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.17.3', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -877,7 +878,7 @@ export function createHands(opts = {}) {
       if (h.shape === 'ok') return '👌 기 모으기';
       if (h.shape === 'fist') return h.basic ? '✊ 전격' : h.charging ? '✊ 차징' : '✊';
       if (h.shape === 'palm') return h.face < 0 ? '🤚 하강' : '✋ 대시';
-      if (h.fingers >= 1 && h.fingers <= 4) return `${h.fingers}번${h.loaded >= 0 ? ' ●' : ''}`;
+      if (h.fingers >= 1 && h.fingers <= 4) return `손가락 ${h.fingers}개${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
     };
     // 손 조작이 꺼져 있으면 카드에 '제스처 도움말'을 보여 줘요
