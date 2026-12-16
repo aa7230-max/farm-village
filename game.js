@@ -189,7 +189,7 @@ let camYaw = 0, camPitch = .12, lastDrag = -10, autoCam = true, shake = 0, hitst
 let attackHeld = false, pointerFired = false;
 let atkCd = 0, skillCd = 0, spawnQ = 0, spawnT = 0, prevNight = false, bossSpawned = false;
 let flameTex = null; const flamePool = [];
-let perfTier = 0, perfAcc = 0, perfFrames = 0, perfCooldown = 0, castPoseT = 0, advFly = false, advGather = false;
+let perfTier = (() => { try { return localStorage.getItem('farm-quality') === 'light' ? 2 : 0; } catch (e) { return 0; } })(), perfAcc = 0, perfFrames = 0, perfCooldown = 0, castPoseT = 0, advFly = false, advGather = false;
 let midGiantDone = false, giantRef = null, camYawT = null;
 let pendingRelicDay = null, storyQueue = [], lineIdx = 0, mode = 'FIELD';
 let buildMode = false, selType = 'HOUSE', buildTarget = null, ghostB = null, ghost = null;
@@ -603,17 +603,33 @@ async function loadModels() {
 /* ================= 성능: 패드도 모바일처럼 가볍게 =================
    화면이 커도 실제 그리는 픽셀 총량을 제한하고, 프레임이 떨어지면 단계적으로 낮춰요.
    외부 모델을 더 받지 않으므로 로딩 용량은 늘지 않아요. */
+/* 🎨 품질 단계 — 자동/가볍게(모바일·패드)/고품질(노트북 선택 시만). 같은 저장값(farm-quality)을
+   홈·설정·1:1·연습장·모험이 함께 써요. 패드(터치+큰 화면)는 해상도·그림자·파티클 상한을 엄격히. */
+const IS_PAD = IS_COARSE && Math.min(window.innerWidth || 0, window.innerHeight || 0) >= 600;
+function qualityMode() { try { const v = localStorage.getItem('farm-quality'); return ['auto', 'light', 'high'].includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } }
+function qualityLabel() { return { auto: '🤖 자동', light: '🔋 가볍게', high: '✨ 고품질' }[qualityMode()]; }
 function perfPixelRatio() {
   const w = Math.max(1, window.innerWidth || 1), h = Math.max(1, window.innerHeight || 1);
-  const budget = IS_COARSE ? [1150000, 900000, 680000, 500000][perfTier] : [1900000, 1500000, 1150000, 850000][perfTier];
-  const cap = IS_COARSE ? 1.15 : 1.6;
-  return clamp(Math.sqrt(budget / (w * h)), .55, Math.min(window.devicePixelRatio || 1, cap));
+  const q = qualityMode();
+  let budget, cap;
+  if (q === 'high' && !IS_COARSE) { budget = [2800000, 2200000, 1700000, 1200000][perfTier]; cap = 2; }        // 노트북 고품질
+  else if (q === 'light') { budget = [850000, 680000, 520000, 420000][perfTier]; cap = IS_PAD ? 0.9 : 1.0; }  // 가볍게
+  else if (IS_PAD) { budget = [950000, 760000, 580000, 460000][perfTier]; cap = 1.0; }                          // 패드 자동: 엄격
+  else if (IS_COARSE) { budget = [1150000, 900000, 680000, 500000][perfTier]; cap = 1.15; }
+  else { budget = [1900000, 1500000, 1150000, 850000][perfTier]; cap = 1.6; }
+  return clamp(Math.sqrt(budget / (w * h)), .5, Math.min(window.devicePixelRatio || 1, cap));
+}
+function shadowOn() {
+  const q = qualityMode();
+  if (q === 'light') return false;
+  if (IS_PAD && q !== 'high') return perfTier < 1;
+  return perfTier < 3;
 }
 function applyPerfTier() {
   if (!renderer) return;
   renderer.setPixelRatio(perfPixelRatio());
-  renderer.shadowMap.enabled = perfTier < 3;
-  if (window.sun) window.sun.castShadow = perfTier < 3;
+  renderer.shadowMap.enabled = shadowOn();
+  if (window.sun) window.sun.castShadow = shadowOn();
   resize();
 }
 function perfGovernor(rawDt) {
@@ -623,8 +639,9 @@ function perfGovernor(rawDt) {
   if (perfAcc < 2.5) return;
   const fps = perfFrames / perfAcc; perfAcc = 0; perfFrames = 0;
   if (perfCooldown > 0) return;
-  if (fps < 42 && perfTier < 3) { perfTier++; perfCooldown = 5; applyPerfTier(); }
-  else if (fps > 57 && perfTier > 0 && !IS_COARSE) { perfTier--; perfCooldown = 8; applyPerfTier(); }
+  const q = qualityMode(), minTier = q === 'light' ? 2 : 0;
+  if (fps < (IS_PAD ? 50 : 42) && perfTier < 3) { perfTier++; perfCooldown = 5; applyPerfTier(); }
+  else if (fps > 57 && perfTier > minTier && !IS_COARSE) { perfTier--; perfCooldown = 8; applyPerfTier(); }
 }
 /* ================= 씬 · 렌더러 · 조명 ================= */
 function initScene() {
@@ -2743,7 +2760,7 @@ function paintAdvVoice() {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.16.2');
+      const mod = await import('./battle/voice.js?v=2026.12.16.3');
       advVoice = mod.createVoice({
         allowedKeys: () => [...advSkills().map(s => s.key), 'voidgrip', 'kon'],
         onSkill: (key, text) => {
@@ -2930,7 +2947,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.16.2');
+      const mod = await import('./battle/gesture.js?v=2026.12.16.3');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4748,7 +4765,7 @@ function tick(now) {
   stepTweens(dt);
   updateCam(dt, walking);
   if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .5; camera.position.y += rnd(-1, 1) * shake * .3; shake = Math.max(0, shake - rawDt * 2.2); }
-  frameNo++; renderer.shadowMap.needsUpdate = perfTier < 3 && (frameNo % (perfTier >= 2 ? 6 : IS_COARSE ? 4 : 2) === 0);
+  frameNo++; renderer.shadowMap.needsUpdate = shadowOn() && (frameNo % (perfTier >= 2 ? 6 : IS_COARSE ? 4 : 2) === 0);
   renderer.render(scene, camera);
 }
 
@@ -4773,7 +4790,7 @@ function tick(now) {
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.16.2';
+const APP_VERSION = '2026.12.16.3';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -4978,6 +4995,7 @@ function setupSettings() {
     $$('bSetSound').textContent = settings.sfx ? '🔊 효과음 켬' : '🔇 효과음 끔';
     $$('bSetVib').textContent = settings.vib ? '📳 진동 켬' : '📴 진동 끔';
     const ba = $$('bSetAnim'); if (ba) ba.textContent = settings.animSlow ? '🐢 애니메이션 0.5배속 켬' : '🐢 애니메이션 0.5배속 끔';
+    const bq = $$('bSetQuality'); if (bq) bq.textContent = '🎨 품질: ' + qualityLabel() + (IS_PAD ? ' (패드)' : IS_COARSE ? ' (모바일)' : '');
     const vt = $$('verTxt'); if (vt) vt.textContent = APP_VERSION;
     const pt = $$('patchTxt');
     if (pt) {
@@ -4999,6 +5017,14 @@ function setupSettings() {
   $$('sfxVol').onchange = () => sfx('place');
   $$('bSetSound').onclick = () => { settings.sfx = !settings.sfx; saveSettings(); sync(); if (settings.sfx) sfx('place'); };
   $$('bSetVib').onclick = () => { settings.vib = !settings.vib; saveSettings(); sync(); if (settings.vib) vib('place'); };
+  const bqBtn = $$('bSetQuality');
+  if (bqBtn) bqBtn.onclick = () => {
+    const order = ['auto', 'light', 'high'], next = order[(order.indexOf(qualityMode()) + 1) % 3];
+    try { localStorage.setItem('farm-quality', next); } catch (e) { }
+    const sel = document.getElementById('qualitySel'); if (sel) sel.value = next;
+    perfTier = next === 'light' ? 2 : 0; applyPerfTier(); sync();
+    toast('🎨 품질 ' + qualityLabel() + (next === 'high' && IS_COARSE ? ' — 모바일·패드는 속도 위해 상한 유지' : ''));
+  };
   const baBtn = $$('bSetAnim'); if (baBtn) baBtn.onclick = () => { settings.animSlow = !settings.animSlow; saveSettings(); sync(); toast(settings.animSlow ? '🐢 움직임 0.5배속 — 모자·무기가 늦게 따라오는지 보세요' : '🐢 움직임 원래 속도'); };
   // 첫 터치에서 바로 반응하도록 누를 때(pointerup)에도 확인해요. 이미 확인 중이면 중복 요청은 막혀요
   $$('bUpdate').onpointerup = e => { if (e.button > 0) return; checkUpdate(); };

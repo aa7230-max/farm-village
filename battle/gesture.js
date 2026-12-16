@@ -4,13 +4,13 @@
      · 손가락 1~4개        → 1~4번 기술 장전 (4번 = 🌀 블랙홀)   ← 1~4번은 '개수' 순서 그대로
      · 주먹을 쥐면           → 차징 (쥔 시간이 길수록 강해요) · 펴면 발동
      · 🖐️ 다 편 손바닥 → ✊  → 차징되는 전격 기본 공격
-     · ✋ 다 핀 손바닥(손바닥이 카메라 쪽) → 🪽 날개·비행 (v8: ✌️ 날개는 없앴어요 — 2번 기술과 겹쳐서)
+     · ✋ 다 핀 손바닥(손바닥이 카메라 쪽) → 💨 대시 (손바닥/손등 인식이 헷갈려 비행과 바꿨어요)
      · 🤚 다 핀 손의 '손등'이 카메라를 향하면 → 🪂 하강·착륙
      · 📏 손날을 세워 | 자로 보이면      → 🪂 하강·착륙 (v8 추가: 손등이 안 보여도 내려와요)
      · 🤙 새끼손가락만      → 🎥 손을 좌우·위아래로 옮기면 시선이 따라 돌고(시선 이동),
                               앞쪽 상대는 자동으로 찾아 초점(락온) — 쏘면 알아서 맞아요 (v9)
      · 👍 엄지 척(어느 손이든) → ⚡ 하늘에서 번개가 내리꽂혀요
-     · 🤟 엄지·검지·새끼만 펴기 → 💨 대시(돌진)
+     · 🤟 엄지·검지·새끼만 펴기 → 🪽 날개·비행 (유지하는 동안 떠올라요)
      · 👌 엄지끝+검지끝을 맞대고 유지 → 그동안 기가 모여요
      · 👁️ 얼굴 시선(켜면)   → 고개를 돌리면 카메라가 따라 돌아요 (워커에서 얼굴 모델을 따로 돌려요)
      · 🛡️ 결계는 화면 버튼(🛡️/Q) — 손동작이 서로 겹치지 않게 손 제스처에서 뺐어요
@@ -374,19 +374,24 @@ export function createHands(opts = {}) {
     onLook({ source: 'hand', active: true, start: fresh, yaw, pitch });
   }
 
-  /* 🪽 날개 — 다 핀 '손바닥'을 카메라(손바닥 쪽)로 보이면 날아올라요 (v8: ✌️ 대신)
-     · 0.25초쯤 계속 보여야 떠요 — 🖐️→✊ 전격을 빨리 쓸 때 실수로 뜨지 않게 */
+  /* 🪽 날개 — 🤟(엄지·검지·새끼)를 유지하면 날아올라요 (손바닥 비행은 손등으로 오인식돼 대시와 교환)
+     · 0.25초쯤 계속 보여야 떠요 — 스쳐 지나갈 때 실수로 뜨지 않게
+     💨 대시 — ✋ 다 핀 손바닥을 0.25초쯤 보이면 한 번 돌진해요 (🖐️→✊ 전격과 겹치지 않게) */
   function flyState(t) {
-    let palm = null;
+    let love = null;
     for (const side of ['Right', 'Left']) {
       const h = S.hands[side];
-      if (h.present && h.shape === 'palm' && h.face > 0) { palm = h; break; }
+      if (h.present && h.shape === 'love') { love = h; break; }
+      if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 250 && !h.dashFired) {
+        h.dashFired = true; onDash(h.side); onLog('✋ 대시 — 돌진!');
+      }
+      if (h.shape !== 'palm') h.dashFired = false;
     }
-    const want = !!palm && t - (palm.palmAt || 0) > 250;
+    const want = !!love && t - (love.loveAt || 0) > 250;
     if (want !== S.fly) {
-      S.fly = want; S.flySrc = want ? 'palm' : '';
+      S.fly = want; S.flySrc = want ? 'love' : '';
       onFly(want, S.flySrc);
-      if (want) onLog('✋ 날개 — 위로 떠올라요');
+      if (want) onLog('🤟 날개 — 위로 떠올라요');
     }
   }
   function chargeInfo() {
@@ -413,7 +418,8 @@ export function createHands(opts = {}) {
     const prev = h.shape;
     h.shape = shape;
     h.shapeAt = t;
-    if (shape === 'palm' && prev !== 'palm') h.palmAt = t;
+    if (shape === 'palm' && prev !== 'palm') { h.palmAt = t; h.dashFired = false; }
+    if (shape === 'love' && prev !== 'love') h.loveAt = t;
     flyState(t);
     // 👌 그립 유지 → 기 모으기
     if (shape === 'ok') { if (h.charging) fire(h); fireBasic(h); setGather(true); return; }
@@ -424,8 +430,8 @@ export function createHands(opts = {}) {
       if (prev !== 'thumbup') onZap(h.side);
       return;
     }
-    // 🤟 대시 — 돌진하고, 손을 풀었다 다시 하면 또 나가요
-    if (shape === 'love') { if (h.charging) fire(h); fireBasic(h); onDash(h.side); return; }
+    // 🤟 날개 — 유지하는 동안 비행(flyState), 손을 풀면 내려와요
+    if (shape === 'love') { if (h.charging) fire(h); fireBasic(h); return; }
     // 🤙 새끼손가락 — 손을 옮겨 시선을 돌리고, 같은 자세면 상대를 찾아 초점(락온)을 잡아요
     if (shape === 'pinky') { if (h.charging) fire(h); fireBasic(h); setLook(true, h); setFocus(true, h); lookTick(); return; }
     if (prev === 'pinky') { setFocus(false, h); setLook(false); }
@@ -443,7 +449,7 @@ export function createHands(opts = {}) {
     }
     if (shape === 'palm') {
       if (h.charging) fire(h);
-      // ✋ 손바닥이 카메라를 보이면 날개(flyState) · 🤚 손등이 보이면 하늘에서 하강(착륙)
+      // ✋ 손바닥이 카메라를 보이면 대시(flyState에서 0.25초 유지 시) · 🤚 손등이 보이면 하강(착륙)
       if (h.face < 0) onLand(h.side);
       return;
     }
@@ -626,7 +632,7 @@ export function createHands(opts = {}) {
         stop();
         return false;
       }
-      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · ✋ 날개 · 🤙 시선·초점 · 👍 번개 · 🤟 대시 · 🤚·손날 하강');
+      onLog('손을 보여 주세요 · 1~4 장전 · ✊ 차징 · 🤟 날개 · 🤙 시선·초점 · 👍 번개 · ✋ 대시 · 🤚·손날 하강');
       onCam('ok', '');
       paint();
       return true;
@@ -647,7 +653,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.16.2', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.16.3', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -866,11 +872,11 @@ export function createHands(opts = {}) {
       if (!h.present) return '—';
       if (h.shape === 'pinky') return S.focus ? '🤙 시선·초점' : '🤙 시선';
       if (h.shape === 'thumbup') return '👍 번개';
-      if (h.shape === 'love') return '🤟 대시';
+      if (h.shape === 'love') return '🤟 날개';
       if (h.shape === 'blade') return '📏 손날 하강';
       if (h.shape === 'ok') return '👌 기 모으기';
       if (h.shape === 'fist') return h.basic ? '✊ 전격' : h.charging ? '✊ 차징' : '✊';
-      if (h.shape === 'palm') return h.face < 0 ? '🤚 하강' : '✋ 날개';
+      if (h.shape === 'palm') return h.face < 0 ? '🤚 하강' : '✋ 대시';
       if (h.fingers >= 1 && h.fingers <= 4) return `${h.fingers}번${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
     };
@@ -921,7 +927,7 @@ export function createHands(opts = {}) {
       h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
       onShape(h, 'fist', t);
     } else if (kind === 'love') {
-      // 🤟 엄지·검지·새끼만 펴고 중지·약지는 접기 → 대시
+      // 🤟 엄지·검지·새끼만 펴고 중지·약지는 접기 → 날개(비행)
       h.fingers = 2; h.thumb = true; h.ext = [true, true, false, false, true]; h.spread = 0.5;
       onShape(h, value === false ? 'other' : 'love', t);
     } else if (kind === 'land') {
@@ -940,7 +946,7 @@ export function createHands(opts = {}) {
       h.ext = [true, true, true, true, true]; h.blade = false;
       if (value === 'back') { h.raw = 'palm'; onShape(h, 'palm', t); }
       else {
-        // ✋ 손바닥 날개 — flyState가 0.25초쯤 유지되면 띄워요(테스트는 바로 띄움)
+        // ✋ 손바닥 대시 — flyState가 0.25초쯤 유지되면 돌진해요(테스트는 바로)
         h.raw = 'palm';
         onShape(h, 'palm', t);
         h.palmAt = t - 400;

@@ -7,7 +7,7 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.16.2';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.16.3';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -110,8 +110,8 @@ function showSetup(preferNet = false) {
         <div class="lab">🖐️ 손 모드 <span style="font-weight:700;opacity:.7">(조이스틱을 잡는 손)</span></div>
         <div class="row" id="mbsHand"><button class="opt" data-h="right">🖐️ 오른손<small>조이스틱 왼쪽</small></button><button class="opt" data-h="left">🫲 왼손<small>조이스틱 오른쪽</small></button></div>
         <div class="note" style="margin-top:4px">배틀 중에는 왼쪽 위 <b>✋ 손 조작</b> 패널(또는 L)에서 언제든 바꿀 수 있어요.</div>
-        <div class="lab">🎨 화질 <span style="font-weight:700;opacity:.7">(끊기면 낮춰요)</span></div>
-        <div class="row" id="mbsGfx"><button class="opt" data-g="auto">🤖 자동<small>기기에 맞춰</small></button><button class="opt" data-g="high">✨ 고<small>그림자·화려한 빛</small></button><button class="opt" data-g="mid">🙂 중<small>그림자 없이</small></button><button class="opt" data-g="low">🔋 저<small>가볍게·배터리</small></button></div>
+        <div class="lab">🎨 품질 <span style="font-weight:700;opacity:.7">(모바일·패드는 가볍게 추천)</span></div>
+        <div class="row" id="mbsGfx"><button class="opt" data-g="auto">🤖 자동<small>기기·속도 맞춤</small></button><button class="opt" data-g="low">🔋 가볍게<small>모바일·패드</small></button><button class="opt" data-g="high">✨ 고품질<small>노트북에서만</small></button></div>
         <div class="row" style="margin-top:5px"><button class="opt" id="mbsFps">📊 FPS 보기<small>화면 아래 프레임 수</small></button></div>
         <div id="mbsNet"></div>
       </div>
