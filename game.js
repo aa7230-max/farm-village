@@ -636,11 +636,11 @@ function perfGovernor(rawDt) {
   if (!renderer || document.hidden) return;
   perfCooldown = Math.max(0, perfCooldown - rawDt);
   perfAcc += rawDt; perfFrames++;
-  if (perfAcc < 2.5) return;
+  if (perfAcc < 1.4) return;
   const fps = perfFrames / perfAcc; perfAcc = 0; perfFrames = 0;
   if (perfCooldown > 0) return;
   const q = qualityMode(), minTier = q === 'light' ? 2 : 0;
-  if (fps < (IS_PAD ? 50 : 42) && perfTier < 3) { perfTier++; perfCooldown = 5; applyPerfTier(); }
+  if (fps < (IS_PAD ? 52 : 42) && perfTier < 3) { perfTier++; perfCooldown = 3; applyPerfTier(); }
   else if (fps > 57 && perfTier > minTier && !IS_COARSE) { perfTier--; perfCooldown = 8; applyPerfTier(); }
 }
 /* ================= 씬 · 렌더러 · 조명 ================= */
@@ -1209,7 +1209,8 @@ function dropGems(x, z, n) {
 }
 // 화면 흔들림 · 히트스톱
 function hitFx(strength) { shake = Math.max(shake, strength); }
-function hitStop(sec) { hitstop = Math.max(hitstop, sec); }
+let hitStopCd = 0;
+function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); }   // 연속 스킬에도 시야 안 멈추게
 
 /* ================= 몬스터 · 보스 ================= */
 function pickKind() {
@@ -1467,7 +1468,9 @@ function updProjs(dt) {
     else { p.sp.position.x += dx / dd * 6 * dt; p.sp.position.z += dz / dd * 6 * dt; }
   }
 }
+let advBarrierUntil = 0;
 function hurtPlayer(d, src) {
+  if (performance.now() < advBarrierUntil) { popup(px, py + 1.9, pz, '🛡️ 막음!', '#9fe4ff'); glowAt(px, py + 1.2, pz, 3.4, 0x57b6ff, .35); return; }
   if (invul > 0 || !G || G.down) return;
   const dmg = Math.max(1, Math.round(d));
   G.hp = Math.max(0, G.hp - dmg);
@@ -2903,10 +2906,42 @@ function paintAdvVoice() {
   if (sm) sm.textContent = on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
 
-/* 🔟 핵심 스킬 13종 (모험) — 번호 음성 1~13번, 연습장·1:1과 같은 번호 */
+/* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
 const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
 let advKiCells = 0;   // 💀 영역전개 조건: 기 모으기로 칸 3개 이상
 const advTenCd = {};
+/* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
+function castAdvBarrier() {
+  if (!G || !running || window.__MB_ON) return false;
+  const now = performance.now();
+  if ((advTenCd.barrier || 0) > now) { toast(`🛡️ 완전 결계 · ${Math.ceil((advTenCd.barrier - now) / 1000)}초 뒤`); return false; }
+  advTenCd.barrier = now + 14000;
+  advBarrierUntil = now + 3500;
+  toast('🛡️ 0번 완전 결계! 3.5초 동안 데미지를 막아요'); sfx('hole'); vib('skill');
+  const grp = new THREE.Group(); scene.add(grp);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), new THREE.MeshBasicMaterial({ color: 0x57b6ff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(1.76, 1), new THREE.MeshBasicMaterial({ color: 0xbfeaff, wireframe: true, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  grp.add(dome, wire);
+  const rings = [];
+  for (let i = 0; i < 3; i++) {
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.9 + i * .45, .07, 6, 44), new THREE.MeshBasicMaterial({ color: [0x9fe4ff, 0xffd27a, 0xffffff][i], transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    r2.rotation.x = Math.PI / 2; r2.position.y = -1 + i * .18; grp.add(r2); rings.push(r2);
+  }
+  advCleanFx(px, pz, 0x57b6ff, true);
+  glowAt(px, py + 1.2, pz, 6, 0x57b6ff, .6); shockwave(px, pz, 5);
+  let t = 0;
+  const iv = setInterval(() => {
+    t += .05;
+    grp.position.set(px, py + 1.05, pz);
+    wire.rotation.y += .09; wire.rotation.x += .04;
+    rings.forEach((r2, i) => { r2.rotation.z += (i % 2 ? -.12 : .09); const s = 1 + Math.sin(t * 7 + i) * .05; r2.scale.setScalar(s); });
+    const fade = t > 3.0 ? Math.max(0, 1 - (t - 3.0) / .5) : Math.min(1, t / .18);
+    dome.material.opacity = .18 * fade; wire.material.opacity = .55 * fade;
+    rings.forEach((r2) => { r2.material.opacity = .95 * fade; });
+    if (t >= 3.5) { clearInterval(iv); scene.remove(grp); toast('🛡️ 완전 결계가 풀렸어요'); }
+  }, 50);
+  return true;
+}
 function castAdvAptDrop() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
@@ -3131,6 +3166,7 @@ function advCleanFx(x, z, col, big) {
   tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
 function castAdvTen(key) {
+  if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
   advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal');
@@ -3157,10 +3193,11 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.8');
+      const mod = await import('./battle/voice.js?v=2026.12.17.9');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'domain'])],
+        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain'])],
         onSkill: (key, text) => {
+          if (key === 'barrier') { castAdvBarrier(); return; }
           const t = aimTarget(34) || (advFocus ? nearestMon(30) : null);
           if (!t) { toast('🎯 정면에 상대가 없어요 — 상대를 바라보고 외쳐 보세요'); vib('skill'); return; }
           castAdvTen(key);
@@ -3347,7 +3384,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.8');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.9');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3975,7 +4012,7 @@ function setupInput() {
     if (e.code === 'Digit7') { e.preventDefault(); castAdvSinkhole(); return; }
     if (e.code === 'Digit8') { e.preventDefault(); castAdvBigSlash(); return; }
     if (e.code === 'Digit9') { e.preventDefault(); castAdvAptDrop(); return; }
-    if (e.code === 'Digit0') { e.preventDefault(); castAdvTidal(); return; }
+    if (e.code === 'Digit0') { e.preventDefault(); castAdvBarrier(); return; }   // 0번 완전 결계 (10번 파도는 음성)
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
@@ -4173,7 +4210,7 @@ app.addEventListener('pointerdown', e => {
     f.textContent = { mage: '🧙', archer: '🏹', warrior: '⚔️' }[profile.cls] || '🧙';
     f.style.borderColor = heroCols[profile.color | 0] || heroCols[0];
     if (n) n.textContent = profile.nick || '모험가';
-    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “1번”부터 “13번”까지 외치면 나가요.';
+    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “0번”부터 “13번”까지 외치면 나가요. 0번은 완전 결계예요.';
   };
   document.querySelectorAll('#colorPick .sw').forEach(b => b.onclick = () => {
     profile.color = +b.dataset.k; saveProfile(); tintPlayer(); paintHero();
@@ -4957,7 +4994,7 @@ function tick(now) {
   const rawDt = Math.min(.05, (now - last) / 1000); last = now;
   perfGovernor(rawDt);
   let dt = rawDt;
-  if (hitstop > 0) { hitstop -= rawDt; dt = rawDt * .08; }
+  if (hitstop > 0) { hitstop -= rawDt; dt = rawDt * .45; }   // 예전 .08배속은 화면이 멈춘 듯했음
   if (running && !freeze && !modalOpen) gameT += dt;
   // 입력 → 목표 속도 (부드럽게 가감속)
   // 줌·저격 중에는 방향키로 시선을 돌립니다(드래그와 같은 방향). 이때 방향키는 이동에 쓰지 않아요.
@@ -5228,7 +5265,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.8';
+const APP_VERSION = '2026.12.17.9';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -6374,7 +6411,7 @@ function openDuel() {
   const btn = 'position:absolute;border:3px solid #fff;color:#fff;font-weight:900;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.35);touch-action:none';
   wrap.innerHTML = '<canvas id="duelCv" style="position:absolute;left:0;top:0"></canvas>' +
     '<div id="duelTop" style="position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 50px);display:flex;justify-content:space-between;align-items:flex-start;gap:6px;padding:8px 10px;pointer-events:none"></div>' +
-    '<button id="duelObs" style="display:none;position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 178px);padding:8px 12px;border-radius:999px;border:3px solid #fff;background:rgba(120,80,40,.92);color:#fff;font:900 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);touch-action:manipulation;pointer-events:auto">🧱 장애물 추가 (0)</button>' +
+    '<button id="duelObs" style="display:none;position:absolute;left:12px;top:calc(env(safe-area-inset-top,0px) + 178px);padding:8px 12px;border-radius:999px;border:3px solid #fff;background:rgba(120,80,40,.92);color:#fff;font:900 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);touch-action:none;pointer-events:auto">🧱 장애물 추가 (0)</button>' +
     '<div id="duelObsPanel" style="display:none;position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 220px);background:rgba(255,250,238,.97);border:3px solid #c9a46a;border-radius:16px;padding:10px;font:800 13px system-ui,sans-serif;color:#4a3320;pointer-events:auto;box-shadow:0 6px 20px rgba(0,0,0,.3)"></div>' +
     '<div id="duelAng" style="position:absolute;left:12px;top:30%;height:32%;width:46px;border-radius:23px;background:rgba(30,40,60,.55);border:2px solid rgba(255,255,255,.85);touch-action:none">' +
       '<div style="position:absolute;left:3px;width:36px;height:36px;border-radius:50%;background:#ffd166;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font:800 11px system-ui,sans-serif;color:#4a3320"></div>' +

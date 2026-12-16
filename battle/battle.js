@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.8';
-import { createVoice } from './voice.js?v=2026.12.17.8';
-import { createVfx } from './vfx.js?v=2026.12.17.8';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.8';
-import { createHands } from './gesture.js?v=2026.12.17.8';
-import { Sfx } from './audio.js?v=2026.12.17.8';
-import { createCompass } from './radar.js?v=2026.12.17.8';
-import { createAtmos } from './atmos.js?v=2026.12.17.8';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.9';
+import { createVoice } from './voice.js?v=2026.12.17.9';
+import { createVfx } from './vfx.js?v=2026.12.17.9';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.9';
+import { createHands } from './gesture.js?v=2026.12.17.9';
+import { Sfx } from './audio.js?v=2026.12.17.9';
+import { createCompass } from './radar.js?v=2026.12.17.9';
+import { createAtmos } from './atmos.js?v=2026.12.17.9';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -297,14 +297,14 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-pullhud.on{display:block}
 #mb-pullhud b{color:#ffe28a;font-size:13px}
 #mb-pullhud small{display:block;font-size:9px;font-weight:700;opacity:.82}
-.mb-sk{position:relative;width:var(--sk);height:var(--sk);border-radius:13px;border:1.5px solid rgba(255,255,255,.86);background:linear-gradient(160deg,rgba(255,253,245,.96),rgba(255,230,200,.88));color:#5a3a1e;font-weight:900;font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 2px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0}
+.mb-sk{position:relative;width:var(--sk);height:var(--sk);border-radius:13px;border:1.5px solid rgba(255,255,255,.86);background:linear-gradient(160deg,rgba(255,253,245,.96),rgba(255,230,200,.88));color:#5a3a1e;font-weight:900;font-size:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;box-shadow:0 2px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0}
 .mb-sk:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(120,80,30,.5)}
 .mb-sk .em{font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.16))}
 .mb-sk .nm{font-size:7.5px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 1px;opacity:.92}
 .mb-sk .cd{position:absolute;inset:-1px;border-radius:13px;background:rgba(10,20,35,.66);color:#fff;font-size:13px;display:none;align-items:center;justify-content:center;font-weight:900}
 .mb-sk.off .cd{display:flex}
 .mb-sk.armed{outline:3px solid #ffe28a;outline-offset:2px}
-#mb-ward{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.45),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center}
+#mb-ward{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#eafcff,#9fd8ff 72%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.45),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center}
 #mb-ward.on{background:radial-gradient(circle at 36% 30%,#ffffff,#57b6ff 70%);box-shadow:0 0 0 3px rgba(159,228,255,.55),0 0 22px rgba(120,210,255,.9)}
 #mb-ward.off{filter:grayscale(.45) brightness(.85)}
 /* ⚡ 기본 전격 — 오른염지 바로 위 */
@@ -319,7 +319,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 /* ✋ 왼쪽 위 통합 컨트롤 — 작은 버튼 하나(✋ ON/OFF)만 떠 있고, 누르면 그 아래로 반투명 패널이 열려요.
    손 조작 켜기/끄기 · 1인칭 · 얼굴 시선 · 시선 초기화 · 소리 · 오른손/왼손 모드 · 가이드 보이기/가리기 · 투명도가 모두 이 패널 하나에 모여 있어요. */
 #mb-hubcol{position:absolute;left:12px;top:98px;z-index:8;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(58vw,214px)}
-#mb-hub{display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:12px;border:2px solid rgba(255,255,255,.42);background:rgba(12,20,32,.58);color:#fff8ea;font-family:inherit;font-weight:900;font-size:11px;line-height:1;backdrop-filter:blur(6px);touch-action:manipulation;box-shadow:0 3px 10px rgba(0,10,25,.22);cursor:pointer}
+#mb-hub{display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:12px;border:2px solid rgba(255,255,255,.42);background:rgba(12,20,32,.58);color:#fff8ea;font-family:inherit;font-weight:900;font-size:11px;line-height:1;backdrop-filter:blur(6px);touch-action:none;box-shadow:0 3px 10px rgba(0,10,25,.22);cursor:pointer}
 #mb-hub .ic{font-size:12px;line-height:1}
 #mb-hub .st{font-size:9.5px;letter-spacing:.4px;opacity:.9}
 #mb-hub .dot{width:6px;height:6px;border-radius:50%;background:#ff9a9a;box-shadow:0 0 5px rgba(255,120,120,.85)}
@@ -329,7 +329,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-hub.open .car{transform:rotate(180deg)}
 #mb-panel{display:none;flex-direction:column;gap:5px;width:min(196px,52vw);padding:7px 8px 8px;border-radius:14px;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(9px);color:#eaf6ff;box-shadow:0 10px 24px rgba(0,8,20,.32)}
 #mb-panel.on{display:flex}
-#mb-panel button{border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff8ea;border-radius:9px;padding:6px 3px;font-family:inherit;font-weight:900;font-size:10.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation;cursor:pointer}
+#mb-panel button{border:1.5px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff8ea;border-radius:9px;padding:6px 3px;font-family:inherit;font-weight:900;font-size:10.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:none;cursor:pointer}
 #mb-panel button:active{background:rgba(143,224,255,.26)}
 #mb-panel button.on{border-color:rgba(143,224,255,.9);background:rgba(30,90,130,.72);color:#fff}
 #mb-panel .g2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -351,7 +351,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-video-wrap.on{display:block}
 #mb-video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
 #mb-handdraw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#mb-handtoggle{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;font-weight:900;touch-action:manipulation}
+#mb-handtoggle{border:2px solid rgba(255,255,255,.4);background:rgba(12,20,32,.62);color:#fff8ea;border-radius:12px;font-weight:900;touch-action:none}
 #mb-handtoggle.on{border-color:#8fe0ff;background:rgba(30,90,130,.75)}
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — 손 이모지 + 한 줄 설명 · 은은한 반투명(기본 72%) · 끌어서 옮기고 · 접고 · ✕로 가려요 */
 #mb-gestguide{position:absolute;left:12px;bottom:calc(162px + var(--btn) + 14px);z-index:8;max-width:min(62vw,216px);max-height:62dvh;overflow-y:auto;display:flex;flex-direction:column;background:rgba(9,16,27,.72);border:1.5px solid rgba(255,255,255,.2);border-radius:12px;padding:3px 7px 5px;backdrop-filter:blur(6px);color:#eaf6ff;font-weight:800;font-size:9.5px;line-height:1.3;pointer-events:auto;opacity:var(--gg-op,.55);transition:opacity .15s,border-color .15s;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
@@ -360,8 +360,8 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-gestguide.gone{display:none}
 #mb-gestguide.moved{left:auto;right:auto;bottom:auto}
 #mb-gg-head{display:flex;align-items:center;gap:2px}
-#mb-gg-tog{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;background:none;border:0;padding:2px 0 2px;color:#fff8ea;font:inherit;font-weight:900;font-size:10px;letter-spacing:-.2px;cursor:pointer;touch-action:manipulation;text-align:left}
-#mb-gg-x{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:0;background:rgba(255,255,255,.13);color:#dff1ff;font-family:inherit;font-weight:900;font-size:9px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:manipulation}
+#mb-gg-tog{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;background:none;border:0;padding:2px 0 2px;color:#fff8ea;font:inherit;font-weight:900;font-size:10px;letter-spacing:-.2px;cursor:pointer;touch-action:none;text-align:left}
+#mb-gg-x{flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:0;background:rgba(255,255,255,.13);color:#dff1ff;font-family:inherit;font-weight:900;font-size:9px;line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;touch-action:none}
 #mb-gg-x:hover{background:rgba(255,120,120,.42)}
 #mb-gg-tog .ic{font-size:11px;line-height:1}
 #mb-gg-tog b{flex:1 1 auto;font-size:10px}
@@ -400,14 +400,14 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb.left #mb-gestguide{left:auto;right:10px;transform:none}
   #mb-gestguide.moved{left:auto;right:auto;transform:none}
 }
-#mb-exit{position:absolute;right:12px;top:100px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:manipulation}
+#mb-exit{position:absolute;right:12px;top:100px;z-index:9;width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.6);color:#fff;font-size:15px;font-weight:900;touch-action:none}
 /* 🔎 카메라 줌 — 탈출 버튼 바로 아래, 엄지로 가까이·멀리 */
 #mb-zoom{position:absolute;right:10px;top:calc(env(safe-area-inset-top,0px) + 148px);z-index:9;display:flex;flex-direction:row;gap:4px;align-items:center}
-#mb-zoom button{width:36px;height:32px;border-radius:11px;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.62);color:#fff8ea;font-size:15px;font-weight:900;touch-action:manipulation;padding:0;line-height:1}
+#mb-zoom button{width:36px;height:32px;border-radius:11px;border:2px solid rgba(255,255,255,.45);background:rgba(12,20,32,.62);color:#fff8ea;font-size:15px;font-weight:900;touch-action:none;padding:0;line-height:1}
 #mb-zoom button:active{background:rgba(60,120,170,.8)}
 #mb-zoom span{font-size:9px;font-weight:900;color:#dff6ff;text-shadow:0 1px 2px #000;letter-spacing:-.2px;white-space:nowrap}
 /* 👤 시점 전환 — 줌 열 맨 아래에 늘 보이게. 누르면 바로 1인칭↔3인칭, 🔍+로 더 당겨도 1인칭 */
-#mb-zoom #mb-view{width:58px;height:34px;border-radius:11px;border:2px solid rgba(143,224,255,.5);background:rgba(18,44,64,.72);color:#eaf6ff;font-size:10.5px;font-weight:900;letter-spacing:-.3px;touch-action:manipulation;padding:0;line-height:1.15;white-space:nowrap}
+#mb-zoom #mb-view{width:58px;height:34px;border-radius:11px;border:2px solid rgba(143,224,255,.5);background:rgba(18,44,64,.72);color:#eaf6ff;font-size:10.5px;font-weight:900;letter-spacing:-.3px;touch-action:none;padding:0;line-height:1.15;white-space:nowrap}
 #mb-zoom #mb-view.on{border-color:#ffb48f;background:rgba(110,54,38,.8);color:#fff2e8}
 #mb-zoom #mb-view:active{background:rgba(60,120,170,.85)}
 #mb-zoom button.fpnext{border-color:rgba(255,180,143,.85);background:rgba(96,50,34,.72);color:#fff2e8}
@@ -453,7 +453,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb.practice .mb-hpwrap.e,#mb.practice #mb-timer,#mb.practice #mb-foeplate,#mb.practice #mb-arrow{display:none}
 #mb-practice .prow{display:flex;gap:4px;align-items:center;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #mb-practice .prow::-webkit-scrollbar{display:none}
-#mb-practice button{flex:0 0 auto;white-space:nowrap;border:1.5px solid rgba(255,255,255,.45);background:rgba(18,24,48,.72);color:#fff8ea;border-radius:9px;padding:3px 6px;font-family:inherit;font-weight:900;font-size:10px;line-height:1.15;touch-action:manipulation;cursor:pointer}
+#mb-practice button{flex:0 0 auto;white-space:nowrap;border:1.5px solid rgba(255,255,255,.45);background:rgba(18,24,48,.72);color:#fff8ea;border-radius:9px;padding:3px 6px;font-family:inherit;font-weight:900;font-size:10px;line-height:1.15;touch-action:none;cursor:pointer}
 #mb-practice button.on{background:rgba(143,116,255,.6);border-color:#ffd34d}
 #mb-practice #mb-void{background:linear-gradient(160deg,#3a2a6a,#120a2a);border-color:#9b6bff}
 #mb-practice #mb-kon{background:linear-gradient(160deg,#7a1220,#2a0510);border-color:#ff5a6a}
@@ -464,7 +464,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-voicebar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 132px);left:152px;z-index:40;display:none;gap:5px;align-items:center;width:auto;max-width:calc(100vw - 164px);box-sizing:border-box}
 #mb-voicebar.show{display:flex}
 
-#mb-mic{flex:0 0 auto;white-space:nowrap;border:2.5px solid #ffd34d;background:rgba(160,30,50,.92);color:#fff;border-radius:999px;padding:7px 12px;font-family:inherit;font-weight:900;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.45);line-height:1.15;touch-action:manipulation;cursor:pointer;backdrop-filter:blur(6px)}
+#mb-mic{flex:0 0 auto;white-space:nowrap;border:2.5px solid #ffd34d;background:rgba(160,30,50,.92);color:#fff;border-radius:999px;padding:7px 12px;font-family:inherit;font-weight:900;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.45);line-height:1.15;touch-action:none;cursor:pointer;backdrop-filter:blur(6px)}
 #mb-mic.on{background:rgba(210,58,74,.85);border-color:#ffd34d;animation:mbmic 1.2s infinite}
 #mb-mic.err{background:rgba(120,52,20,.88);border-color:#ffb066}
 @keyframes mbmic{50%{box-shadow:0 0 0 6px rgba(255,90,90,.25)}}
@@ -527,7 +527,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-combo{top:236px;font-size:16px}
 }
 
-#mb-dash{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.42),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-dash{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.42),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-dash .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,20,35,.6);color:#fff;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
 #mb-dash.off .cd{display:flex}
 .mb-sk .lv{position:absolute;inset:-6px;border-radius:24px;pointer-events:none;opacity:0;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
@@ -606,7 +606,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-camhelp .b.ghost{background:#fff1d4;color:#4a3424;box-shadow:0 4px 0 #ecd3a2}
 #mb-fly .en{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(#7fe0ff calc(var(--en,1)*1turn),rgba(255,255,255,.15) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px))}
 #mb-fly.on{transform:scale(1.06);box-shadow:0 0 0 3px rgba(127,224,255,.7),0 0 22px #7fe0ff}
-#mb-find{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#fff0f0,#ffb3b3 72%);font-size:13px;z-index:8;box-shadow:0 3px 0 rgba(140,40,40,.45),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:manipulation;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-find{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#fff0f0,#ffb3b3 72%);font-size:13px;z-index:8;box-shadow:0 3px 0 rgba(140,40,40,.45),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-find::after{content:'';position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#ff5a5a calc(var(--hold,0)*1turn),rgba(255,255,255,.14) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none;transition:opacity .1s}
 #mb-find.hold::after{opacity:1}
 #mb-find.on{background:radial-gradient(circle at 36% 30%,#ffffff,#ff8a8a 72%);box-shadow:0 0 0 3px rgba(255,120,120,.55),0 0 22px rgba(255,90,90,.8)}
@@ -773,6 +773,7 @@ function ensureDom() {
       <div id="mb-practice-head"><button id="mb-practice-drag" type="button" title="끌어서 메뉴바 이동">⠿ 기술·캐릭터</button><button id="mb-practice-fold" type="button" aria-expanded="true" title="메뉴바 접기·펼치기">접기 ▾</button></div>
       <div class="prow">
         <button data-pcls="mage">🧙 마법사</button><button data-pcls="archer">🏹 궁수</button><button data-pcls="warrior">⚔️ 전사</button>
+        <button id="mb-barrier" title="완전 결계 — 3.5초 무적 방어막 (0번 · 음성 “결계”)">🛡️ 0 결계</button>
         <button id="mb-void" title="공허의 움켜쥠 (5키 · 음성 “움켜쥐어”)">🌑 5 움켜쥠</button>
         <button id="mb-kon" title="콘 — 차원 여우 궁극기 (6키 · 음성 “콘”)">🦊 6 콘</button>
         <button id="mb-sink" title="싱크홀 (7키 · 음성 “싱크홀”)">🕳️ 7 싱크홀</button>
@@ -787,7 +788,7 @@ function ensureDom() {
     <div id="mb-voicebar" style="display:none"><span id="mb-voicetxt"></span><button id="mb-cmd-btn" type="button" aria-expanded="false" style="display:none">📋</button></div>
     <button id="mb-domain-ult" type="button" title="영역전개 — 기 칸 3개 이상에서만 (음성 “영역전개”)">💀 영역전개</button>
     <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
-    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 10종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “1번”부터 “13번”까지. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
+    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 14종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “0번”부터 “13번”까지. 0번은 완전 결계예요. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
     <div id="mb-bars"></div>
     <div id="mb-nums"></div>
@@ -818,7 +819,7 @@ function ensureDom() {
     <div id="mb-lact">
       <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
       <button id="mb-land" title="빠른 착륙 — 공중에서 누르면 바로 내려와요 (H)">🛬<small>착륙</small></button>
-      <button id="mb-mic" title="음성 공격 — 1번부터 13번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
+      <button id="mb-mic" title="음성 공격 — 0번부터 13번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
     </div>
     <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
     <div id="mb-combo"></div>
@@ -1449,7 +1450,7 @@ function toast(text, ms = 1600) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove('on'), ms);
 }
-function shake(power = 1) { B.shake = Math.min(1.4, B.shake + power); }
+function shake(power = 1) { B.shake = Math.min(0.85, B.shake + power * 0.55); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
 function later(sec, fn) { B.timers.push({ t: sec, fn }); }
 
 const _pv = new THREE.Vector3();
@@ -2016,6 +2017,7 @@ function voiceSkill(key, text) {
    · 발동 지연(0.45초) 동안 상대가 대쉬하면 회피 판정 — 빗나간 자리에만 연출이 남아요.
    · 연습장은 정면 초점 건물 기준이에요. */
 function voiceFocusCast(key) {
+  if (key === 'barrier') return castBarrier('voice');   // 🛡️ 방어 스킬은 정면 상대가 없어도 발동
   const ten = TEN_BY_KEY[key];
   const sk = SKILL_BY_KEY[key] || {};
   const range = sk.range || 64;
@@ -2069,7 +2071,7 @@ function openBook() {
   grid.innerHTML = TEN_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-ten="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
   grid.querySelectorAll('[data-ten]').forEach((b) => b.addEventListener('click', () => { el('mb-book').classList.add('hidden'); castTenSkill(b.dataset.ten, 'book'); }));
 }
-const CLEAN_MODE = { fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
+const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
 function castTenSkill(key, from = 'ten') {
   if (!B.open || !B.ready || B.over || B.paused) return false;
   // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
@@ -2077,6 +2079,7 @@ function castTenSkill(key, from = 'ten') {
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
+  if (key === 'barrier') return castBarrier(from);
   if (key === 'voidgrip') return castVoidGrip(from);
   if (key === 'kon') return castKon(from);
   if (key === 'sinkhole') return castSinkhole(from);
@@ -2095,6 +2098,26 @@ function castTenSkill(key, from = 'ten') {
   toast(`${sk.em} ${TEN_BY_KEY[key].n}번 ${TEN_BY_KEY[key].kr}!`, 1000);
   castSkill('player', sk, 0.95, tgt, {});
   return true;
+}
+/* 🛡️ 0번 완전 결계 — 잠깐 동안 방어막이 모든 데미지를 막아요 */
+function barrierActive() { return (B.barrierUntil || 0) > performance.now(); }
+function castBarrier(from = 'button') {
+  if (!B.ready || B.over || !B.player.alive) return false;
+  const now = performance.now();
+  if (!B.practice && (B.tenCdUntil.barrier || 0) > now) { toast(`🛡️ 완전 결계 · ${Math.ceil((B.tenCdUntil.barrier - now) / 1000)}초 뒤`, 900); return false; }
+  if (!B.practice && B.player.ki < BARRIER.ki - 0.01) { toast(`⚡ 기가 모자라요 · 완전 결계는 ${BARRIER.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice) spendKi(B.player, BARRIER.ki);
+  B.tenCdUntil.barrier = B.practice ? 0 : now + BARRIER.cd * 1000;
+  B.barrierUntil = now + BARRIER.dur * 1000;
+  setWard(true, 'barrier');
+  const pp = B.player.pos.clone();
+  B.vfx.cleanFx && B.vfx.cleanFx(pp.clone().setY(0), 0x57b6ff, 4, 1.7);   // 다겹 마법진 돔
+  B.vfx.castRing && B.vfx.castRing(pp, 0x9fe4ff);
+  B.vfx.ring(pp, 0xffd27a, 3.6, 0.6);
+  B.vfx.burst(pp.clone().add(V(0, 1.1, 0)), 0x9fe4ff, 16, 0.7);
+  toast(`🛡️ 0번 완전 결계! ${BARRIER.dur}초 동안 데미지를 막아요`, 1400);
+  Sfx.ward && Sfx.ward(true); buzz(HAPTIC.skill || 18);
+  paintPractice(); return true;
 }
 function kiCells() { return Math.floor((B.player ? B.player.ki : 0) / 25); }   // 기 칸 1개 = 기 25 (최대 4칸)
 function domainReady() { return B.practice || kiCells() >= 3; }
@@ -2230,12 +2253,13 @@ function paintVoice() {
     : listening && st.reason === 'no-speech' ? '안 들려요 — 마이크 가까이서 짧게 “불꽃”처럼 말해 보세요'
     : listening && st.reason === 'network' ? '인식 서버 연결이 약해요 — 자동으로 다시 듣는 중'
     : listening && st.reason ? `다시 듣는 중 (${st.reason}) — 짧게 말해 보세요`
-    : listening ? '듣는 중 — “1번”부터 “13번”까지 외쳐 보세요'
+    : listening ? '듣는 중 — “0번”부터 “13번”까지 외쳐 보세요'
     : '“1번”처럼 번호로 말해 보세요';
 }
 function wirePractice() {
   if (wirePractice._done) return; wirePractice._done = true;
   document.querySelectorAll('#mb-practice [data-pcls]').forEach((b) => b.addEventListener('click', () => switchPracticeClass(b.dataset.pcls)));
+  el('mb-barrier')?.addEventListener('click', () => castBarrier('button'));
   el('mb-void')?.addEventListener('click', () => castVoidGrip('button'));
   el('mb-kon')?.addEventListener('click', () => castKon('button'));
   el('mb-sink')?.addEventListener('click', () => castSinkhole('button'));
@@ -2277,7 +2301,7 @@ function wirePractice() {
     const v = ensureVoice();
     paintVoice();
     const on = await v.toggle();   // 마이크 권한을 명시 요청하고 결과를 기다려요
-    if (on) toast('🎙️ 음성 공격 켜짐 — “1번”부터 “13번”까지 외쳐 보세요', 2000);
+    if (on) toast('🎙️ 음성 공격 켜짐 — “0번”부터 “13번”까지 외쳐 보세요', 2000);
     else if (v.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐', 1200);
     paintVoice();
   });
@@ -2574,9 +2598,7 @@ function bindInput() {
     if (e.code === 'Digit7') { castSinkhole('key'); e.preventDefault(); }
     if (e.code === 'Digit8') { castBigSlash('key'); e.preventDefault(); }
     if (e.code === 'Digit9') { castAptDrop('key'); e.preventDefault(); }
-    if (e.code === 'Digit0') { castTidal('key'); e.preventDefault(); }
-    if (e.code === 'Digit9') { castDomain('key'); e.preventDefault(); }
-    if (e.code === 'Digit0') { castLightning('key'); e.preventDefault(); }
+    if (e.code === 'Digit0') { castBarrier('key'); e.preventDefault(); }   // 0번 완전 결계 (10번 파도는 음성·버튼)
     if (e.code === 'Space') { jump('player'); e.preventDefault(); }
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
@@ -3579,7 +3601,7 @@ function meleeHit(m) {
     B.vfx.burst(foe.pos.clone().add(V(0, 1.2 + foe.air, 0)), heavy ? 0xffd27a : 0xffc8a0, heavy ? 16 : 8, 0.7);
     shake(heavy ? 1 : 0.22);
     buzz(heavy ? HAPTIC.heavy : HAPTIC.hit);
-    if (heavy) { B.hitstop = 0.08; dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
+    if (heavy) { B.hitstop = Math.min(B.hitstop, 0.035); dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
   }
   // 가까운 적 건물·엄폐물도 할퀴어요
   for (const b of [...aliveBuildings('enemy'), ...aliveCovers()]) {
@@ -3761,7 +3783,7 @@ function fly(who, sk, from, to, onHit, o = {}) {
       if (!f.alive) return true;
       const hd = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
       const dy = Math.abs(pos.y - (f.air + 1.0));
-      const warded = f === B.player ? B.wardOn : f.ward > 0;
+      const warded = f === B.player ? (B.wardOn || barrierActive()) : f.ward > 0;
       if (!o.noWard && warded && hd < 1.7 && dy < 1.9) { p.deflected = true; return false; }
       if (hd < (o.hitR || 0.95) && dy < (f.air > 1 ? 1.8 : 1.5)) {
         if (f.inv > 0) {
@@ -3788,7 +3810,7 @@ function deflect(p, who, sk, pos, onHit, o) {
   if (parry) Sfx.parry(); else Sfx.ward(true);
   B.deflects = (B.deflects || 0) + 1;
   if (parry) {
-    B.parries++; B.wardAt = 0; B.hitstop = 0.06;
+    B.parries++; B.wardAt = 0; B.hitstop = Math.min(B.hitstop, 0.03);
     B.vfx.explosion(pos.clone(), 0xbfeaff, 1.15);
     B.vfx.ring(pos.clone(), 0xdff6ff, 2.8, 0.42);
     shake(0.9); buzz(HAPTIC.heavy); hitVignette(0.25);
@@ -4096,7 +4118,7 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
   if (f.alive) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
     const dy = vertical ? 0 : Math.abs(pos.y - (f.air + 0.9));
-    const warded = f === B.player ? B.wardOn : (f.ward || 0) > 0;
+    const warded = f === B.player ? (B.wardOn || barrierActive()) : (f.ward || 0) > 0;
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
     const inR = dU < sk.splash + 1.2 + extra && dy < sk.splash + 2;
     if (inR && warded && sk.kind === 'zap') {
@@ -4160,7 +4182,7 @@ function damageUnit(side, dmg, by, quiet = false) {
     const t = performance.now();
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
     dmg = Math.round(dmg * (1 + comboBonus()));
-    if (dmg >= 40 && !quiet) { B.hitstop = 0.07; buzz(16); }
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); buzz(16); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
   if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); }
@@ -4194,6 +4216,11 @@ function hitBot(dmg, quiet = false) {
 
 function hitPlayer(dmg, quiet = false) {
   if (!B.player.alive) return;
+  if (barrierActive()) {   // 🛡️ 완전 결계: 데미지 전부 막음
+    B.vfx.wardPulse(0x9fe4ff);
+    if (!quiet) dmgText(B.player.pos.clone().add(V(0, 2.0, 0)), '🛡️ 막음!', '#9fe4ff', true);
+    return;
+  }
   let d = dmg;
   if (B.wardOn) {
     d = Math.round(dmg * (1 - SHIELD.reduce));
@@ -4890,7 +4917,7 @@ function loop(now) {
   const mdt = Math.min(raw, 0.25);
   const n = Math.max(1, Math.ceil(mdt / 0.034));
   for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n));
-  const slow = B.hitstop > 0 ? 0.15 : 1;            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
+  const slow = B.hitstop > 0 ? 0.45 : 1;   // 시야 멈춤 방지: 예전 0.15배속은 연속 타격 시 화면이 멈춘 듯했음            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
   B.hitstop = Math.max(0, B.hitstop - raw);
   safe('step', () => step(clamp(raw, 0.001, 0.05) * slow));
   safe('perf', () => autoQuality(raw));
@@ -5311,6 +5338,7 @@ function step(dt) {
   }
 
   // 결계
+  if (B.barrierUntil && !barrierActive()) { B.barrierUntil = 0; setWard(false, 'barrier'); toast('🛡️ 완전 결계가 풀렸어요', 900); }
   if (B.vfx.ward) {
     B.vfx.ward.m.position.set(P.pos.x, 0.95 + P.air, P.pos.z);
     if (E.ward > 0) {
@@ -5403,7 +5431,7 @@ function step(dt) {
     // 순수 3인칭 — 벽에 끼지 않게 밀어내고 부드럽게 따라가요
     camAvoid(look, camPos);
     if (B.shake > 0.001) {
-      B.shake = Math.max(0, B.shake - dt * 2.4);
+      B.shake = Math.max(0, B.shake - dt * 3.4);
       camPos.x += (Math.random() - 0.5) * B.shake * 0.9;
       camPos.y += (Math.random() - 0.5) * B.shake * 0.6;
     }
@@ -5412,7 +5440,7 @@ function step(dt) {
   } else if (fpK > 0.98) {
     // 순수 1인칭 — 눈이 곧 카메라예요
     const cpos = fpHead.clone();
-    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 2.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
+    if (B.shake > 0.001) { B.shake = Math.max(0, B.shake - dt * 3.4); cpos.x += (Math.random() - 0.5) * B.shake * 0.5; cpos.y += (Math.random() - 0.5) * B.shake * 0.35; }
     B.camera.position.copy(cpos);
     B.camera.lookAt(cpos.clone().addScaledVector(fwd, 10));
     const xh = el('mb-xh'); if (xh) xh.classList.toggle('lock', !!B.fpTgt);
@@ -5525,10 +5553,11 @@ function airHud(P, E) {
 /* 자동 품질: 2초마다 평균 프레임을 보고 해상도·이펙트를 맞춰요 (폰에서 버벅임 방지) */
 function autoQuality(raw) {
   B.perfT += raw;
-  if (B.perfT < 2) return;
+  if (B.perfT < 1) return;
   B.perfT = 0;
-  if (B.frameMs > 24 && B.dpr > 0.7) {
-    B.dpr = Math.max(0.7, B.dpr - 0.15);
+  const fxLoad = B.vfx && B.vfx.stats ? B.vfx.stats() : null;
+  if ((B.frameMs > 22 || (fxLoad && (fxLoad.fx > 60 || fxLoad.sparks > 200))) && B.dpr > 0.62) {
+    B.dpr = Math.max(0.62, B.dpr - 0.15);
     B.renderer.setPixelRatio(B.dpr); resize();
     // 이펙트는 한 단계씩만 낮춰요(고→보통→경량). 손으로 '고'를 골랐으면 해상도만 낮추고 이펙트는 지켜요
     if (B.vfx.quality && (B.gfx === 'auto' || B.frameMs > 34)) B.vfx.setQuality(B.vfx.quality - 1);

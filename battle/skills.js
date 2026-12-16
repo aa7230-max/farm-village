@@ -144,7 +144,7 @@ export const DOMAIN_ULT = {
   desc: '기 칸 3개 이상에서만 — 하늘이 조각나고 거대 해골이 이빨로 물어 으깨는 최종필살기',
 };
 
-/* 🔟 핵심 스킬 13종 — 번호 음성 명령 중심(1~13번). 이름으로도 불러요.
+/* 🔟 핵심 스킬 14종 — 번호 음성 명령 중심(0~13번). 이름으로도 불러요.
    Small Magic 연출 원리(모으기·던지기·소용돌이·베기 궤적·창 던지기)를 팜게임식으로 재해석. */
 export const RUNE_BEAM = {
   key: 'runebeam', kr: '룬 빔', krShort: '룬 빔', em: '🔮', kind: 'runebeam',
@@ -161,7 +161,13 @@ export const TERRA = {
   dmg: 76, splash: 10.5, bld: 2.3, cd: 12, ki: 60, speed: 0, size: 2.2, col: 0xffa04a, glow: 0xff5a2a, range: 64,
   desc: '땅이 여러 겹으로 갈라져 무너지고, 끝나면 복구돼요 (13번)',
 };
+export const BARRIER = {
+  key: 'barrier', kr: '완전 결계', krShort: '결계', em: '🛡️', kind: 'barrier',
+  dmg: 0, splash: 0, bld: 0, cd: 14, ki: 25, dur: 3.5, speed: 0, size: 1.6, col: 0x9fe4ff, glow: 0x57b6ff, range: 0,
+  desc: '3.5초 동안 방어막이 모든 데미지를 막아요 (0번)',
+};
 export const TEN_SKILLS = [
+  { n:0, key:'barrier', kr:'완전 결계', em:'🛡️', cd:14, desc:'3.5초 동안 모든 데미지를 막는 방어막' },
   { n:1, key:'fire', kr:'불꽃', em:'🔥', cd:0.9, desc:'모아서 던지는 화염구 — 주위까지 번져요' },
   { n:2, key:'frost', kr:'얼음', em:'❄️', cd:1.6, desc:'서리 창 — 얼음 가시가 솟고 느려져요' },
   { n:3, key:'meteor', kr:'운석', em:'☄️', cd:3.6, desc:'하늘에서 떨어지는 별 조각 — 건물 붕괴' },
@@ -178,4 +184,4 @@ export const TEN_SKILLS = [
 ];
 export const TEN_BY_KEY = Object.fromEntries(TEN_SKILLS.map((s) => [s.key, s]));
 
-Object.assign(SKILL_BY_KEY, { aptdrop: APT_DROP, tidal: TIDAL, runebeam: RUNE_BEAM, firewave: FIRE_WAVE, terra: TERRA, domain: DOMAIN_ULT });
+Object.assign(SKILL_BY_KEY, { barrier: BARRIER, aptdrop: APT_DROP, tidal: TIDAL, runebeam: RUNE_BEAM, firewave: FIRE_WAVE, terra: TERRA, domain: DOMAIN_ULT });
