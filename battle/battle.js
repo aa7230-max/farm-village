@@ -2176,16 +2176,20 @@ function castDomainUlt(from = 'button') {
   toast('💀 영역전개!', 2000); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
   const redEl = el('mb-konred');
   if (redEl) { redEl.style.opacity = '1'; clearTimeout(castDomainUlt._rt); castDomainUlt._rt = setTimeout(() => { redEl.style.opacity = '0'; }, 4200); }
-  B.vfx.domainSkull(c, clamp(DOMAIN_ULT.splash * 0.85, 8, 12), {
-    onBite: (stage) => {
-      blastAt(c, DOMAIN_ULT, stage === 1 ? 1 : 0.45);
-      B.arena.scorch(c.x, c.z, DOMAIN_ULT.splash * 1.25, 1.6);
-      B.arena.crater(c.x, c.z, DOMAIN_ULT.splash * 0.6, 1.8);
-      const burnt = B.arena.burnTrees ? B.arena.burnTrees(c.x, c.z, DOMAIN_ULT.splash) : 0;
-      if (stage === 1) toast('💀 해골이 이빨로 물어 으깨요!', 1600);
-    },
-    onEnd: () => { if (redEl) redEl.style.opacity = '0'; toast('🌤️ 하늘이 원래대로 돌아왔어요', 1400); },
-  });
+  const cls = B.cls || 'mage';
+  const onHit = (stage) => {
+    const power = cls === 'archer' ? 0.38 : stage === 1 ? 1 : cls === 'warrior' ? 0.5 : 0.45;
+    blastAt(c, DOMAIN_ULT, power);
+    B.arena.scorch(c.x, c.z, DOMAIN_ULT.splash * (cls === 'warrior' ? 1.7 : 1.25), 1.6);
+    B.arena.crater(c.x, c.z, DOMAIN_ULT.splash * 0.6, 1.8);
+    if (B.arena.burnTrees) B.arena.burnTrees(c.x, c.z, DOMAIN_ULT.splash);
+    if (stage === 1) toast(cls === 'archer' ? '🏹 하늘 소용돌이에서 우박이 쏟아져요!' : cls === 'warrior' ? '⚔️ 지형이 반으로 갈라져 검게 그을려요!' : '💀 해골이 이빨로 물어 으깨요!', 1600);
+  };
+  const onEnd = () => { if (redEl) redEl.style.opacity = '0'; toast(cls === 'warrior' ? '🌍 갈라진 지형이 원래대로 복구됐어요' : '🌤️ 하늘이 원래대로 돌아왔어요', 1400); };
+  const RR = clamp(DOMAIN_ULT.splash * 0.85, 8, 12);
+  if (cls === 'archer' && B.vfx.domainArcher) B.vfx.domainArcher(c, RR, { onHit, onEnd });
+  else if (cls === 'warrior' && B.vfx.domainWarrior) B.vfx.domainWarrior(c, RR, { onHit, onEnd });
+  else B.vfx.domainSkull(c, RR, { onBite: onHit, onEnd });
   paintDomainBtn(); paintPractice(); return true;
 }
 function bookBlast(c, sk, power = 1) {
