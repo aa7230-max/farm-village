@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.8';
-import { createVoice } from './voice.js?v=2026.12.17.8';
-import { createVfx } from './vfx.js?v=2026.12.17.8';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.8';
-import { createHands } from './gesture.js?v=2026.12.17.8';
-import { Sfx } from './audio.js?v=2026.12.17.8';
-import { createCompass } from './radar.js?v=2026.12.17.8';
-import { createAtmos } from './atmos.js?v=2026.12.17.8';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.9';
+import { createVoice } from './voice.js?v=2026.12.17.9';
+import { createVfx } from './vfx.js?v=2026.12.17.9';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.9';
+import { createHands } from './gesture.js?v=2026.12.17.9';
+import { Sfx } from './audio.js?v=2026.12.17.9';
+import { createCompass } from './radar.js?v=2026.12.17.9';
+import { createAtmos } from './atmos.js?v=2026.12.17.9';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -773,6 +773,7 @@ function ensureDom() {
       <div id="mb-practice-head"><button id="mb-practice-drag" type="button" title="끌어서 메뉴바 이동">⠿ 기술·캐릭터</button><button id="mb-practice-fold" type="button" aria-expanded="true" title="메뉴바 접기·펼치기">접기 ▾</button></div>
       <div class="prow">
         <button data-pcls="mage">🧙 마법사</button><button data-pcls="archer">🏹 궁수</button><button data-pcls="warrior">⚔️ 전사</button>
+        <button id="mb-barrier" title="완전 결계 — 3.5초 무적 방어막 (0번 · 음성 “결계”)">🛡️ 0 결계</button>
         <button id="mb-void" title="공허의 움켜쥠 (5키 · 음성 “움켜쥐어”)">🌑 5 움켜쥠</button>
         <button id="mb-kon" title="콘 — 차원 여우 궁극기 (6키 · 음성 “콘”)">🦊 6 콘</button>
         <button id="mb-sink" title="싱크홀 (7키 · 음성 “싱크홀”)">🕳️ 7 싱크홀</button>
@@ -787,7 +788,7 @@ function ensureDom() {
     <div id="mb-voicebar" style="display:none"><span id="mb-voicetxt"></span><button id="mb-cmd-btn" type="button" aria-expanded="false" style="display:none">📋</button></div>
     <button id="mb-domain-ult" type="button" title="영역전개 — 기 칸 3개 이상에서만 (음성 “영역전개”)">💀 영역전개</button>
     <div id="mb-cmdlist" aria-label="음성 명령 목록"></div>
-    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 10종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “1번”부터 “13번”까지. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
+    <div id="mb-book" class="hidden"><div class="card"><h3>🔟 핵심 스킬 14종</h3><p>음성은 번호로 외치는 게 가장 정확해요 — “0번”부터 “13번”까지. 0번은 완전 결계예요. 이름으로도 돼요. 탭하면 바로 발동, 연습장에서는 쿨타임이 없어요.</p><div id="mb-book-grid"></div><button id="mb-book-close">닫기</button></div></div>
     <div id="mb-radar"><canvas id="mb-radar-cv"></canvas></div>
     <div id="mb-bars"></div>
     <div id="mb-nums"></div>
@@ -818,7 +819,7 @@ function ensureDom() {
     <div id="mb-lact">
       <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
       <button id="mb-land" title="빠른 착륙 — 공중에서 누르면 바로 내려와요 (H)">🛬<small>착륙</small></button>
-      <button id="mb-mic" title="음성 공격 — 1번부터 13번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
+      <button id="mb-mic" title="음성 공격 — 0번부터 13번, 영역전개"><i id="mb-mic-dot"></i>🎙️</button>
     </div>
     <div id="mb-charge"><b></b><div><i></i></div><small></small></div>
     <div id="mb-combo"></div>
@@ -2016,6 +2017,7 @@ function voiceSkill(key, text) {
    · 발동 지연(0.45초) 동안 상대가 대쉬하면 회피 판정 — 빗나간 자리에만 연출이 남아요.
    · 연습장은 정면 초점 건물 기준이에요. */
 function voiceFocusCast(key) {
+  if (key === 'barrier') return castBarrier('voice');   // 🛡️ 방어 스킬은 정면 상대가 없어도 발동
   const ten = TEN_BY_KEY[key];
   const sk = SKILL_BY_KEY[key] || {};
   const range = sk.range || 64;
@@ -2069,7 +2071,7 @@ function openBook() {
   grid.innerHTML = TEN_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-ten="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
   grid.querySelectorAll('[data-ten]').forEach((b) => b.addEventListener('click', () => { el('mb-book').classList.add('hidden'); castTenSkill(b.dataset.ten, 'book'); }));
 }
-const CLEAN_MODE = { fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
+const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
 function castTenSkill(key, from = 'ten') {
   if (!B.open || !B.ready || B.over || B.paused) return false;
   // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
@@ -2077,6 +2079,7 @@ function castTenSkill(key, from = 'ten') {
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
+  if (key === 'barrier') return castBarrier(from);
   if (key === 'voidgrip') return castVoidGrip(from);
   if (key === 'kon') return castKon(from);
   if (key === 'sinkhole') return castSinkhole(from);
@@ -2095,6 +2098,26 @@ function castTenSkill(key, from = 'ten') {
   toast(`${sk.em} ${TEN_BY_KEY[key].n}번 ${TEN_BY_KEY[key].kr}!`, 1000);
   castSkill('player', sk, 0.95, tgt, {});
   return true;
+}
+/* 🛡️ 0번 완전 결계 — 잠깐 동안 방어막이 모든 데미지를 막아요 */
+function barrierActive() { return (B.barrierUntil || 0) > performance.now(); }
+function castBarrier(from = 'button') {
+  if (!B.ready || B.over || !B.player.alive) return false;
+  const now = performance.now();
+  if (!B.practice && (B.tenCdUntil.barrier || 0) > now) { toast(`🛡️ 완전 결계 · ${Math.ceil((B.tenCdUntil.barrier - now) / 1000)}초 뒤`, 900); return false; }
+  if (!B.practice && B.player.ki < BARRIER.ki - 0.01) { toast(`⚡ 기가 모자라요 · 완전 결계는 ${BARRIER.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice) spendKi(B.player, BARRIER.ki);
+  B.tenCdUntil.barrier = B.practice ? 0 : now + BARRIER.cd * 1000;
+  B.barrierUntil = now + BARRIER.dur * 1000;
+  setWard(true, 'barrier');
+  const pp = B.player.pos.clone();
+  B.vfx.cleanFx && B.vfx.cleanFx(pp.clone().setY(0), 0x57b6ff, 4, 1.7);   // 다겹 마법진 돔
+  B.vfx.castRing && B.vfx.castRing(pp, 0x9fe4ff);
+  B.vfx.ring(pp, 0xffd27a, 3.6, 0.6);
+  B.vfx.burst(pp.clone().add(V(0, 1.1, 0)), 0x9fe4ff, 16, 0.7);
+  toast(`🛡️ 0번 완전 결계! ${BARRIER.dur}초 동안 데미지를 막아요`, 1400);
+  Sfx.ward && Sfx.ward(true); buzz(HAPTIC.skill || 18);
+  paintPractice(); return true;
 }
 function kiCells() { return Math.floor((B.player ? B.player.ki : 0) / 25); }   // 기 칸 1개 = 기 25 (최대 4칸)
 function domainReady() { return B.practice || kiCells() >= 3; }
@@ -2230,12 +2253,13 @@ function paintVoice() {
     : listening && st.reason === 'no-speech' ? '안 들려요 — 마이크 가까이서 짧게 “불꽃”처럼 말해 보세요'
     : listening && st.reason === 'network' ? '인식 서버 연결이 약해요 — 자동으로 다시 듣는 중'
     : listening && st.reason ? `다시 듣는 중 (${st.reason}) — 짧게 말해 보세요`
-    : listening ? '듣는 중 — “1번”부터 “13번”까지 외쳐 보세요'
+    : listening ? '듣는 중 — “0번”부터 “13번”까지 외쳐 보세요'
     : '“1번”처럼 번호로 말해 보세요';
 }
 function wirePractice() {
   if (wirePractice._done) return; wirePractice._done = true;
   document.querySelectorAll('#mb-practice [data-pcls]').forEach((b) => b.addEventListener('click', () => switchPracticeClass(b.dataset.pcls)));
+  el('mb-barrier')?.addEventListener('click', () => castBarrier('button'));
   el('mb-void')?.addEventListener('click', () => castVoidGrip('button'));
   el('mb-kon')?.addEventListener('click', () => castKon('button'));
   el('mb-sink')?.addEventListener('click', () => castSinkhole('button'));
@@ -2277,7 +2301,7 @@ function wirePractice() {
     const v = ensureVoice();
     paintVoice();
     const on = await v.toggle();   // 마이크 권한을 명시 요청하고 결과를 기다려요
-    if (on) toast('🎙️ 음성 공격 켜짐 — “1번”부터 “13번”까지 외쳐 보세요', 2000);
+    if (on) toast('🎙️ 음성 공격 켜짐 — “0번”부터 “13번”까지 외쳐 보세요', 2000);
     else if (v.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐', 1200);
     paintVoice();
   });
@@ -2574,9 +2598,7 @@ function bindInput() {
     if (e.code === 'Digit7') { castSinkhole('key'); e.preventDefault(); }
     if (e.code === 'Digit8') { castBigSlash('key'); e.preventDefault(); }
     if (e.code === 'Digit9') { castAptDrop('key'); e.preventDefault(); }
-    if (e.code === 'Digit0') { castTidal('key'); e.preventDefault(); }
-    if (e.code === 'Digit9') { castDomain('key'); e.preventDefault(); }
-    if (e.code === 'Digit0') { castLightning('key'); e.preventDefault(); }
+    if (e.code === 'Digit0') { castBarrier('key'); e.preventDefault(); }   // 0번 완전 결계 (10번 파도는 음성·버튼)
     if (e.code === 'Space') { jump('player'); e.preventDefault(); }
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
@@ -3761,7 +3783,7 @@ function fly(who, sk, from, to, onHit, o = {}) {
       if (!f.alive) return true;
       const hd = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
       const dy = Math.abs(pos.y - (f.air + 1.0));
-      const warded = f === B.player ? B.wardOn : f.ward > 0;
+      const warded = f === B.player ? (B.wardOn || barrierActive()) : f.ward > 0;
       if (!o.noWard && warded && hd < 1.7 && dy < 1.9) { p.deflected = true; return false; }
       if (hd < (o.hitR || 0.95) && dy < (f.air > 1 ? 1.8 : 1.5)) {
         if (f.inv > 0) {
@@ -4096,7 +4118,7 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
   if (f.alive) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
     const dy = vertical ? 0 : Math.abs(pos.y - (f.air + 0.9));
-    const warded = f === B.player ? B.wardOn : (f.ward || 0) > 0;
+    const warded = f === B.player ? (B.wardOn || barrierActive()) : (f.ward || 0) > 0;
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
     const inR = dU < sk.splash + 1.2 + extra && dy < sk.splash + 2;
     if (inR && warded && sk.kind === 'zap') {
@@ -4194,6 +4216,11 @@ function hitBot(dmg, quiet = false) {
 
 function hitPlayer(dmg, quiet = false) {
   if (!B.player.alive) return;
+  if (barrierActive()) {   // 🛡️ 완전 결계: 데미지 전부 막음
+    B.vfx.wardPulse(0x9fe4ff);
+    if (!quiet) dmgText(B.player.pos.clone().add(V(0, 2.0, 0)), '🛡️ 막음!', '#9fe4ff', true);
+    return;
+  }
   let d = dmg;
   if (B.wardOn) {
     d = Math.round(dmg * (1 - SHIELD.reduce));
@@ -5311,6 +5338,7 @@ function step(dt) {
   }
 
   // 결계
+  if (B.barrierUntil && !barrierActive()) { B.barrierUntil = 0; setWard(false, 'barrier'); toast('🛡️ 완전 결계가 풀렸어요', 900); }
   if (B.vfx.ward) {
     B.vfx.ward.m.position.set(P.pos.x, 0.95 + P.air, P.pos.z);
     if (E.ward > 0) {
