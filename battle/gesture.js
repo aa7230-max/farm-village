@@ -75,6 +75,7 @@ function newHand(side) {
     far: 0, depth: 0, depthAt: 0,
     loaded: -1, charging: false, chargeAt: 0, lostAt: 0, rearmAt: 0,
     palmAt: 0, backAt: 0, bladeAt: 0, pinkyAt: 0, focusAt: 0,
+    zone: 'chest', phase: 'idle', speed: 0, svx: 0, svy: 0, throwPow: 0, pinchOn: false, pinchAt: 0, drawLen: 0, lastPinchX: 0, lastPinchY: 0,
   };
 }
 
@@ -203,6 +204,23 @@ export function createHands(opts = {}) {
     h.vx = clamp((px - h.rx) / vdt, -3, 3); h.vy = clamp((py - h.ry) / vdt, -3, 3);
     h.rx = px; h.ry = py;
     h.sx = px; h.sy = py;
+    // 🖐️ 유연한 단계 인식: 속도 EMA + 구역 히스테리시스 + 핀치 그리기 궤적
+    const va = clamp(dt * 14, 0.18, 0.65);
+    h.svx = lerp(h.svx || 0, h.vx, va); h.svy = lerp(h.svy || 0, h.vy, va);
+    h.speed = Math.hypot(h.svx, h.svy);
+    h.throwPow = clamp((h.speed - 0.55) / 1.9, 0, 1);   // 빠르게 던질수록 발동이 세져요
+    const zMargin = 0.045;
+    if (h.zone !== 'head' && py < 0.34 - zMargin) h.zone = 'head';
+    else if (h.zone === 'head' && py > 0.34 + zMargin) h.zone = py > 0.68 ? 'low' : 'chest';
+    else if (h.zone !== 'low' && py > 0.68 + zMargin) h.zone = 'low';
+    else if (h.zone === 'low' && py < 0.68 - zMargin) h.zone = py < 0.34 ? 'head' : 'chest';
+    if (h.pinch !== undefined) {
+      const wasPinch = h.pinchOn;
+      h.pinchOn = h.pinchOn ? h.pinch < 0.52 : h.pinch < 0.38;   // 히스테리시스: 붙였다 떼는 경계에서 안 떨려요
+      if (h.pinchOn && !wasPinch) { h.pinchAt = t; h.drawLen = 0; h.lastPinchX = p[8].x; h.lastPinchY = p[8].y; }
+      else if (h.pinchOn) { h.drawLen += Math.hypot(p[8].x - h.lastPinchX, p[8].y - h.lastPinchY); h.lastPinchX = p[8].x; h.lastPinchY = p[8].y; }
+    }
+    h.phase = h.charging || h.basic ? 'charge' : h.loaded >= 0 ? 'aim' : h.shape !== 'none' && h.shape !== 'other' ? 'ready' : 'idle';
 
     const sign = h.side === 'Right' ? 1 : -1;
     const sideRaw = (h.edge || norm < 0.42) ? 0 : Math.sign(cr0 * sign);
@@ -261,7 +279,7 @@ export function createHands(opts = {}) {
   }
   function fire(h) {
     if (!h.charging) return;
-    const power = clamp((now() - h.chargeAt) / 1200, 0.12, 1);
+    const power = clamp((now() - h.chargeAt) / 1200 + (h.throwPow || 0) * 0.28 + (h.zone === 'head' ? 0.06 : 0), 0.12, 1);
     const slot = h.loaded;
     const depth = h.depth || 0;
     h.charging = false;
@@ -282,7 +300,7 @@ export function createHands(opts = {}) {
   function prevWasPalm(h, t) { return !!h.palmAt && t - h.palmAt < 900; }
   function fireBasic(h, cancel = false) {
     if (!h.basic) return;
-    const held = clamp((now() - h.basic.t0) / 900, 0.12, 1);
+    const held = clamp((now() - h.basic.t0) / 900 + (h.throwPow || 0) * 0.24, 0.12, 1);
     h.basic = null;
     h.rearmAt = now() + 160;
     onBasic(false, h.side);
@@ -872,7 +890,7 @@ export function createHands(opts = {}) {
   }
   function state() {
     const r = S.hands.Right, l = S.hands.Left;
-    const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, conf: h.conf.map((c) => Math.round(c * 100) / 100) });
+    const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, zone: h.zone, phase: h.phase, speed: +(h.speed||0).toFixed(2), throwPow: +(h.throwPow||0).toFixed(2), pinchOn: !!h.pinchOn, drawLen: +(h.drawLen||0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
