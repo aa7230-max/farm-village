@@ -15,16 +15,17 @@ export const VOICE_ALIASES = {
   slam: ['대지 강타', '강타', '내려찍기'],
   blackhole: ['블랙홀', '검은 구멍', '검정 구멍', '공허'],
   voidgrip: ['공허의 움켜쥠', '움켜쥐어', '움켜쥠', '거대한 팔', '공허의 손'],
+  kon: ['차원 여우', '여우 소환', '물어버려', '콘', '여우'],
 };
 const norm = (s) => String(s || '').replace(/[\s.,!?~]/g, '').toLowerCase();
 
 /** 인식 문장에서 스킬 키 찾기 — 긴 별칭부터(예: '화살비'가 '화살'보다 먼저) */
-const NUM_WORDS = { '1': 0, '일': 0, '하나': 0, '첫': 0, '2': 1, '이': 1, '둘': 1, '두': 1, '3': 2, '삼': 2, '셋': 2, '세': 2, '4': 3, '사': 3, '넷': 3, '네': 3, '5': 4, '오': 4, '다섯': 4 };
+const NUM_WORDS = { '1': 0, '일': 0, '하나': 0, '첫': 0, '2': 1, '이': 1, '둘': 1, '두': 1, '3': 2, '삼': 2, '셋': 2, '세': 2, '4': 3, '사': 3, '넷': 3, '네': 3, '5': 4, '오': 4, '다섯': 4, '6': 5, '육': 5, '여섯': 5 };
 export function matchVoiceSkill(text, allowedKeys = null) {
   const t = norm(text);
   if (!t) return null;
-  // 🔢 번호 명령: '1번' '1번 스킬' '일번' → 지금 직업 스킬 순서 1~4 (5번 = 공허의 움켜쥠)
-  const num = t.match(/(\d|일|이|삼|사|오|하나|둘|셋|넷|다섯|첫|두|세|네)번/);
+  // 🔢 번호 명령: '1번' '1번 스킬' '일번' → 지금 직업 스킬 순서 1~4 (5번 = 공허의 움켜쥠, 6번 = 콘)
+  const num = t.match(/(\d|일|이|삼|사|오|육|하나|둘|셋|넷|다섯|여섯|첫|두|세|네)번/);
   if (num && allowedKeys && allowedKeys.length) {
     const slot = NUM_WORDS[num[1]];
     if (slot !== undefined && allowedKeys[slot]) return allowedKeys[slot];
