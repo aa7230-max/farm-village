@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.12';
-import { createVoice } from './voice.js?v=2026.12.17.12';
-import { createVfx } from './vfx.js?v=2026.12.17.12';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.12';
-import { createHands } from './gesture.js?v=2026.12.17.12';
-import { Sfx } from './audio.js?v=2026.12.17.12';
-import { createCompass } from './radar.js?v=2026.12.17.12';
-import { createAtmos } from './atmos.js?v=2026.12.17.12';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.13';
+import { createVoice } from './voice.js?v=2026.12.17.13';
+import { createVfx } from './vfx.js?v=2026.12.17.13';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.13';
+import { createHands } from './gesture.js?v=2026.12.17.13';
+import { Sfx } from './audio.js?v=2026.12.17.13';
+import { createCompass } from './radar.js?v=2026.12.17.13';
+import { createAtmos } from './atmos.js?v=2026.12.17.13';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -202,12 +202,12 @@ const PITCH = { min: -1.35, max: 1.3 };
 const LOOK_YAW_SENS = 0.0068, LOOK_PITCH_SENS = 0.005;
 // 난이도: 상대 AI의 세기
 const DIFFS = {
-  easy:   { key: 'easy',   label: '쉬움',   dmg: 0.42, think: 1.7, dodge: 0.12, ki: 3,   gather: 15, rest: 0.8, jump: 0.05 },
-  normal: { key: 'normal', label: '보통',   dmg: 0.62, think: 1.0, dodge: 0.45, ki: 5,   gather: 22, rest: 0.5, jump: 0.2 },
-  hard:   { key: 'hard',   label: '어려움', dmg: 0.85, think: 0.7, dodge: 0.7,  ki: 7.5, gather: 28, rest: 0.3, jump: 0.38 },
+  easy:   { key: 'easy',   label: '쉬움',   dmg: 0.5, think: 1.45, dodge: 0.2, ki: 3,   gather: 18, rest: 0.65, jump: 0.08 },
+  normal: { key: 'normal', label: '보통',   dmg: 0.75, think: 0.82, dodge: 0.58, ki: 5,   gather: 27, rest: 0.38, jump: 0.26 },
+  hard:   { key: 'hard',   label: '어려움', dmg: 0.98, think: 0.58, dodge: 0.8,  ki: 7.5, gather: 34, rest: 0.22, jump: 0.45 },
 };
 // ⚡ 상대 AI의 기 충전 속도 배율 — 예전의 47%로 늦춰 스킬을 연달아 난사하지 않게 해요(모으는 시간·주기가 길어집니다)
-const AI_KI_RATE = 0.47;
+const AI_KI_RATE = 0.66;
 
 const STYLE = `
 #mb{position:fixed;inset:0;z-index:80;overflow:hidden;font-family:-apple-system,'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;color:#fff8ea;-webkit-user-select:none;user-select:none;touch-action:none;background:#8fd0ee;--sk:34px;--gap:5px;--pad:8px;--btn:32px;--basic:44px;--skill:56px;--melee:40px}
@@ -1641,11 +1641,11 @@ function addFoeLook(root, cls, top) {
 
 /* 🏰 AI 마법대결 스테이지: 깨면 다음 단계 다른 모습·더 강하게 (절차적 부위/색/크기만) */
 const STAGE_FORMS=[
- {name:'태양 마법사',em:'☀️',sun:0xffc83a,orb:0xb98cff,robe:0x241430,scale:1,crown:0,wings:0,halo:0,blades:0},
- {name:'얼음 기사',em:'❄️',sun:0x9fe4ff,orb:0x6ac8ff,robe:0x14304a,scale:1.12,crown:5,wings:0,halo:1,blades:1},
- {name:'화염 악마',em:'🔥',sun:0xff6a2a,orb:0xff3a2a,robe:0x3a0e0e,scale:1.18,crown:2,wings:1,halo:0,blades:0},
- {name:'그림자 닌자',em:'🌑',sun:0x8a5cff,orb:0x5c2aff,robe:0x0e0a1e,scale:0.94,crown:0,wings:0,halo:1,blades:2},
- {name:'황금 거인',em:'👑',sun:0xffe27a,orb:0xffc83a,robe:0x3a2c08,scale:1.38,crown:7,wings:1,halo:1,blades:1},
+ {name:'태양 마법사',line:'태양이 너를 시험하겠다.',em:'☀️',sun:0xffc83a,orb:0xb98cff,robe:0x241430,scale:1,crown:0,wings:0,halo:0,blades:0},
+ {name:'얼음 기사',line:'얼음의 맹세로 막아내겠다.',em:'❄️',sun:0x9fe4ff,orb:0x6ac8ff,robe:0x14304a,scale:1.12,crown:5,wings:0,halo:1,blades:1},
+ {name:'화염 악마',line:'불길 속에서 살아남아 봐라!',em:'🔥',sun:0xff6a2a,orb:0xff3a2a,robe:0x3a0e0e,scale:1.18,crown:2,wings:1,halo:0,blades:0},
+ {name:'그림자 닌자',line:'그림자는 이미 네 뒤에 있다.',em:'🌑',sun:0x8a5cff,orb:0x5c2aff,robe:0x0e0a1e,scale:0.94,crown:0,wings:0,halo:1,blades:2},
+ {name:'황금 거인',line:'황금 왕좌의 마지막 시험이다!',em:'👑',sun:0xffe27a,orb:0xffc83a,robe:0x3a2c08,scale:1.38,crown:7,wings:1,halo:1,blades:1},
 ];
 function stageForm(){return STAGE_FORMS[((B.stage||1)-1)%STAGE_FORMS.length];}
 function applyStage(){
@@ -1678,7 +1678,7 @@ function nextStage(why){
   B.stage=(B.stage||1)+1;const f=stageForm();
   applyStage();resetMatch();
   B.player.hp=Math.min(B.player.max,B.player.hp+B.player.max*0.4); // 단계 클리어 회복 40%
-  toast(`🏰 ${why} — ${B.stage}단계! ${f.em} ${f.name} 등장 (체력·공격 강화)`,2800);
+  toast(`🏰 ${why} — ${B.stage}단계! ${f.em} ${f.name} 등장\n“${f.line||''}”`,3400);
   Sfx.win();buzz(HAPTIC.heavy);B.hudDirty=true;
 }
 
@@ -2182,11 +2182,7 @@ function blastAt(c, sk, power = 1, ground = null) {
       dmgText(B.enemy.pos.clone().add(V(0, 2.1 + (B.enemy.air || 0), 0)), '🪽 공중 회피!', '#dff6ff', true);
     } else {
       damageUnit('enemy', Math.round(sk.dmg * power), 'player');
-      const away = B.enemy.pos.clone().sub(c).setY(0);
-      if (away.lengthSq() < 0.01) away.set(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
-      B.enemy.kv.addScaledVector(away.normalize(), 16 * power);
-      B.enemy.kvY = Math.max(B.enemy.kvY || 0, 7 * power);
-      B.enemy.stun = Math.max(B.enemy.stun || 0, 1.2);
+      knockUnit(B.enemy, sk, Math.max(power, 0.75), c);   // 맞은 방향·사선 넉백+회전+햅틱
     }
   }
   B.arena.blast(c.x, 1.6, c.z, sk.splash, 1.3 * power, null, B.lite ? 34 : 80);
@@ -2589,7 +2585,7 @@ function resetMatch() {
   for (const [u, x, z] of [[B.player, homeP ? homeP.x : 0, homeP ? homeP.z : SPAWN_Z], [B.enemy, homeE ? homeE.x + 0.3 : 0.5, homeE ? homeE.z : -SPAWN_Z]]) {
     u.pos.set(x, 0, z); u.hp = u.max; u.alive = true; u.kv.set(0, 0, 0); u.air = 0; u.ward = 0;
     u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
-    u.stun = 0; u.kvY = 0; u.landing = null;
+    u.stun = 0; u.kvY = 0; u.landing = null; u.domainUsed=0; u.domainPlan=false;
     u.flyHold = false; u.flying = false; u.energy = 1; u.flyT = 0; u.chg = null;
     u.flyMode = false; u.hoverT = 0; u.jumping = false; u.jv = 0; u.ki = KI.start; u.gather = false; u.rest = 0;
     u.exhaust = 0; u.exhaustT = 0; u.sweatT = 0;
@@ -3732,9 +3728,9 @@ function dash(who = 'player', dirOverride = null) {
     else { dx = rx; dz = rz; }   // 입력이 없으면 옆으로 비켜요
   }
   const l = Math.hypot(dx, dz) || 1;
-  u.dash = { t: 0, dur: 0.2, vx: dx / l * 19, vz: dz / l * 19, from: u.pos.clone() };
+  u.dash = { t: 0, dur: 0.3, vx: dx / l * 25, vz: dz / l * 25, from: u.pos.clone() };   // 약 7.5m
   if (who === 'player' && netOn()) netSend({ k: 'd', x: +(dx / l).toFixed(3), z: +(-dz / l).toFixed(3) });
-  u.inv = 0.32;
+  u.inv = 0.38;
   u.dashCd = who === 'player' ? 1.6 : 2.6;
   Sfx.cast('wave');
   if (who === 'player') buzz(10);
@@ -3794,10 +3790,12 @@ function knockUnit(f, sk, power = 1, pos = null) {
   const dir = pos ? V(f.pos.x - pos.x, 0, f.pos.z - pos.z) : V(Math.random() - 0.5, 0, Math.random() - 0.5);
   if (dir.lengthSq() < 0.0001) dir.set(Math.random() - 0.5, 0, Math.random() - 0.5);
   dir.normalize();
-  f.kv.addScaledVector(dir, (KNOCK.min + (KNOCK.max - KNOCK.min) * kp) * (1 + kp * 0.9));   // 세면 멀리 날아가요
-  f.kvY = Math.max(f.kvY || 0, Math.min(10, 1.4 + 11 * kp));
+  const tang = V(-dir.z, 0, dir.x), side = pos ? Math.sign((f.pos.x-pos.x)*dir.z - (f.pos.z-pos.z)*dir.x) || (Math.random()<0.5?-1:1) : (Math.random()<0.5?-1:1);
+  const launch = dir.clone().addScaledVector(tang, side * (0.18 + 0.3 * kp)).normalize();   // 사선으로 자연스럽게
+  f.kv.addScaledVector(launch, (KNOCK.min + (KNOCK.max - KNOCK.min) * kp) * (1 + kp * 0.9));   // 세면 멀리 날아가요
+  f.kvY = Math.max(f.kvY || 0, Math.min(11, 1.6 + 11 * kp));
   f.stun = Math.max(f.stun || 0, 0.5 + 0.85 * kp);   // 🥴 피격 경직: 맞는 동안 스킬 못 써요 (연타면 갱신)
-  f.spinV = (f.spinV || 0) + (5 + 15 * kp) * (Math.random() < 0.5 ? -1 : 1);   // 🌀 휘말리면 빙글빙글
+  f.spinV = (f.spinV || 0) + (5 + 16 * kp) * side;   // 🌀 맞은 방향 따라 돌며 날아가요
   if (f === B.player) { B.chg = null; buzz(kp > 0.55 ? HAPTIC.heavy : HAPTIC.hit); }   // 내가 맞을 때 햅틱
   else { f.chg = null; f.rest = Math.max(f.rest || 0, 0.5 + 0.7 * kp); buzz(kp > 0.55 ? [0, 22, 16, 30] : HAPTIC.hit); }   // 상대 맞을 때 햅틱
   f.jumping = false; f.jv = 0; f.flyMode = false; f.flyHold = false; f.hoverT = 0; f.landing = null;
@@ -4254,12 +4252,12 @@ function hitBot(dmg, quiet = false) {
   let d = dmg;
   if (B.enemy.ward > 0) d = Math.round(dmg * 0.45);
   if (netOn()) {   // 친구 체력은 친구 화면이 정해요(피한 쪽이 이겨요) — 숫자만 보여 줘요
-    if (!quiet || Math.random() < 0.5) dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', !quiet);
+    dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', d>=30);
     B.enemy.hitT = 0.13;
     return;
   }
   B.enemy.hp = Math.max(0, B.enemy.hp - d);
-  if (!quiet || Math.random() < 0.5) dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', !quiet);
+  dmgText(B.enemy.pos.clone().add(V(0, 1.9, 0)), `-${d}`, '#ffe28a', d>=30);
   B.enemy.hitT = 0.13;
   // 크게 맞으면 AI가 잠깐 멈칫해요(모으던 기도 끊겨요) — 연타로 몰아붙일 틈
   if (d >= 10 && !quiet) { B.enemy.rest = Math.max(B.enemy.rest || 0, B.dc.rest); B.enemy.chg = null; buzz(HAPTIC.hit); }
@@ -4358,6 +4356,27 @@ function pickHuntHouse(real, bias = 0) {
 }
 // 🏠 은신 수색 시간(초) — AI가 시야를 잃고 이만큼 찾아다닌 뒤엔 다시 조준해요
 const SEARCH_T = 16;
+function blastAtBot(c, sk, power=1, ground=false){
+  if(!B.player.alive || Math.hypot(B.player.pos.x-c.x,B.player.pos.z-c.z)>sk.splash) return;
+  if(ground && isAirborne(B.player)){ dmgText(B.player.pos.clone().add(V(0,2.1+(B.player.air||0),0)),'🪽 공중 회피!','#dff6ff',true); return; }
+  damageUnit('player', Math.round(sk.dmg*power*(B.stageDmg||1)), 'bot');
+  knockUnit(B.player, sk, Math.max(power,0.75), c);
+}
+function botDomainUlt(){
+  const e=B.enemy; if(!e.alive||!B.player.alive||netOn()||B.practice) return false;
+  if((e.domainUsed||0)>=2 || e.ki<99.5) return false;
+  const d=Math.hypot(B.player.pos.x-e.pos.x,B.player.pos.z-e.pos.z); if(d>DOMAIN_RANGE) return false;
+  e.ki=0; e.domainUsed=(e.domainUsed||0)+1; e.domainPlan=false; e.gather=false;
+  const c=B.player.pos.clone().setY(0), cls=B.enemyCls||'mage';
+  toast(`💀 ${foeName()}의 영역전개! 결계·대쉬로 피해요`,2200); Sfx.skill&&Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.1);
+  const onHit=(stage)=>{ const power=cls==='archer'?0.34:stage===1?0.9:cls==='warrior'?0.45:0.4; blastAtBot(c,DOMAIN_ULT,power,cls==='warrior'); B.arena.scorch(c.x,c.z,DOMAIN_ULT.splash*1.2,1.5); };
+  const onEnd=()=>toast('🌤️ 하늘이 원래대로 돌아왔어요',1200);
+  const RR=clamp(DOMAIN_ULT.splash*0.85,8,12);
+  if(cls==='archer'&&B.vfx.domainArcher)B.vfx.domainArcher(c,RR,{onHit,onEnd});
+  else if(cls==='warrior'&&B.vfx.domainWarrior)B.vfx.domainWarrior(c,RR,{onHit,onEnd});
+  else B.vfx.domainSkull(c,RR,{onBite:onHit,onEnd});
+  return true;
+}
 function botThink(dt) {
   const e = B.enemy;
   if (!e.alive) return;
@@ -4426,7 +4445,8 @@ function botThink(dt) {
     }
   }
 
-  const want = BOT_RANGE[B.enemyCls] || 10;
+  if(e.wantT===undefined||(e.wantT-=dt)<=0){e.wantT=1.6+Math.random()*2.4;e.wantJ=(Math.random()-0.5)*5;e.feint=Math.random()<0.22;}
+  const want = (BOT_RANGE[B.enemyCls] || 10) + (e.wantJ||0);
   // 찾는 중: 뒤질 집의 문 앞으로 직접 가서 살펴봐요 / 아니면 마지막 본 자리 주변을 엉뚱하게 배회
   let seenPos;
   if (e.seen === false) {
@@ -4455,7 +4475,7 @@ function botThink(dt) {
     else if (dist < want - 1.6) mv.add(dir.clone().multiplyScalar(-0.8));
   }
   mv.add(V(-dir.z, 0, dir.x).multiplyScalar(e.strafe * (e.seen === false ? 0.35 : 0.7)));
-  if (Math.random() < dt * 0.25) e.strafe *= -1;
+  e.strafeT=(e.strafeT||0)-dt; if(e.strafeT<=0){e.strafeT=0.7+Math.random()*1.8; if(Math.random()<0.75)e.strafe*=-1;}
   if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (e.seen === false ? 0.75 : 1) * (e.slowT > 0 ? 0.55 : 1) * (e.chg ? 0.6 : 1) * (e.gather ? 0.5 : 1) * (isTired(e) ? EXHAUST.slow : 1) * dt);
   // 날아오는 내 탄을 보면 가끔 옆으로 대시해 피해요
   if (e.dashCd <= 0 && !e.dash) {
@@ -4484,7 +4504,7 @@ function botThink(dt) {
     if ((chase && Math.random() < dt * 1.4) || Math.random() < dt * 0.05) { e.flyHold = true; e.flyFor = chase ? 1.2 + B.player.air / FLY.rise : 1.4 + Math.random() * 1.8; }
   }
 
-  if (e.ward <= 0 && Math.random() < dt * 0.14) { e.ward = 1.6; B.vfx.burst(e.pos.clone().add(V(0, 1, 0)), 0xffb0b0, 8, 0.7); }
+  if (e.ward <= 0 && ((B.chg && Math.random() < dt * 2.2) || Math.random() < dt * 0.14)) { e.ward = 1.6; B.vfx.burst(e.pos.clone().add(V(0, 1, 0)), 0xffb0b0, 8, 0.7); }
 
   // 😮‍💨 탈진: 숨을 고르는 동안은 기를 모으지도, 기술을 쓰지도 못해요(느리게 움직여요)
   if (isTired(e)) { e.gather = false; e.chg = null; return; }
@@ -4506,9 +4526,13 @@ function botThink(dt) {
   // ⚡ 기가 모자라면 서서 기를 모아요(그 사이 공격하면 끊을 수 있어요)
   if (e.gather) {
     if (Math.random() < dt * 18) B.vfx.burst(e.pos.clone().add(V((Math.random() - 0.5) * 2.6, e.air + 0.3 + Math.random() * 1.2, (Math.random() - 0.5) * 2.6)), 0xffc0a0, 1, 0.4);
-    if (e.ki >= 62) e.gather = false;
+    if (e.ki >= (e.domainPlan ? 100 : 62)) { e.gather = false; if(e.domainPlan) botDomainUlt(); }
     return;
   }
+  // 💀 AI 영역전개 계획: 2단계부터/체력 낮을 때 기 4칸까지 모았다가 사거리에서 사용 (모으는 동안이 빈틈)
+  if(!netOn() && !B.practice && (e.domainUsed||0)<2 && e.seen!==false && ((B.stage||1)>=2 || e.hp<e.max*0.45) && e.ki>52 && Math.random()<dt*0.35) e.domainPlan=true;
+  if(e.domainPlan && e.ki<99.5 && !e.chg){ e.gather=true; }
+  if(e.domainPlan && botDomainUlt()) return;
   if (e.nextCast > 0) return;
   e.nextCast = (1.25 + Math.random() * 1.15) * B.dc.think * Math.max(0.55, 1 - ((B.stage||1)-1) * 0.07); // 단계↑ 반응 빨라짐
   if (e.seen === false && Math.random() < 0.7) return;   // 숨어 있는 날 찾는 중엔 허공에 덜 쏘아요
@@ -4534,7 +4558,7 @@ function botThink(dt) {
     if (lowKi && e.ki < 55) { e.gather = true; B.vfx.ring(e.pos.clone().setY(0.08), 0xffc0a0, 2.0, 0.6); }
     return;
   }
-  const i = usable[Math.floor(Math.random() * usable.length)];
+  const i = usable.slice().sort((a,b2)=>{const sa=B.botSkills[a],sb=B.botSkills[b2];const score=s=>(s.dmg||0)*(B.player.hp<B.player.max*0.35?1.4:1)+(td<7&&s.splash>4?18:0)+(Math.random()*22);return score(sb)-score(sa);})[0];
   const sk = B.botSkills[i];
   spendKi(e, KI_COST[i] ?? 50);
   B.botCds[i] = sk.cd * 1.25;

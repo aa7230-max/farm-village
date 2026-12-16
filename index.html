@@ -463,6 +463,32 @@ body.has-upd #login .topbar{display:none}
 }
 #advSkills{overflow-x:auto;scrollbar-width:none;max-width:calc(100vw - 12px)}#advSkills::-webkit-scrollbar{display:none}.advSk{flex:0 0 auto;width:38px!important;height:38px!important}.advSk b{font-size:15px!important}.advSk small{font-size:7.5px!important}#advSkills.folded .advSk{display:none}#advSkills.folded #advFoldBtn,#advSkills.folded #advMic{display:flex}#advSkills.folded{padding:4px 6px}#advGatherBtn{position:sticky;right:0;z-index:2;width:52px!important;height:52px!important;background:radial-gradient(circle at 35% 28%,#fffbe8,#ffd34d 75%)!important;border-color:#fff!important;box-shadow:-6px 0 12px rgba(60,40,20,.25),0 4px 0 #c9930a!important}#advGatherBtn b{font-size:22px!important}#advSkills.folded #advGatherBtn{display:flex}#advSkills,.advSk,#pad,.rb{touch-action:none;-webkit-user-select:none;user-select:none}
 #palette{pointer-events:none}#palette .pi,#palette #palHead{pointer-events:auto}
+
+/* ⚖️ v13 UI 겹침 방지: 아래 스킬 바는 조이스틱·액션 버튼 사이에만, 액션은 바 위로 */
+#pad{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)!important}
+#actions{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)!important}
+#advSkills{max-width:min(760px,calc(100vw - 24px))!important}
+#advKiGauge{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 66px);z-index:7;display:none;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(24,16,44,.72);border:2px solid rgba(255,255,255,.65);color:#fff;font-size:11px;font-weight:900;pointer-events:none;backdrop-filter:blur(5px)}
+#advKiGauge.show{display:flex}
+#advKiGauge .cell{width:34px;height:9px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden}
+#advKiGauge .cell i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7a5cff,#ffd34d)}
+#advKiGauge.full{box-shadow:0 0 16px #ffd34d}
+@media (orientation:landscape) and (max-height:560px){
+ #pad{bottom:8px!important;width:104px!important;height:104px!important;left:8px!important}
+ #knob{width:42px!important;height:42px!important;left:29px!important;top:29px!important}
+ #actions{bottom:8px!important;right:8px!important;grid-template-columns:repeat(2,46px)!important;grid-template-rows:46px 46px!important;gap:5px!important}
+ #actions .rb,#bSkill{width:46px!important;height:46px!important}
+ #advSkills{max-width:calc(100vw - 248px)!important;bottom:6px!important;padding:4px 6px!important;gap:4px!important}
+ .advSk{width:34px!important;height:34px!important}
+ #advGatherBtn{width:46px!important;height:46px!important}
+ #advKiGauge{bottom:54px;padding:3px 8px}
+ #advKiGauge .cell{width:24px}
+}
+@media (max-width:700px) and (orientation:portrait){
+ #advSkills{max-width:calc(100vw - 16px)!important}
+ #pad{width:118px;height:118px;left:10px}
+ #knob{width:48px;height:48px;left:33px;top:33px}
+}
 </style>
 
 <script>
@@ -780,9 +806,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.17.12"></script>
-<script type="module" src="battle/boot.js?v=2026.12.17.12"></script>
-<script src="pwa.js?v=2026.12.17.12"></script>
+<script src="game.js?v=2026.12.17.13"></script>
+<script type="module" src="battle/boot.js?v=2026.12.17.13"></script>
+<script src="pwa.js?v=2026.12.17.13"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -839,7 +865,7 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.17.12"></script>
+<script defer src="integrations.js?v=2026.12.17.13"></script>
 <script>
 (function(){var q=document.getElementById('qualitySel');
 if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}
