@@ -631,6 +631,7 @@ function beamFx(from, to, col, width = .55) {
   return addFx(g, .55, 1.15);
 }
 function slashArcFx(pos, col = 0xff2222, radius = 6) {
+  if (vfx.juicySwipe) vfx.juicySwipe(pos.clone(), radius * 1.15, { color: col });   // 🗡️ JUICY 스와이프 아크
   for (let i = 0; i < 3; i++) {
     const arc = new THREE.Mesh(new THREE.TorusGeometry(radius * (1 + i * .22), .34 - i * .07, 6, 28, Math.PI * 1.25), fxMat(i === 1 ? 0xffffff : col));
     arc.position.copy(pos); arc.rotation.set(rand(-.5, .5), rand(0, 3), i * 1.05);
