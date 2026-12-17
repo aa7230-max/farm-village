@@ -113,3 +113,8 @@ body.slowmo #targetHint{background:rgba(20,70,180,.85)}
 #actions{grid-template-columns:repeat(3,var(--ab))}
 @media (max-width:760px){#voiceBtn{left:calc(12px + env(safe-area-inset-left));bottom:calc(112px + env(safe-area-inset-bottom));width:52px;height:52px}#handBtn{left:calc(72px + env(safe-area-inset-left));bottom:calc(112px + env(safe-area-inset-bottom));width:48px;height:48px}}
 @media (max-height:560px){#voiceBtn{bottom:calc(104px + env(safe-area-inset-bottom))}#handBtn{bottom:calc(104px + env(safe-area-inset-bottom))}}
+
+/* v25 만화 효과: 효과음 글자 + 집중선 */
+.manga-word{position:absolute;color:#fff;font-size:clamp(34px,7vw,64px);font-weight:1000;letter-spacing:-.03em;text-shadow:3px 3px 0 #c92828,-2px -2px 0 #201510,0 6px 18px rgba(0,0,0,.55);animation:manga-pop .76s ease-out forwards;pointer-events:none}
+@keyframes manga-pop{0%{opacity:0;scale:.55}22%{opacity:1;scale:1.18}45%{scale:1}100%{opacity:0;scale:1.06;translate:0 -26px}}
+body.speedlines #vignette{background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 5deg,rgba(255,255,255,.34) 5deg 6deg,transparent 6deg 11deg);-webkit-mask-image:radial-gradient(circle at center,transparent 34%,#000 78%);mask-image:radial-gradient(circle at center,transparent 34%,#000 78%)}
