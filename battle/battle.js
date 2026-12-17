@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.16';
-import { createVoice } from './voice.js?v=2026.12.17.16';
-import { createVfx } from './vfx.js?v=2026.12.17.16';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.16';
-import { createHands } from './gesture.js?v=2026.12.17.16';
-import { Sfx } from './audio.js?v=2026.12.17.16';
-import { createCompass } from './radar.js?v=2026.12.17.16';
-import { createAtmos } from './atmos.js?v=2026.12.17.16';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.17';
+import { createVoice } from './voice.js?v=2026.12.17.17';
+import { createVfx } from './vfx.js?v=2026.12.17.17';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.17';
+import { createHands } from './gesture.js?v=2026.12.17.17';
+import { Sfx } from './audio.js?v=2026.12.17.17';
+import { createCompass } from './radar.js?v=2026.12.17.17';
+import { createAtmos } from './atmos.js?v=2026.12.17.17';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2054,8 +2054,8 @@ function voiceSkill(key, text) {
   paintVoice();
   voiceFocusCast(key);
 }
-/* 🎯 음성 전투 규칙 — 내 앞 초점 상대에게만 나가요.
-   · 상대가 안 보이면(뒤·숨음·정면 건물 없음) 실행하지 않고 안내해요.
+/* 🎯 음성 전투 규칙 — 앞에 대상이 있으면 초점 명중, 없어도 바라보는 쪽으로 나가요.
+   · 상대가 안 보이거나 거리 밖이면 정면 지점으로 발동해요(자동 명중만 없음).
    · 거리 안이면 자동 명중 조준으로 나가요.
    · 발동 지연(0.45초) 동안 상대가 대쉬하면 회피 판정 — 빗나간 자리에만 연출이 남아요.
    · 연습장은 정면 초점 건물 기준이에요. */
@@ -2067,22 +2067,19 @@ function voiceFocusCast(key) {
   const range = sk.range || 64;
   if (B.practice) {
     const t = frontTarget();
-    if (!t || t.kind === 'point') { toast('🎯 정면에 대상이 없어요 — 건물을 바라보고 외쳐 보세요', 1500); buzz(18); return false; }
-    B.lockId = t.id;
-    toast(`🎯 정면 ${t.kind === 'building' ? '건물' : '상대'} 초점 — ${ten ? ten.n + '번 ' + ten.kr : key}!`, 900);
+    if (t && t.kind !== 'point') B.lockId = t.id; else B.lockId = null;
+    toast(`🎯 정면 ${t && t.kind === 'building' ? '건물' : t && t.kind === 'unit' ? '상대' : '방향'} — ${ten ? ten.n + '번 ' + ten.kr : key}!`, 900);
     return castTenSkill(key, 'voice');
   }
   const E = B.enemy, P = B.player;
-  if (!E || !E.alive) { toast('🎯 상대가 없어요', 1100); return false; }
+  if (!E || !E.alive) { B.lockId = null; return castTenSkill(key, 'voice'); }   // 대상 없어도 정면으로
   const dx = E.pos.x - P.pos.x, dz = E.pos.z - P.pos.z;
   const dist = Math.hypot(dx, dz);
   const fx = Math.sin(B.camYaw), fz = Math.cos(B.camYaw);
   const dot = dist > 0.01 ? (dx * fx + dz * fz) / dist : 1;
-  if (E.inside || E.seen === false || dot < 0.35) {
-    toast('🎯 상대가 안 보여요 — 정면으로 초점을 맞추고 외쳐 보세요', 1500); buzz(18); return false;
-  }
-  if (dist > range) {
-    toast(`🎯 상대가 기술 거리 밖이에요 (${Math.round(dist)}m / ${range}m) — 가까이 가서 외쳐 보세요`, 1500); buzz(18); return false;
+  if (E.inside || E.seen === false || dot < 0.35 || dist > range) {
+    B.lockId = null;   // 안 보이거나 거리 밖 — 자동 명중 없이 바라보는 쪽으로 발동
+    return castTenSkill(key, 'voice');
   }
   B.lockId = 'bot';
   const snap = E.pos.clone();
@@ -2122,6 +2119,10 @@ function castTenSkill(key, from = 'ten') {
   const ct = currentTarget();
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
+  if (['fire', 'meteor', 'firewave', 'aptdrop'].includes(key)) {   // 🔥 시전자 쪽에서도 불티가 확 튀어요
+    B.vfx.burst(B.player.pos.clone().add(V(0, 1.2, 0)), 0xff7a1e, 22, 1.1);
+    B.vfx.burst(B.player.pos.clone().add(V(0, 1.2, 0)), 0xffd23e, 12, 0.8);
+  }
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
   const _tenFn = { barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
   if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
@@ -3159,7 +3160,8 @@ function currentTarget() {
   let best = null, bd = 1e9;
   for (const b of aliveBuildings('enemy')) { const d = b.pos.distanceTo(B.player.pos); if (d < bd) { bd = d; best = b; } }
   if (best) return buildingTarget(best);
-  return B.enemy.alive ? unitTarget(B.enemy, 'bot') : null;
+  if (B.enemy.alive) return unitTarget(B.enemy, 'bot');
+  return frontTarget();   // 대상이 없어도 바라보는 쪽 정면 지점
 }
 /** 🎯 지금 이 발사가 '초점(락온)'된 조준인가 — 초점이 없으면 수동 조준(산포)으로 나가요 */
 function isLockedAim() { return B.lockId === 'bot' || B.fp || (B.practice && !!B.lockId); }   // 🎯 연습장은 건물 조준도 락온
