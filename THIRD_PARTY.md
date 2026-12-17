@@ -16,3 +16,4 @@
 - Grimoire Showdown reel (Dg6SXX0NZ9Z): reference only for slash staging principles (sequential invisible cleaves); no assets, characters or code copied.
 
 - Sword-world hand logic (our own code, MIT): battle/notouch.js reimplements only the core principles (finger-load/fist state machine, palm/back normal check, 35ms velocity-prediction interpolation, worker frame-drop in gesture.js/handworker.js) in original lightweight form; hands.js was not copied wholesale. Small Magic v2.2.1 MIT notice: battle/LICENSE-small-magic.txt.
+- patch-gg/pixelfx (https://github.com/patch-gg/pixelfx): LICENSE directly verified 2026-12-17 — MIT, Copyright (c) 2026 Patch / Hugo Duprez. This update copies no pixelfx code or sprite sheets; selective lightweight absorption (with MIT notice) is on the idea board for a later version, fitted to the line-art/map-harmony direction.

@@ -6,18 +6,18 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.39';
-import { createVoice } from './voice.js?v=2026.12.17.39';
-import { createVfx } from './vfx.js?v=2026.12.17.39';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.39';
-import { createHands } from './gesture.js?v=2026.12.17.39';
-import { Sfx } from './audio.js?v=2026.12.17.39';
-import { createCompass } from './radar.js?v=2026.12.17.39';
-import { createAtmos } from './atmos.js?v=2026.12.17.39';
-import { createWeaveHands } from './weave.js?v=2026.12.17.39';
-import { createNoTouch } from './notouch.js?v=2026.12.17.39';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.39';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.39';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.40';
+import { createVoice } from './voice.js?v=2026.12.17.40';
+import { createVfx } from './vfx.js?v=2026.12.17.40';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.40';
+import { createHands } from './gesture.js?v=2026.12.17.40';
+import { Sfx } from './audio.js?v=2026.12.17.40';
+import { createCompass } from './radar.js?v=2026.12.17.40';
+import { createAtmos } from './atmos.js?v=2026.12.17.40';
+import { createWeaveHands } from './weave.js?v=2026.12.17.40';
+import { createNoTouch } from './notouch.js?v=2026.12.17.40';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.40';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.40';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5695,7 +5695,8 @@ function step(dt) {
   else { B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); B.bot.rotation.x = lerp(B.bot.rotation.x, clamp((E.kvY || 0) * 0.05, -0.5, 0.5), dt * 8); }
 
   stepFighterAnim(P, B.hero, dt); stepFighterAnim(E, B.bot, dt);
-  if (B.bot && B.bot.userData.tick) B.bot.userData.tick(performance.now() / 1000, E.hitT > 0.1);   // ✏️ 피격 선 흔들림   // 🐾 양쪽 다 부위 따라오기·찌그러짐·숨쉬기
+  if (B.bot && B.bot.userData.tick) B.bot.userData.tick(performance.now() / 1000, E.hitT > 0.1);
+  if (B.bot && B.bot.userData.setEnv && B.scene.fog && ((performance.now() / 500) | 0) !== B._envTick) { B._envTick = (performance.now() / 500) | 0; B.bot.userData.setEnv(B.scene.fog.color.getHex(), 0x4a5262); }   // 🎨 적 먹색이 맵 시간대 안개에 녹아요   // ✏️ 피격 선 흔들림   // 🐾 양쪽 다 부위 따라오기·찌그러짐·숨쉬기
   if (!B.over && !B.practice && !netOn()) safe('bot', () => botThink(dt));
   // 날 때도 그림자·발밑 고리는 땅에 남겨요 (높이를 눈으로 알 수 있게)
   for (const r of [B.hero, B.bot]) {

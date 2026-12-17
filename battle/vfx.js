@@ -95,6 +95,13 @@ function getDiskTex(THREE) {
 }
 
 export function createVfx(THREE, scene, opts = {}) {
+  /* 🎨 맵 조화: 잉크는 순수 검정 대신 맵 안개색을 섞은 먹색으로 */
+  const inkCol = () => {
+    const f = scene.fog ? scene.fog.color : null;
+    if (!f) return 0x2b1d12;
+    const mix = (a, b, t) => Math.round(a + (b - a) * t);
+    return (mix(0x2b, f.r * 255, 0.22) << 16) | (mix(0x1d, f.g * 255, 0.22) << 8) | mix(0x12, f.b * 255, 0.22);
+  };
   const glow = getGlow(THREE);
   const onShake = opts.onShake || (() => { });
   let Q = opts.quality ?? 1;
@@ -439,7 +446,25 @@ export function createVfx(THREE, scene, opts = {}) {
           { vx: rnd(-0.6, 0.6), vy: rnd(1.2, 2.6), vz: rnd(-0.6, 0.6), g: -0.4, life: rnd(0.9, 1.6), s: rnd(0.18, 0.34), bounce: false, shrink: 0.3 });
       }
     }
+    groundCrack(pos, power);
     onShake(0.35 + 0.45 * power);
+  }
+  /* 🎨 착탄이 바닥과 연결되게: 먹색 균열 선 + 흙먼지 링 (맵 위에 뜬 이펙트 방지) */
+  function groundCrack(pos, power = 1) {
+    const base = pos.clone().setY(0.04);
+    inkGroup(base, 0.9, (g, bas) => {
+      const m = bas(inkCol(), 0.55);
+      const n = inkN(7);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + rnd(-0.3, 0.3), len = (1.6 + rnd(0, 1.6)) * power;
+        const segm = new THREE.Mesh(G.box, m);
+        segm.scale.set(len, 0.02, 0.09);
+        segm.position.set(Math.cos(a) * len / 2, 0, Math.sin(a) * len / 2);
+        segm.rotation.y = -a; g.add(segm);
+      }
+      const dust = new THREE.Mesh(G.thinRing, bas(0x8a7a68, 0.35));
+      dust.rotation.x = -Math.PI / 2; dust.scale.setScalar(1.8 * power); g.add(dust);
+    });
   }
 
   /* ── 결계 ── */
@@ -709,7 +734,7 @@ export function createVfx(THREE, scene, opts = {}) {
     m.rotation.x = m2.rotation.x = -Math.PI / 2 + 0.25;
     m.rotation.z = m2.rotation.z = Math.PI / 2;
     scene.add(g);
-    inkStroke(from.clone().setY(Math.max(1.1, from.y)), dir, 4.5);   // ✏️ 잉크 붓 획 궤적
+    inkStroke(from.clone().setY(Math.max(1.1, from.y)), dir, 4.5); juicySwipe(from.clone().setY(Math.max(1.1, from.y)), 3.4, { yaw: Math.atan2(dir.x, dir.z), color: skill.glow });   // ✏️ 잉크 붓 획 + JUICY 아크
     const L = { t: 0, dur: (skill.range || 30) / (skill.speed || 26) };
     L.update = (dt) => {
       L.t += dt;
@@ -910,12 +935,12 @@ export function createVfx(THREE, scene, opts = {}) {
     fx.push(e); return e;
   }
   // 집중선·속도선: 중심에서 뻗는 얇은 검은 선
-  function focusLines(pos, color = 0x17110d, R = 4, dur = 0.45) {
+  function focusLines(pos, color = null, R = 4, dur = 0.45) { color = color ?? inkCol();
     return inkGroup(pos, dur, (g, bas) => {
       const n = inkN(18);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + rnd(-0.08, 0.08), len = R * rnd(0.5, 1);
-        const line = new THREE.Mesh(G.box, bas(i % 4 === 0 ? color : 0x17110d, 0.85));
+        const line = new THREE.Mesh(G.box, bas(i % 4 === 0 ? color : inkCol(), 0.78));
         line.scale.set(len, 0.035, 0.02);
         line.position.set(Math.cos(a) * (R * 0.55 + len / 2), Math.sin(a) * (R * 0.55 + len / 2), 0);
         line.rotation.z = a; g.add(line);
@@ -926,14 +951,14 @@ export function createVfx(THREE, scene, opts = {}) {
   function cutFrame(pos, R = 5, dur = 0.5) {
     if (calm === 'quiet') return null;
     return inkGroup(pos, dur, (g, bas) => {
-      const m = bas(0x17110d, 0.95);
+      const m = bas(inkCol(), 0.88);
       for (const [x, y, w, h] of [[0, R, R * 2.2, 0.14], [0, -R, R * 2.2, 0.14], [-R * 1.1, 0, 0.14, R * 2.1], [R * 1.1, 0, 0.14, R * 2.1]]) {
         const bar = new THREE.Mesh(G.box, m); bar.scale.set(w, h, 0.02); bar.position.set(x, y, 0); g.add(bar);
       }
     });
   }
   // 잉크 붓 획: 굵게 시작해 가늘어지는 먹 궤적 + 먹 번짐 방울
-  function inkStroke(pos, dir, len = 5, color = 0x17110d) {
+  function inkStroke(pos, dir, len = 5, color = null) { color = color ?? inkCol();
     const e = inkGroup(pos, 0.55, (g, bas) => {
       const n = inkN(7);
       for (let i = 0; i < n; i++) {
@@ -945,10 +970,50 @@ export function createVfx(THREE, scene, opts = {}) {
       }
     });
     if (e) e.m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2;
-    for (let i = 0; i < inkN(6); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.4, 1), rnd(-1.6, 1.6))), 0x17110d, { normal: true, g: 2, life: rnd(0.4, 0.8), s: rnd(0.25, 0.6), a: 0.75, bounce: false, shrink: -0.6 });
+    for (let i = 0; i < inkN(6); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.4, 1), rnd(-1.6, 1.6))), inkCol(), { normal: true, g: 2, life: rnd(0.4, 0.8), s: rnd(0.25, 0.6), a: 0.75, bounce: false, shrink: -0.6 });
     return e;
   }
 
+  /* 🗡️ JUICY 스와이프 (릴스 DemlZDhNoFi 5단계 원리만 재해석, 원본 에셋 없음):
+     ① 칼끝 궤적을 스윙 전체 따라가고 ② 손잡이~칼끝 아크를 ③ 리본 메쉬로 채우고
+     ④ 꼬리 알파를 0으로 페이드하고 ⑤ 셰이더 줄무늬 타일링+패닝으로 흐르게 해요. 텍스처 파일 0. */
+  function juicySwipe(pos, R = 5, o = {}) {
+    if (calm === 'quiet' && Math.random() < 0.4) return null;
+    const segN = Q ? 28 : 18, a0 = o.a0 ?? -0.4, sweep = o.sweep ?? 2.3;
+    const posArr = [], uvArr = [], idx = [];
+    for (let i = 0; i <= segN; i++) {
+      const u = i / segN, a = a0 + sweep * u;
+      const rIn = R * 0.32, rOut = R * (0.92 + Math.sin(u * Math.PI) * 0.18);   // 칼끝이 가장 멀리
+      posArr.push(Math.cos(a) * rIn, Math.sin(a) * rIn, 0, Math.cos(a) * rOut, Math.sin(a) * rOut, 0);
+      uvArr.push(u, 0, u, 1);
+      if (i < segN) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+    geo.setIndex(idx);
+    const col = new THREE.Color(o.color ?? 0xffb03a), ink = new THREE.Color(inkCol());
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uT: { value: 0 }, uCol: { value: col }, uInk: { value: ink } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `varying vec2 vUv; uniform float uT; uniform vec3 uCol; uniform vec3 uInk;
+        void main(){
+          float head = smoothstep(uT, uT - 0.25, vUv.x);            // 스윙 진행: 머리가 먼저
+          float tail = pow(vUv.x, 1.6);                              // 꼬리 알파 0 페이드
+          float edge = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+          float flow = 0.72 + 0.28 * sin((vUv.x * 7.0 - uT * 5.0) * 6.2831);   // 타일링+패닝 흐름
+          float a = head * tail * edge * flow * (1.0 - uT * 0.55);
+          vec3 c = mix(uInk, uCol, vUv.y);                           // 안쪽 먹색→칼끝 빛색 (맵 조화)
+          gl_FragColor = vec4(c, a * 0.85);
+        }`,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(pos); mesh.rotation.y = o.yaw || 0; mesh.rotation.z = o.roll || 0;
+    scene.add(mesh);
+    const e = { kind: 'juicy', m: mesh, mats: [mat], geo, t: 0, dur: o.dur ?? 0.42 };
+    fx.push(e); return e;
+  }
   /* ── 차징: 손(주인공) 쪽으로 빛이 모이고, 발밑 마법진이 커지며, 떨어질 자리에 조준 원 + 포물선 ── */
   const AIM_N = 24;
   const aimArr = new Float32Array(AIM_N * 3);
@@ -993,7 +1058,7 @@ export function createVfx(THREE, scene, opts = {}) {
     chRing.position.set(o.from.x, 0.07, o.from.z); chRing2.position.copy(chRing.position);
     chRing.scale.setScalar(0.9 + lv * 1.1 + Math.sin(chT * 10) * 0.05); chRing.rotation.z += dt * (2 + lv * 6);
     chRing.material.opacity = 0.55 + lv * 0.45;   // ✏️ 차징할수록 선이 굵고 진하게 (링 스케일+불투명도)
-    if (lv > 0.55 && Math.random() < dt * (calm === 'quiet' ? 3 : 7)) spark(hand.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.5, 0.9), rnd(-0.9, 0.9))), 0x17110d, { normal: true, g: 0, life: 0.32, s: 0.16 + lv * 0.3, a: 0.8, bounce: false, shrink: 0.2 }); // 떨리는 먹선
+    if (lv > 0.55 && Math.random() < dt * (calm === 'quiet' ? 3 : 7)) spark(hand.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.5, 0.9), rnd(-0.9, 0.9))), inkCol(), { normal: true, g: 0, life: 0.32, s: 0.16 + lv * 0.3, a: 0.8, bounce: false, shrink: 0.2 }); // 떨리는 먹선
     chRing2.scale.setScalar(0.8 + lv * 1.0); chRing2.rotation.z -= dt * (1.5 + lv * 4);
     chRing2.material.opacity = 0.12 + lv * 0.25;
     // 빛이 손 쪽으로 모여요
@@ -1620,7 +1685,7 @@ export function createVfx(THREE, scene, opts = {}) {
   let slashLive = null;
   function bigSlash(pos, R = 6, o = {}) {
     if (slashLive) slashLive.t = slashLive.dur;
-    inkStroke(pos.clone(), new THREE.Vector3(1, 0, 0), R * 2.2); cutFrame(pos.clone(), R * 1.15, 0.55); focusLines(pos.clone(), 0xff6a1a, R * 1.2, 0.5);   // ✏️ 잉크 베기+만화 컷+집중선
+    inkStroke(pos.clone(), new THREE.Vector3(1, 0, 0), R * 2.2); juicySwipe(pos.clone(), R * 1.5, { yaw: o.yaw || 0, roll: 0.72, color: 0xffb03a }); juicySwipe(pos.clone(), R * 1.3, { yaw: o.yaw || 0, roll: -0.72, a0: 2.6, sweep: -2.1, color: 0xff5a1a, dur: 0.5 }); cutFrame(pos.clone(), R * 1.15, 0.55); focusLines(pos.clone(), 0xff6a1a, R * 1.2, 0.5);   // ✏️ 잉크 베기+만화 컷+집중선
     const g = new THREE.Group(); g.position.copy(pos);
     const mats = [];
     const bas = (c, op = 0.95, add = true) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
@@ -2507,6 +2572,9 @@ export function createVfx(THREE, scene, opts = {}) {
         if (stepFireWave(e, dt)) done = true;
       } else if (e.kind === 'terrasplit') {
         if (stepTerraSplit(e, dt)) done = true;
+      } else if (e.kind === 'juicy') {
+        e.m.material.uniforms.uT.value = Math.min(1.25, e.t / e.dur * 1.25);
+        if (e.t >= e.dur) { scene.remove(e.m); e.geo.dispose(); e.m.material.dispose(); done = true; }
       } else if (e.kind === 'ink') {
         const fade = Math.min(1, e.t / 0.07) * (1 - Math.max(0, (k - 0.45) / 0.55));
         e.mats.forEach((m) => { m.opacity = 0.92 * fade; });
@@ -2564,7 +2632,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, focusLines, cutFrame, inkStroke, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
+    explosion, castRing, cleanFx, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; }, setCalm(v) { if (['quiet','normal','flashy'].includes(v)) calm = v; }, get calm() { return calm; }, fxState() { return { calm, live: live.length, fx: fx.length, lights }; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

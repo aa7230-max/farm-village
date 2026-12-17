@@ -1,3 +1,4 @@
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.17.40';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -342,6 +343,14 @@ export function buildArena(THREE, opts = {}) {
   });
   trunkI.castShadow = leafI.castShadow = !lite;
   group.add(trunkI, leafI);
+  // 🎨 나무 접지 그림자: 바닥색 섞은 타원이 나무를 땅에 붙여요 (인스턴스 1번)
+  const treeShadowI = new THREE.InstancedMesh(new THREE.CircleGeometry(1.5, 18),
+    new THREE.MeshBasicMaterial({ color: blendHex(0x2e4423, 0xcfe9f5, 0.12), transparent: true, opacity: 0.28, depthWrite: false }), trees.length);
+  trees.forEach((t, i) => {
+    dummy.position.set(t.x + 0.4 * t.s, 0.025, t.z + 0.3 * t.s); dummy.rotation.set(-Math.PI / 2, 0, 0);
+    dummy.scale.set(t.s, t.s * 0.62, 1); dummy.updateMatrix(); treeShadowI.setMatrixAt(i, dummy.matrix);
+  });
+  group.add(treeShadowI);
 
   const flowerN = lite ? 240 : 560;
   const flowerI = new THREE.InstancedMesh(new THREE.CircleGeometry(0.16, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }), flowerN);
@@ -916,6 +925,10 @@ export function buildArena(THREE, opts = {}) {
   }
   curB = null;
 
+  // 🎨 건물 모서리 먹선 외곽: 캐릭터 라인과 같은 세계로 (병합 1번, 옅게)
+  group.add(mergedBoxEdges(THREE,
+    buildings.map((b) => ({ x: b.x, z: b.z, w: b.radius * 1.25, d: b.radius * 1.25, h: b.top, ry: b.ry || 0 })),
+    inkTone(0xcfe9f5, 0x6b8f4a), 0.28));
   // 재질별 인스턴스 메시
   const meshes = {};
   const counts = {};
