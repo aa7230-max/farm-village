@@ -1,5 +1,5 @@
-import { assignHandSides } from './notouch.js?v=2026.12.18.63';
-import { createSealTracker } from './seal.js?v=2026.12.18.63';
+import { assignHandSides } from './notouch.js?v=2026.12.18.64';
+import { createSealTracker } from './seal.js?v=2026.12.18.64';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
@@ -391,19 +391,10 @@ export function createHands(opts = {}) {
       if (S.ntOn && side === 'Left') continue;   // 🙌 연습장 노터치: 왼손은 조이스틱 전담
       if (S.ntOn && S.ntConsumeRight) continue;  // 양손 도형 후보 중엔 오른손 대시·비행도 쉬어요
       const h = S.hands[side];
-      if (h.present && h.shape === 'love') { love = h; break; }
-      if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 900 && !h.dashFired && !(side === 'Right' && seal.state().prepared?.seal === 'palm')) {   // 손가락 5개 장전이 먼저, 오래 펴면 대시
-        h.dashFired = true; onDash(h.side); onLog('✋ 대시 — 돌진!');
-      }
-      if (h.shape !== 'palm') h.dashFired = false;
+      if (h.present && h.shape === 'love' && !h.dashFired) { h.dashFired = true; onDash(h.side); onLog('🤟 대시 — 돌진!'); }
+      if (h.shape !== 'love') h.dashFired = false;
     }
-    if (love) S.loveSeenAt = t;
-    const want = S.fly ? (t - (S.loveSeenAt || 0) < 500) : (!!love && t - (love.loveAt || 0) > 180);   // 히스테리시스: 켜짐 180ms 확인, 꺼짐은 500ms 유예(순간 오인식에도 안 떨어짐)
-    if (want !== S.fly) {
-      S.fly = want; S.flySrc = want ? 'love' : '';
-      onFly(want, S.flySrc);
-      if (want) onLog('🤟 날개 — 위로 떠올라요');
-    }
+    // v64 비행은 하늘날기 버튼으로, 🤟는 대시 전용
   }
   function chargeInfo() {
     for (const side of (S.ntOn ? ['Right'] : ['Right', 'Left'])) {
@@ -671,7 +662,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.18.63', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.18.64', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {

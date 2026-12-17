@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.63';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.64';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -315,13 +315,13 @@ export function buildArena(THREE, opts = {}) {
   /* ── 나무·꽃·바위: 전부 인스턴스로 (그리기 호출 ≈ 6번) ── */
   const dummy = new THREE.Object3D();
   const trees = [];
-  const ringN = lite ? 64 : 122;
+  const ringN = lite ? 96 : 220;   // 🌲 GPU 인스턴싱 흡수: 나무를 늘려도 드로우콜은 그대로(인스턴스 3번)
   for (let i = 0; i < ringN; i++) {   // 울타리 밖 두 겹 숲
     const a = (i / ringN) * TAU + rnd(-0.04, 0.04);
     const k = 1.18 + (i % 2) * 0.16 + rnd(0, 0.18);
     trees.push({ x: Math.cos(a) * WALK_RX * k, z: Math.sin(a) * WALK_RZ * k, s: rnd(1.2, 2.1), ry: rnd(0, TAU) });
   }
-  for (let i = 0; i < (lite ? 18 : 38); i++) {   // 멀리 흩어진 숲
+  for (let i = 0; i < (lite ? 60 : 160); i++) {   // 멀리 흩어진 숲 — 인스턴싱이라 만 그루 원리대로 개수만 늘려요
     const a = rnd(0, TAU), r = rnd(104, 152);
     trees.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, s: rnd(1.6, 2.6), ry: rnd(0, TAU) });
   }
@@ -480,6 +480,28 @@ export function buildArena(THREE, opts = {}) {
       ridgeI.setMatrixAt(i, dummy.matrix); ridgeI.setColorAt(i, ridgeCols[i % 4]);
     }
     group.add(ridgeI);
+    // 🍌 TerraBanana 원리 흡수: 색칠 지도처럼 높이·비탈로 색을 입혀요(바위 회색·숲 초록·호수 파랑·눈 흰색).
+    // 실제 높이맵 파일 없이 시드 고정 절차 배치, 인스턴스 2번(색 띠 지형 + 빗물 침식 자국)만 추가.
+    const bandN = lite ? 40 : 90;
+    const bandI = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), bandN);
+    const bandCols = [0x3d9fd8, 0x5d8a4c, 0x6f9a55, 0x8a8f96, 0xf4f8ff].map((c) => new THREE.Color(c)); // 물·풀·숲·바위·눈
+    for (let i = 0; i < bandN; i++) {
+      const a = seedRnd() * TAU, r = 150 + seedRnd() * 150, h = 3 + Math.pow(seedRnd(), 1.6) * 46, w = 14 + seedRnd() * 30;
+      dummy.position.set(Math.cos(a) * r, h / 2 - 0.8, Math.sin(a) * r);
+      dummy.rotation.set(0, seedRnd() * TAU, 0); dummy.scale.set(w, h, w * (0.7 + seedRnd() * 0.5)); dummy.updateMatrix();
+      bandI.setMatrixAt(i, dummy.matrix);
+      bandI.setColorAt(i, bandCols[h < 5 ? 0 : h < 14 ? 1 : h < 26 ? 2 : h < 38 ? 3 : 4]);   // 높이로 색 결정
+    }
+    group.add(bandI);
+    const eroN = lite ? 24 : 56;   // 빗물에 깎인 자국: 비탈에 얇은 어두운 줄 인스턴스
+    const eroI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1, 0.18), new THREE.MeshLambertMaterial({ color: 0x4c5a44, flatShading: true }), eroN);
+    for (let i = 0; i < eroN; i++) {
+      const a = seedRnd() * TAU, r = 160 + seedRnd() * 130, h = 8 + seedRnd() * 22;
+      dummy.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r);
+      dummy.rotation.set(0.5 + seedRnd() * 0.3, seedRnd() * TAU, 0); dummy.scale.set(1, h, 1); dummy.updateMatrix();
+      eroI.setMatrixAt(i, dummy.matrix);
+    }
+    group.add(eroI);
   }
 
   /* ── 울타리: 걸을 수 있는 타원 경계 ── */
