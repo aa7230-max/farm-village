@@ -14,7 +14,7 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const KEYS = [
   { t: 0.00, sky: 0xffffff, fog: 0xcfe9f5, fogA: 125, fogB: 330, hemiSky: 0xdff3ff, hemiGnd: 0x6b8f4a, hemiI: 0.95, sun: 0xfff2d6, sunI: 1.05, sunPos: [-24, 44, -16], exp: 1.02, tint: 0xffffff, tintA: 0 },
   { t: 0.45, sky: 0xffffff, fog: 0xcfe9f5, fogA: 125, fogB: 330, hemiSky: 0xdff3ff, hemiGnd: 0x6b8f4a, hemiI: 0.95, sun: 0xfff2d6, sunI: 1.05, sunPos: [-24, 44, -16], exp: 1.02, tint: 0xffffff, tintA: 0 },
-  { t: 0.75, sky: 0xffb184, fog: 0xf7a878, fogA: 110, fogB: 300, hemiSky: 0xffc48c, hemiGnd: 0x7a5236, hemiI: 0.78, sun: 0xff7f2e, sunI: 1.0, sunPos: [-58, 14, -30], exp: 1.1, tint: 0xff7a34, tintA: 0.40 },
+  { t: 0.75, sky: 0xffb184, fog: 0xf7a878, fogA: 110, fogB: 300, hemiSky: 0xffc48c, hemiGnd: 0x7a5236, hemiI: 0.78, sun: 0xff7f2e, sunI: 1.0, sunPos: [-58, 14, -30], exp: 1.03, tint: 0xff7a34, tintA: 0.40 },
   // v6: 밤을 조금 더 밝게 — 어두워도 차징·스킬 탄·캐릭터가 보이도록 (전투 가시성)
   { t: 1.00, sky: 0x1b2848, fog: 0x121b33, fogA: 92, fogB: 265, hemiSky: 0x6c86c8, hemiGnd: 0x232a38, hemiI: 0.46, sun: 0xa8bdff, sunI: 0.34, sunPos: [34, 52, 26], exp: 1.0, tint: 0x0a1226, tintA: 0.56 },
 ];
@@ -163,7 +163,7 @@ export function createAtmos(THREE, { scene, arena, renderer, motes: moteN = 120 
         a.sunPos[2] + (b.sunPos[2] - a.sunPos[2]) * t,
       );
     }
-    if (renderer) renderer.toneMappingExposure = a.exp + (b.exp - a.exp) * t;
+    if (renderer) renderer.toneMappingExposure = Math.min(1.0, (a.exp + (b.exp - a.exp) * t) * 0.97);   // 🌑 v49 노출 캡
     // 구름도 밤엔 어두워지고 노을엔 물들어요 (원래 투명도는 cloud 별로 기억)
     if (arena.clouds) {
       const cc = L(a.sun, b.sun);
