@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.22';
-import { createVoice } from './voice.js?v=2026.12.17.22';
-import { createVfx } from './vfx.js?v=2026.12.17.22';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.22';
-import { createHands } from './gesture.js?v=2026.12.17.22';
-import { Sfx } from './audio.js?v=2026.12.17.22';
-import { createCompass } from './radar.js?v=2026.12.17.22';
-import { createAtmos } from './atmos.js?v=2026.12.17.22';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.23';
+import { createVoice } from './voice.js?v=2026.12.17.23';
+import { createVfx } from './vfx.js?v=2026.12.17.23';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.23';
+import { createHands } from './gesture.js?v=2026.12.17.23';
+import { Sfx } from './audio.js?v=2026.12.17.23';
+import { createCompass } from './radar.js?v=2026.12.17.23';
+import { createAtmos } from './atmos.js?v=2026.12.17.23';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -174,7 +174,7 @@ const FLY = { rise: 6.2, max: 11, cruise: 6.5, glide: 3.6, drain: 0.1, hover: 0.
 const HOVER = 8;   // 날고 손을 떼도 이 시간(초) 동안은 그 자리에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
-const KI = { max: 100, start: 50, gather: 25, passive: 0 };   // 자연 회복 없음 — 기 모으기 행동으로만 충전
+const KI = { max: 100, start: 50, gather: 42, passive: 0 };   // 기 모으기 빠르게(42/초)   // 자연 회복 없음 — 기 모으기 행동으로만 충전
 // 😮‍💨 기 탈진: 기를 0까지 다 쓰면 1초 동안 숨을 고르며 느려지고 기술·공격이 막혀요
 const EXHAUST = { dur: 1.0, slow: 0.45, regen: 0.55 };
 const KI_COST = [20, 35, 50, 80];   // 1·2·3·4번 스킬
@@ -2561,6 +2561,7 @@ export async function open(opts = {}) {
 
   B.vfx = createVfx(THREE, B.scene, { onShake: (p) => shake(p), quality: B.tier.q });
   B.vfx.makeWard(1.4);
+  B.vfx.warmup(B.renderer, B.camera);   // 첫 스킬 멈춤 방지
 
   // 손 시뮬레이션: 결과는 '의도'로만 쌓고, 프레임 시작에 처리해요 (이동 루프와 완전히 분리)
   B.hands = createHands({

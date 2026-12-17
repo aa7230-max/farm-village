@@ -1,10 +1,10 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.22';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.22';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.22';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.22';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.23';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.23';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.23';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.23';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -29,6 +29,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, .1, 1100);
 
 /* 마법대결 vfx.js를 그대로 공유 — 거인방어도 같은 스킬 연출(맵/적만 다름) */
 const vfx = createVfx(THREE, scene, { quality: isPad ? 0 : 1, onShake: (v) => { S.shake = Math.max(S.shake, v * .6); } });
+vfx.warmup(renderer, camera);   // 첫 스킬 멈춤 방지(셰이더 미리 컴파일)
 const vfxShots = [];
 const hemi = new THREE.HemisphereLight(0xffe2bd, 0x5f4a38, .82); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc98a, 1.18);
@@ -439,7 +440,7 @@ const S = {
   wire: null, gasHeld: false, handGas: false, slashAt: 0, hurtAt: 0, spawnLeft: 0, spawnAt: 0,
   joy: { x: 0, y: 0 }, keys: {}, camYaw: Math.PI, camPitch: .18, shake: 0, last: performance.now(),
   ki: 50, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0,
-  tapMode: 'fly', linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null,
+  tapMode: 'fly', linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null, camZoom: 1, fp: false,
 };
 let toastTimer = 0;
 function toast(msg, ms = 1800) {
@@ -734,6 +735,36 @@ $('tapFlyBtn').addEventListener('click', () => setTapMode('fly'));
 $('tapLinkBtn').addEventListener('click', () => setTapMode('link'));
 holdButton('gatherBtn', () => { S.gatherHeld = true; }, () => { S.gatherHeld = false; });
 $('domainBtn').addEventListener('click', castDomain);
+/* 🔍 상단 줌 + 👁 1인칭 */
+function setFp(on) {
+  S.fp = !!on;
+  const b = $('fpBtn');
+  if (b) { b.textContent = S.fp ? '👁 1인칭' : '👁 3인칭'; b.classList.toggle('on', S.fp); }
+  toast(S.fp ? '👁 1인칭 시점' : '👁 3인칭 시점');
+}
+function titanZoom(d) {
+  if (S.fp && d > 0) { setFp(false); return; }
+  S.camZoom = clamp(S.camZoom + d, .45, 1.9);
+  if (S.camZoom <= .46 && d < 0) setFp(true);
+}
+$('zoomInBtn')?.addEventListener('click', () => titanZoom(-.22));
+$('zoomOutBtn')?.addEventListener('click', () => titanZoom(.22));
+$('fpBtn')?.addEventListener('click', () => setFp(!S.fp));
+addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat) setFp(!S.fp); });
+$('game').addEventListener('wheel', (e) => { titanZoom(Math.sign(e.deltaY) * .12); }, { passive: true });
+const pinchPtrs = new Map(); let pinchD0 = 0;
+$('game').addEventListener('pointerdown', (e) => { pinchPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinchPtrs.size === 2) { const [a, b] = [...pinchPtrs.values()]; pinchD0 = Math.hypot(a.x - b.x, a.y - b.y); camPointer = null; } });
+addEventListener('pointermove', (e) => {
+  if (!pinchPtrs.has(e.pointerId)) return;
+  pinchPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinchPtrs.size === 2 && pinchD0 > 0) {
+    const [a, b] = [...pinchPtrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d > 0) { S.camZoom = clamp(S.camZoom * pinchD0 / d, .45, 1.9); pinchD0 = d; }
+  }
+});
+const pinchEnd = (e) => { pinchPtrs.delete(e.pointerId); if (pinchPtrs.size < 2) pinchD0 = 0; };
+addEventListener('pointerup', pinchEnd); addEventListener('pointercancel', pinchEnd);
 
 /* ---------- 입체기동 ---------- */
 function facing() { return V3(-Math.sin(S.camYaw), 0, -Math.cos(S.camYaw)).normalize(); }
@@ -1322,7 +1353,7 @@ function updatePlayer(dt) {
   const gathering = (S.gatherHeld || S.gatherHand) && S.ki < 100;
   if (gathering) {
     const beforeKi = S.ki;
-    S.ki = Math.min(100, S.ki + 25 * dt); // 원래 규칙: 기 모으기 25/초, 자연회복 없음
+    S.ki = Math.min(100, S.ki + 42 * dt); // 기 모으기 빠르게 42/초, 자연회복 없음
     if (beforeKi < 99.5 && S.ki >= 99.5) armKiCombo(true);
     if (Math.random() < .5) burst(S.pos.clone().add(V3(rand(-1, 1), rand(.2, 2.4), rand(-1, 1))), 0xffd34d, 2, 2, .45, 1.1);
     $('gatherBtn').classList.add('held');
@@ -1414,7 +1445,18 @@ function updatePlayer(dt) {
 
   if (performance.now() < S.barrierUntil && Math.random() < .7) burst(S.pos.clone().add(V3(rand(-1.6, 1.6), rand(.4, 3), rand(-1.6, 1.6))), 0x57b6ff, 2, 2, .45, 1.3);
   selectMark.rotation.z += dt * 1.6;
-  const camDist = 14.5 + clamp(speed * .1, 0, 5.5);
+  const camDist = (14.5 + clamp(speed * .1, 0, 5.5)) * S.camZoom;
+  playerMesh.root.visible = !S.fp;
+  if (S.fp) {
+    const eye = S.pos.clone().add(V3(0, 1.72, 0));
+    camera.position.copy(eye);
+    if (S.shake > 0) { camera.position.x += rand(-S.shake, S.shake) * .4; camera.position.y += rand(-S.shake, S.shake) * .25; S.shake = Math.max(0, S.shake - dt * 1.8); }
+    const cp = Math.cos(S.camPitch);
+    camera.lookAt(eye.clone().add(V3(-Math.sin(S.camYaw) * cp * 12, Math.sin(S.camPitch) * 12, -Math.cos(S.camYaw) * cp * 12)));
+    S.cameraKick = Math.max(0, S.cameraKick - dt * 2.1);
+    camera.fov = 62 + clamp(speed * .3, 0, 14) + S.cameraKick * 9; camera.updateProjectionMatrix();
+    return;
+  }
   const camPos = S.pos.clone().add(V3(
     Math.sin(S.camYaw) * Math.cos(S.camPitch) * camDist,
     4.2 + Math.sin(S.camPitch) * camDist,
@@ -1503,7 +1545,7 @@ async function toggleVoice() {
   const btn = $('voiceBtn');
   if (voiceOn) {
     voiceOn = false; btn.classList.remove('on');
-    try { recognition && recognition.stop(); } catch (e) {}
+    try { recognition && recognition.abort(); } catch (e) { try { recognition && recognition.stop(); } catch (e2) {} }
     try { (window.FarmNativeVoice || parent.FarmNativeVoice)?.stop(); } catch (e) {}
     $('voiceText').textContent = ''; return;
   }
@@ -1533,7 +1575,7 @@ async function toggleVoice() {
       if (!done && alts[0]) voiceCommand(alts[0]);
     }
   };
-  recognition.onend = () => { if (voiceOn) setTimeout(() => { try { recognition.start(); } catch (e) {} }, 1400); }; // 재시작 비프음 줄이기
+  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 1400; recognition._wait = Math.min(6000, w * 1.8); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); recognition.start();
   toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”');

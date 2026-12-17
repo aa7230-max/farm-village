@@ -130,15 +130,50 @@ export function createVfx(THREE, scene, opts = {}) {
   const addMat = (o) => add(new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, o)));
   const chunkMat = add(new THREE.MeshLambertMaterial({ color: 0xb8a892 }));
 
-  /* ── 동적 조명 상한 (폰은 1개) ── */
+  /* ── 동적 조명 풀: 처음부터 장면에 넣어 둬요. 스킬 때 광원이 새로 생기면
+     모든 재질 셰이더가 다시 컴파일돼 화면이 멈춘 듯해요(링크/웹에서 특히). ── */
+  const lightPool = [];
+  for (let i = 0; i < 3; i++) {
+    const l = new THREE.PointLight(0xffffff, 0, 18, 2);
+    l.position.set(0, -50, 0);
+    scene.add(l);
+    lightPool.push(l);
+  }
   let lights = 0;
   function flashLight(pos, color, peak, dist, dur) {
-    if (lights >= (Q >= 2 ? 4 : Q ? 3 : 1)) return;
+    if (lights >= (Q >= 2 ? 3 : Q ? 2 : 1)) return;
+    const l = lightPool.find((x) => x.intensity <= 0.001 && !fx.some((e) => e.kind === 'light' && e.m === x));
+    if (!l) return;
     lights++;
-    const l = new THREE.PointLight(color, peak, dist, 2);
+    l.color.setHex(color); l.distance = dist; l.intensity = peak;
     l.position.copy(pos);
-    scene.add(l);
     fx.push({ kind: 'light', m: l, t: 0, dur, peak });
+  }
+  /* 첫 스킬 셰이더 컴파일 히치 방지: 대표 재질을 장면에 잠깐 넣고 미리 컴파일 */
+  let warmed = false;
+  function warmup(renderer, camera) {
+    if (warmed || !renderer || !camera) return;
+    warmed = true;
+    try {
+      const g = new THREE.Group();
+      const mats = [
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+        new THREE.MeshBasicMaterial({ wireframe: true, transparent: true }),
+        new THREE.MeshLambertMaterial({ emissive: 0x221100 }),
+        new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+        new THREE.SpriteMaterial({ map: glow, transparent: true, depthWrite: false }),
+      ];
+      for (const m of mats) {
+        const o = m.isSpriteMaterial ? new THREE.Sprite(m) : new THREE.Mesh(G.sphere, m);
+        o.position.set(0, -60, 0); o.scale.setScalar(0.01);
+        g.add(o);
+      }
+      scene.add(g);
+      const done = () => { scene.remove(g); mats.forEach((m) => m.dispose()); };
+      if (renderer.compileAsync) renderer.compileAsync(scene, camera).then(done, done);
+      else { renderer.compile(scene, camera); done(); }
+    } catch (e) { }
   }
 
   /* ── 빛 입자 풀 (스프라이트 1종을 재사용) ── */
@@ -2107,7 +2142,7 @@ export function createVfx(THREE, scene, opts = {}) {
         if (done) { scene.remove(e.m); e.m.material.dispose(); }
       } else if (e.kind === 'light') {
         e.m.intensity = e.peak * (1 - k) * (1 - k);
-        if (done) { scene.remove(e.m); lights--; }
+        if (done) { e.m.intensity = 0; e.m.position.set(0, -50, 0); lights--; }
       } else if (e.kind === 'bolt') {
         e.mat.opacity = 0.9 * (1 - k) * (1 - k);
         if (done) { scene.remove(e.m); e.mat.dispose(); }
@@ -2203,7 +2238,7 @@ export function createVfx(THREE, scene, opts = {}) {
     for (const e of fx) {
       if (e.kind === 'delay') continue;
       if (e.m) scene.remove(e.m);
-      if (e.kind === 'light') lights--;
+      if (e.kind === 'light') { e.m.intensity = 0; lights--; }
       if (e.kind === 'pixel') { e.m.visible = false; pixelPool.push(e.m); pixelLive--; continue; }
       if (e.kind === 'mesh') e.m.material.dispose();
       if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash' || e.kind === 'aptdrop' || e.kind === 'tidal' || e.kind === 'domainult' || e.kind === 'domainarcher' || e.kind === 'domainwarrior' || e.kind === 'runebeam' || e.kind === 'firewave' || e.kind === 'terrasplit') (e.mats || []).forEach((m) => m.dispose());
@@ -2230,7 +2265,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose,
+    explosion, castRing, cleanFx, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },
