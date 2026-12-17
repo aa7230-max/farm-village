@@ -695,7 +695,7 @@ function initScene() {
 
   // 땅 · 광장 · 호수
   const gt = sl.load('assets/world/grass.webp'); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.encoding = THREE.sRGBEncoding; gt.repeat.set(34, 34);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: gt }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ map: gt }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   window.groundMesh = ground;   // 맵 테마 교체용 (아래 setGroundTheme)
   const pt = sl.load('assets/world/stone_path.webp'); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.encoding = THREE.sRGBEncoding; pt.repeat.set(6, 6);
@@ -2494,7 +2494,30 @@ const ADV_SKILLS = {
 };
 const ADV_BLACKHOLE = { key:'blackhole', kr:'블랙홀', em:'🌀', kind:'blackhole', dmg:9, splash:7.5, cd:9, col:0x9b6bff, range:26 };
 let advCd = [0,0,0,0], advLoaded = -1, advHoles = [], advHands = null, advHandOn = false, advHandBusy = false;
-let advVoidCd = 0, advSinkCd = 0, advSlashCd = 0, advVoice = null;   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
+let advVoidCd = 0, advSinkCd = 0, advSlashCd = 0, advVoice = null;
+let advSlowUntil = 0, advSlowCdUntil = 0;
+function advSlowOn() { return performance.now() < advSlowUntil; }
+function toggleAdvSlow() {
+  const now = performance.now();
+  if (advSlowOn()) { advSlowUntil = 0; toast('🐌 슬로우 해제'); return; }
+  if (now < advSlowCdUntil) { toast('🐌 슬로우 충전 중…'); return; }
+  advSlowUntil = now + 3600; advSlowCdUntil = now + 6000;
+  toast(projs.some(p => p.toPlayer) ? '🐌 슬로우! 지금 스킬로 날아오는 공격을 부수세요!' : '🐌 슬로우! 큰 공격이 오면 스킬로 부수세요');
+  vib('skill');
+}
+function advCounterIncoming() {
+  if (!advSlowOn()) return false;
+  let best = null, bd = 14;
+  for (const p of projs) { if (!p.toPlayer) continue; const d = Math.hypot(p.sp.position.x - px, p.sp.position.z - pz); if (d < bd) { bd = d; best = p; } }
+  if (!best) return false;
+  const bx = best.sp.position.x, bz = best.sp.position.z;
+  scene.remove(best.sp); best.sp.material.dispose(); best.tx.dispose();
+  projs.splice(projs.indexOf(best), 1);
+  puff(bx, bz, 34, 0x9fe8ff); glowAt(bx, 1.4, bz, 5, 0xffdd88, .7); shockwave(bx, bz, 4);
+  popup(bx, 2.2, bz, '💥 공격 파괴!', '#9fe8ff'); hitFx(.5); vib('skill');
+  advSlowUntil = Math.min(advSlowUntil, performance.now() + 700);
+  return true;
+}   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
 let advIntents = [], advLookBase = null, advFocus = false;
 function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), ADV_BLACKHOLE]; }
 function renderAdvSkills() {
@@ -2531,6 +2554,7 @@ function renderAdvSkills() {
 
   // 🛡️0번 + 9~13번 + ⚡기 모으기 + 접기 — 1:1과 같은 번호 전부 아래 바에
   const mkAdv=(em,kr,title,fn,id)=>{const b=document.createElement('button');b.className='advSk';if(id)b.id=id;b.title=title;b.innerHTML=`<b>${em}</b><small>${kr}</small>`;b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn(b,e);});box.appendChild(b);return b;};
+  mkAdv('🐌','슬로우','슬로우 (T키 · 음성 “슬로우”) — 큰 공격을 스킬로 부수기',()=>toggleAdvSlow(),'advSlowBtn');
   mkAdv('🛡️','0 결계','0번 완전 결계 (0키 · 음성 “0번/결계”)',()=>castAdvTen('barrier'));
   mkAdv('🏢','9 아파트','9번 아파트 낙하',()=>castAdvTen('aptdrop'));
   mkAdv('🌊','10 파도','10번 차원 파도',()=>castAdvTen('tidal'));
@@ -3219,6 +3243,7 @@ function castAdvTen(key) {
   if (_now - (_advCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
   _advCastGuard[key] = _now;
   if (performance.now() < advStunUntil) { toast('🥴 경직 중! 맞고 있어 스킬을 못 써요'); return false; }
+  advCounterIncoming(); // 슬로우 중 스킬 = 날아오는 공격 파괴
   const _cost = ADV_KI_COST[key] || 0;
   if (_cost && (advTenCd[key] || 0) <= performance.now()) {
     if (advKiCells < _cost) { toast(`⚡ 기가 모자라요 (${Math.floor(advKiCells * 25)}/${Math.round(_cost * 25)}) — ⚡ 버튼을 눌러 기를 모아요`); vib('skill'); return false; }
@@ -3252,10 +3277,11 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.19');
+      const mod = await import('./battle/voice.js?v=2026.12.17.20');
       advVoice = mod.createVoice({
-        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
+        allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
+          if (key === 'slow') { toggleAdvSlow(); return; }
           if (key === 'dash') { advDash(); return; }
           if (key === 'barrier') { castAdvTen('barrier'); return; }
           castAdvTen(key);   // 앞에 상대 없어도 바라보는 쪽으로 발동
@@ -3276,6 +3302,7 @@ function castAdvSkill(slot, power, depth) {
   if (_now - (_advCastGuard['slot' + slot] || 0) < 550) return false;
   _advCastGuard['slot' + slot] = _now;
   if (performance.now() < advStunUntil) return false;   // 🥴 경직 중 스킬 불가
+  advCounterIncoming();
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   const sk = advSkills()[slot]; if (!sk || advCd[slot] > 0) return false;
   power = clamp(power == null ? .85 : power, .35, 1.6);
@@ -3446,7 +3473,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.19');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.20');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4074,6 +4101,7 @@ function setupInput() {
     if (e.code === 'Digit9') { e.preventDefault(); castAdvTen('aptdrop'); return; }
     if (e.code === 'Digit0') { e.preventDefault(); castAdvTen('barrier'); return; }   // 0번 완전 결계 (10번 파도는 음성)
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
+    if (e.code === 'KeyT') { e.preventDefault(); toggleAdvSlow(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
     if (e.code === 'F3') { e.preventDefault(); toggleFps(); return; }
     if (e.code === 'KeyC') { scopeLock = !scopeLock; flashKey('C', scopeLock ? '줌 조준' : '줌 끔'); return; }
@@ -4884,7 +4912,7 @@ function aptLvSum() { let t = 0; for (const k in G.b) if (G.b[k].t === 'APT') t 
 function mapExpand() {
   let ml = 0; for (const k in G.b) if (G.b[k].t === 'APT') ml = Math.max(ml, G.b[k].lv || 1);
   const prog = (G.day || 1) - 1 + Math.floor(((G.lvl || 1) - 1) / 3);   // 스테이지·레벨이 오를수록 부지가 넓어져요
-  const e = Math.min(4, Math.max(Math.max(0, ml - 1), prog)), nb = 11 + 3 * e, nl = 22 + 5 * e;
+  const e = Math.min(4, Math.max(Math.max(0, ml - 1), prog)), nb = 14 + 4 * e, nl = 29 + 6 * e; // v20 모험 맵 더 크게
   if (nl === LIM) return;
   const grew = nl > LIM;
   BUILD_R = nb; LIM = nl; SPAWN_R = LIM + 4; FN = 2 * LIM + 1; flowD = new Float32Array(FN * FN);
@@ -5171,7 +5199,7 @@ function tick(now) {
     for (const m of mons) { if (m.dead) continue; if (Math.hypot(m.obj.position.x, m.obj.position.z) < 2.2) { G.coreHp = Math.max(0, G.coreHp - m.d.dmg * dt * .6); coreHit = .25; coreHitFx(); } }
     if (coreHit > 0) coreHit -= dt;
     if (nightF(G.cycT) < .5 && G.coreHp < 200 && !mons.some(m => !m.dead && Math.hypot(m.obj.position.x, m.obj.position.z) < 2.2)) G.coreHp = Math.min(200, G.coreHp + 2 * dt);
-    updProjs(dt); stepParts(dt);
+    updProjs(dt * (advSlowOn() ? .26 : 1)); stepParts(dt); // 슬로우: 적 공격만 크게 느리게
     atkCd -= dt;
     if (atkCd <= 0 && !modalOpen && mode === 'FIELD' && !buildMode) { if (attackNow(false)) atkCd = .7 / rateMul() / CLS[G.cls].rate; else atkCd = .15; }
     updateChargeRing(); syncHitGrip(); updRocks(dt); throwRocks(dt);
@@ -5336,7 +5364,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.19';
+const APP_VERSION = '2026.12.17.20';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.19';
-import { createVoice } from './voice.js?v=2026.12.17.19';
-import { createVfx } from './vfx.js?v=2026.12.17.19';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.19';
-import { createHands } from './gesture.js?v=2026.12.17.19';
-import { Sfx } from './audio.js?v=2026.12.17.19';
-import { createCompass } from './radar.js?v=2026.12.17.19';
-import { createAtmos } from './atmos.js?v=2026.12.17.19';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.20';
+import { createVoice } from './voice.js?v=2026.12.17.20';
+import { createVfx } from './vfx.js?v=2026.12.17.20';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.20';
+import { createHands } from './gesture.js?v=2026.12.17.20';
+import { Sfx } from './audio.js?v=2026.12.17.20';
+import { createCompass } from './radar.js?v=2026.12.17.20';
+import { createAtmos } from './atmos.js?v=2026.12.17.20';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -672,7 +672,7 @@ const B = {
   pressed: -1, handOn: false, hitFlash: 0,
   lite: false, dpr: 1, dprMax: 1.6, frameMs: 16, perfT: 0, hudT: 0, barT: 0, hudDirty: true,
   errors: 0, lastErr: '', leap: null, handMode: 'right',
-  chg: null, chgFull: false, dashCd: 0, combo: 0, comboAt: 0, hitstop: 0,
+  chg: null, chgFull: false, dashCd: 0, combo: 0, comboAt: 0, hitstop: 0, slowUntil: 0, slowCdUntil: 0,
   lookS: 0, faceS: 0, pitchS: 0,
   basicCd: 0, basicChg: null, lastBasic: null, insideCam: false, depthOverride: null,
   lockDmg: 0, lockHits: 0, lockDmgAt: 0, handDepth: 0,
@@ -2047,7 +2047,44 @@ function castBigSlash(src = 'button') {
 }
 
 /* 🎙️ 음성 공격 — 스킬 이름을 말하면 발동 (연습장·1:1 공용, 모험은 game.js가 같은 모듈 사용) */
+/* 🐌 슬로우 + 공격 카운터: 큰 공격이 날아오면 시간을 늦추고, 그때 스킬을 쓰면
+   날아오는 공격 자체를 부숴요(공격을 공격으로 파괴). */
+function battleSlowOn() { return performance.now() < (B.slowUntil || 0); }
+function incomingBig() {
+  if (!B.player) return null;
+  let best = null, bd = 26;
+  for (const p of B.projectiles) {
+    if (p.owner !== 'bot' || p.dead || !p.core) continue;
+    const d = p.core.position.distanceTo(B.player.pos.clone().setY(B.player.air + 1));
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function toggleBattleSlow() {
+  if (!B.open || !B.ready) return;
+  const now = performance.now();
+  if (battleSlowOn()) { B.slowUntil = 0; toast('🐌 슬로우 해제', 900); return; }
+  if (now < B.slowCdUntil) { toast('🐌 슬로우 충전 중…', 900); return; }
+  B.slowUntil = now + 3600; B.slowCdUntil = now + 6000;
+  const inc = incomingBig();
+  toast(inc ? '🐌 슬로우! 지금 스킬로 날아오는 공격을 부수세요!' : '🐌 슬로우! 큰 공격이 오면 스킬로 부수세요', 2200);
+  buzz(30);
+}
+function counterIncoming() {
+  if (!battleSlowOn()) return false;
+  const p = incomingBig(); if (!p) return false;
+  const pos = p.core.position.clone();
+  p.dead = true; p.countered = true;
+  B.projectiles = B.projectiles.filter((x) => x !== p);
+  try { p.dispose && p.dispose(); } catch (e) {}
+  safe('counterFx', () => { B.vfx.explosion(pos, 0x9fe8ff, 1.25); B.vfx.explosion(pos, 0xffdd88, .8); });
+  dmgText(pos.clone().add(V(0, 1.2, 0)), '💥 공격 파괴!', '#9fe8ff', true);
+  B.slowUntil = Math.min(B.slowUntil, performance.now() + 700);
+  buzz([35, 30, 70]); shake(.45);
+  return true;
+}
 function voiceSkill(key, text) {
+  if (key === 'slow') { toggleBattleSlow(); return; }
   if (!B.open || !B.ready || B.over) return;
   const ten = TEN_BY_KEY[key];
   B.voiceMatch = ten ? `${ten.n}번 ${ten.kr}` : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
@@ -2281,7 +2318,7 @@ function bookBlast(c, sk, power = 1) {
 function ensureVoice() {
   if (B.voice) return B.voice;
   B.voice = createVoice({
-    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain', 'dash'])],
+    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain', 'dash', 'slow'])],
     onSkill: voiceSkill,
     onError: (kind, msg) => { toast('🎙️ ' + msg, 2600); paintVoice(); },
     onState: () => paintVoice(),
@@ -2654,6 +2691,7 @@ function bindInput() {
     if (e.code === 'Digit0') { castBarrier('key'); e.preventDefault(); }   // 0번 완전 결계 (10번 파도는 음성·버튼)
     if (e.code === 'Space') { jump('player'); e.preventDefault(); }
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
+    if (e.code === 'KeyY') { toggleBattleSlow(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
     if (e.code === 'KeyP') { setFp(!B.fp); e.preventDefault(); }
     if (e.code === 'KeyL') { toggleHandMode(); e.preventDefault(); }
@@ -3854,7 +3892,7 @@ function fly(who, sk, from, to, onHit, o = {}) {
       return true;
     },
   });
-  p.owner = who;
+  p.owner = who; p.sk = sk;
   B.projectiles.push(p);
   return p;
 }
@@ -3900,6 +3938,7 @@ function explodeFor(sk, pos, isP, power = 1) {
 }
 
 function castSkill(who, sk, power, tgt, o = {}) {
+  if (who === 'player') counterIncoming(); // 슬로우 중 스킬 = 날아오는 공격 파괴
   const u = unitOf(who);
   if (u.stun > 0) return;   // 🥴 경직 중에는 스킬 못 써요 (플레이어/AI/온라인 공통)
   const isP = who === 'player';
@@ -5057,9 +5096,10 @@ function loop(now) {
   //    이동은 어떤 기술·손 인식·이펙트가 무거워도 '실제 시간'만큼 정확히 움직여요.
   drainIntents();
   const mdt = Math.min(raw, 0.25);
+  const slowMo = battleSlowOn();
   const n = Math.max(1, Math.ceil(mdt / 0.034));
-  for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n));
-  const slow = B.hitstop > 0 ? 0.45 : 1;   // 시야 멈춤 방지: 예전 0.15배속은 연속 타격 시 화면이 멈춘 듯했음            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
+  for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n * (slowMo ? 0.78 : 1))); // 플레이어는 덜 느리게
+  const slow = slowMo ? 0.26 : (B.hitstop > 0 ? 0.45 : 1); // 세상·투사체는 크게 느리게   // 시야 멈춤 방지: 예전 0.15배속은 연속 타격 시 화면이 멈춘 듯했음            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
   B.hitstop = Math.max(0, B.hitstop - raw);
   safe('step', () => step(clamp(raw, 0.001, 0.05) * slow));
   safe('perf', () => autoQuality(raw));

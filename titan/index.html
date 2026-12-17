@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팜게임 · 거인 방어</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.19">
+<link rel="stylesheet" href="styles.css?v=2026.12.17.20">
 <script src="../vendor/three.min.js"></script>
 <script src="../vendor/fflate.min.js"></script>
 <script src="../vendor/FBXLoader.js"></script>
@@ -58,6 +58,7 @@
   <button id="voiceBtn" class="small">🎙️<span>음성</span></button>
   <button id="handBtn" class="small">✋<span>손</span></button>
   <button id="dashBtn">💨<span>대시</span></button>
+  <button id="slowBtn" class="slow">🐌<span>슬로우</span></button>
   <button id="gasBtn" class="gas">🔥<span>가스</span></button>
   <button id="wireBtn" class="wire">🪝<span>와이어</span></button>
   <button id="slashBtn" class="slash">⚔️<span>베기</span></button>
@@ -76,7 +77,10 @@
       <span>🪝 와이어 고정·해제</span>
       <span>🔥 가스 꾹 눌러 분사</span>
       <span>⚔️ 가까이서 베기</span>
-      <span>🎙️ “와이어·가스·베기·대시”</span>
+      <span>🎙️ “슬로우·와이어·가스·베기·대시”</span>
+      <span>🐌 슬로우 버튼/T키/음성 “슬로우” = 거인 느려지고 마법 자동 조준</span>
+      <span>💥 스킬 3번 맞거나 목덜미 크리티컬이면 거인 바로 파괴</span>
+      <span>👹 거인이 당신을 보면 향해 덤벼들어요</span>
       <span>✋ 손가락 1 와이어 · 2 가스 · 3 베기 · 4 대시</span>
       <span>🏠 건물 터치 = 그 건물로 자동 비행</span>
       <span>🪢 건물 잇기 = 두 건물 사이 하늘 레일</span>
@@ -98,6 +102,6 @@
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.19"></script>
+<script type="module" src="titan.js?v=2026.12.17.20"></script>
 </body>
 </html>
