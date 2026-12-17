@@ -3882,7 +3882,7 @@ function meleeHit(m) {
   for (let i = 0; i < n; i++) {
     const d2 = dir.clone().applyAxisAngle(UP, (i ? 1 : -1) * 0.34 * (heavy ? 1 : 0.6));
     B.projectiles.push(B.vfx.slashWave(P.pos.clone().addScaledVector(dir, 0.3).setY(P.air), d2,
-      { col: 0xffd9a0, glow: 0xff6a1a, size: m.stage===3?1.5:1, speed: heavy ? 30 : m.stage===2 ? 34 : 24, range: m.stage===2 ? reach + 5.5 : reach + 0.6 }, null));
+      { col: B.cls === 'warrior' ? 0xffd9a0 : B.cls === 'archer' ? 0xd8ffd8 : 0xd8ecff, glow: B.cls === 'warrior' ? 0xff6a1a : B.cls === 'archer' ? 0x57d977 : 0x57b6ff, size: m.stage===3?1.5:1, speed: heavy ? 30 : m.stage===2 ? 34 : 24, range: m.stage===2 ? reach + 5.5 : reach + 0.6 }, null));
   }
   const foe = B.enemy;
   const inArc = (u) => {
@@ -3908,8 +3908,8 @@ function meleeHit(m) {
     if (d - b.radius > reach || d < b.radius) continue;
     hitBuilding(b, heavy ? 18 : 6, b.pos.clone(), 'player', heavy ? 1.2 : 0.5, !!b.cover);
   }
-  if (B.vfx) { B.vfx.burst(P.pos.clone().addScaledVector(dir, 1.6).setY(P.air + 1), 0xff7a24, m.stage === 3 ? 18 : 10, 0.8); if (B.arena && B.arena.scorch) B.arena.scorch(P.pos.x + dir.x * 2, P.pos.z + dir.z * 2, 1 + m.stage * 0.35, 0.8); }
-  if (m.stage === 3 && !heavy) { const c = P.pos.clone().addScaledVector(dir, 2.2); B.vfx.ring(c.clone().setY(0.1), 0xffd27a, 5.2, 0.55); B.vfx.explosion(c.clone().setY(0.5), 0xffb066, 0.8); groundBreak({ pos: c }, 0.9); dmgText(P.pos.clone().add(V(0,2.4,0)), '3단 콤보!', '#ffd27a', true); }
+  if (B.vfx) { B.vfx.burst(P.pos.clone().addScaledVector(dir, 1.6).setY(P.air + 1), B.cls === 'warrior' ? 0xff7a24 : B.cls === 'archer' ? 0x7fe08a : 0x7fd0ff, m.stage === 3 ? 18 : 10, 0.8); if (B.cls === 'warrior' && B.arena && B.arena.scorch) B.arena.scorch(P.pos.x + dir.x * 2, P.pos.z + dir.z * 2, 1 + m.stage * 0.35, 0.8); }
+  if (m.stage === 3 && !heavy) { const c = P.pos.clone().addScaledVector(dir, 2.2); B.vfx.ring(c.clone().setY(0.1), 0xffd27a, 5.2, 0.55); B.vfx.explosion(c.clone().setY(0.5), 0xffb066, 0.8); groundBreak({ pos: c }, 0.9); dmgText(P.pos.clone().add(V(0,2.4,0)), B.cls === 'warrior' ? '🔥 불 3단 콤보!' : '3단 콤보!', '#ffd27a', true); }
   if (heavy) {
     const c = V(P.pos.x + dir.x * 1.7, 0.8, P.pos.z + dir.z * 1.7);
     B.arena.blast(c.x, c.y, c.z, 2.3, 0.75, null, 40);
