@@ -15,7 +15,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* 🗺️ 필드 확장 배율 — 중앙 광장·건물·엄폐물·소품 좌표를 한 번에 넓혀요(1.45배).
    건물 크기(s)는 그대로 두고 '자리'만 넓혀서 건물 사이 거리·은신·추격 공간이 함께 늘어나요. */
-export const FIELD_SCALE = 1.45;
+export const FIELD_SCALE = 1.82; // v20 맵 더 크게 (건물 자리만 넓혀 패드 부담 없이)
 export const ARENA_R = 25 * FIELD_SCALE;          // 걸어 다닐 수 있는 원(투기장 돌바닥)
 export const FIELD_Z = 46 * FIELD_SCALE;          // 진영 끝(성벽)까지
 export const WALK_RX = 42 * FIELD_SCALE, WALK_RZ = 48 * FIELD_SCALE;   // 울타리 안: 타원으로 걸을 수 있어요
