@@ -43,7 +43,7 @@ export function openStory(startBoss){
   document.getElementById('potStory')?.remove();
   const s=loadStory();
   const w=document.createElement('div'); w.id='potStory';
-  w.style.cssText='position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;background:rgba(10,6,28,.72);padding:10px;font-family:inherit';
+  w.style.cssText='position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;background:rgba(10,6,28,.72);padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));font-family:inherit;touch-action:pan-y;overscroll-behavior:contain';
   const cards=CHAPTERS.map(ch=>{
     const openCh=ch.n===1||s.cleared.includes(ch.n-1), done=s.cleared.includes(ch.n), un=s.unlocked.includes(ch.skill);
     return `<div style="border:2px solid ${done?'#ffd34d':'rgba(255,255,255,.25)'};border-radius:16px;padding:12px;background:rgba(255,255,255,.07);text-align:left">
@@ -59,19 +59,25 @@ export function openStory(startBoss){
       <div style="display:flex;gap:9px;align-items:center"><span style="font-size:30px;filter:grayscale(1) brightness(.25)">🪐</span>
       <span style="font-weight:900">🔒 21번 ???<br><small style="opacity:.75">행성을 파괴할 만큼 거대한 마법진을 하늘에 그리는 최종기 · 고고도에서 미리보기만 볼 수 있어요</small></span></div>
     </div>`; })();
-  w.innerHTML=`<div style="width:min(760px,96vw);max-height:92dvh;overflow:auto;color:#fff6dc;background:linear-gradient(165deg,#241850,#120c30);border:3px solid #8f74ff;border-radius:22px;padding:16px">
+  w.innerHTML=`<style>#potStory,#potStory *{touch-action:pan-y!important}#potStoryCard{scrollbar-width:thin;scrollbar-color:rgba(255,211,77,.65) transparent}#potStoryCard::-webkit-scrollbar{width:6px}#potStoryCard::-webkit-scrollbar-thumb{background:rgba(255,211,77,.55);border-radius:99px}</style>
+  <div id="potStoryCard" style="width:min(760px,96vw);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-gutter:stable;color:#fff6dc;background:linear-gradient(165deg,#241850,#120c30);border:3px solid #8f74ff;border-radius:22px;padding:16px 16px 0">
     <h2 style="margin:0;text-align:center">📖 팟의 벽</h2>
     <p style="text-align:center;opacity:.88;margin:6px 0 12px">차원이 깨지며 넘어온 보스를 깨야만 새 기술을 얻을 수 있어요.</p>
     <div id="potStoryLines" style="display:none;background:rgba(0,0,0,.35);border-radius:14px;padding:12px;margin-bottom:12px;line-height:1.65"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">${cards}</div>
-    <button id="potStoryClose" style="display:block;margin:14px auto 0;padding:10px 24px;border-radius:999px;border:2px solid rgba(255,255,255,.4);background:transparent;color:#fff6dc;font-weight:900;cursor:pointer;font-family:inherit">닫기</button></div>`;
+    <div aria-hidden="true" style="height:18px"></div>
+    <div style="position:sticky;bottom:0;z-index:2;margin:0 -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(18,12,48,0),#120c30 30%);border-radius:0 0 19px 19px;text-align:center">
+      <button id="potStoryClose" style="display:block;margin:0 auto;padding:10px 24px;border-radius:999px;border:2px solid rgba(255,255,255,.55);background:#241850;color:#fff6dc;font-weight:900;cursor:pointer;font-family:inherit">닫기</button>
+    </div></div>`;
   document.body.appendChild(w);
+  w.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});   // 전역 터치 차단이 모달 스크롤을 막지 않게
   w.querySelector('#potStoryClose').onclick=()=>w.remove();
   w.querySelector('[data-boss]')?.addEventListener('click',()=>{
     const box=w.querySelector('#potStoryLines'); box.style.display='block';
     box.innerHTML=CHAPTERS[0].lines.map(([who,line])=>`<div><b>${who}</b> “${line}”</div>`).join('')+
       `<div style="margin-top:8px;opacity:.9">튜토리얼: 왼손 방향 · 오른손 수인 · 음성 번호. 보스 그림자 기사를 쓰러뜨리세요!</div>
        <button id="potBossGo" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ff5a6a,#ffd34d);font-weight:900;font-size:16px;cursor:pointer;font-family:inherit">⚔️ 그림자 기사 보스전 시작</button>`;
+    box.scrollIntoView({block:'nearest',behavior:'smooth'});
     box.querySelector('#potBossGo').onclick=()=>{ w.remove(); startBoss && startBoss(1); };
   });
 }
