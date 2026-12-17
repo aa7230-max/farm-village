@@ -1,15 +1,15 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.44';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.44';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.44';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.44';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.44';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.44';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.44';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.44';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.44';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.45';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.45';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.45';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.45';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.45';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.45';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.45';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.45';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.45';
 startPolish();
 
 const $ = (id) => document.getElementById(id);
@@ -1881,7 +1881,10 @@ function updatePlayer(dt) {
   playerMesh.root.rotation.y = S.yaw;
   const tNow = performance.now() * .001;
   const bob = airborne ? Math.sin(tNow * 3.1) * .06 : Math.abs(Math.sin(tNow * 9)) * clamp(speed / 14, 0, 1) * .14;
-  playerMesh.body.position.y = bob;
+  playerMesh.body.position.y = bob + (sealPrep ? 0.16 + Math.sin(tNow * 3.2) * 0.02 : 0);
+  if (playerMesh.line) { const f = hands && hands.followInfo ? hands.followInfo() : null;
+    playerMesh.line.userData.handFollow = f && f.on ? { on: true, x: f.x, y: f.y, prepared: !!sealPrep } : null;
+    playerMesh.line.userData.sealLev = sealPrep ? 1 : 0; }
   playerMesh.body.rotation.x = clamp(speed * .012, 0, .55) * (airborne ? 1 : .35) + Math.sin(tNow * 2.3) * .02;
   playerMesh.body.rotation.z = clamp(-ix * .28, -.4, .4) + Math.sin(tNow * 1.7) * .025;
   playerMesh.blades.forEach((arm, i) => {
@@ -2040,6 +2043,7 @@ function voiceCommand(cands, isFinal = true) { // 후보 전부 점수화(공유
   if (hit.key === lastVoiceKey && now - lastVoiceAt < 1100) return true; // 부분→최종 중복 방지
   lastVoiceKey = hit.key; lastVoiceAt = now;
   const NUM = { barrier:0, fire:1, frost:2, meteor:3, blackhole:4, voidgrip:5, kon:6, sinkhole:7, bigslash:8, aptdrop:9, tidal:10, runebeam:11, firewave:12, terra:13 };
+  if (hands && hands.confirmSealVoice && sealPrep && sealPrep.key === hit.key && hands.confirmSealVoice(hit.key)) return true;
   if (hit.key === 'slow') toggleSlow(true);
   else if (hit.key === 'domain') castDomain();
   else if (hit.key === 'dash') dash();
@@ -2095,7 +2099,7 @@ async function toggleVoice() {
 $('voiceBtn').addEventListener('click', toggleVoice);
 
 /* ---------- 손 조작: 기존 battle 손 인식 재사용 ---------- */
-let hands = null, handOn = false;
+let hands = null, handOn = false, sealPrep = null;
 function setupHands() {
   if (hands) return hands;
   hands = createHands({
@@ -2114,6 +2118,12 @@ function setupHands() {
     onDash: () => { if (!S.wire) toggleWire(); S.handGas = true; setTimeout(() => { S.handGas = false; }, 800); },
     onFly: (on) => { S.handGas = !!on; },
     onGather: (on) => { S.gatherHand = !!on; },
+    onSeal: (e) => {
+      const NUM = { barrier: 0, fire: 1, sinkhole: 7, bigslash: 8 };
+      if (e.kind === 'prepare') { sealPrep = e; toast(`${e.pose} 수인 · ${e.em} ${e.kr} 준비 — 밀거나 이름 외치면 시전!`, 1500); if (window.mangaSfx) mangaSfx(`${e.kr} !`); }
+      else if (e.kind === 'cast') { sealPrep = null; if (window.mangaFx) mangaFx(e.kr, e.power >= .85 ? 1 : .6); if (e.seal !== 'fist' && NUM[e.key] !== undefined) castSkill(NUM[e.key], e.power); }
+      else if (e.kind === 'cancel' && sealPrep && sealPrep.seal === e.seal) sealPrep = null;
+    },
     onState: (st) => {
       const r = st.right, l = st.left;
       const h = r.present ? r : l;

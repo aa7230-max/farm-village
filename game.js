@@ -2820,7 +2820,7 @@ function advCounterIncoming() {
   advSlowUntil = Math.min(advSlowUntil, performance.now() + 700);
   return true;
 }   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
-let advIntents = [], advLookBase = null, advFocus = false;
+let advIntents = [], advLookBase = null, advFocus = false, advSealPrep = null;
 function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), ADV_BLACKHOLE]; }
 /* 🔥❄️ 차징 (모험) — battle/skills.js chargeScale과 같은 배율표. 꾹 누르면 손 앞 구체가 커지고 떼면 발사. */
 function advChargeScale(level) { const lv = clamp(+level || 0, 0, 1), e = lv * lv * (3 - 2 * lv);
@@ -3764,10 +3764,11 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.44');
+      const mod = await import('./battle/voice.js?v=2026.12.17.45');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
+          if (advHands && advHands.confirmSealVoice && advSealPrep && advSealPrep.key === key && advHands.confirmSealVoice(key)) { processAdvIntents(); return; }
           if (key === 'slow') { toggleAdvSlow(); return; }
           if (key === 'dash') { advDash(); return; }
           if (key === 'barrier') { castAdvTen('barrier'); return; }
@@ -3892,7 +3893,7 @@ function updateAdv(dt) {
   stepAdvCharge(dt);   // 🔥❄️ 차징 구체·게이지
   { const w = advWeaveHands(); if (w) { const ci = advHandOn && advHands && advHands.chargeInfo ? advHands.chargeInfo() : null;
     w.update(dt, { fp: fpBlend, charging: !!advChg, key: advChg ? advChg.key : '', level: advChg ? clamp((performance.now() - advChg.t0) / 1200, 0, 1) : 0,
-      hand: ci ? { on: true, x: ci.ax || 0, y: ci.ay || 0, spread: clamp(.5 + (ci.depth || 0) * .35, 0, 1) } : null,
+      hand: ci ? { on: true, x: ci.ax || 0, y: ci.ay || 0, spread: clamp(.5 + (ci.depth || 0) * .35, 0, 1) } : (advHands && advHands.followInfo && advHands.followInfo().on ? (() => { const f = advHands.followInfo(); return { on: true, x: f.x, y: f.y, spread: clamp(.5 + (f.depth || 0) * .35, 0, 1) }; })() : null),
       moving: Math.hypot(vx, vz) > .5 }); } }
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
@@ -3950,6 +3951,12 @@ function processAdvIntents() {
     if (it.k === 'load') { advLoaded = it.slot; updAdvSkills(); const fk = advFingerSkills()[it.slot]; toast(`🖐️ 손가락 ${it.slot + 1}개 = ${ADV_TEN.indexOf(fk) + 1}번 장전 · ✊ 쥐고 펴면 발동`); }
     else if (it.k === 'cast') castAdvTen(advFingerSkills()[it.slot]);
     else if (it.k === 'basicCast') chargedZap(clamp(.35 + (it.power || 0) * 1.4, .35, 1.8));
+    else if (it.k === 'seal') {
+      const e = it.e || {};
+      if (e.kind === 'prepare') { advSealPrep = e; toast(`${e.pose} 수인 · ${e.em} ${e.kr} 준비 — 밀거나 이름 외치면 시전!`); if (window.mangaSfx) mangaSfx(`${e.kr} !`); glowAt(px, 1.4, pz, 3.2, 0xffe9a8, .5); }
+      else if (e.kind === 'cast') { advSealPrep = null; if (window.mangaFx) mangaFx(e.kr, e.power >= .85 ? 1 : .6); if (e.seal !== 'fist') castAdvTen(e.key); }
+      else if (e.kind === 'cancel' && advSealPrep && advSealPrep.seal === e.seal) advSealPrep = null;
+    }
     else if (it.k === 'dash') advDash();
     else if (it.k === 'zap') advZap();
     else if (it.k === 'land') { advFly = false; vib('land'); toast('🪂 하강'); }
@@ -3969,7 +3976,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.44');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.45');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -3979,6 +3986,7 @@ async function toggleAdvHands() {
         onZap: () => advIntents.push({ k:'zap' }),
         onLand: () => advIntents.push({ k:'land' }),
         onFocus: on => advIntents.push({ k:'focus', on }),
+        onSeal: e => advIntents.push({ k:'seal', e }),
         onLook: d => advIntents.push({ k:'look', d }),
         onFly: on => { advFly = !!on; if (on) { vib('dash'); toast('✋ 날개·비행'); } },
         onGather: on => { advGatherHand = !!on; const gb2=$('advGatherBtn'); if(gb2)gb2.classList.toggle('loaded',advGathering()); if (on) { vib('gather'); toast('👌 손으로 기 모으기 · 기 칸이 차올라요'); } },
@@ -5892,7 +5900,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.44';
+const APP_VERSION = '2026.12.17.45';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

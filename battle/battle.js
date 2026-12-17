@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.44';
-import { createVoice } from './voice.js?v=2026.12.17.44';
-import { createVfx } from './vfx.js?v=2026.12.17.44';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.44';
-import { createHands } from './gesture.js?v=2026.12.17.44';
-import { Sfx } from './audio.js?v=2026.12.17.44';
-import { createCompass } from './radar.js?v=2026.12.17.44';
-import { createAtmos } from './atmos.js?v=2026.12.17.44';
-import { createWeaveHands } from './weave.js?v=2026.12.17.44';
-import { createNoTouch } from './notouch.js?v=2026.12.17.44';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.44';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.44';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.44';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.45';
+import { createVoice } from './voice.js?v=2026.12.17.45';
+import { createVfx } from './vfx.js?v=2026.12.17.45';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.45';
+import { createHands } from './gesture.js?v=2026.12.17.45';
+import { Sfx } from './audio.js?v=2026.12.17.45';
+import { createCompass } from './radar.js?v=2026.12.17.45';
+import { createAtmos } from './atmos.js?v=2026.12.17.45';
+import { createWeaveHands } from './weave.js?v=2026.12.17.45';
+import { createNoTouch } from './notouch.js?v=2026.12.17.45';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.45';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.45';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.45';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,6 +40,8 @@ const GEST_GUIDE = [
   ['🙌', '연습장 노터치: 왼손 주먹=이동 · 펴면 정지'],
   ['🔺', '양손 삼각형=영역전개 · ⭕ 원=결계'],
   ['✖️', 'X=베기 · 🙏 합장=기 · 👐 벌리기=파도'],
+  ['🖐️', '수인: ✌️베기 ✋결계 🤏싱크홀 유지=준비'],
+  ['🫳', '준비 후 밀기·휘두르기·이름 외치기=시전'],
 ];
 const GG_KEY = 'mb-gg-fold-v2';   // 가이드를 접어 뒀는지 기억(기본 = 접힘, 시야 확보)
 const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
@@ -2133,6 +2135,8 @@ function counterIncoming() {
 }
 function voiceSkill(key, text) {
   if (key === 'slow') { toggleBattleSlow(); return; }
+  // 🖐️ 수인 준비 중 기술 이름을 외치면 확정 시전(준비와 같은 이름일 때만)
+  if (B.hands && B.hands.confirmSealVoice && B.sealPrep && B.sealPrep.key === key && B.hands.confirmSealVoice(key)) { drainIntents(); return; }
   if (!B.open || !B.ready || B.over) return;
   const ten = TEN_BY_KEY[key];
   B.voiceMatch = ten ? `${ten.n}번 ${ten.kr}` : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
@@ -2635,6 +2639,7 @@ export async function open(opts = {}) {
     onBasic: (on) => B.intents.push({ k: 'basic', on }),
     onBasicCast: (power, side, depth) => B.intents.push({ k: 'basicCast', power, depth }),
     onGather: (on) => { B.handGather = !!on; if (on) toast('👌 기를 모으는 중…', 900); },
+    onSeal: (e) => B.intents.push({ k: 'seal', e }),
     onDash: () => B.intents.push({ k: 'dash' }),
     onLand: () => B.intents.push({ k: 'land' }),
     onZap: () => B.intents.push({ k: 'zap' }),
@@ -3197,6 +3202,22 @@ function drainIntents() {
       else if (it.k === 'basic') { el('mb-basic')?.classList.toggle('chg', !!it.on); if (it.on) el('mb-basic')?.classList.add('tap'); }
       else if (it.k === 'basicCast') basicAttack(it.power, 'hand', it.depth || 0);
       else if (it.k === 'ward') setWard(it.on, 'hand');
+      else if (it.k === 'seal') {
+        const e = it.e || {};
+        if (e.kind === 'prepare') {
+          B.sealPrep = e; B.sealLevUntil = performance.now() + 2600;
+          toast(`${e.pose} 수인 · ${e.em} ${e.kr} 준비 — 밀거나 이름 외치면 시전!`, 1500);
+          if (window.mangaSfx) mangaSfx(`${e.kr} !`);   // 만화 글씨 기술 이름(조용히 단계 상한은 manga 쪽에서)
+          if (B.vfx && B.player) { B.vfx.ring(B.player.pos.clone().setY(0.12), 0xffd27a, 2.4, 0.55); B.vfx.burst(B.player.pos.clone().add(V(0, 1.25, 0)), 0xffe9a8, 10, 0.55); }
+          buzz(10);
+        } else if (e.kind === 'cast') {
+          B.sealPrep = null;
+          if (window.mangaFx) mangaFx(e.kr, e.power >= 0.85 ? 1 : 0.6);
+          // 주먹 수인은 기존 차징 릴리즈가 이미 발사해요 — 이름 표시만, 중복 발사 금지
+          if (e.seal !== 'fist') castTenSkill(e.key, 'seal', e.power);
+          else toast(`🔥 화염구 ${Math.round((e.power || 0.35) * 100)}%!`, 900);
+        } else if (e.kind === 'cancel') { if (B.sealPrep && B.sealPrep.seal === e.seal) B.sealPrep = null; }
+      }
       else if (it.k === 'ntShape') { ({ triangle: () => castDomainUlt('notouch'), circle: () => castBarrier('notouch'), cross: () => castBigSlash('notouch'), spread: () => castTidal('notouch') }[it.shape] || (() => {}))(); }
       else if (it.k === 'dash') gestureDash();
       else if (it.k === 'land') gestureLand();
@@ -5200,7 +5221,10 @@ function stepCharge(dt) {
       el('mb-skill')?.classList.remove('chg', 'full');
     }
     B.vfx && B.vfx.charge(dt, null);
-    B.weave && B.weave.update(dt, { fp: B.fpK || 0, charging: false, moving: !!(B.player && B.player.moving) });
+    const _fol = B.hands && B.hands.followInfo ? B.hands.followInfo() : null;
+    B.weave && B.weave.update(dt, { fp: B.fpK || 0, charging: !!B.sealPrep, key: B.sealPrep ? B.sealPrep.key : '', level: B.sealPrep ? 0.45 : 0,
+      hand: _fol && _fol.on ? { on: true, x: _fol.x, y: _fol.y, spread: clamp(0.5 + (_fol.depth || 0) * 0.35, 0, 1) } : null,
+      moving: !!(B.player && B.player.moving) });
     return;
   }
   const sk = B.skills[cs.slot];
@@ -5778,6 +5802,11 @@ function step(dt) {
   P.face = lerpAngle(P.face, P.castT > 0 ? faceTarget : (P.moveYaw != null ? P.moveYaw : idleFace), Math.min(1, dt * 10));
 
   B.hero.position.set(P.pos.x, P.air + Math.abs(Math.sin(P.bob)) * 0.06, P.pos.z);
+  { const _fol = B.hands && B.hands.followInfo ? B.hands.followInfo() : null;
+    B.hero.userData.handFollow = _fol && _fol.on ? { on: true, x: _fol.x, y: _fol.y, prepared: !!B.sealPrep } : null;
+    const _levT = B.sealPrep ? 1 : 0;
+    B.sealLevK = lerp(B.sealLevK || 0, _levT, Math.min(1, dt * 6));
+    B.hero.userData.sealLev = B.sealLevK; }
   B.hero.rotation.y = P.face + (P.spinA || 0) + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
   // 💥 넉백 자세: 위로 뜨면 뒤로 젖혀지고, 착지하면 자세를 되찾아요
   const heroTilt = clamp((P.kvY || 0) * 0.055, -0.6, 0.6) - (P.running ? 0.12 : 0);
@@ -6199,7 +6228,7 @@ export function debugState() {
     target: B.target ? B.target.id : null,
     cls: B.cls, enemyCls: B.enemyCls, skills: B.skills.map((s) => s.key),
     ward: B.wardOn, cds: B.cds.map((c) => Math.round(c * 10) / 10),
-    hands: B.hands ? B.hands.state() : null, notouch: B.noTouch ? B.noTouch.state() : null, noTouchMove: B.noTouchMove,
+    hands: B.hands ? B.hands.state() : null, sealPrep: B.sealPrep || null, notouch: B.noTouch ? B.noTouch.state() : null, noTouchMove: B.noTouchMove,
     cam: { yaw: +B.camYaw.toFixed(3), look: +B.lookYaw.toFixed(3), face: +B.faceYaw.toFixed(3) },
     camPos: B.camera ? { x: +B.camera.position.x.toFixed(2), y: +B.camera.position.y.toFixed(2), z: +B.camera.position.z.toFixed(2) } : null,
     fov: B.camera ? +B.camera.fov.toFixed(1) : 0,
@@ -6249,6 +6278,7 @@ export const BattleDebug = {
   cast, toggleWard, setWard, finish, cycleTarget, voidGrip: () => castVoidGrip('debug'), kon: () => castKon('debug'), sinkhole: () => castSinkhole('debug'), bigSlash: () => castBigSlash('debug'), toggleSkin: () => toggleSkin(), resetBuildings: () => resetPracticeBuildings(), switchClass: (c) => switchPracticeClass(c), voiceSkill: (k) => voiceSkill(k, k),
   basic: (pw = 0.6, d = 0) => basicAttack(pw, 'button', d),
   notouch: (kind, value) => { const r = B.noTouch ? B.noTouch.simulate(kind, value) : null; drainIntents(); drawNoTouch(); return r; },
+  seal: (pose, action) => { const r = B.hands ? B.hands.simulate('seal', { pose, action }) : null; drainIntents(); return { seal: r, prep: B.sealPrep || null }; },
   botZap: (pw = 0.3) => basicAttack(pw, 'bot', 0, 'bot'),
   melee: (mode = 'tap') => meleeAttack(mode, 1),
   slam: () => airSlam('player'),

@@ -199,7 +199,8 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     const br = Math.sin(t * Math.PI);
     const bob = Math.sin(t * Math.PI * 2) * 0.5 + br * 0.5;
     const walkBob = Math.abs(Math.sin(anim.phase)) * 0.055 * moveK;
-    inner.position.y = 0.028 + bob * 0.028 * (1 - moveK * 0.6) + walkBob - landSq * 0.05;
+    const sealLev = g.userData.sealLev || 0;   // 🖐️ 수인 준비 중 살짝 떠올라요
+    inner.position.y = 0.028 + bob * 0.028 * (1 - moveK * 0.6) + walkBob - landSq * 0.05 + sealLev * (0.16 + Math.sin(t * 3.2) * 0.02);
     const sy = 1 + br * 0.02 + airStretch + dashK * 0.07 - landSq * 0.17 + Math.sin(anim.phase * 2) * 0.028 * moveK;
     const sx = 1 - br * 0.012 - airStretch * 0.65 - dashK * 0.045 + landSq * 0.15;
     inner.scale.set(sx, sy, 1);
@@ -225,6 +226,15 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
       A.el.scale.y = 1 + Math.abs(anim.armVel[i]) * 0.045;         // 팔 늘어남
       A.wr.rotation.x = Math.sin(t * 2.6 + i * 2.1) * 0.14 - anim.armVel[i] * 0.16;   // 손목 늦은 흔들림
       A.wr.rotation.z = A.sx * Math.sin(t * 1.8 + i) * 0.08;
+      // 🖐️ 오른팔이 실제 오른손을 부드럽게 따라가요(수인 준비 땐 더 크게)
+      const hf = g.userData.handFollow;
+      if (i === 1 && hf && hf.on) {
+        const kk = hf.prepared ? 1 : 0.55;
+        A.sh.rotation.x += (-0.55 - hf.y * 0.75) * kk;
+        A.sh.rotation.z += hf.x * 0.55 * kk;
+        A.el.rotation.x += (-0.35 - Math.max(0, hf.y) * 0.4) * kk;
+        A.wr.rotation.z += hf.x * 0.3 * kk;
+      }
     }
     // 다리: 무릎 굽힘·발목 탄성, 보폭 끝에서 다리가 늘어나고 착지 때 눌려요
     for (let i = 0; i < 2; i++) {
