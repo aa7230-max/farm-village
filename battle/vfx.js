@@ -98,6 +98,9 @@ export function createVfx(THREE, scene, opts = {}) {
   const glow = getGlow(THREE);
   const onShake = opts.onShake || (() => { });
   let Q = opts.quality ?? 1;
+  /* 🤫 조용한 조절(화면 효과 밀도): quiet 입자·섬광·메시 이펙트 상한을 낮춰 시끄럽지 않게 */
+  let calm = 'normal'; try { const v = localStorage.getItem('mb-calm'); if (['quiet','normal','flashy'].includes(v)) calm = v; } catch (e) {}
+  const calmMul = () => calm === 'quiet' ? 0.45 : calm === 'flashy' ? 1.25 : 1;
   const Q0 = Q; let frameEma = 16, qCool = 0;   // 프레임이 느려지면 자동으로 품질을 낮춰요               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
   const owned = [];                         // dispose 대상(공유 기하·재질)
@@ -141,7 +144,7 @@ export function createVfx(THREE, scene, opts = {}) {
   }
   let lights = 0;
   function flashLight(pos, color, peak, dist, dur) {
-    if (lights >= (Q >= 2 ? 3 : Q ? 2 : 1)) return;
+    if (lights >= Math.max(1, Math.round((Q >= 2 ? 3 : Q ? 2 : 1) * calmMul()))) return;
     const l = lightPool.find((x) => x.intensity <= 0.001 && !fx.some((e) => e.kind === 'light' && e.m === x));
     if (!l) return;
     lights++;
@@ -180,7 +183,7 @@ export function createVfx(THREE, scene, opts = {}) {
   const pool = [];
   const live = [];
   function spark(pos, color, o = {}) {
-    if (live.length > (Q >= 2 ? 300 : Q ? 180 : 80)) return null;   // 패드 상한 엄격   // 앱 렉 방지 상한
+    if (live.length > Math.round((Q >= 2 ? 300 : Q ? 180 : 80) * calmMul())) return null;   // 패드 상한 엄격   // 앱 렉 방지 상한
     let p = pool.pop();
     if (!p) {
       p = {
@@ -207,7 +210,7 @@ export function createVfx(THREE, scene, opts = {}) {
     return p;
   }
   function burst(pos, color, n = 16, power = 1) {
-    n = Math.round(n * (Q >= 2 ? 1.35 : Q ? 1 : 0.5));
+    n = Math.max(1, Math.round(n * (Q >= 2 ? 1.35 : Q ? 1 : 0.5) * calmMul()));
     for (let i = 0; i < n; i++) {
       const a = rnd(0, TAU), e = rnd(-0.35, 1.05), sp = rnd(2.2, 7.5) * power;
       spark(pos, color, { vx: Math.cos(a) * Math.cos(e) * sp, vy: Math.sin(e) * sp + 1.6, vz: Math.sin(a) * Math.cos(e) * sp, life: rnd(0.45, 0.95), s: rnd(0.35, 0.9) });
@@ -239,7 +242,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ── 일반 메시 이펙트 (공유 기하 + 이펙트마다 재질 하나) ── */
   function meshFx(geo, matOpts, pos, o = {}) {
-    if (fx.length > (Q >= 2 ? 84 : Q ? 56 : 34)) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
+    if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts)));
     m.position.copy(pos);
     if (o.flat) m.rotation.x = -Math.PI / 2;
@@ -299,7 +302,7 @@ export function createVfx(THREE, scene, opts = {}) {
   /* ✨ 깔끔한 실루엣 연출 — 셰이더 링 + 그라데이션 스프라이트 + 얇은 궤적 + 소수 입자.
      무거운 모델·텍스처 없이 강한 대비만으로 스킬마다 다르게 보여요. mode: 0링 1육각 2소용돌이 3발톱 4돔 5번개 */
   function cleanFx(pos, color, mode = 0, scale = 1) {
-    if (fx.length > (Q >= 2 ? 84 : Q ? 56 : 34)) return;
+    if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return;
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode } },
@@ -2473,7 +2476,7 @@ export function createVfx(THREE, scene, opts = {}) {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
     explosion, castRing, cleanFx, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
-    setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; },
+    setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; }, setCalm(v) { if (['quiet','normal','flashy'].includes(v)) calm = v; }, get calm() { return calm; }, fxState() { return { calm, live: live.length, fx: fx.length, lights }; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },
   };

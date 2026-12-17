@@ -88,7 +88,7 @@ export function createHands(opts = {}) {
 
   const S = {
     cam: false, stream: null, video: null, worker: null, workerReady: false, workerBad: false,
-    mainDetector: null, tickTimer: 0, inferBusy: false, inferEvery: MOBILE ? 50 : 33, on: false, loading: false,
+    mainDetector: null, tickTimer: 0, inferBusy: false, inferEvery: MOBILE ? 50 : 33, inferSize: 320, recog: 'off', recogAt: 0, on: false, loading: false,
     hands: { Right: newHand('Right'), Left: newHand('Left') },
     wardOn: false, wardSide: '', wardOffAt: 0,
     gather: false, fly: false, flySrc: '', focus: false, focusSide: '',
@@ -670,7 +670,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.17.32', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.17.33', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -784,11 +784,13 @@ export function createHands(opts = {}) {
     const frameMs = (opts.frameMs && opts.frameMs()) || 16;
     const base = MOBILE ? 50 : 33;
     S.inferEvery = clamp(base + Math.max(0, frameMs - 22) * 2.2, base, 140);
+    /* 프레임이 밀리면 렌더링을 먼저 살리고 추론 입력 해상도부터 자동 하향(320→256→192) */
+    S.inferSize = frameMs > 42 ? 192 : frameMs > 28 ? 256 : 320;
     lastInfer = t;
     if (S.workerReady) {
       if (S.inferBusy) return;
       S.inferBusy = true; S.busySince = t;
-      grab(v, 320)   // 추론 입력 축소(320px급) — 쾌적 우선, 손가락 판정은 세계좌표 신호가 보완
+      grab(v, S.inferSize || 320)   // 추론 입력 축소(320px급) — 쾌적 우선, 손가락 판정은 세계좌표 신호가 보완
         .then((bmp) => { if (!S.worker) { S.inferBusy = false; bmp && bmp.close && bmp.close(); return; } S.worker.postMessage({ t: 'img', bmp, ts: t }, [bmp]); })
         .catch(() => { S.inferBusy = false; });
       return;
@@ -908,7 +910,10 @@ export function createHands(opts = {}) {
     }
     card.classList.remove('wide');
     const bar = (h) => h.present ? h.conf.slice(1).map((c) => (c > 0.72 ? '▮' : c > 0.42 ? '▯' : '·')).join('') : '';
-    card.innerHTML = `<b>✋ 손 조작 ${S.workerReady ? '' : '(본체)'}</b><span>오른손 <em>${name(r)}</em> <small>${bar(r)}</small></span><span>왼손 <em>${name(l)}</em> <small>${bar(l)}</small></span>${S.face.on ? `<span>👁️ 얼굴 <em>${S.face.ready ? Math.round(S.face.yaw * 57) + '°' : '준비 중'}</em></span>` : ''}`;
+    const seenN = (r.present ? 1 : 0) + (l.present ? 1 : 0);
+    S.recog = seenN === 2 ? 'both' : seenN === 1 ? 'one' : 'lost';
+    const recogTxt = seenN === 2 ? '🟢 양손 인식 중' : seenN === 1 ? '🟡 한 손만 보여요' : '🔴 손을 놓쳤어요 · 버튼·음성으로도 돼요';
+    card.innerHTML = `<b>✋ 손 조작 ${S.workerReady ? '' : '(본체)'} · ${recogTxt}</b><span>오른손 <em>${name(r)}</em> <small>${bar(r)}</small></span><span>왼손 <em>${name(l)}</em> <small>${bar(l)}</small></span>${S.face.on ? `<span>👁️ 얼굴 <em>${S.face.ready ? Math.round(S.face.yaw * 57) + '°' : '준비 중'}</em></span>` : ''}`;
     card.classList.toggle('on', S.on);
     const wrap = document.getElementById('mb-video-wrap');
     if (wrap) wrap.classList.toggle('low', S.on && S.lowLight > 0.35);
@@ -918,7 +923,7 @@ export function createHands(opts = {}) {
     const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, zone: h.zone, phase: h.phase, speed: +(h.speed||0).toFixed(2), throwPow: +(h.throwPow||0).toFixed(2), pinchOn: !!h.pinchOn, drawLen: +(h.drawLen||0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
-      mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'),
+      mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'), recog: S.recog, inferSize: S.inferSize,
       fly: S.fly, flySrc: S.flySrc, focus: S.focus, gather: S.gather, standalone: STANDALONE, lowLight: +(S.lowLight || 0).toFixed(2),
       camSize: [S.camW, S.camH],
       look: { on: S.look.on, side: S.look.side || '', yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },

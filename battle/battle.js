@@ -6,16 +6,16 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.32';
-import { createVoice } from './voice.js?v=2026.12.17.32';
-import { createVfx } from './vfx.js?v=2026.12.17.32';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.32';
-import { createHands } from './gesture.js?v=2026.12.17.32';
-import { Sfx } from './audio.js?v=2026.12.17.32';
-import { createCompass } from './radar.js?v=2026.12.17.32';
-import { createAtmos } from './atmos.js?v=2026.12.17.32';
-import { createWeaveHands } from './weave.js?v=2026.12.17.32';
-import { createNoTouch } from './notouch.js?v=2026.12.17.32';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.33';
+import { createVoice } from './voice.js?v=2026.12.17.33';
+import { createVfx } from './vfx.js?v=2026.12.17.33';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.33';
+import { createHands } from './gesture.js?v=2026.12.17.33';
+import { Sfx } from './audio.js?v=2026.12.17.33';
+import { createCompass } from './radar.js?v=2026.12.17.33';
+import { createAtmos } from './atmos.js?v=2026.12.17.33';
+import { createWeaveHands } from './weave.js?v=2026.12.17.33';
+import { createNoTouch } from './notouch.js?v=2026.12.17.33';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -851,6 +851,8 @@ function ensureDom() {
           <button id="mb-face" type="button" class="hide">👁️ 얼굴 시선</button>
           <button id="mb-look" type="button" title="시선을 처음 방향으로">🎥 시선 처음</button>
           <button id="mb-sound" type="button" title="효과음 켜기/끄기" aria-pressed="true">🔊 소리</button>
+          <button id="mb-calm" type="button" title="소리·효과 밀도 단계 (조용히/보통/화려하게)">🔉 보통</button>
+          <button id="mb-manga" type="button" title="만화 의성어 글자 켜기/끄기">📖 의성어 켬</button>
         </div>
         <button id="mb-hand" type="button" title="누르면 왼손·오른손 모드를 바꿔요 (L)" aria-pressed="false">🖐️ 오른손 모드</button>
         <div class="sect">🖐️ 손 기술 가이드</div>
@@ -1346,6 +1348,11 @@ function ensureDom() {
   el('mb-view')?.addEventListener('click', () => { setFp(!B.fp); buzz(HAPTIC.tap); });
   el('mb-hand').addEventListener('click', () => toggleHandMode());
   // 🔊/🔇 효과음 토글 (localStorage에 저장)
+  el('mb-calm')?.addEventListener('click', () => { Sfx.cycleCalm(); paintCalm(); toast(Sfx.calmLabel() + ' 단계예요 (전 모드 공통)', 1000); });
+  const paintManga = () => { const b = el('mb-manga'); if (b) b.textContent = (window.mangaState && mangaState().on) ? '📖 의성어 켬' : '📖 의성어 끔'; };
+  el('mb-manga')?.addEventListener('click', () => { if (window.mangaToggle) mangaToggle(); paintManga(); if (window.mangaSfx) mangaSfx('쾅 !', true); });
+  paintManga();
+  paintCalm();
   el('mb-sound').addEventListener('click', () => {
     const m = Sfx.toggle(); paintSound();
     if (!m) Sfx.ward(true);
@@ -1461,11 +1468,14 @@ function paletteHit(x, y) {
 /* ══════════════════════ 유틸 ══════════════════════ */
 function toast(text, ms = 1600) {
   const t = el('mb-toast'); if (!t) return;
+  const now = performance.now();
+  if (Sfx.calm === 'quiet' && toast._last && now - toast._last < 700 && ms < 1500) return;   // 조용히: 잔잔한 알림은 겹치지 않게
+  toast._last = now;
   t.textContent = text; t.classList.add('on');
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove('on'), ms);
 }
-function shake(power = 1) { B.shake = Math.min(0.85, B.shake + power * 0.55); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
+function shake(power = 1) { B.shake = Math.min(Sfx.calm === 'quiet' ? 0.4 : 0.85, B.shake + power * (Sfx.calm === 'quiet' ? 0.28 : 0.55)); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
 function later(sec, fn) { B.timers.push({ t: sec, fn }); }
 
 const _pv = new THREE.Vector3();
@@ -1478,7 +1488,7 @@ function project(v3) {
 
 function dmgText(worldPos, text, color = '#ffe28a', big = false) {
   const box = el('mb-nums'); if (!box) return;
-  if (box.childElementCount > (B.lite ? 8 : 16)) return;
+  if (box.childElementCount > (Sfx.calm === 'quiet' ? 5 : B.lite ? 8 : 16)) return;
   const p = project(worldPos);
   if (p.z > 1) return;
   const d = (dmgText._pool && dmgText._pool.pop()) || document.createElement('div');   // 풀 재사용(GC 절감)
@@ -2594,6 +2604,7 @@ export async function open(opts = {}) {
     onGather: (on) => { B.noTouchGather = !!on; if (on) toast('🙏 합장 · 기를 모으는 중…', 900); },
     onDash: () => B.intents.push({ k: 'dash' }),
     onLog: (m) => { if (m) toast(m, 1200); },
+    onAir: (a) => { B.airTouch = a; if (a.kind === 'click' && B.practice) airClick(a.x, a.y); },
   });
   // 손 시뮬레이션: 결과는 '의도'로만 쌓고, 프레임 시작에 처리해요 (이동 루프와 완전히 분리)
   B.hands = createHands({
@@ -2613,7 +2624,7 @@ export async function open(opts = {}) {
     onCam: (kind, msg) => { if (B.camQuiet) { B.camNote = { kind, msg }; return; } showCamHelp(kind, msg); },
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
     frameMs: () => B.frameMs,
-    noTouch: { enabled: () => !!B.practice, update: (h, t) => B.noTouch.update(h, t), reset: () => { B.noTouch.reset(); B.noTouchMove = { x: 0, z: 0, vert: 0, active: false }; B.noTouchGather = false; }, state: () => B.noTouch.state() },
+    noTouch: { enabled: () => true, update: (h, t) => B.noTouch.update(h, t), reset: () => { B.noTouch.reset(); B.noTouchMove = { x: 0, z: 0, vert: 0, active: false }; B.noTouchGather = false; }, state: () => B.noTouch.state() },
   });
   B.hands.video(el('mb-video'));
   B.hands.overlay && B.hands.overlay(el('mb-handdraw'));
@@ -3011,7 +3022,7 @@ function stepExhaust(dt) {
 function stepKi(dt) {
   const P = B.player; if (!P) return;
   const tired = isTired(P);
-  const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather || (B.practice && B.noTouchGather));
+  const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather || B.noTouchGather);
   P.gather = !!g;
   const before = P.ki;
   P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : 0) * dt);   // 스스로 안 모임
@@ -3145,7 +3156,7 @@ function breakLock(silent = false) {
 
 function moveInput() {
   let x = B.joy.x, z = B.joy.z;
-  if (B.practice && B.noTouchMove && B.noTouchMove.active) { x += B.noTouchMove.x; z += B.noTouchMove.z; }   // 🙌 왼손 조이스틱(연습장)
+  if (B.noTouchMove && B.noTouchMove.active) { x += B.noTouchMove.x; z += B.noTouchMove.z; }   // 🙌 왼손 조이스틱(전 모드)
   if (B.keys.KeyW || B.keys.ArrowUp) z -= 1;
   if (B.keys.KeyS || B.keys.ArrowDown) z += 1;
   if (B.keys.KeyA || B.keys.ArrowLeft) x -= 1;
@@ -3167,7 +3178,7 @@ function drainIntents() {
       else if (it.k === 'basic') { el('mb-basic')?.classList.toggle('chg', !!it.on); if (it.on) el('mb-basic')?.classList.add('tap'); }
       else if (it.k === 'basicCast') basicAttack(it.power, 'hand', it.depth || 0);
       else if (it.k === 'ward') setWard(it.on, 'hand');
-      else if (it.k === 'ntShape') { if (B.practice) ({ triangle: () => castDomainUlt('notouch'), circle: () => castBarrier('notouch'), cross: () => castBigSlash('notouch'), spread: () => castTidal('notouch') }[it.shape] || (() => {}))(); }
+      else if (it.k === 'ntShape') { ({ triangle: () => castDomainUlt('notouch'), circle: () => castBarrier('notouch'), cross: () => castBigSlash('notouch'), spread: () => castTidal('notouch') }[it.shape] || (() => {}))(); }
       else if (it.k === 'dash') gestureDash();
       else if (it.k === 'land') gestureLand();
       else if (it.k === 'zap') handLightning();
@@ -3848,7 +3859,7 @@ function dash(who = 'player', dirOverride = null) {
   u.inv = 0.38;
   u.dashCd = who === 'player' ? 1.6 : 2.6;
   Sfx.cast('wave');
-  if (who === 'player') buzz(10);
+  if (who === 'player') { buzz(10); if (window.mangaSfx) mangaSfx('푸슝 !'); }
   return true;
 }
 /* 📳 햅틱 — navigator.vibrate를 안전하게 감싸요(없는 기기·막힌 브라우저에서도 조용히 넘어감)
@@ -4350,7 +4361,7 @@ function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
   if (b.hp <= 0) {
     B.arena.collapse(b);
     B.vfx.debris(V(b.x, 1, b.z), 0xc7b299, 26);
-    Sfx.crash();
+    Sfx.crash(); if (window.mangaSfx) mangaSfx('쿠와아 !', true);
     shake(1);
     buzz(HAPTIC.boom);
     if (!b.cover) toast(`${who === 'player' ? '💥' : '💔'} ${b.name} ${who === 'player' ? '무너뜨렸어요!' : '무너졌어요!'}`, 1500);
@@ -4366,10 +4377,10 @@ function damageUnit(side, dmg, by, quiet = false) {
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
     dmg = Math.round(dmg * (1 + comboBonus()));
     if (!quiet) buzz(dmg >= 40 ? [0, 22, 16, 30] : HAPTIC.hit);   // 상대 맞으면 햅틱
-    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); window.mangaFx && mangaFx(dmg>=80?'콰앙!!':'쾅!', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); window.mangaFx && mangaFx(dmg>=80?'쿠와아 !':'쾅 !', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
-  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if(dmg>=40&&window.mangaSfx)mangaSfx('콰앙!'); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
+  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if(dmg>=40&&window.mangaSfx)mangaSfx('쾅 !', true); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
   if (side === 'enemy') hitBot(dmg, quiet); else hitPlayer(dmg, quiet);
 }
 
@@ -5124,6 +5135,17 @@ function resize() {
 }
 
 /* 🔊 음소거 버튼 모양을 실제 상태와 맞춰요 */
+/* 👆 에어 터치 클릭(기술연습 1단계): 손끝 커서 위치의 버튼을 터치 없이 눌러요 */
+function airClick(nx, ny) {
+  const root = el('mb'); if (!root) return null;
+  const r = root.getBoundingClientRect();
+  const x = r.left + nx * r.width, y = r.top + ny * r.height;
+  const hit = document.elementFromPoint(x, y);
+  const btn = hit && hit.closest ? hit.closest('button') : null;
+  if (btn && root.contains(btn)) { btn.click(); B.airClicked = btn.id || btn.textContent.trim().slice(0, 20); toast('👆 에어 터치 · ' + (btn.textContent.trim().slice(0, 18) || '버튼'), 800); return B.airClicked; }
+  return null;
+}
+function paintCalm() { const b = el('mb-calm'); if (b) b.textContent = Sfx.calmLabel(); if (B.vfx && B.vfx.setCalm) B.vfx.setCalm(Sfx.calm); }
 function paintSound() {
   const b = el('mb-sound'); if (!b) return;
   const m = Sfx.muted;
@@ -5192,7 +5214,7 @@ function loop(now) {
   safe('perf', () => autoQuality(raw));
   safe('motes', () => B.atmos && B.atmos.tick(raw, B.camera.position));
   B.renderer.render(B.scene, B.camera);
-  if (B.practice) safe('notouchDraw', drawNoTouch);
+  safe('notouchDraw', drawNoTouch);
   fpsTick(now);
 }
 
@@ -5219,7 +5241,7 @@ function drawNoTouch() {
   const root = el('mb'); const W = root ? root.clientWidth : innerWidth, H = root ? root.clientHeight : innerHeight;
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, W, H);
-  if (!B.practice || !B.noTouch) return;
+  if (!B.noTouch) return;
   const st = B.noTouch.state();
   const hands = [st.left, st.right].filter(Boolean);
   if (!hands.length && !st.joy.active) return;
@@ -5267,6 +5289,13 @@ function drawNoTouch() {
     ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,217,160,.8)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke();
   }
+  if (B.practice && st.air) {   // 👆 에어 터치 커서(연습장)
+    const ax = st.air.x * W, ay = st.air.y * H;
+    ctx.strokeStyle = st.air.pinch ? '#ffd34d' : 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ax, ay, st.air.pinch ? 10 : 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ax, ay, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  if (st.lost) { ctx.fillStyle = 'rgba(10,8,20,.7)'; ctx.beginPath(); ctx.roundRect(W/2-150, 64, 300, 30, 15); ctx.fill(); ctx.fillStyle = '#ffe9c9'; ctx.font = '700 13px system-ui'; ctx.textAlign = 'center'; ctx.fillText('🔴 손을 놓쳤어요 · 버튼·음성으로도 돼요', W/2, 84); }
 }
 
 /* 이동: 조이스틱·키 + 밀려남(넉백) + 도약 — 카메라 기준 방향 */
@@ -5275,7 +5304,7 @@ function moveStep(dt) {
   if (!P) return;
   // 꾹 누를 때만 '더 높이' — 톡 눌러서 켠 비행 모드는 flyMode가 맡아요
   P.flyHold = !!((B.flyBtn || B.flyKey) && performance.now() - (B.flyDownAt || 0) >= 280) || !!B.handFly;
-  if (B.practice && B.noTouchMove && B.noTouchMove.active && B.noTouchMove.vert) {   // 🙌 왼손 기울기 = 상승/하강
+  if (B.noTouchMove && B.noTouchMove.active && B.noTouchMove.vert) {   // 🙌 왼손 기울기 = 상승/하강
     if (B.noTouchMove.vert > 0) { P.flyMode = true; P.flyHold = true; }
     else { P.flyMode = false; P.flyHold = false; P.hoverT = 0; }
   }
@@ -6090,7 +6119,7 @@ export function debugState() {
     night: B.atmos && B.atmos.night ? +B.atmos.night().toFixed(2) : 0, nightLight: B.nightLight ? +B.nightLight.intensity.toFixed(2) : 0,
     huts: B.buildings.filter((b) => b.enter && b.alive).map((b) => b.id),
     exhaust: { me: B.player ? +(B.player.exhaust || 0).toFixed(2) : 0, foe: B.enemy ? +(B.enemy.exhaust || 0).toFixed(2) : 0 },
-    sound: Sfx.muted ? 'off' : 'on',
+    sound: Sfx.muted ? 'off' : 'on', calm: Sfx.state(), airClicked: B.airClicked || null,
     sfxState: Sfx.ready(),
     radarHidden: !!(B.player && (B.player.inside || B.inSmoke)),
     lastDmg: B.lastDmg || null, reflect: B.lastReflect || null, lastImpact: B.lastImpact || null, lastCast: B.lastCast || null,

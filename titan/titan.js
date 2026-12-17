@@ -1,11 +1,11 @@
 /* 팜게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.32';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.32';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.32';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.32';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.32';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.33';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.33';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.33';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.33';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.33';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -270,7 +270,7 @@ function damageBuildings(point, radius, hits = 1, label = '큰 공격', pullPoin
     }
     setBuildingVisual(b);
   }
-  if (collapsed) { toast(`🏚️ ${label}로 건물 ${collapsed}채 붕괴! 잔해가 날아갑니다`, 2200); S.shake = Math.max(S.shake, .95); vibrate([55, 35, 90]); }
+  if (collapsed) { mangaWord('쿠와아 !', true); toast(`🏚️ ${label}로 건물 ${collapsed}채 붕괴! 잔해가 날아갑니다`, 2200); S.shake = Math.max(S.shake, .95); vibrate([55, 35, 90]); }
   else if (changed) toast(`🏚️ 건물 균열! 큰 공격 한 번 더 맞으면 무너져요`, 1700);
   return { changed, collapsed };
 }
@@ -964,12 +964,22 @@ function nearestTitan(maxDist = 150) {
   for (const t of titans) { if (t.dead) continue; const d = t.pos.distanceTo(S.pos); if (d < bd) { bd = d; best = t; } }
   return best;
 }
-function mangaWord(word) {
+function mangaOn() { try { return localStorage.getItem('farm-manga') !== 'off'; } catch (e) { return true; } }
+function mangaWord(word, big = false) {
+  if (!mangaOn()) return;
+  let calm = 'normal'; try { calm = localStorage.getItem('mb-calm') || 'normal'; } catch (e) {}
+  if (calm === 'quiet' && !big) return;   // 조용히: 큰 사건만
+  const layer = $('damageLayer');
+  const cap = calm === 'quiet' ? 1 : calm === 'flashy' ? 3 : 2;
+  if (layer.querySelectorAll('.manga-word').length >= cap) return;
+  const now = performance.now();
+  if (now - (mangaWord._at || 0) < (calm === 'quiet' ? 900 : 340)) return;
+  mangaWord._at = now;
   const el = document.createElement('div');
-  el.className = 'manga-word'; el.textContent = word;
-  el.style.left = rand(30, 58) + '%'; el.style.top = rand(20, 38) + '%';
-  el.style.transform = `rotate(${rand(-9, 9)}deg)`;
-  $('damageLayer').appendChild(el); setTimeout(() => el.remove(), 760);
+  el.className = 'manga-word' + (Math.random() < .5 ? ' inv' : ''); el.textContent = word;
+  el.style.left = rand(24, 56) + '%'; el.style.top = rand(16, 38) + '%';
+  el.style.transform = `rotate(${rand(-8, 8)}deg)`;
+  layer.appendChild(el); setTimeout(() => el.remove(), 820);
 }
 function speedLines(on = true) {
   document.body.classList.toggle('speedlines', on);
@@ -991,7 +1001,7 @@ function dash() {
   const f = aimDir(); // 보는 방향으로 먼 거리 대시(하늘 쪽도 가능)
   S.vel.copy(f).multiplyScalar(74); S.vel.y += 4; S.dashUntil = performance.now() + 950;
   S.cameraKick = Math.max(S.cameraKick, .8);
-  speedLines(true); mangaWord('슉!!');
+  speedLines(true); mangaWord('푸슝 !');
   burst(S.pos.clone().add(V3(0, 1, 0)), 0xffffff, 26, 9, .55, 1.5);
   burst(S.pos.clone().addScaledVector(f, -3).add(V3(0, 1.2, 0)), 0x9fe8ff, 18, 6, .6, 1.8);
   vibrate(35);
@@ -1051,7 +1061,7 @@ function killTitan(t) {
   burst(t.pos.clone().add(V3(0, t.mesh.height * .8, 0)), 0xff3333, 24, 12, .8, 1.3);
   shatterTitan(t);
   t.mesh.root.visible = false;
-  mangaWord('콰아앙!!'); toast('💥 거인 파괴! 증기가 피어오릅니다');
+  mangaWord('쿠와아 !', true); toast('💥 거인 파괴! 증기가 피어오릅니다');
   parent.postMessage({ type: 'hs-reward', gems: 1 }, '*');
   updateHud();
 }
@@ -1153,7 +1163,7 @@ function hurtTitan(t, dmg, point, crit = false) {
   t.hp -= dmg;
   showTitanHp(t);
   if (crit || t.hitCount >= 2) { // 크리티컬 또는 스킬 2번 맞으면 바로 부서짐
-    mangaWord(crit ? '콰직!!' : '쾅!!');
+    mangaWord(crit ? '빠지직 !' : '쾅 !', crit);
     damageText(crit ? '💥 크리티컬 파괴!' : '💥 2타 파괴!', true);
     t.hp = 0; killTitan(t); return;
   }
@@ -1331,7 +1341,7 @@ function castDomain() {
   const point = titan ? titan.pos.clone().add(V3(0, titan.mesh.height * .8, 0))
     : S.pos.clone().addScaledVector(facing(), 36).add(V3(0, 8, 0)); // 횟수·거리 제한 없음: 기 풀충전을 다 쓰면 발동
   S.ki = 0; S.kiCombo = 0; S.domainUsed++; S.cameraKick = 1.25;
-  mangaWord('영역전개!!'); speedLines(true); toast('💀 영역전개! 하늘이 조각납니다', 2400); vibrate([60, 40, 90, 40, 120]);
+  mangaWord('두둥 !', true); speedLines(true); toast('💀 영역전개! 하늘이 조각납니다', 2400); vibrate([60, 40, 90, 40, 120]);
   S.shake = 1.1;
   const skull = new THREE.Group(); skull.position.copy(point).add(V3(0, 13, 0)); skull.lookAt(camera.position);
   const cranium = new THREE.Mesh(new THREE.SphereGeometry(6.4, 20, 14), fxMat(0xf2ead8, .96)); cranium.scale.set(.95, 1.05, .82); skull.add(cranium);
@@ -1462,7 +1472,7 @@ function spawnTitan() {
   });
   S.spawnedTotal++;
   const dirName = ['동쪽 벽', '남쪽 성문', '서쪽 벽', '북쪽 벽'][side];
-  toast(`👹 ${dirName}에서 거인 등장! 남은 거인 ${S.totalTitans - S.kills}/12`, 2200); S.spawnWarnUntil = performance.now() + 2600;
+  toast(`👹 ${dirName}에서 거인 등장! 남은 거인 ${S.totalTitans - S.kills}/12`, 2200); mangaWord('두둥 !', true); S.spawnWarnUntil = performance.now() + 2600;
 }
 function startWave() { startStage(); }
 function startStage() {
@@ -1488,7 +1498,7 @@ function grabPlayer(t, now) {
   S.grabbed = { t, until: now + 1700 }; t.mode = 'grab';
   S.slowUntil = now + 1700; document.body.classList.add('slowmo');
   toast('✋ 잡혔어요!! 대쉬나 베기로 빠져나오세요 — 안 그러면 잡아먹혀요!', 2400);
-  mangaWord('꽉!!'); S.shake = Math.max(S.shake, .8); vibrate([70, 40, 90]);
+  mangaWord('꽉 !', true); S.shake = Math.max(S.shake, .8); vibrate([70, 40, 90]);
 }
 function updateTitans(dt, now) {
   if (S.grabbed) {
