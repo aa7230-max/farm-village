@@ -1,12 +1,12 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.36';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.36';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.36';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.36';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.36';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.36';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.37';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.37';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.37';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.37';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.37';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.37';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
