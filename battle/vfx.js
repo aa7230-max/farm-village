@@ -324,7 +324,58 @@ export function createVfx(THREE, scene, opts = {}) {
     spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 3.2 * scale, a: 0.55, bounce: false, shrink: -0.4 });
     const n = Q ? 12 : 5;
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.2 * scale, 0.2, Math.sin(a) * 1.2 * scale)), i % 3 === 0 ? 0xffe9a8 : i % 3 === 1 ? 0xffffff : color, { vx: Math.cos(a) * 2.4, vy: rnd(1.6, 2.8), vz: Math.sin(a) * 2.4, g: -1.2, life: 0.5, s: 0.26, bounce: false }); }
+    pixelFx(pos, color, mode, scale);
     if (mode === 3) for (let i = -1; i <= 1; i++) meshFx(G.crescent, { color, opacity: 0.85 }, pos.clone().add(new THREE.Vector3(i * 0.9 * scale, 1.1, 0)), { scale: 0.55 * scale, grow: 0.5 * scale, dur: 0.42, spin: i * 2.2 });
+  }
+
+  /* 🎮 픽셀 VFX 레이어 — Leira PixelFX 릴스(무료 픽셀 이펙트)의 연출 원리만 재해석.
+     원본 에셋은 라이선스가 명확하지 않아 복제하지 않고, 12×12 픽셀 맵을 코드로 그려
+     NearestFilter 텍스처를 공유한다. 프레임 스텝(8단계)으로 끊어 움직여 픽셀 애니 느낌,
+     속성 팔레트(흰 코어+속성색+금빛) 변형. 스프라이트 풀 상한으로 패드 부담 없음. */
+  const PIXEL_MAPS = [
+    // 0 별(스피릿/성광)
+    ['.....XX.....','.....XX.....','....XXXX....','....XXXX....','XXXXXXXXXXXX','XXXXXXXXXXXX','....XXXX....','....XXXX....','...XX..XX...','..XX....XX..','.XX......XX.','............'],
+    // 1 다이아(육각/결정)
+    ['.....XX.....','....XXXX....','...XXXXXX...','..XXXXXXXX..','.XXXXXXXXXX.','XXXXXXXXXXXX','.XXXXXXXXXX.','..XXXXXXXX..','...XXXXXX...','....XXXX....','.....XX.....','............'],
+    // 2 소용돌이(보이드/흡입)
+    ['...XXXXXX...','.XX......XX.','.X..XXXX..X.','X..XX..XX..X','X.X..XX..X.X','X.X.XXXX.X.X','X.X......X.X','X..XXXXXX..X','.X........X.','.XX......XX.','...XXXXXX...','............'],
+    // 3 X 베기(크림슨 X 슬래시 결)
+    ['XX........XX','XXX......XXX','.XXX....XXX.','..XXX..XXX..','...XXXXXX...','....XXXX....','....XXXX....','...XXXXXX...','..XXX..XXX..','.XXX....XXX.','XXX......XXX','XX........XX'],
+    // 4 버블 실드(결계)
+    ['....XXXX....','..XX....XX..','.X..XXXX..X.','X..X....X..X','X.X......X.X','X.X......X.X','X.X......X.X','X..X....X..X','.X..XXXX..X.','..XX....XX..','....XXXX....','............'],
+    // 5 번개(썬더)
+    ['......XXXX..','.....XXXX...','....XXXX....','...XXXXXX...','..XXXXXXXX..','.XXXXXX.....','....XXXX....','...XXXX.....','..XXXX......','.XXXX.......','XXXX........','XX..........'],
+  ];
+  const pixelTex = PIXEL_MAPS.map((rows) => {
+    const c = document.createElement('canvas'); c.width = c.height = 12;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff';
+    rows.forEach((row, y) => { for (let x = 0; x < 12; x++) if (row[x] === 'X') g.fillRect(x, y, 1, 1); });
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+    return add(t);
+  });
+  const pixelPool = []; let pixelLive = 0;
+  function pixelSprite(pos, color, kind, scale, dur, vx, vy, vz, spin) {
+    if (pixelLive >= (Q >= 2 ? 44 : Q ? 32 : 18)) return;
+    let sp = pixelPool.pop();
+    if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(sp); }
+    sp.material.map = pixelTex[kind % pixelTex.length];
+    sp.material.color.set(color); sp.material.opacity = 0.95; sp.material.rotation = rnd(-0.4, 0.4);
+    sp.position.copy(pos); sp.visible = true; pixelLive++;
+    fx.push({ kind: 'pixel', m: sp, t: 0, dur, s0: scale, vx, vy, vz, spin: spin || 0, a0: 0.95 });
+  }
+  function pixelFx(pos, color, mode = 0, scale = 1) {
+    const kind = [0, 1, 2, 3, 4, 5][mode] ?? 0;
+    const c = pos.clone(); c.y += 1.1 * scale;
+    pixelSprite(c, 0xffffff, kind, 2.2 * scale, 0.5, 0, 0.6, 0, mode === 2 ? 7 : 1.5);
+    pixelSprite(c, color, kind, 3.1 * scale, 0.62, 0, 0.4, 0, mode === 2 ? -5 : -1);
+    const n = Q ? 6 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      pixelSprite(c.clone().add(new THREE.Vector3(Math.cos(a) * 1.3 * scale, rnd(-0.5, 0.7), Math.sin(a) * 1.3 * scale)),
+        i % 3 === 0 ? 0xffe9a8 : color, i % 2 ? 0 : 1, 0.65 * scale, 0.55,
+        Math.cos(a) * 2.6, rnd(1.2, 2.4), Math.sin(a) * 2.6, rnd(-6, 6));
+    }
   }
   function explosion(pos, color = 0xffb066, power = 1) {
     flashLight(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), color, 9 * power, 18 * power, 0.32);
@@ -779,6 +830,8 @@ export function createVfx(THREE, scene, opts = {}) {
       spark(new THREE.Vector3().lerpVectors(from, to, k).add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(0.3, 1.6), rnd(-0.3, 0.3))), color, { g: 0, life: 0.35 + k * 0.2, s: rnd(0.4, 0.8), a: 0.75, bounce: false, shrink: 0.6 });
     }
     ring(from, color, 2, 0.3);
+    const dn = Q ? 5 : 3;   // 그림자 대시 잔상(픽셀 다이아)
+    for (let i = 0; i < dn; i++) { const k = i / dn; pixelSprite(new THREE.Vector3().lerpVectors(from, to, k).add(new THREE.Vector3(0, 1, 0)), color, 1, 1.1 - k * 0.5, 0.4, 0, 0.2, 0, 2); }
   }
 
   /* ── 차징: 손(주인공) 쪽으로 빛이 모이고, 발밑 마법진이 커지며, 떨어질 자리에 조준 원 + 포물선 ── */
@@ -1297,15 +1350,15 @@ export function createVfx(THREE, scene, opts = {}) {
     const mats = [];
     const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
     const cuts = [];
-    for (let c = 0; c < 2; c++) {
+    for (let c = 0; c < 6; c++) {   // X자 2연 + 보이지 않는 참격 변형 4연(순간 나타났다 사라짐)
       const cut = new THREE.Group();
       const core = new THREE.Mesh(G.box, bas(0xffffff, 0.98));
-      core.scale.set(R * 5.2, R * 0.05, 0.05);   // 얇고 날카로운 빛 선 cut.add(core);
-      const edge = new THREE.Mesh(G.box, bas(c ? 0xffd27a : 0x7fe8ff, 0.75));
+      core.scale.set(R * (c < 2 ? 5.2 : 4.2), R * (c < 2 ? 0.05 : 0.028), 0.05);   // 얇고 날카로운 빛 선 cut.add(core);
+      const edge = new THREE.Mesh(G.box, bas(c >= 2 ? 0xff3b4e : c ? 0xffd27a : 0x7fe8ff, 0.75));
       edge.scale.set(R * 5.4, R * 0.16, 0.04); cut.add(edge);
       const arc = new THREE.Mesh(G.blade, bas(c ? 0xffe9b0 : 0xbfefff, 0.85));
       arc.scale.setScalar(R * 0.52); arc.rotation.z = c ? 2.4 : 0.4; cut.add(arc);
-      cut.rotation.z = c ? -0.72 : 0.72;      // X자로 두 번 베어 4조각
+      cut.rotation.z = [0.72, -0.72, 0.18, -1.25, 1.35, -0.3][c];   // X자 + 각도 다른 참격 변형
       cut.rotation.y = (o.yaw || 0) + (c ? 0.35 : -0.1);
       cut.visible = false;
       g.add(cut); cuts.push(cut);
@@ -1336,8 +1389,8 @@ export function createVfx(THREE, scene, opts = {}) {
     const t = e.t, R = e.R;
     const ease = (x) => { x = clamp(x, 0, 1); return 1 - (1 - x) * (1 - x) * (1 - x); };
     e.cuts.forEach((cut, c) => {
-      const a = c ? 0.42 : 0.05, k = ease((t - a) / 0.34);
-      cut.visible = t >= a && t < a + 0.85;
+      const a = [0.05, 0.42, 0.58, 0.72, 0.86, 1.0][c] ?? 0.05, k = ease((t - a) / (c < 2 ? 0.34 : 0.16));
+      cut.visible = t >= a && t < a + (c < 2 ? 0.85 : 0.38);
       if (!cut.visible) return;
       const sweep = (k - 0.5) * R * 1.5;
       cut.position.set(c ? sweep * 0.7 : -sweep * 0.7, R * 0.55 - k * R * 0.25, 0);
@@ -1354,6 +1407,8 @@ export function createVfx(THREE, scene, opts = {}) {
       explosion(e.pos.clone().setY(R * 0.5), 0xbfefff, 1.7);
       burst(e.pos.clone().setY(R * 0.5), 0xffffff, 24, 2.2);
       ring(e.pos.clone(), 0x7fe8ff, R * 1.8, 0.7);
+      pixelFx(e.pos.clone().setY(R * 0.4), 0xff3b4e, 3, 1.5);   // 픽셀 X 참격
+      flashLight(e.pos.clone().add(new THREE.Vector3(0, R * 0.6, 0)), 0xff3b4e, 8, 30, 0.4);
       if (e.onCut) e.onCut(2);
       onShake(1.8);
     }
@@ -2033,6 +2088,14 @@ export function createVfx(THREE, scene, opts = {}) {
         e.m.scale.setScalar(e.s0 * (1 + k * 0.9));
         e.m.rotation.z += dt * 1.6;
         if (done) { scene.remove(e.m); e.mat.dispose(); }
+      } else if (e.kind === 'pixel') {
+        const step = Math.floor(k * 8) / 8;   // 8프레임 스텝 — 픽셀 애니처럼 끊어 움직임
+        e.m.position.x += e.vx * dt; e.m.position.y += e.vy * dt; e.m.position.z += e.vz * dt;
+        const sc = e.s0 * (0.55 + step * 0.9);
+        e.m.scale.set(sc, sc, 1);
+        e.m.material.rotation += e.spin * dt;
+        e.m.material.opacity = e.a0 * (1 - step);
+        if (done) { e.m.visible = false; pixelPool.push(e.m); pixelLive--; }
       } else if (e.kind === 'mesh') {
         e.m.scale.setScalar(e.s0 + e.grow * (1 - (1 - k) * (1 - k)));
         e.m.material.opacity = e.a0 * (1 - k);
@@ -2137,6 +2200,7 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.kind === 'delay') continue;
       if (e.m) scene.remove(e.m);
       if (e.kind === 'light') lights--;
+      if (e.kind === 'pixel') { e.m.visible = false; pixelPool.push(e.m); pixelLive--; continue; }
       if (e.kind === 'mesh') e.m.material.dispose();
       if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash' || e.kind === 'aptdrop' || e.kind === 'tidal' || e.kind === 'domainult' || e.kind === 'domainarcher' || e.kind === 'domainwarrior' || e.kind === 'runebeam' || e.kind === 'firewave' || e.kind === 'terrasplit') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
@@ -2162,7 +2226,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose,
+    explosion, castRing, cleanFx, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

@@ -11,3 +11,6 @@
 - Langflow (MIT) https://github.com/langflow-ai/langflow — API 연동만
 - OpenHands (MIT) https://github.com/OpenHands/OpenHands — 개발 도구, 미포함
 - Browser Use (MIT) https://github.com/browser-use/browser-use — 테스트 도구, 미포함
+
+- Leira PixelFX (Instagram reel DgkhYKSBHCm): free program; its library mixes original Leira effects (license not clearly stated on the site checked 2026-12-17), pixelfx.io effects (MIT) and OpenGameArt effects (CC0). This update bundles none of those assets; pixel VFX are original 12x12 procedural maps drawn in code, reinterpreting only the presentation principles (pixel sprites, frame-step animation, elemental palettes).
+- Grimoire Showdown reel (Dg6SXX0NZ9Z): reference only for slash staging principles (sequential invisible cleaves); no assets, characters or code copied.

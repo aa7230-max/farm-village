@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.15';
-import { createVoice } from './voice.js?v=2026.12.17.15';
-import { createVfx } from './vfx.js?v=2026.12.17.15';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.15';
-import { createHands } from './gesture.js?v=2026.12.17.15';
-import { Sfx } from './audio.js?v=2026.12.17.15';
-import { createCompass } from './radar.js?v=2026.12.17.15';
-import { createAtmos } from './atmos.js?v=2026.12.17.15';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.16';
+import { createVoice } from './voice.js?v=2026.12.17.16';
+import { createVfx } from './vfx.js?v=2026.12.17.16';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.16';
+import { createHands } from './gesture.js?v=2026.12.17.16';
+import { Sfx } from './audio.js?v=2026.12.17.16';
+import { createCompass } from './radar.js?v=2026.12.17.16';
+import { createAtmos } from './atmos.js?v=2026.12.17.16';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
