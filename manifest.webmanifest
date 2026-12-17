@@ -11,12 +11,12 @@
   "theme_color": "#2c4a33",
   "icons": [
     {
-      "src": "assets/icons/icon.svg",
+      "src": "assets/icons/pot-icon-v38.svg?v=2026.12.17.38",
       "sizes": "any",
       "type": "image/svg+xml"
     },
     {
-      "src": "assets/icons/maskable.svg",
+      "src": "assets/icons/pot-maskable-v38.svg?v=2026.12.17.38",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"
