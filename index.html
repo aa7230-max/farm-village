@@ -569,6 +569,17 @@ body.has-upd #login .topbar{display:none}
             <option value="light">🔋 가볍게 (모바일·패드 추천)</option>
             <option value="high">✨ 고품질 (노트북에서만)</option>
           </select></label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px">✏️ 캐릭터 모습
+          <select id="charStyleSel" style="flex:1;padding:7px;border-radius:10px;border:2px solid var(--line);font-weight:800">
+            <option value="sward">🧙 소드 아트 (기존 후드 캐릭터)</option>
+            <option value="line">✏️ 라인 졸라맨 (가볍고 이펙트 화려하게)</option>
+          </select></label>
+        <div id="lineAccBox" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+          <label style="font-weight:800;font-size:12px">🎩 모자<select id="accHat" style="width:100%;padding:6px;border-radius:9px;border:2px solid var(--line);font-weight:800"><option value="class">직업 모자</option><option value="crown">👑 왕관</option><option value="horn">😈 뿔</option><option value="halo">😇 후광</option><option value="none">없음</option></select></label>
+          <label style="font-weight:800;font-size:12px">🧣 망토<select id="accCape" style="width:100%;padding:6px;border-radius:9px;border:2px solid var(--line);font-weight:800"><option value="on">망토 있음</option><option value="off">망토 없음</option></select></label>
+          <label style="font-weight:800;font-size:12px">🗡️ 무기<select id="accWeapon" style="width:100%;padding:6px;border-radius:9px;border:2px solid var(--line);font-weight:800"><option value="class">직업 무기</option><option value="blade">빛 검</option><option value="staff">지팡이</option><option value="bow">활</option></select></label>
+          <label style="font-weight:800;font-size:12px">✨ 오라<select id="accAura" style="width:100%;padding:6px;border-radius:9px;border:2px solid var(--line);font-weight:800"><option value="none">오라 없음</option><option value="fire">🔥 불꽃</option><option value="ice">❄️ 얼음</option><option value="void">🌌 공허</option></select></label>
+        </div>
         <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="skinTwin"> 👧 보라 트윈테일·흰 드레스 스킨 <span style="opacity:.7;font-weight:600;font-size:11px">연습장·1:1에서 적용</span></label>
         <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;margin-top:10px"><input type="checkbox" id="endless"> ♾ 무한 밤 모드 <span id="endNote" style="opacity:.7;font-weight:600;font-size:11px"></span></label>
         <div class="coop-box">
@@ -677,6 +688,7 @@ body.has-upd #login .topbar{display:none}
     <input type="range" id="sfxVol" min="0" max="100" step="5" style="width:100%">
     <div class="row"><button class="btn" id="bSetSound">효과음 켬/끔</button><button class="btn" id="bSetVib">진동 켬/끔</button></div>
     <div class="row"><button class="btn" id="bSetQuality">🎨 품질: 자동</button></div>
+    <div class="row"><button class="btn" id="bSetCharStyle">✏️ 캐릭터: 소드 아트</button></div>
     <div class="row"><button class="btn" id="bSetManga">📖 만화 의성어 켬</button></div>
     <div class="row"><button class="btn" id="bSetAnim">🐢 애니메이션 0.5배속 끔</button></div>
     <div class="row"><button class="btn" id="bBtnEdit">🎮 공격·스킬 버튼 위치 조작</button><button class="btn" id="bBtnReset">↺ 버튼 기본 위치</button></div>
@@ -807,9 +819,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.17.33"></script>
-<script type="module" src="battle/boot.js?v=2026.12.17.33"></script>
-<script src="pwa.js?v=2026.12.17.33"></script>
+<script src="game.js?v=2026.12.17.34"></script>
+<script type="module" src="battle/boot.js?v=2026.12.17.34"></script>
+<script src="pwa.js?v=2026.12.17.34"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -866,11 +878,21 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.17.33"></script>
+<script defer src="integrations.js?v=2026.12.17.34"></script>
 <script>
 (function(){var q=document.getElementById('qualitySel');
 if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}
 q.addEventListener('change',function(){try{localStorage.setItem('farm-quality',q.value);}catch(e){}});}
+var cs=document.getElementById('charStyleSel');
+function paintCharStyle(){var v='line';try{v=localStorage.getItem('farm-char-style')==='sward'?'sward':'line';}catch(e){}
+ if(cs)cs.value=v;var b=document.getElementById('bSetCharStyle');if(b)b.textContent=v==='line'?'✏️ 캐릭터: 라인 졸라맨 (이펙트 화려)':'🧙 캐릭터: 소드 아트';}
+if(cs)cs.addEventListener('change',function(){try{localStorage.setItem('farm-char-style',cs.value);}catch(e){}paintCharStyle();});
+var cb=document.getElementById('bSetCharStyle');
+if(cb)cb.addEventListener('click',function(){var v='sward';try{v=localStorage.getItem('farm-char-style')==='sward'?'line':'sward';localStorage.setItem('farm-char-style',v);}catch(e){}paintCharStyle();});
+paintCharStyle();
+(function(){var acc={};try{acc=JSON.parse(localStorage.getItem('farm-line-acc')||'{}');}catch(e){}
+[['accHat','hat'],['accCape','cape'],['accWeapon','weapon'],['accAura','aura']].forEach(function(pair){var el=document.getElementById(pair[0]);if(!el)return;if(acc[pair[1]])el.value=acc[pair[1]];
+el.addEventListener('change',function(){acc[pair[1]]=el.value;try{localStorage.setItem('farm-line-acc',JSON.stringify(acc));}catch(e){}});});})();
 var c=document.getElementById('skinTwin');if(!c)return;
 try{c.checked=localStorage.getItem('farm-skin')==='twin';}catch(e){}
 c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.checked?'twin':'');}catch(e){}});})();

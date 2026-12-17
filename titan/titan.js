@@ -1,11 +1,12 @@
 /* 팜게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.33';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.33';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.33';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.33';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.33';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.34';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.34';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.34';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.34';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.34';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.34';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -314,9 +315,17 @@ function buildPlayer() {
   return { root, body, blades, legs, cape, procedural: [coat, head, hair, ...legs] };
 }
 const playerMesh = buildPlayer();
+if (charStyle() === 'line') {   // ✏️ 라인 졸라맨 + 쌍칼 유지, 망토·가스통은 그대로
+  const prof = (() => { try { return { cls: 'mage', color: 0, ...JSON.parse(localStorage.getItem('farm-v5-profile') || '{}') }; } catch (e) { return { cls: 'mage', color: 0 }; } })();
+  const PAL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a];
+  const line = createLineHero(THREE, PAL[(prof.color | 0) % PAL.length], prof.cls, 1.25);
+  playerMesh.procedural.forEach((o) => { o.visible = false; });
+  playerMesh.body.add(line); playerMesh.line = line;
+}
 /* 기본 팜게임 캐릭터 동기화: 같은 PLAYER_FBX·직업·색(profile)을 그대로 가져와요.
    로딩 실패 시 위 절차적 병사로 자동 대체돼 게임이 멈추지 않아요. */
 (function loadFarmCharacter() {
+  if (charStyle() === 'line') return;   // 라인 모드에서는 모델을 안 불러와 가볍게
   const profile = (() => { try { return { cls: 'mage', color: 0, ...JSON.parse(localStorage.getItem('farm-v5-profile') || '{}') }; } catch (e) { return { cls: 'mage', color: 0 }; } })();
   const PAL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a];
   const pal = new THREE.Color(PAL[(profile.color | 0) % PAL.length]);
