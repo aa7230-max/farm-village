@@ -645,7 +645,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const m2 = new THREE.Mesh(G.crescent, new THREE.MeshBasicMaterial({ color: skill.glow, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     m2.scale.setScalar(1.25);
     const g = new THREE.Group(); g.add(m, m2);
-    g.position.copy(from).setY(1.1);
+    g.position.copy(from); if (g.position.y < 1.1) g.position.y = 1.1; // 공중/거인 높이에서도 참격이 그 높이로 날아가요
     g.rotation.y = Math.atan2(dir.x, dir.z);
     m.rotation.x = m2.rotation.x = -Math.PI / 2 + 0.25;
     m.rotation.z = m2.rotation.z = Math.PI / 2;

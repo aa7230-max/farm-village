@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.21';
-import { createVoice } from './voice.js?v=2026.12.17.21';
-import { createVfx } from './vfx.js?v=2026.12.17.21';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.21';
-import { createHands } from './gesture.js?v=2026.12.17.21';
-import { Sfx } from './audio.js?v=2026.12.17.21';
-import { createCompass } from './radar.js?v=2026.12.17.21';
-import { createAtmos } from './atmos.js?v=2026.12.17.21';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.22';
+import { createVoice } from './voice.js?v=2026.12.17.22';
+import { createVfx } from './vfx.js?v=2026.12.17.22';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.22';
+import { createHands } from './gesture.js?v=2026.12.17.22';
+import { Sfx } from './audio.js?v=2026.12.17.22';
+import { createCompass } from './radar.js?v=2026.12.17.22';
+import { createAtmos } from './atmos.js?v=2026.12.17.22';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2072,6 +2072,8 @@ function toggleBattleSlow() {
 }
 function counterIncoming() {
   if (!battleSlowOn()) return false;
+  if (performance.now() - (B.counterAt || 0) < 900) return false; // 한 번의 스킬로 공격 하나만 파괴
+  B.counterAt = performance.now();
   const p = incomingBig(); if (!p) return false;
   const pos = p.core.position.clone();
   p.dead = true; p.countered = true;
@@ -2156,6 +2158,7 @@ function castTenSkill(key, from = 'ten') {
   const _now = performance.now();
   if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
   _tenCastGuard[key] = _now;
+  counterIncoming(); // 슬로우 중 스킬(0~13·영역 포함) = 날아오는 공격을 공격으로 파괴
   // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
   const ct = currentTarget();
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
