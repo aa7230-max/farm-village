@@ -1,11 +1,17 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.18';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.19';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.19';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
+/* 절차 생성 학습 반영: 시드 하나로 같은 마을을 재현하고, ?seed=숫자로 다른 마을을 만들어요.
+   건물 배치는 링 구역(BSP처럼 나눈 구역)+시드 흔들림으로 겹침/길을 피해요. */
+const MAP_SEED = (() => { const q = Number(new URLSearchParams(location.search).get('seed')); return Number.isFinite(q) && q > 0 ? q >>> 0 : 20261217; })();
+let _seedState = MAP_SEED;
+const srand = (a, b) => { _seedState |= 0; _seedState = (_seedState + 0x6D2B79F5) | 0; let t = Math.imul(_seedState ^ (_seedState >>> 15), 1 | _seedState); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return a + (((t ^ (t >>> 14)) >>> 0) / 4294967296) * (b - a); };
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WORLD = 190;
 const isPad = Math.min(innerWidth, innerHeight) > 700 || /iPad|Tablet/i.test(navigator.userAgent);
@@ -15,12 +21,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isPad ? 1.25 : 1.6));
 renderer.shadowMap.enabled = !isPad;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fc7d8);
-scene.fog = new THREE.Fog(0x9fc7d8, 150, 430);
+scene.background = new THREE.Color(0xf2b879); // 석양 성벽 마을 스킨(원본 이미지 복제 없이 분위기만 재해석)
+scene.fog = new THREE.Fog(0xe9a978, 145, 430);
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 700);
 
-const hemi = new THREE.HemisphereLight(0xe8f5ff, 0x77664d, .72); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0cf, 1.05);
+const hemi = new THREE.HemisphereLight(0xffe2bd, 0x5f4a38, .82); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffc98a, 1.18);
 sun.position.set(90, 150, 60); sun.castShadow = !isPad;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -170; sun.shadow.camera.right = 170;
@@ -49,6 +55,7 @@ function capsuleMesh(radius, length, material) {
 
 /* ---------- 큰 마을 맵: 건물/지붕/나무/성벽을 InstancedMesh로 가볍게 ---------- */
 const buildings = [];
+const pickMeshes = [];
 function buildTown() {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(WORLD + 55, 48), mat(0x6f9a52, 1));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -66,9 +73,11 @@ function buildTown() {
   // 창문 질감은 캔버스로 한 장만 만들어 모든 건물이 공유해요.
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const g = cv.getContext('2d'); g.fillStyle = '#e8dcc4'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#40566b';
-  for (let y = 14; y < 118; y += 28) for (let x = 14; x < 118; x += 28) g.fillRect(x, y, 15, 18);
-  g.strokeStyle = 'rgba(90,65,40,.35)'; g.strokeRect(1, 1, 126, 126);
+  g.fillStyle = '#31465c';
+  for (let y = 14; y < 118; y += 28) for (let x = 14; x < 118; x += 28) { g.fillRect(x, y, 15, 18); g.fillStyle = '#ffd98a'; g.fillRect(x + 3, y + 4, 4, 6); g.fillStyle = '#31465c'; }
+  g.strokeStyle = 'rgba(92,58,34,.72)'; g.lineWidth = 5;
+  g.strokeRect(2, 2, 124, 124); g.beginPath(); g.moveTo(0, 64); g.lineTo(128, 64); g.moveTo(64, 0); g.lineTo(64, 128); g.stroke();
+  g.lineWidth = 3; g.beginPath(); g.moveTo(0, 128); g.lineTo(64, 64); g.lineTo(128, 128); g.stroke();
   const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
 
   const spots = [];
@@ -76,27 +85,38 @@ function buildTown() {
     const r = 48 + ring * 24;
     const n = 12 + ring * 5;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + ring * .37 + rand(-.08, .08);
-      const x = Math.cos(a) * r + rand(-5, 5), z = Math.sin(a) * r + rand(-5, 5);
+      const a = (i / n) * Math.PI * 2 + ring * .37 + srand(-.08, .08);
+      const x = Math.cos(a) * r + srand(-5, 5), z = Math.sin(a) * r + srand(-5, 5);
       if (Math.abs(x) < 13 || Math.abs(z) < 13 || Math.abs(Math.abs(x) - Math.abs(z)) < 9) continue;
-      spots.push({ x, z, w: rand(11, 19), d: rand(11, 19), h: rand(18, 48 + ring * 3), rot: rand(-.18, .18) + (Math.random() < .5 ? 0 : Math.PI / 2) });
+      spots.push({ x, z, w: srand(11, 19), d: srand(11, 19), h: srand(18, 48 + ring * 3), rot: srand(-.18, .18) + (srand(0,1) < .5 ? 0 : Math.PI / 2) });
     }
   }
   const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: tex, roughness: .92 }), spots.length);
   const roof = new THREE.InstancedMesh(new THREE.ConeGeometry(.78, .32, 4), mat(0x9b4f35), spots.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = V3(), p = V3();
-  const colors = [0xf2e3c2, 0xe7cfae, 0xd9e2e2, 0xf0d2b8, 0xe3d7bd];
+  const colors = [0xf2e3c2, 0xe7cfae, 0xd8c7a8, 0xf0d2b8, 0xe3d7bd, 0xcdbb9d];
   spots.forEach((b, i) => {
     e.set(0, b.rot, 0); q.setFromEuler(e);
     p.set(b.x, b.h / 2, b.z); s.set(b.w, b.h, b.d); m.compose(p, q, s); body.setMatrixAt(i, m);
     body.setColorAt(i, new THREE.Color(colors[i % colors.length]));
     e.set(0, b.rot + Math.PI / 4, 0); q.setFromEuler(e);
     p.set(b.x, b.h + Math.max(b.w, b.d) * .16, b.z); s.set(b.w * 1.08, Math.max(b.w, b.d) * .62, b.d * 1.08); m.compose(p, q, s); roof.setMatrixAt(i, m);
-    roof.setColorAt(i, new THREE.Color([0x9b4f35, 0x79513c, 0x6f7d82, 0xb06a42][i % 4]));
+    roof.setColorAt(i, new THREE.Color([0x9b4f35, 0x7a3f2d, 0x5f6d72, 0xb06a42, 0x8a5a3c][i % 5]));
     buildings.push({ ...b, top: b.h + 2 });
   });
   body.castShadow = body.receiveShadow = !isPad; roof.castShadow = !isPad;
+  body.name = 'pick-building'; roof.name = 'pick-building';
+  pickMeshes.push(body, roof);
   scene.add(body, roof);
+  // 굴뚝·깃발: 한 번의 InstancedMesh씩만 추가해 패드 부담을 막아요.
+  const chimney = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 4.2, 1.4), mat(0x8a6a58), spots.length);
+  const banner = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2, 4.6), new THREE.MeshBasicMaterial({ color: 0x2f6b46, side: THREE.DoubleSide }), Math.ceil(spots.length / 3));
+  spots.forEach((b, i) => {
+    e.set(0, b.rot, 0); q.setFromEuler(e); s.set(1, 1, 1);
+    p.set(b.x + b.w * .24, b.h + 2.4, b.z - b.d * .18); m.compose(p, q, s); chimney.setMatrixAt(i, m);
+    if (i % 3 === 0) { p.set(b.x, b.h - 4.5, b.z + b.d / 2 + .12); m.compose(p, q, s); banner.setMatrixAt(i / 3, m); banner.setColorAt(i / 3, new THREE.Color([0x2f6b46, 0xa33b32, 0x315f8a, 0xd9a441][(i / 3) % 4])); }
+  });
+  scene.add(chimney, banner);
 
   // 중앙 종탑 = 지켜야 할 마을 중심
   const tower = new THREE.Group();
@@ -106,7 +126,7 @@ function buildTown() {
   tr.position.y = 54; tr.rotation.y = Math.PI / 4; tower.add(tr);
   const bell = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10), mat(0xf2c94c, .35));
   bell.position.y = 43; tower.add(bell);
-  scene.add(tower);
+  tb.name = 'pick-tower'; pickMeshes.push(tb); scene.add(tower);
   buildings.push({ x: 0, z: 0, w: 15, d: 15, h: 46, top: 50, rot: 0, tower: true });
 
   // 외벽과 문
@@ -119,12 +139,37 @@ function buildTown() {
     m.compose(p, q, s); wall.setMatrixAt(i, m);
   }
   wall.castShadow = wall.receiveShadow = !isPad; scene.add(wall);
+  const wallTower = new THREE.InstancedMesh(new THREE.CylinderGeometry(6.5, 7.5, 34, 10), mat(0x8f8678), 12);
+  const wallRoof = new THREE.InstancedMesh(new THREE.ConeGeometry(8.4, 7, 10), mat(0x74402f), 12);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2; e.set(0, 0, 0); q.setFromEuler(e); s.set(1, 1, 1);
+    p.set(Math.cos(a) * (WORLD - 8), 17, Math.sin(a) * (WORLD - 8)); m.compose(p, q, s); wallTower.setMatrixAt(i, m);
+    p.y = 37.5; m.compose(p, q, s); wallRoof.setMatrixAt(i, m);
+  }
+  scene.add(wallTower, wallRoof);
+  // 석양·구름·먼 산: 텍스처 없이 도형 몇 개로만 분위기를 내요.
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(18, 18, 12), flat(0xffd98a));
+  sunBall.position.set(-250, 92, -330); scene.add(sunBall);
+  const cloud = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshBasicMaterial({ color: 0xffe8d2, transparent: true, opacity: .82 }), 34);
+  for (let i = 0; i < 34; i++) {
+    const a = srand(0, Math.PI * 2), r = srand(170, 330);
+    e.set(0, srand(0, 3), 0); q.setFromEuler(e); s.set(srand(18, 42), srand(3.5, 7), srand(8, 16));
+    p.set(Math.cos(a) * r, srand(82, 132), Math.sin(a) * r); m.compose(p, q, s); cloud.setMatrixAt(i, m);
+  }
+  scene.add(cloud);
+  const mountain = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), mat(0x7a6a72), 18);
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2 + srand(-.08, .08), r = srand(285, 365), h = srand(55, 105);
+    e.set(0, srand(0, 3), 0); q.setFromEuler(e); s.set(srand(55, 95), h, srand(55, 95));
+    p.set(Math.cos(a) * r, h / 2 - 4, Math.sin(a) * r); m.compose(p, q, s); mountain.setMatrixAt(i, m);
+  }
+  scene.add(mountain);
 
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.45, .65, 4, 6), mat(0x6d4a2f), 90);
   const leaf = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.2, 1), mat(0x5f9b52), 90);
   for (let i = 0; i < 90; i++) {
-    const a = rand(0, Math.PI * 2), r = rand(38, WORLD - 18), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    e.set(0, rand(0, 3), 0); q.setFromEuler(e); s.set(1, rand(.8, 1.5), 1);
+    const a = srand(0, Math.PI * 2), r = srand(38, WORLD - 18), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    e.set(0, srand(0, 3), 0); q.setFromEuler(e); s.set(1, srand(.8, 1.5), 1);
     p.set(x, 2, z); m.compose(p, q, s); trunk.setMatrixAt(i, m);
     p.set(x, 6.5 * s.y, z); m.compose(p, q, s); leaf.setMatrixAt(i, m);
   }
@@ -162,9 +207,63 @@ function buildPlayer() {
     leg.position.set(side * .24, .38, 0); body.add(leg); legs.push(leg);
   }
   scene.add(root);
-  return { root, body, blades, legs, cape };
+  return { root, body, blades, legs, cape, procedural: [coat, head, hair, ...legs] };
 }
 const playerMesh = buildPlayer();
+/* 기본 팜게임 캐릭터 동기화: 같은 PLAYER_FBX·직업·색(profile)을 그대로 가져와요.
+   로딩 실패 시 위 절차적 병사로 자동 대체돼 게임이 멈추지 않아요. */
+(function loadFarmCharacter() {
+  const profile = (() => { try { return { cls: 'mage', color: 0, ...JSON.parse(localStorage.getItem('farm-v5-profile') || '{}') }; } catch (e) { return { cls: 'mage', color: 0 }; } })();
+  const PAL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a];
+  const pal = new THREE.Color(PAL[(profile.color | 0) % PAL.length]);
+  setTimeout(() => {
+    try {
+      if (!window.PLAYER_FBX || !THREE.FBXLoader) return;
+      const bin = atob(window.PLAYER_FBX), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const obj = new THREE.FBXLoader().parse(u.buffer, '../assets/player_tex/');
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+      const sc = 2.25 / Math.max(size.x, size.y, size.z, .001);
+      obj.scale.multiplyScalar(sc);
+      obj.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
+      const farm = new THREE.Group(); farm.add(obj); farm.position.y = .02;
+      const tint = new THREE.Color(1, 1, 1).lerp(pal, .72);
+      farm.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = !isPad; o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        o.material = mats.map((m) => { const c = m.clone(); if (c.color) c.color.multiply(tint); c.side = THREE.DoubleSide; return c; });
+        if (!Array.isArray(o.material) || o.material.length === 1) o.material = o.material[0];
+      });
+      // 직업 장비(팜게임 gear 축약) + 거인 방어 망토/가스통/쌍칼은 함께 유지
+      const gearMat = mat(profile.cls === 'mage' ? 0x4b3f9e : profile.cls === 'archer' ? 0x3f7d3a : 0xc9d3df);
+      if (profile.cls === 'mage') {
+        const hat = new THREE.Mesh(new THREE.ConeGeometry(.58, 1.15, 12), gearMat); hat.position.y = 2.72; farm.add(hat);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(.72, .72, .09, 14), gearMat); brim.position.y = 2.18; farm.add(brim);
+      } else if (profile.cls === 'archer') {
+        const hood = new THREE.Mesh(new THREE.SphereGeometry(.52, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), gearMat); hood.position.y = 2.22; farm.add(hood);
+        if (window.ANTLERS_FBX) {
+          try {
+            const ab = atob(window.ANTLERS_FBX), au = new Uint8Array(ab.length);
+            for (let i = 0; i < ab.length; i++) au[i] = ab.charCodeAt(i);
+            const ant = new THREE.FBXLoader().parse(au.buffer, '');
+            ant.scale.setScalar(1.5); ant.position.y = 2.45; farm.add(ant);
+          } catch (e) {}
+        }
+      } else {
+        const helm = new THREE.Mesh(new THREE.SphereGeometry(.54, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), gearMat); helm.position.y = 2.24; farm.add(helm);
+        const plume = new THREE.Mesh(new THREE.ConeGeometry(.14, .55, 6), mat(0xe05a4f)); plume.position.y = 2.82; farm.add(plume);
+      }
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.62, .76, 28), new THREE.MeshBasicMaterial({ color: pal, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.y = .05; farm.add(ring);
+      playerMesh.procedural.forEach((o) => { o.visible = false; });
+      playerMesh.body.add(farm);
+      playerMesh.farm = farm;
+      playerMesh.profile = profile;
+    } catch (e) { /* 절차적 캐릭터 유지 */ }
+  }, 60);
+})();
 
 /* 와이어 두 줄 */
 const wireGeo = new THREE.BufferGeometry().setFromPoints([V3(), V3(), V3(), V3()]);
@@ -199,6 +298,10 @@ function buildTitan(scale = 1, kind = 0) {
   const nape = new THREE.Mesh(new THREE.BoxGeometry(2.25 * scale, 1.15 * scale, .42 * scale),
     new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: .92 }));
   nape.position.set(0, -.72 * scale, -1.72 * scale); head.add(nape);
+  for (let i = 0; i < 3; i++) {
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry((2.35 - i * .28) * scale, .10 * scale, 5, 22), mat(0x9b4a3a, 1));
+    stripe.position.y = H * (.60 + i * .09); stripe.rotation.x = Math.PI / 2; stripe.scale.z = .72; root.add(stripe);
+  }
   const napeRing = new THREE.Mesh(new THREE.TorusGeometry(1.55 * scale, .09 * scale, 6, 28), flat(0xffdd55));
   napeRing.position.copy(nape.position); napeRing.position.z -= .18 * scale; head.add(napeRing);
 
@@ -228,6 +331,8 @@ const S = {
   hp: 100, gas: 100, blade: 100, pos: V3(0, 2, 58), vel: V3(), yaw: Math.PI, pitch: .18,
   wire: null, gasHeld: false, handGas: false, slashAt: 0, hurtAt: 0, spawnLeft: 0, spawnAt: 0,
   joy: { x: 0, y: 0 }, keys: {}, camYaw: Math.PI, camPitch: .18, shake: 0, last: performance.now(),
+  ki: 50, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false,
+  tapMode: 'fly', linkA: null, flyTarget: null, rail: null,
 };
 let toastTimer = 0;
 function toast(msg, ms = 1800) {
@@ -279,23 +384,35 @@ joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === joyPointer) s
 const joyEnd = (e) => { if (e.pointerId !== joyPointer) return; joyPointer = null; S.joy.x = S.joy.y = 0; knob.style.transform = ''; };
 joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
 
-let camPointer = null, camLast = null;
-$('game').addEventListener('pointerdown', (e) => { camPointer = e.pointerId; camLast = { x: e.clientX, y: e.clientY }; });
+let camPointer = null, camLast = null, camStart = null;
+$('game').addEventListener('pointerdown', (e) => { camPointer = e.pointerId; camLast = { x: e.clientX, y: e.clientY }; camStart = { x: e.clientX, y: e.clientY, at: performance.now() }; });
 addEventListener('pointermove', (e) => {
   if (e.pointerId !== camPointer || !camLast) return;
   S.camYaw -= (e.clientX - camLast.x) * .006;
   S.camPitch = clamp(S.camPitch + (e.clientY - camLast.y) * .004, -.25, 1.05);
   camLast = { x: e.clientX, y: e.clientY };
 });
-addEventListener('pointerup', (e) => { if (e.pointerId === camPointer) camPointer = null; });
+addEventListener('pointerup', (e) => {
+  if (e.pointerId !== camPointer) return;
+  camPointer = null;
+  if (camStart && performance.now() - camStart.at < 380 && Math.hypot(e.clientX - camStart.x, e.clientY - camStart.y) < 12) {
+    const b = pickBuilding(e.clientX, e.clientY);
+    if (b) tapBuilding(b);
+  }
+  camStart = null;
+});
 addEventListener('keydown', (e) => {
   S.keys[e.code] = true;
+  if (e.repeat) return;   // 키 꾹 눌러도 스킬 한 번만
   if (e.code === 'KeyE' || e.code === 'KeyQ') toggleWire();
   if (e.code === 'KeyF' || e.code === 'KeyJ') slash();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
   if (e.code === 'Space') { S.gasHeld = true; e.preventDefault(); }
+  if (/^Digit[0-9]$/.test(e.code)) castSkill(Number(e.code.slice(5)));
+  if (e.code === 'KeyR') castDomain();
+  if (e.code === 'KeyC') S.gatherHeld = true;
 });
-addEventListener('keyup', (e) => { S.keys[e.code] = false; if (e.code === 'Space') S.gasHeld = false; });
+addEventListener('keyup', (e) => { S.keys[e.code] = false; if (e.code === 'Space') S.gasHeld = false; if (e.code === 'KeyC') S.gatherHeld = false; });
 
 function holdButton(id, down, up) {
   const el = $(id);
@@ -307,6 +424,10 @@ holdButton('gasBtn', () => { S.gasHeld = true; }, () => { S.gasHeld = false; });
 $('wireBtn').addEventListener('click', toggleWire);
 $('slashBtn').addEventListener('click', slash);
 $('dashBtn').addEventListener('click', dash);
+$('tapFlyBtn').addEventListener('click', () => setTapMode('fly'));
+$('tapLinkBtn').addEventListener('click', () => setTapMode('link'));
+holdButton('gatherBtn', () => { S.gatherHeld = true; }, () => { S.gatherHeld = false; });
+$('domainBtn').addEventListener('click', castDomain);
 
 /* ---------- 입체기동 ---------- */
 function facing() { return V3(-Math.sin(S.camYaw), 0, -Math.cos(S.camYaw)).normalize(); }
@@ -341,8 +462,89 @@ function toggleWire() {
   burst(S.wire, 0xffdd55, 7, 4, .35, .8);
   vibrate(18);
 }
+
+/* ---------- 건물 터치 비행 + 건물↔건물 하늘 레일 ----------
+   참신안: 단순 와이어보다, 두 지붕을 잇는 빛나는 하늘 레일+증기 부스터 링을 타면
+   방향을 잃지 않고 빠르게 이동하고, 중간 링을 지나면 가스가 차요. */
+const railGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 33 }, () => V3()));
+const railLine = new THREE.Line(railGeo, new THREE.LineBasicMaterial({ color: 0xffd34d, transparent: true, opacity: .95 }));
+railLine.frustumCulled = false; railLine.visible = false; scene.add(railLine);
+const selectMark = new THREE.Mesh(new THREE.TorusGeometry(3.2, .22, 8, 32), flat(0xffd34d));
+selectMark.rotation.x = Math.PI / 2; selectMark.visible = false; scene.add(selectMark);
+const railRings = [0, 1].map(() => {
+  const r = new THREE.Mesh(new THREE.TorusGeometry(3.4, .28, 8, 28), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: .9 }));
+  r.visible = false; scene.add(r); return r;
+});
+function buildingAnchor(b) { return V3(b.x, b.top + 2.5, b.z); }
+function setTapMode(mode) {
+  S.tapMode = mode; S.linkA = null; selectMark.visible = false;
+  $('tapFlyBtn').classList.toggle('on', mode === 'fly');
+  $('tapLinkBtn').classList.toggle('on', mode === 'link');
+  toast(mode === 'fly' ? '🏠 건물 터치 = 그 건물로 날아가요' : '🪢 건물 두 개를 차례로 터치하면 하늘 레일이 생겨요', 2200);
+}
+function flyToBuilding(b, afterRail = false) {
+  const anchor = buildingAnchor(b);
+  S.flyTarget = { building: b, anchor, afterRail, startedAt: performance.now() };
+  S.wire = anchor.clone(); wireLine.visible = anchorMark.visible = true; anchorMark.position.copy(anchor);
+  selectMark.position.copy(anchor); selectMark.visible = true;
+  const dir = anchor.clone().sub(S.pos); const dist = dir.length();
+  S.vel.addScaledVector(dir.normalize(), clamp(dist * .55, 18, 42)); S.vel.y += 7;
+  burst(anchor, 0xffd34d, 16, 6, .6, 1.2); vibrate(25);
+  toast(afterRail ? '하늘 레일 출발 건물로 이동 중…' : '🏠 선택한 건물로 날아갑니다');
+}
+function railPoint(rail, t) {
+  const a = rail.a, b = rail.b;
+  const mid = a.clone().lerp(b, .5); mid.y = Math.max(a.y, b.y) + 7 - Math.min(10, a.distanceTo(b) * .06);
+  const p0 = a.clone().lerp(mid, t), p1 = mid.clone().lerp(b, t);
+  return p0.lerp(p1, t);
+}
+function startRail(aBuilding, bBuilding) {
+  const a = buildingAnchor(aBuilding), b = buildingAnchor(bBuilding);
+  S.rail = { aBuilding, bBuilding, a, b, t: 0, phase: 'toA', length: a.distanceTo(b), ringHit: [false, false] };
+  const pos = railGeo.attributes.position.array;
+  for (let i = 0; i < 33; i++) { const pt = railPoint(S.rail, i / 32); pos.set([pt.x, pt.y, pt.z], i * 3); }
+  railGeo.attributes.position.needsUpdate = true; railLine.visible = true;
+  railRings.forEach((r, i) => { r.position.copy(railPoint(S.rail, i ? .68 : .32)); r.lookAt(railPoint(S.rail, (i ? .68 : .32) + .03)); r.visible = true; });
+  selectMark.position.copy(b); selectMark.visible = true;
+  toast('🪢 하늘 레일 연결! 증기 링을 지나면 가스가 차요', 2400); vibrate([30, 30, 50]);
+  flyToBuilding(aBuilding, true);
+}
+function cancelRail(keepVelocity = true) {
+  if (!S.rail) return;
+  if (keepVelocity && S.rail.phase === 'ride') {
+    const ahead = railPoint(S.rail, Math.min(1, S.rail.t + .04));
+    S.vel.copy(ahead.sub(S.pos).normalize().multiplyScalar(38)); S.vel.y += 4;
+  }
+  S.rail = null; railLine.visible = false; railRings.forEach((r) => { r.visible = false; });
+}
+function pickBuilding(clientX, clientY) {
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1), camera);
+  const hits = ray.intersectObjects(pickMeshes, false);
+  if (!hits.length) return null;
+  const hit = hits[0];
+  if (hit.object.name === 'pick-tower') return buildings[buildings.length - 1];
+  if (hit.instanceId != null && buildings[hit.instanceId]) return buildings[hit.instanceId];
+  // 인스턴스 번호가 없을 때 가장 가까운 건물로 보정
+  let best = null, bd = 1e9;
+  for (const b of buildings) { const d = hit.point.distanceTo(buildingAnchor(b)); if (d < bd) { bd = d; best = b; } }
+  return bd < 30 ? best : null;
+}
+function tapBuilding(b) {
+  if (!S.playing || S.over || !b) return;
+  if (S.tapMode === 'fly') { cancelRail(false); flyToBuilding(b); return; }
+  if (!S.linkA) {
+    S.linkA = b; selectMark.position.copy(buildingAnchor(b)); selectMark.visible = true;
+    burst(buildingAnchor(b), 0xffd34d, 18, 6, .6, 1.2);
+    toast('첫 건물 선택 완료 · 도착할 건물을 터치하세요', 2200); vibrate(25); return;
+  }
+  if (S.linkA === b) { toast('다른 건물을 골라 주세요'); return; }
+  const a = S.linkA; S.linkA = null; startRail(a, b);
+}
+
 function dash() {
   if (!S.playing || S.over) return;
+  cancelRail(true); S.flyTarget = null;
   const f = facing();
   S.vel.addScaledVector(f, 24); S.vel.y += 5;
   burst(S.pos.clone().add(V3(0, 1, 0)), 0xffffff, 12, 5, .45, 1.1);
@@ -393,6 +595,119 @@ function killTitan(t) {
   toast('거인 처치! 증기가 피어오릅니다');
   parent.postMessage({ type: 'hs-reward', gems: 1 }, '*');
   updateHud();
+}
+
+/* ---------- 원래 스킬 동기화: battle/skills.js 정의를 그대로 사용 ---------- */
+const SKILL_KI = { barrier: 25, fire: 20, frost: 35, meteor: 50, blackhole: 80, voidgrip: 50, kon: 90, sinkhole: 55, bigslash: 55, aptdrop: 60, tidal: 60, runebeam: 55, firewave: 55, terra: 60 };
+const SKILL_COL = { barrier: 0x57b6ff, fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff2a3a, sinkhole: 0xb06bff, bigslash: 0xff3333, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0x8a5cff, firewave: 0xff5a2a, terra: 0xffa04a, domain: 0xff2a4a };
+const skillButtons = new Map();
+function buildSkillDock() {
+  const dock = $('skillDock');
+  for (const sk of TEN_SKILLS) {
+    const b = document.createElement('button');
+    b.innerHTML = `${sk.em}<small>${sk.n} ${sk.krShort || sk.kr}</small>`;
+    b.title = `${sk.n}번 ${sk.kr} · 기 ${SKILL_KI[sk.key]} · 쿨 ${sk.cd}초`;
+    b.addEventListener('click', () => castSkill(sk.n));
+    dock.appendChild(b); skillButtons.set(sk.key, b);
+  }
+}
+buildSkillDock();
+function skillTargetPoint() {
+  const f = facing();
+  let best = null, bestScore = -1;
+  for (const t of titans) {
+    if (t.dead) continue;
+    const nape = new THREE.Vector3(); t.mesh.nape.getWorldPosition(nape);
+    const to = nape.clone().sub(S.pos), dist = to.length();
+    if (dist > 92) continue;
+    const dot = to.normalize().dot(f);
+    const score = dot * 2 - dist / 110;
+    if (dot > -.15 && score > bestScore) { bestScore = score; best = { titan: t, point: nape, dist }; }
+  }
+  return best || { titan: null, point: S.pos.clone().addScaledVector(f, 34).add(V3(0, 8, 0)), dist: 34 };
+}
+function hurtTitan(t, dmg, point, crit = false) {
+  if (!t || t.dead) return;
+  t.hp -= dmg;
+  burst(point, crit ? 0xff2222 : 0xffffff, crit ? 30 : 16, crit ? 12 : 8, .75, crit ? 1.4 : 1);
+  burst(point.clone().add(V3(0, 2, 0)), 0xffffff, 12, 3.5, 1.1, 2.2); // 증기
+  damageText(String(Math.round(dmg)), crit);
+  if (t.hp <= 0) killTitan(t);
+}
+const _titanCastGuard = {};
+function castSkill(n) {
+  if (!S.playing || S.over) return false;
+  const _now = performance.now();
+  if (_now - (_titanCastGuard[n] || 0) < 750) return false;   // 버튼+음성+키 동시 입력도 한 번만
+  _titanCastGuard[n] = _now;
+  const sk = TEN_SKILLS.find((x) => x.n === n);
+  if (!sk) return false;
+  const def = SKILL_BY_KEY[sk.key] || {};
+  const now = performance.now();
+  if ((S.skillCd[sk.key] || 0) > now) { toast(`${sk.n}번 ${sk.kr} · ${Math.ceil((S.skillCd[sk.key] - now) / 1000)}초 뒤`); return false; }
+  const ki = SKILL_KI[sk.key] ?? def.ki ?? 50;
+  if (S.ki < ki) { toast(`기가 부족해요 · ${sk.kr} 기 ${ki} 필요 (지금 ${Math.floor(S.ki)}) — ⚡ 기 모으기`); return false; }
+  S.ki -= ki; S.skillCd[sk.key] = now + sk.cd * 1000;
+  const col = SKILL_COL[sk.key] || def.glow || 0xffffff;
+  toast(`${sk.em} ${sk.n}번 ${sk.kr}!`, 1200); vibrate(35);
+  if (sk.key === 'barrier') {
+    S.barrierUntil = now + 3500;
+    burst(S.pos.clone().add(V3(0, 2, 0)), col, 34, 6, .9, 1.6);
+    toast('🛡️ 완전 결계 · 3.5초 무적', 1600); updateHud(); return true;
+  }
+  const { titan, point } = skillTargetPoint();
+  const radius = Math.max(7, (def.splash || 5) * 1.55);
+  const baseDmg = def.dmg || 30;
+  // 스킬마다 다른 궤적/모양: 낙하·파도·빔·회오리·참격을 입자 방향으로 구분
+  if (['meteor', 'aptdrop', 'runebeam'].includes(sk.key)) {
+    for (let i = 0; i < 5; i++) burst(point.clone().add(V3(rand(-2, 2), 14 - i * 3, rand(-2, 2))), col, 10, 5, .55, 1.5);
+  } else if (['tidal', 'firewave', 'terra'].includes(sk.key)) {
+    const f = facing();
+    for (let i = 0; i < 6; i++) burst(S.pos.clone().addScaledVector(f, 5 + i * 5).add(V3(0, 1.5, 0)), col, 12, 7, .7, 1.7);
+  } else if (sk.key === 'bigslash') {
+    $('slashFlash').classList.remove('on'); void $('slashFlash').offsetWidth; $('slashFlash').classList.add('on');
+    burst(point, 0xff2222, 36, 14, .6, 1.4);
+  } else if (['blackhole', 'sinkhole', 'voidgrip', 'kon'].includes(sk.key)) {
+    for (let i = 0; i < 4; i++) burst(point.clone().add(V3(rand(-5, 5), rand(-2, 5), rand(-5, 5))), col, 14, 4, .9, 1.8);
+  } else {
+    burst(point, col, 30, 11, .75, 1.35);
+    burst(S.pos.clone().add(V3(0, 2, 0)), col, 12, 5, .45, 1.1);
+  }
+  let hit = 0;
+  for (const t of [...titans]) {
+    if (t.dead) continue;
+    const nape = new THREE.Vector3(); t.mesh.nape.getWorldPosition(nape);
+    const d = Math.min(nape.distanceTo(point), t.pos.clone().add(V3(0, t.mesh.height * .62, 0)).distanceTo(point));
+    if (d <= radius + 7 * t.mesh.scale) {
+      const crit = nape.distanceTo(point) < 9 * t.mesh.scale;
+      hurtTitan(t, baseDmg * (crit ? 1.45 : 1), crit ? nape : point, crit);
+      if (sk.key === 'blackhole' || sk.key === 'voidgrip') t.pos.lerp(point.clone().setY(0), .16);
+      if (sk.key === 'frost') t.speed = Math.max(.7, t.speed * .72);
+      hit++;
+    }
+  }
+  if (!hit && titan) hurtTitan(titan, baseDmg * .55, point, false);
+  S.shake = Math.max(S.shake, sk.n >= 5 ? .55 : .28);
+  updateHud(); return true;
+}
+function castDomain() {
+  if (!S.playing || S.over) return false;
+  if (S.domainUsed >= 2) { toast('💀 영역전개는 한 게임에 두 번만 쓸 수 있어요 (남은 0회)'); return false; }
+  if (S.ki < 100) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${Math.floor(S.ki / 25)}칸) — 기 모으기로 채워요`); return false; }
+  let titan = null, dist = 1e9;
+  for (const t of titans) { if (t.dead) continue; const d = t.pos.distanceTo(S.pos); if (d < dist) { dist = d; titan = t; } }
+  const point = titan ? titan.pos.clone().add(V3(0, titan.mesh.height * .8, 0)) : S.pos.clone();
+  if (!titan || dist > 28) { toast('💀 영역전개는 거인이 28m 안에 있을 때만 열려요'); return false; }
+  S.ki = 0; S.domainUsed++;
+  toast('💀 영역전개! 하늘이 조각납니다', 2400); vibrate([60, 40, 90, 40, 120]);
+  S.shake = 1.1;
+  for (let i = 0; i < 7; i++) burst(point.clone().add(V3(rand(-9, 9), rand(2, 16), rand(-9, 9))), i % 2 ? 0xff2a4a : 0xf2ead8, 24, 13, 1.1, 2.1);
+  for (const t of [...titans]) {
+    if (t.dead) continue;
+    const d = t.pos.distanceTo(point.clone().setY(0));
+    if (d < DOMAIN_ULT.splash + 10) hurtTitan(t, DOMAIN_ULT.dmg * (t === titan ? 1.25 : .65), t.pos.clone().add(V3(0, t.mesh.height * .8, 0)), t === titan);
+  }
+  updateHud(); return true;
 }
 
 /* ---------- 거인 웨이브 ---------- */
@@ -454,7 +769,7 @@ function updateTitans(dt, now) {
       updateHud();
       if (S.village <= 0) endGame(false);
     }
-    if (playerDist < 11 * t.mesh.scale && S.pos.y < t.mesh.height * .9 && now - t.attackAt > 1500 && now - S.hurtAt > 900) {
+    if (playerDist < 11 * t.mesh.scale && S.pos.y < t.mesh.height * .9 && now - t.attackAt > 1500 && now - S.hurtAt > 900 && now >= S.barrierUntil) {
       t.attackAt = now; S.hurtAt = now;
       S.hp = Math.max(0, S.hp - 16);
       const away = S.pos.clone().sub(t.pos).setY(0).normalize();
@@ -489,7 +804,30 @@ function updatePlayer(dt) {
   const move = f.clone().multiplyScalar(iz).addScaledVector(right, ix);
   if (move.lengthSq() > 1) move.normalize();
   const airborne = S.pos.y > groundHeight(S.pos) + .35;
-  S.vel.addScaledVector(move, (airborne ? 20 : 42) * dt);
+  const gathering = (S.gatherHeld || S.gatherHand) && S.ki < 100;
+  if (gathering) {
+    S.ki = Math.min(100, S.ki + 25 * dt); // 원래 규칙: 기 모으기 25/초, 자연회복 없음
+    if (Math.random() < .5) burst(S.pos.clone().add(V3(rand(-1, 1), rand(.2, 2.4), rand(-1, 1))), 0xffd34d, 2, 2, .45, 1.1);
+    $('gatherBtn').classList.add('held');
+  } else $('gatherBtn').classList.remove('held');
+  if (S.rail && S.rail.phase === 'ride') {
+    S.rail.t += dt * clamp(34 / Math.max(24, S.rail.length), .16, .62);
+    const pt = railPoint(S.rail, Math.min(1, S.rail.t));
+    S.vel.copy(pt.clone().sub(S.pos).multiplyScalar(7));
+    S.pos.copy(pt).y -= 2.2;
+    [0.32, 0.68].forEach((rt, i) => {
+      if (!S.rail.ringHit[i] && S.rail.t >= rt) {
+        S.rail.ringHit[i] = true; S.gas = Math.min(100, S.gas + 28);
+        burst(pt, 0x9fe8ff, 24, 8, .65, 1.5); toast('💨 증기 링 통과 · 가스 +28', 1100); vibrate(30);
+      }
+    });
+    if (Math.random() < .65) burst(S.pos.clone().add(V3(0, 1.4, 0)), 0xffffff, 2, 2.5, .4, 1.4);
+    if (S.rail.t >= 1) {
+      const b = S.rail.bBuilding; cancelRail(true); S.pos.y = b.top + .2; S.vel.multiplyScalar(.35);
+      toast('🏠 하늘 레일 도착!'); updateHud();
+    }
+  }
+  S.vel.addScaledVector(move, (airborne ? 20 : 42) * dt * (gathering ? .25 : 1));
 
   if (S.wire) {
     const to = S.wire.clone().sub(S.pos.clone().add(V3(0, 1.2, 0)));
@@ -497,7 +835,19 @@ function updatePlayer(dt) {
     if (dist > 4) S.vel.addScaledVector(to.normalize(), 58 * dt);
     // 와이어를 감아 당기는 느낌 + 옆으로 스윙
     S.vel.addScaledVector(right, ix * 18 * dt);
-    if (dist < 5.5) toggleWire();
+    if (S.flyTarget) {
+      const desired = to.clone().normalize().multiplyScalar(clamp(dist * 1.15, 24, 54));
+      S.vel.lerp(desired, 1 - Math.pow(.0005, dt));   // 선택 건물로 확실히 끌려가요
+      if (S.gas > 0) S.gas = Math.max(0, S.gas - 7 * dt);
+      if (dist < 7 || performance.now() - S.flyTarget.startedAt > 7000) {
+        const ft = S.flyTarget; S.flyTarget = null; S.wire = null; wireLine.visible = anchorMark.visible = false;
+        S.pos.set(ft.building.x, ft.building.top + .2, ft.building.z); S.vel.multiplyScalar(.22);
+        selectMark.visible = !!S.rail;
+        if (ft.afterRail && S.rail) { S.rail.phase = 'ride'; S.rail.t = 0; toast('🪢 하늘 레일 출발!'); }
+        else toast('🏠 건물 도착! 다른 건물을 터치하면 또 날아가요');
+        vibrate(35); updateHud();
+      }
+    } else if (dist < 5.5) toggleWire();
   }
   const gasOn = (S.gasHeld || S.handGas) && S.gas > 0;
   if (gasOn) {
@@ -509,9 +859,9 @@ function updatePlayer(dt) {
     $('gasBtn').classList.add('held');
   } else $('gasBtn').classList.remove('held');
 
-  S.vel.y -= 27 * dt;
-  S.vel.multiplyScalar(Math.pow(airborne ? .24 : .015, dt)); // 공기/지면 마찰
-  const maxSpeed = S.wire || gasOn ? 58 : 34;
+  if (!S.flyTarget && !(S.rail && S.rail.phase === 'ride')) S.vel.y -= 27 * dt;
+  if (!S.flyTarget) S.vel.multiplyScalar(Math.pow(airborne ? .24 : .015, dt)); // 공기/지면 마찰
+  const maxSpeed = S.flyTarget ? 62 : S.wire || gasOn ? 58 : 34;
   if (S.vel.length() > maxSpeed) S.vel.setLength(maxSpeed);
   S.pos.addScaledVector(S.vel, dt);
   S.pos.x = clamp(S.pos.x, -WORLD + 4, WORLD - 4);
@@ -545,6 +895,8 @@ function updatePlayer(dt) {
     anchorMark.scale.setScalar(1 + Math.sin(performance.now() * .012) * .25);
   }
 
+  if (performance.now() < S.barrierUntil && Math.random() < .7) burst(S.pos.clone().add(V3(rand(-1.6, 1.6), rand(.4, 3), rand(-1.6, 1.6))), 0x57b6ff, 2, 2, .45, 1.3);
+  selectMark.rotation.z += dt * 1.6;
   const camDist = 17 + clamp(speed * .12, 0, 7);
   const camPos = S.pos.clone().add(V3(
     Math.sin(S.camYaw) * Math.cos(S.camPitch) * camDist,
@@ -570,6 +922,18 @@ function updateHud() {
   $('hpText').textContent = Math.ceil(S.hp);
   $('gasFill').style.width = S.gas + '%';
   $('bladeFill').style.width = S.blade + '%';
+  const cells = Math.floor(S.ki / 25);
+  $('kiCells').textContent = '▰'.repeat(cells) + '▱'.repeat(4 - cells);
+  $('kiText').textContent = `${Math.floor(S.ki)}/100`;
+  const db = $('domainBtn');
+  db.querySelector('span').textContent = `영역전개 · 남은 ${Math.max(0, 2 - S.domainUsed)}회`;
+  db.classList.toggle('ready', S.ki >= 100 && S.domainUsed < 2);
+  const now = performance.now();
+  for (const sk of TEN_SKILLS) {
+    const b = skillButtons.get(sk.key); if (!b) continue;
+    b.classList.toggle('cd', (S.skillCd[sk.key] || 0) > now);
+    b.classList.toggle('noKi', S.ki < (SKILL_KI[sk.key] || 0));
+  }
 }
 
 /* ---------- 음성: 와이어/가스/베기/대시 ---------- */
@@ -577,9 +941,31 @@ let voiceOn = false, recognition = null, lastVoiceAt = 0;
 function voiceCommand(text) {
   const t = String(text || '').replace(/\s/g, '');
   $('voiceText').textContent = text ? `🎙️ “${text}”` : '';
-  const now = performance.now(); if (now - lastVoiceAt < 650) return;
+  const now = performance.now(); if (now - lastVoiceAt < 1200) return;   // 부분→최종 인식 중복 방지
   let acted = true;
-  if (/와이어|갈고리|고정/.test(t)) toggleWire();
+  const numWords = { 영:0, 공:0, 일:1, 이:2, 삼:3, 사:4, 오:5, 육:6, 칠:7, 팔:8, 구:9, 십:10, 십일:11, 십이:12, 십삼:13 };
+  const numMatch = t.match(/(\d{1,2})번/);
+  const wordKey = Object.keys(numWords).sort((a,b)=>b.length-a.length).find((w)=>t.includes(w+'번'));
+  if (/영역전개/.test(t)) castDomain();
+  else if (/기모으기|기모아|충전/.test(t)) { S.gatherHeld = true; setTimeout(() => { S.gatherHeld = false; }, 1600); }
+  else if (/건물잇기|잇기모드/.test(t)) setTapMode('link');
+  else if (/건물로날기|날기모드/.test(t)) setTapMode('fly');
+  else if (numMatch && Number(numMatch[1]) <= 13) castSkill(Number(numMatch[1]));
+  else if (wordKey) castSkill(numWords[wordKey]);
+  else if (/결계/.test(t)) castSkill(0);
+  else if (/불꽃/.test(t)) castSkill(1);
+  else if (/얼음/.test(t)) castSkill(2);
+  else if (/운석/.test(t)) castSkill(3);
+  else if (/블랙홀/.test(t)) castSkill(4);
+  else if (/움켜/.test(t)) castSkill(5);
+  else if (/^콘|콘$/.test(t)) castSkill(6);
+  else if (/싱크홀/.test(t)) castSkill(7);
+  else if (/아파트/.test(t)) castSkill(9);
+  else if (/차원파도|파도/.test(t)) castSkill(10);
+  else if (/룬빔/.test(t)) castSkill(11);
+  else if (/화염파도/.test(t)) castSkill(12);
+  else if (/지형/.test(t)) castSkill(13);
+  else if (/와이어|갈고리|고정/.test(t)) toggleWire();
   else if (/베기|배기|베어|목덜미|8번/.test(t)) slash();
   else if (/대시|대쉬|피해/.test(t)) dash();
   else if (/가스|날아|분사|상승/.test(t)) { S.gasHeld = true; setTimeout(() => { S.gasHeld = false; }, 950); }
@@ -600,7 +986,7 @@ async function toggleVoice() {
     try { parent.__farmVoiceResult = window.__farmVoiceResult; } catch (e) {}
     try {
       if (native.start() === false) throw new Error('unsupported');
-      voiceOn = true; btn.classList.add('on'); toast('음성 켜짐 · “와이어 / 가스 / 베기 / 대시”'); return;
+      voiceOn = true; btn.classList.add('on'); toast('음성 켜짐 · “0번~13번 / 영역전개 / 와이어 / 베기”'); return;
     } catch (e) { /* 웹 인식으로 이어서 시도 */ }
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -621,7 +1007,7 @@ async function toggleVoice() {
   recognition.onend = () => { if (voiceOn) setTimeout(() => { try { recognition.start(); } catch (e) {} }, 350); };
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); recognition.start();
-  toast('음성 켜짐 · “와이어 / 가스 / 베기 / 대시”');
+  toast('음성 켜짐 · “0번~13번 / 영역전개 / 와이어 / 베기”');
 }
 $('voiceBtn').addEventListener('click', toggleVoice);
 
@@ -643,7 +1029,7 @@ function setupHands() {
     onCast: () => slash(),
     onDash: () => { if (!S.wire) toggleWire(); S.handGas = true; setTimeout(() => { S.handGas = false; }, 800); },
     onFly: (on) => { S.handGas = !!on; },
-    onGather: (on) => { if (on) S.gas = Math.min(100, S.gas + 18); },
+    onGather: (on) => { S.gatherHand = !!on; },
     onState: (st) => {
       const r = st.right, l = st.left;
       const h = r.present ? r : l;
@@ -671,8 +1057,9 @@ function resetGame() {
   Object.assign(S, {
     playing: true, over: false, wave: 1, kills: 0, village: S.villageMax, hp: 100, gas: 100, blade: 100,
     pos: V3(0, 2, 58), vel: V3(), wire: null, gasHeld: false, handGas: false, spawnLeft: 0, camYaw: Math.PI, camPitch: .18,
+    ki: 50, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, linkA: null, flyTarget: null, rail: null,
   });
-  wireLine.visible = anchorMark.visible = false;
+  wireLine.visible = anchorMark.visible = false; railLine.visible = selectMark.visible = false; railRings.forEach((r) => { r.visible = false; });
   $('startPanel').style.display = 'none'; $('endPanel').hidden = true;
   camera.position.set(0, 18, 82);
   startWave(); updateHud();
@@ -721,5 +1108,5 @@ function loop(nowMs) {
 requestAnimationFrame(loop);
 
 /* 테스트/디버그용 작은 문 */
-window.TitanDebug = { S, titans, buildings, resetGame, toggleWire, slash, dash, spawnTitan, voiceCommand };
+window.TitanDebug = { MAP_SEED, S, titans, buildings, resetGame, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding };
 if (new URLSearchParams(location.search).has('autostart')) resetGame();

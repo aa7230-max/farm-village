@@ -70,11 +70,11 @@ const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → �
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
-  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = ''; const lastKeyAt = {};
+  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = ''; const lastKeyAt = {}; const firedResults = new Set(); let interimKey = '', interimAt = 0;
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
-  const coolMs = opts.coolMs ?? 900;   // 연속 인식 중복 발동 방지
+  const coolMs = opts.coolMs ?? 1700;   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
   function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
   function fail(kind, msg) {
@@ -111,8 +111,11 @@ export function createVoice(opts = {}) {
     for (const c of cands) { key = matchVoiceSkill(c, keys); if (key) { lastText = c; break; } }
     if (!key) return;
     const now = performance.now();
+    // 네이티브 부분인식으로 이미 나간 명령의 최종인식은 버려요 (두 번 발동 방지)
+    if (isFinal && interimKey === key && now - interimAt < 3500) { interimKey = ''; return; }
     if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) return;   // 같은 명령만 중복 방지, 다른 번호는 바로
     lastFireAt = now; lastKeyAt[key] = now;
+    if (!isFinal) { interimKey = key; interimAt = now; } else interimKey = '';
     if (opts.onSkill) opts.onSkill(key, text);
   }
   function startNative() {
@@ -139,6 +142,7 @@ export function createVoice(opts = {}) {
     } catch (e) { return fail('error', '앱 음성 인식을 시작하지 못했어요. 다시 눌러 보세요.'); }
   }
   function startRec() {
+    firedResults.clear();
     rec = new SR();
     rec.lang = 'ko-KR';
     rec.continuous = true;
@@ -146,6 +150,7 @@ export function createVoice(opts = {}) {
     rec.maxAlternatives = 5;
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (firedResults.has(i)) continue;   // 같은 발화의 부분→최종 인식은 한 번만
         const r = e.results[i];
         const text = (r[0] && r[0].transcript || '').trim();
         if (text) { lastText = text; emit(); }
@@ -156,7 +161,7 @@ export function createVoice(opts = {}) {
         if (!key) continue;
         const now = performance.now();
         if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) continue;   // 같은 명령만 중복 방지
-        lastFireAt = now; lastKeyAt[key] = now;
+        lastFireAt = now; lastKeyAt[key] = now; firedResults.add(i);
         if (opts.onSkill) opts.onSkill(key, text);
       }
     };

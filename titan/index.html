@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팜게임 · 거인 방어</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.18">
+<link rel="stylesheet" href="styles.css?v=2026.12.17.19">
 <script src="../vendor/three.min.js"></script>
+<script src="../vendor/fflate.min.js"></script>
+<script src="../vendor/FBXLoader.js"></script>
+<script src="../vendor/SkeletonUtils.js"></script>
+<script src="../assets/models/player.js"></script>
+<script src="../assets/models/antlers.js"></script>
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -26,11 +31,17 @@
     <b>❤ <span id="hpText">100</span></b>
     <label>가스 <span class="bar gas"><i id="gasFill"></i></span></label>
     <label>칼날 <span class="bar blade"><i id="bladeFill"></i></span></label>
+    <label>기 <span id="kiCells">▰▰▱▱</span> <span id="kiText">50/100</span></label>
   </div>
   <button id="closeBtn" aria-label="닫기">✕</button>
 </header>
 
 <div id="targetHint">목덜미의 붉은 약점을 베세요</div>
+<div id="tapModes" role="group" aria-label="건물 터치 방식">
+  <button id="tapFlyBtn" class="on">🏠 건물로 날기</button>
+  <button id="tapLinkBtn">🪢 건물 잇기</button>
+</div>
+<div id="skillDock" aria-label="원래 스킬 동기화"></div>
 <div id="toast"></div>
 <div id="damageLayer"></div>
 <div id="voiceText"></div>
@@ -50,11 +61,13 @@
   <button id="gasBtn" class="gas">🔥<span>가스</span></button>
   <button id="wireBtn" class="wire">🪝<span>와이어</span></button>
   <button id="slashBtn" class="slash">⚔️<span>베기</span></button>
+  <button id="gatherBtn" class="small gather">⚡<span>기 모으기</span></button>
+  <button id="domainBtn" class="domain">💀<span>영역전개 · 2회</span></button>
 </nav>
 
 <section id="startPanel">
   <div class="panel">
-    <div class="eyebrow">새 모드 · 뼈대 버전</div>
+    <div class="eyebrow">석양 성벽 마을 · 스킨 버전</div>
     <h1>🧱 거인 방어</h1>
     <p>큰 건물 사이를 와이어와 가스로 날아다니며, 마을로 오는 거대한 거인의 <b>목덜미</b>를 베어 마을을 지키세요.</p>
     <div class="how">
@@ -65,6 +78,10 @@
       <span>⚔️ 가까이서 베기</span>
       <span>🎙️ “와이어·가스·베기·대시”</span>
       <span>✋ 손가락 1 와이어 · 2 가스 · 3 베기 · 4 대시</span>
+      <span>🏠 건물 터치 = 그 건물로 자동 비행</span>
+      <span>🪢 건물 잇기 = 두 건물 사이 하늘 레일</span>
+      <span>🔢 원래 스킬 0~13번 · 음성/버튼/키보드</span>
+      <span>💀 기 4칸 영역전개 · 게임당 2회</span>
     </div>
     <button id="startBtn">▶ 방어 시작</button>
     <button id="panelClose">홈으로</button>
@@ -81,6 +98,6 @@
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.18"></script>
+<script type="module" src="titan.js?v=2026.12.17.19"></script>
 </body>
 </html>
