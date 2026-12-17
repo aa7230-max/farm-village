@@ -1,15 +1,15 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.46';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.46';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.46';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.46';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.46';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.46';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.46';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.46';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.46';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.47';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.47';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.47';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.47';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.47';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.47';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.47';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.47';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.47';
 startPolish();
 
 const $ = (id) => document.getElementById(id);
@@ -1363,6 +1363,7 @@ function castSkill(n, chargeLv = null, aimPoint = null) { polishRecord('skills',
   const ki = SKILL_KI[sk.key] ?? def.ki ?? 50;
   if (!canPaySkillKi(ki)) { toast(`기가 부족해요 · ${sk.kr} 기 ${ki} 필요 (지금 ${Math.floor(S.ki)}) — ⚡ 기 모으기`); return false; }
   paySkillKi(ki); S.skillCd[sk.key] = now + sk.cd * 1000; weave.burst(sk.key);   // 🧶 손이 밀어내듯 발사
+  if (playerMesh.line && playerMesh.line.userData.motion) { playerMesh.line.userData.motion.castKey = sk.key; playerMesh.line.userData.motion.castAt = performance.now() * .001; }
   const col = SKILL_COL[sk.key] || def.glow || 0xffffff;
   const from = S.pos.clone().add(V3(0, 2.2, 0)).addScaledVector(facing(), 3.4);
   // 마법대결 cleanFx 마법진 + castRing 그대로
@@ -1884,7 +1885,8 @@ function updatePlayer(dt) {
   playerMesh.body.position.y = bob + (sealPrep ? 0.16 + Math.sin(tNow * 3.2) * 0.02 : 0);
   if (playerMesh.line) { const f = hands && hands.followInfo ? hands.followInfo() : null;
     playerMesh.line.userData.handFollow = f && f.on ? { on: true, x: f.x, y: f.y, prepared: !!sealPrep } : null;
-    playerMesh.line.userData.sealLev = sealPrep ? 1 : 0; }
+    playerMesh.line.userData.sealLev = sealPrep ? 1 : 0;
+    if (playerMesh.line.userData.motion) playerMesh.line.userData.motion.chargeLv = titanChg ? clamp((performance.now() - titanChg.t0) / 1200, 0, 1) : 0; }
   playerMesh.body.rotation.x = clamp(speed * .012, 0, .55) * (airborne ? 1 : .35) + Math.sin(tNow * 2.3) * .02;
   playerMesh.body.rotation.z = clamp(-ix * .28, -.4, .4) + Math.sin(tNow * 1.7) * .025;
   playerMesh.blades.forEach((arm, i) => {
