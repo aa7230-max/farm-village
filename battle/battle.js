@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.18';
-import { createVoice } from './voice.js?v=2026.12.17.18';
-import { createVfx } from './vfx.js?v=2026.12.17.18';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.18';
-import { createHands } from './gesture.js?v=2026.12.17.18';
-import { Sfx } from './audio.js?v=2026.12.17.18';
-import { createCompass } from './radar.js?v=2026.12.17.18';
-import { createAtmos } from './atmos.js?v=2026.12.17.18';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.19';
+import { createVoice } from './voice.js?v=2026.12.17.19';
+import { createVfx } from './vfx.js?v=2026.12.17.19';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.19';
+import { createHands } from './gesture.js?v=2026.12.17.19';
+import { Sfx } from './audio.js?v=2026.12.17.19';
+import { createCompass } from './radar.js?v=2026.12.17.19';
+import { createAtmos } from './atmos.js?v=2026.12.17.19';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2113,8 +2113,12 @@ function openBook() {
   grid.querySelectorAll('[data-ten]').forEach((b) => b.addEventListener('click', () => { el('mb-book').classList.add('hidden'); castTenSkill(b.dataset.ten, 'book'); }));
 }
 const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
+const _tenCastGuard = {};
 function castTenSkill(key, from = 'ten') {
   if (!B.open || !B.ready || B.over || B.paused) return false;
+  const _now = performance.now();
+  if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
+  _tenCastGuard[key] = _now;
   // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
   const ct = currentTarget();
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();

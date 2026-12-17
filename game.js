@@ -3213,7 +3213,11 @@ function advCleanFx(x, z, col, big) {
   tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
 const ADV_KI_COST = { barrier:1, voidgrip:2, kon:3.6, sinkhole:2.2, bigslash:2.2, aptdrop:2.4, tidal:2.4, runebeam:2.2, firewave:2.2, terra:2.4 };   // 1:1 기 소모/25
+const _advCastGuard = {};
 function castAdvTen(key) {
+  const _now = performance.now();
+  if (_now - (_advCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
+  _advCastGuard[key] = _now;
   if (performance.now() < advStunUntil) { toast('🥴 경직 중! 맞고 있어 스킬을 못 써요'); return false; }
   const _cost = ADV_KI_COST[key] || 0;
   if (_cost && (advTenCd[key] || 0) <= performance.now()) {
@@ -3248,7 +3252,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.18');
+      const mod = await import('./battle/voice.js?v=2026.12.17.19');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
@@ -3268,6 +3272,9 @@ async function toggleAdvVoice() {
   paintAdvVoice();
 }
 function castAdvSkill(slot, power, depth) {
+  const _now = performance.now();
+  if (_now - (_advCastGuard['slot' + slot] || 0) < 550) return false;
+  _advCastGuard['slot' + slot] = _now;
   if (performance.now() < advStunUntil) return false;   // 🥴 경직 중 스킬 불가
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   const sk = advSkills()[slot]; if (!sk || advCd[slot] > 0) return false;
@@ -3439,7 +3446,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.18');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.19');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4064,7 +4071,7 @@ function setupInput() {
     if (e.code === 'Digit6') { e.preventDefault(); castAdvTen('kon'); return; }
     if (e.code === 'Digit7') { e.preventDefault(); castAdvTen('sinkhole'); return; }
     if (e.code === 'Digit8') { e.preventDefault(); castAdvTen('bigslash'); return; }
-    if (e.code === 'Digit9') { e.preventDefault(); castAdvAptDrop(); return; }
+    if (e.code === 'Digit9') { e.preventDefault(); castAdvTen('aptdrop'); return; }
     if (e.code === 'Digit0') { e.preventDefault(); castAdvTen('barrier'); return; }   // 0번 완전 결계 (10번 파도는 음성)
     if (e.code === 'KeyH') { e.preventDefault(); toggleAdvHands(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { flashKey('Shift', '달리기'); return; }
@@ -5329,7 +5336,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.18';
+const APP_VERSION = '2026.12.17.19';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
