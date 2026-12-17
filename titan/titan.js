@@ -1,13 +1,13 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.40';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.40';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.40';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.40';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.40';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.40';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.40';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.41';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.41';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.41';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.41';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.41';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.41';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.41';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1092,6 +1092,10 @@ function slash() {
   const speedBonus = clamp(S.vel.length() * 1.15, 0, 55);
   const dmg = Math.round(crit ? 115 + speedBonus : 24 + speedBonus * .35);
   best.hitCount = (best.hitCount || 0) + 1;
+  { const away = best.pos.clone().sub(S.pos).setY(0).normalize();
+    best.phys = { t: 0, dur: .9, dx: away.x, dz: away.z, kp: clamp(dmg / 80, .3, 1.3) };
+    best.pos.addScaledVector(away, 1.3 * best.mesh.scale * clamp(dmg / 70, .3, 1.2));
+  }
   best.hp -= dmg; showTitanHp(best);
   if (crit) best.hp = 0; // 목덜미 크리티컬 = 바로 파괴
   const nape = new THREE.Vector3(); best.mesh.nape.getWorldPosition(nape);
@@ -1208,6 +1212,11 @@ function showTitanHp(t) {
 function hurtTitan(t, dmg, point, crit = false) {
   if (!t || t.dead) return;
   t.hitCount = (t.hitCount || 0) + 1; t.lineHitAt = performance.now();   // ✏️ 피격 선 흔들림
+  { const away = t.pos.clone().sub(S.pos).setY(0).normalize();   // 거인은 무게 커서 조금만 밀리고 비틀거려요
+    t.phys = { t: 0, dur: .9, dx: away.x, dz: away.z, kp: clamp(dmg / 70, .25, 1.2) };
+    t.pos.addScaledVector(away, 1.1 * t.mesh.scale * clamp(dmg / 60, .3, 1.2));
+    if (titanCalm() !== 'quiet') burst(t.pos.clone().add(V3(0, .4, 0)), 0xd8cbb2, 8, 7, .6, 1.8);
+  }
   t.hp -= dmg;
   showTitanHp(t);
   if (crit || t.hitCount >= 2) { // 크리티컬 또는 스킬 2번 맞으면 바로 부서짐
@@ -1294,6 +1303,22 @@ function impactSkill(sk, point, col, titan, chargeLv = 0) {
   vibrate(sk.n >= 5 ? [35, 25, 60] : 30);
   updateHud();
 }
+/* 🥊 피격·막기·반동 물리 (전 모드 공통 규칙, 거인은 무거워 덜 밀리고 비틀거려요) */
+function titanCalm() { try { return localStorage.getItem('mb-calm') || 'normal'; } catch (e) { return 'normal'; } }
+function playerBlockPush(dmg, srcPos) {
+  const kp = clamp(dmg / 30, .25, 1.3);
+  const dir = S.pos.clone().sub(srcPos).setY(0); if (dir.lengthSq() < .01) dir.copy(facing()).multiplyScalar(-1); dir.normalize();
+  S.block = { t: 0, dur: .5 + .8 * kp, vx: dir.x * (7 + 13 * kp), vz: dir.z * (7 + 13 * kp), dx: dir.x, dz: dir.z, kp };
+  S.phys = { tier: 1, t: 0, dur: S.block.dur, dx: dir.x, dz: dir.z, down: 0, block: true };
+  burst(S.pos.clone().add(V3(0, .3, 0)), 0x9fe4ff, 10, 5, .5, 1.3);
+}
+function playerRecoil(strength) {
+  if (strength < .55) return;
+  const k = clamp((strength - .55) / .9, 0, 1), f = facing();
+  S.vel.addScaledVector(f, -(5 + 10 * k)); S.recoilT = .55 + .3 * k;
+  S.phys = S.phys && S.phys.t < S.phys.dur ? S.phys : { tier: 1, t: 0, dur: .55, dx: -f.x, dz: -f.z, down: 0, recoil: true };
+  if (titanCalm() !== 'quiet') { burst(S.pos.clone().add(V3(0, .25, 0)), 0xe8dcc4, Math.round(5 + 8 * k), 6, .55, 1.4); vfx.ring(S.pos.clone().setY(Math.max(.1, S.pos.y)), 0xe8dcc4, 4 + 4 * k, .45); }
+}
 function castSkill(n, chargeLv = null) {
   if (!S.playing || S.over) return false;
   const _now = performance.now();
@@ -1378,6 +1403,7 @@ function castSkill(n, chargeLv = null) {
   } else {
     launchSkillShot(sk, from, point, col, titan);
   }
+  playerRecoil(((def.dmg || 30) / 62) + (isChargeKey(sk.key) ? cl * .55 : 0) + (sk.n >= 9 ? .35 : sk.n >= 5 ? .15 : 0));
   S.cameraKick = Math.max(S.cameraKick, sk.n >= 5 ? .8 : .4);
   updateHud(); return true;
 }
@@ -1388,7 +1414,7 @@ function castDomain() {
   for (const t of titans) { if (t.dead) continue; const d = t.pos.distanceTo(S.pos); if (d < dist) { dist = d; titan = t; } }
   const point = titan ? titan.pos.clone().add(V3(0, titan.mesh.height * .8, 0))
     : S.pos.clone().addScaledVector(facing(), 36).add(V3(0, 8, 0)); // 횟수·거리 제한 없음: 기 풀충전을 다 쓰면 발동
-  S.ki = 0; S.kiCombo = 0; S.domainUsed++; S.cameraKick = 1.25;
+  S.ki = 0; S.kiCombo = 0; S.domainUsed++; S.cameraKick = 1.25; playerRecoil(1.6);
   mangaWord('두둥 !', true); speedLines(true); toast('💀 영역전개! 하늘이 조각납니다', 2400); vibrate([60, 40, 90, 40, 120]);
   S.shake = 1.1;
   const skull = new THREE.Group(); skull.position.copy(point).add(V3(0, 13, 0)); skull.lookAt(camera.position);
@@ -1650,6 +1676,13 @@ function updateTitans(dt, now) {
     t.mesh.torso.scale.x = 1 + breathe * .035;
     t.mesh.jaw.position.y = (-1.25 + Math.max(0, Math.sin(now * .0035 + t.phase)) * .22) * t.mesh.scale;
     t.mesh.root.rotation.z = Math.sin(t.phase) * .022;
+    if (t.phys) { t.phys.t += dt; const k = Math.sin(clamp(t.phys.t / t.phys.dur, 0, 1) * Math.PI);
+      t.mesh.root.rotation.z += Math.sin(t.phys.t * 9) * .09 * k * t.phys.kp;   // 비틀거림
+      t.mesh.root.rotation.x += (t.mode === 'climb' ? 0 : -.14 * k * t.phys.kp);
+      t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.z = (ai % 2 ? -1 : 1) * .8 * k * t.phys.kp; });
+      if (Math.random() < dt * (titanCalm() === 'quiet' ? 4 : 10)) burst(t.pos.clone().add(V3(rand(-3, 3), .4, rand(-3, 3))), 0xd8cbb2, 3, 5, .55, 1.6);
+      if (t.phys.t >= t.phys.dur) t.phys = null;
+    }
     if (dist <= 27 && !t.aggro && now - t.attackAt > 1900) {
       t.attackAt = now;
       S.village = Math.max(0, S.village - (18 + S.wave * 3));
@@ -1660,11 +1693,16 @@ function updateTitans(dt, now) {
       updateHud();
       if (S.village <= 0) endGame(false);
     }
+    if (!S.grabbed && t.mode !== 'climb' && playerDist < (t.aggro ? 13.5 : 11) * t.mesh.scale && S.pos.y < t.pos.y + t.mesh.height * .9 && now - t.attackAt > 1500 && now - S.hurtAt > 900 && now < S.barrierUntil) {
+      t.attackAt = now; S.hurtAt = now; playerBlockPush(34, t.pos);   // 🛡️ 결계로 막으면 데미지 없이 계속 밀려나요
+      toast('🛡️ 결계로 막았어요 — 밀려나지만 피해는 없어요'); vibrate([30, 20, 50]);
+    }
     if (!S.grabbed && t.mode !== 'climb' && playerDist < (t.aggro ? 13.5 : 11) * t.mesh.scale && S.pos.y < t.pos.y + t.mesh.height * .9 && now - t.attackAt > 1500 && now - S.hurtAt > 900 && now >= S.barrierUntil) {
       t.attackAt = now; S.hurtAt = now;
       S.hp = Math.max(0, S.hp - 16);
       const away = S.pos.clone().sub(t.pos).setY(0).normalize();
       S.vel.addScaledVector(away, 22); S.vel.y += 10;
+      S.phys = { tier: 2, t: 0, dur: 1.5, dx: away.x, dz: away.z, down: 0 };   // 세게 맞으면 날아가 눕고 굴러 일어나요
       burst(S.pos.clone().add(V3(0, 1.5, 0)), 0xff5555, 18, 8, .6, 1.2);
       toast('거인 팔에 맞았어요!');
       vibrate([50, 30, 80]); updateHud();
@@ -1826,6 +1864,30 @@ function updatePlayer(dt) {
   playerMesh.legs[1].rotation.x = airborne ? -.35 : -Math.sin(run) * clamp(speed / 12, 0, 1);
   playerMesh.cape.rotation.x = .28 + clamp(speed * .018, 0, .85) + Math.sin(tNow * 7.3) * .09;
   playerMesh.cape.rotation.z = Math.sin(tNow * 5.1) * .12;
+  { // 🥊 피격·막기·반동 진행과 카툰 자세
+    if (S.block) { const bl = S.block; bl.t += dt; const fade = Math.max(0, 1 - bl.t / bl.dur);
+      S.pos.x += bl.vx * fade * dt; S.pos.z += bl.vz * fade * dt;
+      if (Math.random() < dt * (titanCalm() === 'quiet' ? 7 : 18)) burst(S.pos.clone().add(V3(-bl.dx * .8, .25, -bl.dz * .8)), 0xd8cbb2, 2, 4, .45, 1.2);
+      if (bl.t >= bl.dur) S.block = null; }
+    if (S.recoilT > 0) S.recoilT = Math.max(0, S.recoilT - dt);
+    const ph = S.phys;
+    if (ph) { ph.t += dt;
+      const gh = groundHeight(S.pos);
+      if (ph.tier >= 1 && !ph.down && S.pos.y <= gh + .4 && Math.random() < dt * (titanCalm() === 'quiet' ? 6 : 16)) burst(S.pos.clone().add(V3(-ph.dx * .8, .25, -ph.dz * .8)), 0xe0d2b4, 2, 4, .45, 1.2);
+      if (ph.tier === 2 && !ph.down && ph.t > .45 && S.pos.y <= gh + .5) { ph.down = .0001; ph.t = 0; if (titanCalm() !== 'quiet') burst(S.pos.clone().add(V3(0, .3, 0)), 0xe8dcc4, 12, 7, .6, 1.5); mangaWord('쿠당 !', false); }
+      const rel = Math.atan2(ph.dx, ph.dz) - S.yaw, back = -Math.cos(rel), sideK = Math.sin(rel);
+      if (ph.down) { ph.down += dt; const k = clamp(ph.down / .95, 0, 1), lie = Math.sin(Math.min(1, k * 1.25) * Math.PI * .5) * (k > .62 ? Math.max(0, 1 - (k - .62) / .38) : 1);
+        playerMesh.body.rotation.x += back * 1.32 * lie; playerMesh.body.rotation.z += sideK * 1.1 * lie + Math.sin(k * Math.PI * 2) * .35 * lie;
+        playerMesh.cape.rotation.x += 1.1 * lie;
+        if (ph.down >= .95) S.phys = null; }
+      else { const k = Math.sin(clamp(ph.t / Math.max(.01, ph.dur), 0, 1) * Math.PI);
+        const lean = (ph.tier === 0 ? .22 : ph.block ? .5 : ph.recoil ? .42 : .55) * k;
+        playerMesh.body.rotation.x += back * lean; playerMesh.body.rotation.z += sideK * lean * .8;
+        playerMesh.cape.rotation.x += (ph.recoil ? 1.15 : .55) * k;   // 파동에 망토가 날려요
+        playerMesh.blades.forEach((arm, i) => { arm.rotation.z += (i ? -1 : 1) * .7 * k; });
+        if (ph.t >= ph.dur && !S.block) S.phys = null; }
+    }
+  }
   if (speed > 46) speedLines(true); // 빠르게 날면 만화 집중선
 
   if (S.wire) {
