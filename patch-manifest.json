@@ -1,7 +1,7 @@
 {
   "version": "2026.12.17.26",
   "count": 31,
-  "total": 3414173,
+  "total": 3421748,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/models/antlers.js", "size": 41919, "sha256": "f77b14644819c7f99eab6c70cd0259a67793c442dc015a8615b2a368855ab9bc"},
@@ -26,8 +26,8 @@
     {"path": "pwa.js", "size": 3226, "sha256": "273e41c19a93b1fc61b3d6c1d20f2541d2a12dbe4947c1f48e106a7ee4fdfa29"},
     {"path": "sw.js", "size": 2614, "sha256": "ef85647040e4ced924708d073b94ebee8ca9bcae98032520e729231b43914917"},
     {"path": "titan/index.html", "size": 5013, "sha256": "08a679802c220f8410ea1247902ca500a270ca05fb394366595237e3062c5840"},
-    {"path": "titan/styles.css", "size": 13881, "sha256": "5bc2a4f00e688005ef4ae784e0123efd21fc4ec6207f291582eaff9c52f5940d"},
-    {"path": "titan/titan.js", "size": 106679, "sha256": "3c046ddedc31994b09bd827200b597a5621779d9fb13c9785cdfd2bb2e1d3597"},
+    {"path": "titan/styles.css", "size": 14625, "sha256": "4dea1fefe1e2e8731d29a66ad4dbbd1a665ac3e4c0c711d1111c92acb00cad67"},
+    {"path": "titan/titan.js", "size": 113510, "sha256": "2d10b6b527101bf651e902d5b9add86223915bfb5127e8789f2de2d25871b5b5"},
     {"path": "vendor/FBXLoader.js", "size": 100686, "sha256": "a5732b0dcdf530ecfd5ff21eb96e9343fc8e40dd75e548730352e6cfb79342b1"},
     {"path": "vendor/GLTFLoader.js", "size": 96550, "sha256": "5c15967ba830918a9caea6338712c994c354bccd4edc4569bde411c3ec06a3e6"},
     {"path": "vendor/SkeletonUtils.js", "size": 11872, "sha256": "cc2e2e1a3183ab55169d185565f86f43f80c6dfafe73610d991e741ea990ac1a"},
