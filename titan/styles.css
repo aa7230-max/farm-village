@@ -1,5 +1,5 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9fc7d8;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;touch-action:none;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9fc7d8;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block}
 #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at center,transparent 55%,rgba(20,15,10,.28));z-index:2}
 #slashFlash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:8;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.95) 48%,rgba(255,35,35,.9) 50%,transparent 57%),linear-gradient(-115deg,transparent 43%,rgba(255,255,255,.8) 49%,rgba(255,35,35,.75) 51%,transparent 58%)}
@@ -134,3 +134,5 @@ body.speedlines #vignette{background:repeating-conic-gradient(from 0deg at 50% 5
 #stageSelect .stage-btn.cur{background:linear-gradient(160deg,#ffb84d,#d95d28);color:#fff;border-color:#d95d28}
 #stageSelect .stage-btn:disabled{opacity:.45}
 @media (max-width:620px){.hud-card.center{display:block;max-width:36vw}.hud-card.center span{display:none}#waveText{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#storyCard{top:calc(118px + env(safe-area-inset-top))}}
+
+button,canvas,img{touch-action:none;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}

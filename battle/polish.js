@@ -17,7 +17,7 @@ const ACH = [
 ];
 const QUESTS = [
   ['스킬을 한 번 써 보세요 (번호·버튼·음성)', () => records.skills >= 1],
-  ['완전 결계(0번)로 공격을 막아 보세요', () => records.blocks >= 1],
+  ['결계로 공격을 막아 보세요', () => records.blocks >= 1],
   ['기를 다 모아 영역전개를 써 보세요', () => records.domains >= 1],
   ['거인 진격에서 거인을 처치해 보세요', () => records.titanKills >= 1],
   ['10콤보를 달성해 보세요', () => records.bestCombo >= 10],

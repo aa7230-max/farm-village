@@ -19,12 +19,12 @@ export const VOICE_ALIASES = {
   sinkhole: ['싱크홀', '싱크 홀', '씽크홀', '싱크콜', '소용돌이 구멍', '바닥 구멍', '구멍으로 떨어져'],
   bigslash: ['크게 베어', '베어버려', '네 조각', '사등분', '베기', '배기', '베어', '배어'],
   dash: ['대쉬해줘', '대쉬', '대시', '대쉬해', '대씨', '피하기', '피해줘'],
-  barrier: ['완전 결계', '완전결계', '결계 쳐', '결계', '결게', '완전결게'],
-  domain: ['영역전개', '영역 전개', '영역전게', '영역전개해', '영역'],
+  barrier: ['완전 결계', '완전결계', '결계 쳐', '결계', '결게', '완전결게', '결계해', '결계쳐'],
+  domain: ['영역전개', '영역 전개', '영역전게', '영역 전개해', '영역전개해', '영역전개합니다', '영역전개한다', '영역전개할게', '영력전개', '영억전개', '영역천개', '영역전개다', '영역'],
   slow: ['슬로우', '슬로', '실로우', '슬로모션', '느리게'],
   aptdrop: ['아파트 낙하', '아파트 떨어져', '아파트'],
   tidal: ['차원 파도', '물 회오리', '파도'],
-  runebeam: ['룬 빔', '룬빔', '에너지 빔', '룬'],
+  runebeam: ['에너지파', '에너지 파', '에너지빔', '에너지 빔', '파동포', '기공파', '룬 빔', '룬빔'],
   firewave: ['화염 파도', '불 파도', '화염 물결'],
   terra: ['지형 가르기', '땅 가르기', '지형', '홍해'],
   shadow: ['그림자 이동', '그림자이동', '그림자', '순간이동'],
@@ -32,7 +32,7 @@ export const VOICE_ALIASES = {
   dive: ['급강하', '내려가', '하강', '떨어져'],
   land: ['착륙해', '착륙'], 
 };
-export const VOICE_LABEL = { barrier:'0번 완전 결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 룬 빔', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우', rise:'상승', dive:'급강하', land:'착륙' };
+export const VOICE_LABEL = { barrier:'결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 에너지파', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우', rise:'상승', dive:'급강하', land:'착륙' };
 const norm = (s) => {
   let t = String(s || '').normalize('NFKC').replace(/[\s.,!?~·…"'“”‘’()[\]]/g, '').toLowerCase();
   t = t.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 65248));
@@ -51,6 +51,20 @@ const NUM_FORMS = [
 const NUM_MISHEAR = { '십팔번':18,'시팔번':18,'열여덟번':18,'십삼번':13,'시삼번':13,'십싼번':13,'십이번':12,'시이번':12,'십일번':11,'시일번':11,'십번':10,'열번':10,'구번':9,'아홉번':9,'팔번':8,'여덟번':8,'칠번':7,'일곱번':7,'육번':6,'여섯번':6,'오번':5,'다섯번':5,'사번':4,'넷번':4,'삼번':3,'상번':3,'셋번':3,'이번':2,'둘번':2,'일번':1,'하나번':1,'영번':0,'공번':0 };
 function editDist(a,b){ const m=a.length,n=b.length; if(Math.abs(m-n)>2)return 9; const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]); for(let j=0;j<=n;j++)d[0][j]=j;
   for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[m][n]; }
+/* 💀 영역전개 우선 규칙 — 첫 음절 '영'을 0번으로 오인하지 않게 해요.
+   결계는 '결계'라고 부르고, 예전 '0번/영번/공번'도 결계로 받되 표시명은 결계예요. */
+const DOMAIN_LIKE = ['영역전개','영역전게','영력전개','영억전개','영역천개','영역전개해','영역전개합니다','영역전개한다'];
+function domainLikeScore(t) {
+  if (!t) return 0;
+  if (DOMAIN_LIKE.some((a) => t === a || t.includes(a))) return 118;
+  if (t.includes('영역') && /(전|천|게|개|해|다|합니다)/.test(t)) return 112;
+  if (t.length >= 3 && t.length <= 8 && editDist(t, '영역전개') <= 2) return 104;
+  if (/^영.{1,3}(전|천)(개|게)/.test(t)) return 108;
+  return 0;
+}
+function explicitBarrierText(t) {
+  return /(^|[^0-9])(0번|영번|공번|결계|결게)/.test(t) || t === '0' || t === '영' || t === '공';
+}
 /** 한 후보 문장의 명령 점수 목록 — 정확 일치 > 번호+번 > 포함 > 유사 발음 순 */
 export function scoreVoiceText(text, allowedKeys = null) {
   const t = norm(text); if (!t) return [];
@@ -58,6 +72,8 @@ export function scoreVoiceText(text, allowedKeys = null) {
   const add = (key, score, why) => { if (allowedKeys && !allowedKeys.includes(key)) return;
     const prev = out.get(key); if (!prev || score > prev.score) out.set(key, { key, score, why, label: VOICE_LABEL[key] || key }); };
   const keyOfNum = (n) => n === 0 ? 'barrier' : (NUM_KEY[n] || TEN_KEYS[n - 1]);
+  const dScore = domainLikeScore(t);
+  if (dScore) add('domain', dScore, '영역전개 우선');
   // 오인식 통째 사전 (예: 상번→3번, 시삼번→13번)
   for (const [form, n] of Object.entries(NUM_MISHEAR)) if (t === form || t.startsWith(form)) add(keyOfNum(n), 105, '번호 오인식 보정');
   // 숫자+번/뻔/본/펀 (붙여 말하기 포함)
@@ -81,6 +97,7 @@ export function scoreVoiceText(text, allowedKeys = null) {
         for (let i = 0; i + a.length <= t.length; i++) if (editDist(t.slice(i, i + a.length), a) === 1) { add(key, 64, '문장 속 유사 발음'); break; } }
     }
   }
+  if (dScore && !explicitBarrierText(t)) out.delete('barrier');
   return [...out.values()].sort((a,b) => b.score - a.score);
 }
 /** 후보 5개 전부 점수화해 가장 그럴듯한 명령 선택. 애매하면 ambiguous=true(발동 금지, 표시만) */
@@ -97,9 +114,17 @@ export function parseVoiceCandidates(cands, allowedKeys = null) {
   });
   const ranked = [...best.values()].sort((a,b) => b.score - a.score);
   if (!ranked.length) return { key: null, score: 0, text: list[0]?.text || '', ambiguous: false, ranked: [] };
-  const top = ranked[0], second = ranked[1];
-  const ambiguous = !!second && top.score < 92 && (top.score - second.score) < 7;
-  return { ...top, ambiguous, second: second || null, ranked };
+  let top = ranked[0], second = ranked[1];
+  const domainHit = ranked.find((x) => x.key === 'domain');
+  const barrierHit = ranked.find((x) => x.key === 'barrier');
+  let confirm = false;
+  if (domainHit && barrierHit && Math.abs(domainHit.score - barrierHit.score) < 18) {
+    // 애매하면 영역전개 우선 + 확인 표시(결계로 잘못 나가지 않게)
+    top = { ...domainHit, score: Math.max(domainHit.score, barrierHit.score + 1), why: '영역전개 우선 확인', label: '영역전개 ✓확인' };
+    second = barrierHit; confirm = true;
+  }
+  const ambiguous = !confirm && !!second && top.score < 92 && (top.score - second.score) < 7;
+  return { ...top, ambiguous, confirm, second: second || null, ranked };
 }
 export function matchVoiceSkill(text, allowedKeys = null) {
   const r = parseVoiceCandidates([text], allowedKeys);
@@ -156,7 +181,7 @@ export function createVoice(opts = {}) {
     lastText = cands[0].text; lastHeardAt = performance.now(); reason = '';
     const keys = opts.allowedKeys ? opts.allowedKeys() : null;
     const r = parseVoiceCandidates(cands, keys);   // 후보 5개 전부 점수화
-    lastMatch = r.key ? { key: r.key, label: r.label, score: r.score, ambiguous: r.ambiguous, text: r.text, why: r.why } : null;
+    lastMatch = r.key ? { key: r.key, label: r.label, score: r.score, ambiguous: r.ambiguous, confirm: !!r.confirm, text: r.text, why: r.why } : null;
     if (r.text) lastText = r.text;
     emit();
     if (!r.key || r.ambiguous) return false;        // 애매하면 표시만 하고 발동 안 함

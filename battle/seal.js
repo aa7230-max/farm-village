@@ -9,7 +9,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export const SEALS = {
   sword: { seal: 'sword', key: 'bigslash', kr: '베기', em: '🗡️', pose: '✌️ 검지·중지 세우기' },
   fist: { seal: 'fist', key: 'fire', kr: '화염구', em: '🔥', pose: '✊ 주먹 쥐기' },
-  palm: { seal: 'palm', key: 'barrier', kr: '완전 결계', em: '🛡️', pose: '✋ 손바닥 펼치기' },
+  palm: { seal: 'palm', key: 'barrier', kr: '결계', em: '🛡️', pose: '✋ 손바닥 펼치기' },
   pinch: { seal: 'pinch', key: 'sinkhole', kr: '싱크홀', em: '🕳️', pose: '🤏 엄지·검지 맞대기' },
 };
 export const SEAL_BY_KEY = Object.fromEntries(Object.values(SEALS).map((s) => [s.key, s]));

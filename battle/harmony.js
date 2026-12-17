@@ -66,3 +66,24 @@ export function mergedBoxEdges(THREE, boxes, color = 0x2b1d12, opacity = 0.20) {
   lines.renderOrder = 2;
   return lines;
 }
+
+/* 🎨 v55 스킨 색 입히기 — 무료 이펙트(PVFX CC0 주장/pixelfx MIT)의 색 변형 원리만 선별 재해석.
+   원본 에셋·스프라이트·코드는 복사하지 않고, 아래 팔레트로 절차 이펙트 색만 바꿔요(용량 증가 최소).
+   추천 8종: 번개 사슬·보라 소용돌이·에너지파·육각 베리어·그림자 잔상·얼음 가시·화염 소용돌이·치유 빛. */
+export const FX_SKINS = {
+  chain:   { kr: '번개 사슬', base: 0xffe14a, hi: 0xffffff, accent: 0x8a5cff },
+  vortex:  { kr: '보라 소용돌이', base: 0x7a3cff, hi: 0xd6b8ff, accent: 0x2a1a4a },
+  energy:  { kr: '에너지파', base: 0x8a5cff, hi: 0xffffff, accent: 0x9fe4ff },
+  barrier: { kr: '육각 베리어', base: 0x57b6ff, hi: 0xe8fbff, accent: 0xffe9a8 },
+  shadow:  { kr: '그림자 잔상', base: 0x1a1030, hi: 0xb98cff, accent: 0x8a5cff },
+  ice:     { kr: '얼음 가시', base: 0x8fd8ff, hi: 0xffffff, accent: 0x3a9ad8 },
+  fire:    { kr: '화염 소용돌이', base: 0xff5a1e, hi: 0xffd23e, accent: 0xffffff },
+  heal:    { kr: '치유 빛', base: 0x7ed957, hi: 0xffffff, accent: 0xffe9a8 },
+};
+const SKIN_BY_SKILL = { chain: 'chain', blackhole: 'vortex', sinkhole: 'vortex', voidgrip: 'vortex', runebeam: 'energy', barrier: 'barrier', shadow: 'shadow', frost: 'ice', fire: 'fire', firewave: 'fire', kon: 'fire', heal: 'heal' };
+export function skinForSkill(key) { return FX_SKINS[SKIN_BY_SKILL[key]] || null; }
+export function skinTone(key, fogHex = 0xcfe9f5) { const sk = skinForSkill(key); return sk ? paletteTone(sk.base, fogHex) : null; }
+/* 🎨 팔레트 4톤: 어둠→기본→밝음→강조. 스킨마다 같은 순서로 써서 맵과 한 그림처럼. */
+export function skinTones(key, fogHex = 0xcfe9f5) { const sk = skinForSkill(key); if (!sk) return null; return [blendHex(sk.base, 0x1a1030, 0.45), paletteTone(sk.base, fogHex), paletteTone(sk.hi, fogHex), paletteTone(sk.accent, fogHex)]; }
+/* ✨ juicy 8단계 스키마: 모든 스킬 연출이 같은 순서를 따르게 하는 체크리스트 */
+export const JUICY_STAGES = ['예고', '차징', '발사 팝', '궤적', '착탄 섬광', '파편·링', '히트스톱·반동', '잔상·소멸'];

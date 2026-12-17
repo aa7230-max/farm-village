@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.54';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.54';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.54';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.54';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.54';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.54';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.54';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.54';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.54';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.17.54';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.55';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.55';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.55';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.55';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.55';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.55';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.55';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.55';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.55';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.55';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -549,7 +549,7 @@ const S = {
   hp: 100, gas: 100, blade: 100, pos: V3(0, 2, 58), vel: V3(), yaw: Math.PI, pitch: .18,
   wire: null, gasHeld: false, handGas: false, slashAt: 0, hurtAt: 0, spawnLeft: 0, spawnAt: 0,
   joy: { x: 0, y: 0 }, keys: {}, camYaw: Math.PI, camPitch: .18, shake: 0, last: performance.now(),
-  ki: 50, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0,
+  ki: 75, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0,
   tapMode: 'fly', linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null, camZoom: 1, fp: false,
   transition: null, introUntil: 0, storyStage: 1,
 };
@@ -681,7 +681,7 @@ function skillShapeFx(sk, point, col) {
       wall.position.copy(S.pos).addScaledVector(f, 7 + i * 7).add(V3(0, 3, 0)); wall.rotation.y = Math.atan2(f.x, f.z); addFx(wall, .85, 1.45);
     }
   } else if (key === 'runebeam') {
-    beamFx(from, point, col, 1.15); beamFx(from.clone().add(V3(0, 1.4, 0)), point, 0xffffff, .45);
+    beamFx(from, point, col, 2.35); beamFx(from.clone().add(V3(0, .4, 0)), point, 0xffffff, 1.05);
   } else {
     const orb = new THREE.Mesh(new THREE.SphereGeometry(2.7, 16, 12), fxMat(col, .9)); orb.position.copy(point); addFx(orb, .8, 2.0);
     beamFx(from, point, col, .7);
@@ -1056,7 +1056,7 @@ function dash() {
   if (!S.playing || S.over) return;
   cancelRail(true); S.flyTarget = null;
   const f = aimDir(); // 보는 방향으로 먼 거리 대시(하늘 쪽도 가능)
-  S.vel.copy(f).multiplyScalar(42); S.vel.y += 3; S.dashUntil = performance.now() + 700;
+  S.vel.copy(f).multiplyScalar(52); S.vel.y += 3; S.dashUntil = performance.now() + 760;
   S.cameraKick = Math.max(S.cameraKick, .8);
   speedLines(true); mangaWord('푸슝 !');
   burst(S.pos.clone().add(V3(0, 1, 0)), 0xffffff, 26, 9, .55, 1.5);
@@ -1129,7 +1129,7 @@ function killTitan(t) {
 }
 
 /* ---------- 원래 스킬 동기화: battle/skills.js 정의를 그대로 사용 ---------- */
-const SKILL_KI = { barrier: 25, fire: 20, frost: 35, meteor: 50, blackhole: 80, voidgrip: 50, kon: 90, sinkhole: 55, bigslash: 55, aptdrop: 60, tidal: 60, runebeam: 55, firewave: 55, terra: 60, shadow: 33 };
+const SKILL_KI = { barrier: 10, fire: 5, frost: 8, meteor: 12, blackhole: 20, voidgrip: 18, kon: 35, sinkhole: 20, bigslash: 20, aptdrop: 25, tidal: 25, runebeam: 20, firewave: 20, terra: 25, shadow: 12 };
 const SKILL_COL = { barrier: 0x57b6ff, fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff2a3a, sinkhole: 0xb06bff, bigslash: 0xff3333, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0x8a5cff, firewave: 0xff5a2a, terra: 0xffa04a, shadow: 0x8a5cff, domain: 0xff2a4a };
 const skillButtons = new Map();
 /* 🔥❄️ 차징 (거인방어) — battle/skills.js chargeScale 공통. 꾹 누르면 구체 성장, 떼면 발사. */
@@ -1145,7 +1145,7 @@ function titanChargeGauge() {
 function beginTitanCharge(n, src, pid, ev) {
   const sk = TEN_SKILLS.find((x) => x.n === n);
   if (!sk || !isChargeKey(sk.key) || !S.playing || S.over) return false;
-  if ((S.skillCd[sk.key] || 0) > performance.now()) { toast(`${sk.n}번 ${sk.kr} · 쿨타임 중`); return false; }
+  if ((S.skillCd[sk.key] || 0) > performance.now()) { toast(`${skillNameLabel(sk)} · 쿨타임 중`); return false; }
   if (!canPaySkillKi(SKILL_KI[sk.key] ?? 50)) { toast(`기가 부족해요 · ${sk.kr}`); return false; }
   titanChg = { n, src, pid, t0: performance.now(), key: sk.key, x0: ev ? ev.clientX : 0, y0: ev ? ev.clientY : 0, dx: 0, dy: 0, aimOn: false };
   titanChargeGauge().style.display = 'block';
@@ -1197,8 +1197,8 @@ function buildSkillDock() {
   const dock = $('skillDock');
   for (const sk of TEN_SKILLS) {
     const b = document.createElement('button');
-    b.innerHTML = `${sk.em}<small>${sk.n} ${sk.krShort || sk.kr}</small>`;
-    b.title = `${sk.n}번 ${sk.kr} · 기 ${SKILL_KI[sk.key]} · 쿨 ${sk.cd}초`;
+    b.innerHTML = `${sk.em}<small>${sk.key === 'barrier' ? '결계' : sk.n + ' ' + (sk.krShort || sk.kr)}</small>`;
+    b.title = `${skillNameLabel(sk)} · 기 ${SKILL_KI[sk.key]} · 쿨 ${sk.cd}초`;
     if (isChargeKey(sk.key)) {
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (beginTitanCharge(sk.n, 'button', e.pointerId, e)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} } });
       b.addEventListener('pointermove', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) { titanChg.dx = e.clientX - titanChg.x0; titanChg.dy = e.clientY - titanChg.y0; if (Math.hypot(titanChg.dx, titanChg.dy) > 10) titanChg.aimOn = true; } });
@@ -1365,7 +1365,7 @@ function castSkill(n, chargeLv = null, aimPoint = null) { if(n===18 && !((JSON.p
   if (!sk) return false;
   const def = SKILL_BY_KEY[sk.key] || {};
   const now = performance.now();
-  if ((S.skillCd[sk.key] || 0) > now) { toast(`${sk.n}번 ${sk.kr} · ${Math.ceil((S.skillCd[sk.key] - now) / 1000)}초 뒤`); return false; }
+  if ((S.skillCd[sk.key] || 0) > now) { toast(`${skillNameLabel(sk)} · ${Math.ceil((S.skillCd[sk.key] - now) / 1000)}초 뒤`); return false; }
   const ki = SKILL_KI[sk.key] ?? def.ki ?? 50;
   if (!canPaySkillKi(ki)) { toast(`기가 부족해요 · ${sk.kr} 기 ${ki} 필요 (지금 ${Math.floor(S.ki)}) — ⚡ 기 모으기`); return false; }
   paySkillKi(ki); S.skillCd[sk.key] = now + sk.cd * 1000; weave.burst(sk.key);   // 🧶 손이 밀어내듯 발사
@@ -1374,10 +1374,10 @@ function castSkill(n, chargeLv = null, aimPoint = null) { if(n===18 && !((JSON.p
   const from = S.pos.clone().add(V3(0, 2.2, 0)).addScaledVector(facing(), 3.4);
   // 마법대결 cleanFx 마법진 + castRing 그대로
   const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3 };
-  toast(`${sk.em} ${sk.n}번 ${sk.kr}${isChargeKey(sk.key) && chargeLv >= .999 ? ' 풀차징!' : ''}`, 1200); vibrate(35);
+  toast(`${sk.em} ${skillNameLabel(sk)}${isChargeKey(sk.key) && chargeLv >= .999 ? ' 풀차징!' : ''}`, 1200); vibrate(35);
   const _tgt = skillTargetPoint(); const titan = _tgt.titan; const point = aimPoint ? aimPoint.clone() : _tgt.point;   // 🎯 드래그 조준 착탄 지점
   const ground = point.clone(); ground.y = Math.max(0, groundHeight(point));
-  vfx.cleanFx(ground, col, CLEAN_MODE[sk.key] ?? 0, ['kon','aptdrop','tidal','runebeam','firewave','terra'].includes(sk.key) ? 2.6 : ['voidgrip','bigslash'].includes(sk.key) ? 2.1 : 1.6);
+  vfx.cleanFx(ground, col, CLEAN_MODE[sk.key] ?? 0, ['kon','aptdrop','tidal','runebeam','firewave','terra'].includes(sk.key) ? 2.6 : ['voidgrip','bigslash'].includes(sk.key) ? 2.1 : 1.6, sk.key);
   vfx.castRing(S.pos.clone().setY(Math.max(.06, S.pos.y)), col);
   const cl = chargeLv === null ? (isChargeKey(sk.key) ? .3 : 0) : chargeLv;
   const hit = (pt = point, power = 1) => impactSkill(sk, pt.clone ? pt.clone() : point.clone(), col, titan, cl);
@@ -1392,7 +1392,7 @@ function castSkill(n, chargeLv = null, aimPoint = null) { if(n===18 && !((JSON.p
     const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(3.22, 1), new THREE.MeshBasicMaterial({ color: 0xbfeaff, wireframe: true, transparent: true, opacity: .72, depthWrite: false, depthTest: false })); dome.add(wire);
     dome.position.copy(S.pos).add(V3(0, 1.7, 0)); addFx(dome, 3.5, 1.06, 1.4, null, true);
     Sfx.ward && Sfx.ward(true);
-    toast('🛡️ 완전 결계 · 3.5초 무적', 1600); updateHud(); return true;
+    toast('🛡️ 결계 · 3.5초 무적', 1600); updateHud(); return true;
   }
   // ── 마법대결 스킬 연출 그대로 (battle/vfx.js) ──
   if (sk.key === 'fire' || sk.key === 'frost') {
@@ -1430,8 +1430,10 @@ function castSkill(n, chargeLv = null, aimPoint = null) { if(n===18 && !((JSON.p
     Sfx.skill && Sfx.skill('portal');
     vfx.tidalWave(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); else damageBuildings(point, R + 4, .5, '차원 파도'); } });
   } else if (sk.key === 'runebeam') {
-    Sfx.skill && Sfx.skill('portal');
-    vfx.runeBeam(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
+    // 🌟 에너지파(거인): 양손 차징 뒤 굵은 빔 + 반동
+    Sfx.skill && Sfx.skill('portal'); toast('🌟 에너지파 차징… 양손을 모아요!', 900);
+    burst(from, col, 24, 6, .55, 1.5); vfx.ring(from.clone().setY(Math.max(.15, S.pos.y)), col, 3.4, .65);
+    setTimeout(() => { if (!S.playing || S.over) return; beamFx(from, point, col, 2.5); beamFx(from.clone().add(V3(0,.4,0)), point, 0xffffff, 1.1); burst(point, col, 34, 10, .7, 1.7); playerRecoil(1.35); S.cameraKick = Math.max(S.cameraKick, 1.15); hit(point.clone()); }, 650);
   } else if (sk.key === 'firewave') {
     Sfx.cast && Sfx.cast('fire');
     vfx.fireWave(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
@@ -1816,9 +1818,9 @@ function updatePlayer(dt) {
   if (move.lengthSq() > 1) move.normalize();
   const airborne = S.pos.y > groundHeight(S.pos) + .35;
   const gathering = (S.gatherHeld || S.gatherHand) && S.ki < 100;
+  if (S.ki < 100) { const _bk = S.ki; S.ki = Math.min(100, S.ki + (gathering ? 42 : 7) * dt); if (_bk < 99.5 && S.ki >= 99.5) armKiCombo(true); } // v55 자연 회복 7/초 + 기 모으기 42/초
   if (gathering) {
     const beforeKi = S.ki;
-    S.ki = Math.min(100, S.ki + 42 * dt); // 기 모으기 빠르게 42/초, 자연회복 없음
     if (beforeKi < 99.5 && S.ki >= 99.5) armKiCombo(true);
     if (Math.random() < .5) burst(S.pos.clone().add(V3(rand(-1, 1), rand(.2, 2.4), rand(-1, 1))), 0xffd34d, 2, 2, .45, 1.1);
     $('gatherBtn').classList.add('held');
@@ -2051,7 +2053,7 @@ function voiceCommand(cands, isFinal = true) { // 후보 전부 점수화(공유
   const useExtra = extra && (!r.key || extra.score > r.score + 4);
   const hit = useExtra ? extra : r;
   const shown = hit.text || list[0].text;
-  $('voiceText').textContent = `🎙️ “${shown}”${hit.key ? ' → ' + (hit.label || VOICE_LABEL[hit.key] || hit.key) + (r.ambiguous && !useExtra ? ' ? 애매해요' : '') : ''}`;
+  $('voiceText').textContent = `🎙️ “${shown}”${hit.key ? ' → ' + (hit.label || VOICE_LABEL[hit.key] || hit.key) + (r.ambiguous && !useExtra ? ' ? 애매해요' : r.confirm && !useExtra ? ' ✓확인' : '') : ''}`;
   if (!hit.key || (r.ambiguous && !useExtra)) return false;
   if (!isFinal && hit.score < 82) return false;
   if (isFinal && hit.score < 56) return false;
@@ -2087,7 +2089,7 @@ async function toggleVoice() {
     try { parent.__farmVoiceResult = window.__farmVoiceResult; } catch (e) {}
     try {
       if (native.start() === false) throw new Error('unsupported');
-      voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”'); return;
+      voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} toast('음성 켜짐 · “슬로우 / 결계·1번~13번 / 영역전개 / 와이어 / 베기”'); return;
     } catch (e) { /* 웹 인식으로 이어서 시도 */ }
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2110,7 +2112,7 @@ async function toggleVoice() {
   recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 1400; recognition._wait = Math.min(6000, w * 1.8); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} recognition.start();
-  toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”');
+  toast('음성 켜짐 · “슬로우 / 결계·1번~13번 / 영역전개 / 와이어 / 베기”');
 }
 $('voiceBtn').addEventListener('click', toggleVoice);
 
@@ -2174,7 +2176,7 @@ function resetGame(stageArg, opts = {}) {
     kills: (stage - 1) * 3, spawnedTotal: (stage - 1) * 3, grabbed: null, eaten: false,
     village: opts.keepVillage ?? S.villageMax, hp: opts.keepHp ?? 100, gas: 100, blade: 100,
     pos: V3(0, 2, 58), vel: V3(), wire: null, gasHeld: false, handGas: false, spawnLeft: 0, camYaw: Math.PI, camPitch: .18,
-    ki: 50, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0, linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null,
+    ki: 75, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0, linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null,
   });
   wireLine.visible = anchorMark.visible = false; railLine.visible = selectMark.visible = false; railRings.forEach((r) => { r.visible = false; });
   $('startPanel').style.display = 'none'; $('endPanel').hidden = true;
