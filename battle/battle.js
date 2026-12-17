@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.62';
-import { createVoice } from './voice.js?v=2026.12.18.62';
-import { createVfx } from './vfx.js?v=2026.12.18.62';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.62';
-import { createHands } from './gesture.js?v=2026.12.18.62';
-import { Sfx } from './audio.js?v=2026.12.18.62';
-import { createCompass } from './radar.js?v=2026.12.18.62';
-import { createAtmos } from './atmos.js?v=2026.12.18.62';
-import { createWeaveHands } from './weave.js?v=2026.12.18.62';
-import { createNoTouch } from './notouch.js?v=2026.12.18.62';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.62';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.62';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.62';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.62';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.62';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.63';
+import { createVoice } from './voice.js?v=2026.12.18.63';
+import { createVfx } from './vfx.js?v=2026.12.18.63';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.63';
+import { createHands } from './gesture.js?v=2026.12.18.63';
+import { Sfx } from './audio.js?v=2026.12.18.63';
+import { createCompass } from './radar.js?v=2026.12.18.63';
+import { createAtmos } from './atmos.js?v=2026.12.18.63';
+import { createWeaveHands } from './weave.js?v=2026.12.18.63';
+import { createNoTouch } from './notouch.js?v=2026.12.18.63';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.63';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.63';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.63';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.63';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.63';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -283,7 +283,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 /* 🎮 오른엄지 조작부 — 세로로 길게 쌓지 않고 '가로 한 줄'로 묶었어요 (오른손 모드: 오른쪽 아래 / 왼손 모드: 왼쪽 아래)
    [액션 2×2(날기·점프·결계·대시)] [전격+찾기] [스킬 2×2]  ← 엄지가 가로로 한 번에 닿는 폭 */
 #mb-dock{position:absolute;right:var(--pad);bottom:var(--pad);z-index:8;display:flex;flex-direction:row;align-items:flex-end;gap:6px}
-#mb-acts{display:grid;grid-template-columns:repeat(3,var(--btn));grid-template-rows:repeat(2,var(--btn));gap:5px;padding:4px;border-radius:17px;background:linear-gradient(160deg,rgba(255,253,246,.26),rgba(120,160,190,.16));border:1.5px solid rgba(255,255,255,.34);backdrop-filter:blur(8px);box-shadow:0 5px 14px rgba(0,10,25,.2)}
+#mb-acts{position:relative;display:grid;grid-template-columns:repeat(3,var(--btn));grid-template-rows:repeat(2,var(--btn));gap:5px;padding:4px;border-radius:17px;background:linear-gradient(160deg,rgba(255,253,246,.26),rgba(120,160,190,.16));border:1.5px solid rgba(255,255,255,.34);backdrop-filter:blur(8px);box-shadow:0 5px 14px rgba(0,10,25,.2)}
 #mb-cast{display:flex;flex-direction:column;align-items:center;gap:5px}
 #mb-skillwrap{position:relative;flex:none;align-self:flex-end;display:flex;flex-direction:column;align-items:center;gap:5px}
 #mb-palette{position:absolute;right:0;bottom:calc(100% + 6px);display:none;gap:5px;padding:5px;border-radius:16px;background:rgba(12,20,32,.78);border:1.5px solid rgba(255,255,255,.45);box-shadow:0 8px 20px rgba(0,0,0,.35);backdrop-filter:blur(8px);z-index:9}
@@ -292,9 +292,9 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-palette .ps small{position:absolute;right:-2px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:#6a4be0;color:#fff;font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;border:1.5px solid #fff}
 #mb-palette .ps.on{border-color:#ffe28a;box-shadow:0 0 0 2px rgba(255,226,138,.6),0 0 14px rgba(255,211,77,.7)}
 #mb-palette .ps.hov{transform:scale(1.14);background:linear-gradient(160deg,#fff8d8,#ffe6a0)}
-#mb-skill{position:relative;width:var(--skill);height:var(--skill);border-radius:50%;border:2px solid rgba(255,255,255,.92);background:linear-gradient(160deg,rgba(255,253,245,.97),rgba(255,226,190,.92));color:#5a3a1e;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:none;padding:0;z-index:8}
-#mb-skill .em{font-size:22px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
-#mb-skill .nm{font-size:8px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.92}
+#mb-skill{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.92);background:linear-gradient(160deg,rgba(255,253,245,.97),rgba(255,226,190,.92));color:#5a3a1e;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(120,80,30,.5),inset 0 1px 0 #fff,0 6px 12px rgba(0,0,0,.22);touch-action:none;padding:0;z-index:8}
+#mb-skill .em{font-size:15px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+#mb-skill .nm{font-size:6px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.92}
 #mb-skill .kc{position:absolute;right:-4px;top:-4px;min-width:18px;height:15px;padding:0 4px;border-radius:8px;background:linear-gradient(180deg,#8f6bff,#6a4be0);color:#fff;border:1.5px solid rgba(255,255,255,.95);font-size:9px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px #0007}
 #mb-skill .cd{position:absolute;inset:-2px;border-radius:50%;background:rgba(10,20,35,.68);color:#fff;font-size:14px;display:none;align-items:center;justify-content:center;font-weight:900}
 #mb-skill.off .cd{display:flex}
@@ -325,7 +325,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-ward.on{background:radial-gradient(circle at 36% 30%,#ffffff,#57b6ff 70%);box-shadow:0 0 0 3px rgba(159,228,255,.55),0 0 22px rgba(120,210,255,.9)}
 #mb-ward.off{filter:grayscale(.45) brightness(.85)}
 /* ⚡ 기본 전격 — 오른염지 바로 위 */
-#mb-basic{position:relative;width:var(--basic);height:var(--basic);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:18px;z-index:8;touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#e4f8ff 52%,#7fd0ff);box-shadow:0 3px 0 rgba(30,90,140,.45),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.22);backdrop-filter:blur(6px)}
+#mb-basic{position:relative;width:var(--basic);height:var(--basic);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:18px;z-index:8;touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;color:#123;background:radial-gradient(circle at 36% 30%,#ffffff,#eef7ff 55%,#bfe0f5);box-shadow:0 3px 0 rgba(30,90,140,.4),inset 0 1px 0 #fff,0 5px 10px rgba(0,0,0,.2)}
 #mb-basic .en2{position:absolute;inset:-5px;border-radius:50%;background:conic-gradient(#fff3b0 calc(var(--lv,0)*1turn),rgba(255,255,255,.12) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));opacity:0;pointer-events:none;transition:opacity .1s}
 #mb-basic.chg .en2{opacity:1}
 #mb-basic.chg{box-shadow:0 0 0 3px rgba(255,243,176,.55),0 0 22px rgba(150,230,255,.85)}
@@ -548,9 +548,10 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
   #mb-combo{top:236px;font-size:16px}
 }
 
-#mb-dash{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#cfe9ff 70%);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.42),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+#mb-dash{position:relative;width:var(--skill);height:var(--skill);flex-direction:column;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#bfe4ff 70%);font-size:24px;z-index:8;box-shadow:0 3px 0 rgba(40,90,140,.42),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-dash .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,20,35,.6);color:#fff;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
 #mb-dash.off .cd{display:flex}
+#mb-dash small{font-size:9px;font-weight:900;line-height:1;opacity:.85}
 #mb button{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #mb-slow{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 36% 30%,#ffffff,#d9f7c9 55%,#7ed957);font-size:15px;z-index:8;box-shadow:0 3px 0 rgba(40,110,50,.42),inset 0 1px 0 #fff,0 4px 9px rgba(0,0,0,.2);touch-action:none;padding:0;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
 #mb-slow .cd{position:absolute;inset:0;border-radius:50%;background:rgba(10,35,18,.62);color:#fff;font-size:13px;font-weight:900;display:none;align-items:center;justify-content:center}
@@ -705,7 +706,7 @@ const B = {
   pressed: -1, handOn: false, hitFlash: 0,
   lite: false, dpr: 1, dprMax: 1.6, frameMs: 16, perfT: 0, hudT: 0, barT: 0, hudDirty: true,
   errors: 0, lastErr: '', leap: null, handMode: 'right',
-  chg: null, chgFull: false, dashCd: 0, combo: 0, comboAt: 0, hitstop: 0, slowUntil: 0, slowCdUntil: 0, upBtn: false, downBtn: false,
+  chg: null, chgFull: false, dashCd: 0, combo: 0, comboAt: 0, hitstop: 0, castSlowUntil: 0, castSlowCd: 0, slowUntil: 0, slowCdUntil: 0, upBtn: false, downBtn: false,
   lookS: 0, faceS: 0, pitchS: 0,
   basicCd: 0, basicChg: null, lastBasic: null, insideCam: false, depthOverride: null,
   lockDmg: 0, lockHits: 0, lockDmgAt: 0, handDepth: 0,
@@ -838,17 +839,17 @@ function ensureDom() {
         <button id="mb-jump" title="점프 (Space) — 공중에서 ⚡를 누르면 내려찍기!">🦘<small>점프</small></button>
         <button id="mb-fly" title="톡 누르면 비행 모드 · 다시 누르면 착륙 · 꾹 누르면 더 높이 (E)"><span class="en"></span>🪽<small>날기</small></button>
         <button id="mb-ward" title="결계 (Q)">🛡️<small>결계</small></button>
-        <button id="mb-dash" title="대시 (V) — 공중에서는 빠르게 날아가요">💨<small>대시</small><span class="cd"></span></button>
+        <button id="mb-skill" title="스킬 — 톡 누르면 발동 · 누른 채 당기면 사거리 조준 후 발사 · 가만히 길게 누르면 4개 중 골라요 (1~4)"><span class="em">🔥</span><span class="nm">화염</span><span class="kc">⚡5</span><span class="cd"></span></button>
         <button id="mb-slow" title="슬로우 (Y) — 날아오는 스킬을 늦추고, 스킬로 되받아쳐 부수세요">🐌<small>슬로우</small><span class="cd"></span></button>
+        <div id="mb-palette"></div>
       </div>
       <div id="mb-cast">
         <button id="mb-melee" title="🐾 때리기 — 톡 누르면 연속 할퀴기 · 꾹 누르면 강타 (R)"><span class="chg"></span>🐾<small>때리기</small></button>
-        <button id="mb-basic" title="⚡ 전격 — 톡톡 연사 · 누른 채 당기면 사거리 조준 · 공중에서 누르면 내려찍기 (B)"><span class="en2"></span>⚡<small>전격</small></button>
+        <button id="mb-basic" title="⚡ 공격 — 작은 빔 연사 · 누른 채 당기면 사거리 조준 (B)"><span class="en2"></span>⚡<small>공격</small></button>
       </div>
       <div id="mb-skillwrap">
-        <button id="mb-gather" title="꾹 누르면 기를 모아요 (G) — 블랙홀/스킬 버튼 위">⚡<small>기</small></button>
-        <div id="mb-palette"></div>
-        <button id="mb-skill" title="스킬 — 톡 누르면 발동 · 누른 채 당기면 사거리 조준 후 발사 · 가만히 길게 누르면 4개 중 골라요 (1~4)"><span class="em">🔥</span><span class="nm">화염</span><span class="kc">⚡5</span><span class="cd"></span></button>
+        <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
+        <button id="mb-dash" title="대시 (V) — 가장 많이 쓰는 버튼이라 오른엄지 자리 · 공중에서는 빠르게 날아가요">💨<small>대시</small><span class="cd"></span></button>
       </div>
     </div>
     <div id="mb-lact">
@@ -2301,6 +2302,7 @@ function castTenSkill(key, from = 'ten', chargeLv = null) { if(key==='shadow' &&
   if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
   _tenCastGuard[key] = _now;
   counterIncoming(); // 슬로우 중 스킬(결계·1~13·영역 포함) = 날아오는 공격을 공격으로 파괴
+  if (['voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','domain','runebeam','firewave','terra'].includes(key) && performance.now() > (B.castSlowCd || 0)) { B.castSlowUntil = performance.now() + 450; B.castSlowCd = performance.now() + 2500; }   // 🎬 v63 필살 슬로우
   // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
   const ct = currentTarget();
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
@@ -4015,7 +4017,7 @@ function manualDist(sk, depth) {
 
 /* ── 💨 대시: 짧게 미끄러지며 0.3초 무적 — 날아오는 탄을 피해요 ── */
 function dash(who = 'player', dirOverride = null) {
-  if (who === 'player' && B.chg) releaseCharge(B.chg.src, true);   // 대쉬하면 차징 취소
+  if (who === 'player' && B.chg) releaseCharge(B.chg.src, false);   // v63 대시해도 스킬은 끝까지 나가요 (취소 대신 발사)
   const u = who === 'player' ? B.player : B.enemy;
   if (!B.ready || B.over || !u.alive || u.dash) return false;
   if (u.dashCd > 0) { if (who === 'player') toast(`💨 대시 · ${u.dashCd.toFixed(1)}초 뒤에`, 600); return false; }
@@ -4296,6 +4298,10 @@ function behindOrigin(u, dir) { return u.pos.clone().addScaledVector(dir, -4.6).
 function dirTo(u, target) { const d = target.clone().sub(u.pos.clone().setY(u.air)); d.y = 0; return d.lengthSq() > 0.001 ? d.normalize() : V(0, 0, -1); }
 function castSkill(who, sk, power, tgt, o = {}) {
   if (who === 'player') counterIncoming(); // 슬로우 중 스킬 = 날아오는 공격 파괴
+  // 🎬 v63 영상 분석: 공격 순간 1초 안 되는 슬로우로 필살기처럼 — 강한 스킬만, 2.5초에 한 번, 세상만 느리고 나는 덜 느려요
+  if (who === 'player' && ((sk.dmg || 0) >= 55 || (o.charge || 0) >= 0.66) && performance.now() > (B.castSlowCd || 0)) {
+    B.castSlowUntil = performance.now() + 450; B.castSlowCd = performance.now() + 2500;
+  }
   const u = unitOf(who);
   if (u.stun > 0) return;   // 🥴 경직 중에는 스킬 못 써요 (플레이어/AI/온라인 공통)
   const isP = who === 'player';
@@ -4381,8 +4387,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
     case 'volley':
       for (let i = 0; i < (sk.shots || 3); i++) {
         later(i * 0.11, () => {
-          if (!u.alive) return;
-          const f = handOrigin(u, dir, u.air > 1.2);
+          const f = handOrigin(u, dir, u.air > 1.2);   // v63 상대가 대시로 피해도 연사는 끝까지 나가요
           const a = follow().add(V((i - 1) * 0.35, 0, 0));
           fly(who, sk, f, a, (pos) => {
             B.vfx.burst(pos, isP ? sk.glow : 0xff9f9f, 6, 0.6);
@@ -5507,8 +5512,9 @@ function loop(now, gen = B.loopGen) {
   const mdt = Math.min(raw, 0.25);
   const slowMo = battleSlowOn();
   const n = Math.max(1, Math.ceil(mdt / 0.034));
-  for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n * (slowMo ? 0.78 : 1))); // 플레이어는 덜 느리게
-  const slow = slowMo ? 0.26 : (B.hitstop > 0 ? 0.45 : 1); // 세상·투사체는 크게 느리게   // 시야 멈춤 방지: 예전 0.15배속은 연속 타격 시 화면이 멈춘 듯했음            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
+  for (let i = 0; i < n; i++) safe('move', () => moveStep(mdt / n * (slowMo ? 0.78 : performance.now() < (B.castSlowUntil || 0) ? 0.85 : 1))); // 플레이어는 덜 느리게
+  const castSlow = performance.now() < (B.castSlowUntil || 0);   // 🎬 필살 슬로우 0.45초
+  const slow = slowMo ? 0.26 : castSlow ? 0.38 : (B.hitstop > 0 ? 0.45 : 1); // 세상·투사체는 크게 느리게   // 시야 멈춤 방지: 예전 0.15배속은 연속 타격 시 화면이 멈춘 듯했음            // 큰 타격 순간 아주 잠깐 멈칫(이동은 그대로)
   B.hitstop = Math.max(0, B.hitstop - raw);
   safe('step', () => step(clamp(raw, 0.001, 0.05) * slow));
   safe('perf', () => autoQuality(raw));
