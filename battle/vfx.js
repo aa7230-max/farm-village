@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE } from './harmony.js?v=2026.12.17.54';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.55';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -328,7 +328,8 @@ export function createVfx(THREE, scene, opts = {}) {
   /* ✨ 깔끔한 실루엣 연출 — 셰이더 링 + 그라데이션 스프라이트 + 얇은 궤적 + 소수 입자.
      무거운 모델·텍스처 없이 강한 대비만으로 스킬마다 다르게 보여요. mode: 0링 1육각 2소용돌이 3발톱 4돔 5번개 */
   let _lastClean = { t: -1e9, x: 0, z: 0 };
-  function cleanFx(pos, color, mode = 0, scale = 1) {
+  function cleanFx(pos, color, mode = 0, scale = 1, skinKey = null) {
+    const skin = skinForSkill(skinKey); if (skin) color = skin.base;
     if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return;
     const _nowC = performance.now();
     const _stacked = _nowC - _lastClean.t < 180 && Math.hypot(pos.x - _lastClean.x, pos.z - _lastClean.z) < 9;
@@ -392,8 +393,8 @@ export function createVfx(THREE, scene, opts = {}) {
     if (Q >= 1) meshFx(G.thinRing, { color: 0xffffff, opacity: 0.22 }, pos.clone().setY(0.5), { flat: true, scale: 1.1 * scale, grow: 0.8 * scale, dur: 0.8, spin: 1.2 });
     spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 2.0 * scale, a: 0.34, bounce: false, shrink: -0.4 });   // 🌑 코어 축소
     const n = Math.round((Q >= 2 ? 30 : Q ? 22 : 12) * (calm === 'quiet' ? 0.5 : calm === 'flashy' ? 1 : 0.8));   // 🔥 불 튀기기 — 크고 많이, 주황·금·흰 불티가 확 튀어요
-    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2); spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.1 * scale, rnd(0.1, 0.9), Math.sin(a) * 1.1 * scale)), [0xff5a1e, 0xffa02e, 0xffd23e, 0xffffff][i % 4], { vx: Math.cos(a) * rnd(3.5, 6.5), vy: rnd(2.5, 5.5), vz: Math.sin(a) * rnd(3.5, 6.5), g: 4.5, life: rnd(0.5, 0.95), s: rnd(0.4, 0.75), bounce: true }); }
-    for (let i = 0; i < (Q ? 10 : 5); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * scale, rnd(0.2, 1.4), rnd(-1, 1) * scale)), i % 2 ? 0xff7a1e : 0xffc23e, { vx: rnd(-0.8, 0.8), vy: rnd(2, 4), vz: rnd(-0.8, 0.8), g: -0.6, life: rnd(0.8, 1.4), s: rnd(0.3, 0.55), bounce: false });   // 솟구치는 불씨
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2); spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.1 * scale, rnd(0.1, 0.9), Math.sin(a) * 1.1 * scale)), (skin ? [skin.base, skin.hi, skin.accent, 0xffffff] : [0xff5a1e, 0xffa02e, 0xffd23e, 0xffffff])[i % 4], { vx: Math.cos(a) * rnd(3.5, 6.5), vy: rnd(2.5, 5.5), vz: Math.sin(a) * rnd(3.5, 6.5), g: 4.5, life: rnd(0.5, 0.95), s: rnd(0.4, 0.75), bounce: true }); }
+    for (let i = 0; i < (Q ? 10 : 5); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * scale, rnd(0.2, 1.4), rnd(-1, 1) * scale)), i % 2 ? (skin ? skin.base : 0xff7a1e) : (skin ? skin.hi : 0xffc23e), { vx: rnd(-0.8, 0.8), vy: rnd(2, 4), vz: rnd(-0.8, 0.8), g: -0.6, life: rnd(0.8, 1.4), s: rnd(0.3, 0.55), bounce: false });   // 솟구치는 불씨
     pixelFx(pos, color, mode, scale);
     if (mode === 3) for (let i = -1; i <= 1; i++) meshFx(G.crescent, { color, opacity: 0.85 }, pos.clone().add(new THREE.Vector3(i * 0.9 * scale, 1.1, 0)), { scale: 0.55 * scale, grow: 0.5 * scale, dur: 0.42, spin: i * 2.2 });
   }
@@ -586,6 +587,7 @@ export function createVfx(THREE, scene, opts = {}) {
   /** 일반 유도 탄: 화염구·화살·관통 화살·블랙홀 씨앗 */
   function projectile(skill, from, target, onArrive, o = {}) {
     const style = o.style || skill.vis || (skill.kind === 'pierce' ? 'pierce' : skill.kind === 'volley' ? 'arrow' : 'orb');
+    const skin = skinForSkill(skill.key); if (skin) skill = { ...skill, glow: skin.base, col: skin.base };
     const core = new THREE.Group();
     core.position.copy(from);
     const mats = [];
@@ -656,6 +658,20 @@ export function createVfx(THREE, scene, opts = {}) {
       core.userData.frostPop = 0;
       ring(from.clone(), FX_PALETTE.frost, skill.size * 2.2, 0.35);
       for (let i = 0; i < (Q ? 6 : 3); i++) { const a = (i / 6) * TAU; spark(from.clone(), i % 2 ? 0xffffff : FX_PALETTE.frost, { vx: Math.cos(a) * 2.4, vy: rnd(0.5, 2), vz: Math.sin(a) * 2.4, g: 2, life: 0.4, s: 0.22, bounce: false }); }
+    } else if (style === 'beam') {
+      // 🌟 에너지파: 굵은 빔 머리 + 길게 끌리는 코어/외피 (양손 차징 뒤 발사)
+      const head = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      head.scale.set(skill.size * 0.72, skill.size * 0.72, skill.size * 1.15);
+      const coreBeam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }));
+      coreBeam.scale.set(skill.size * 0.34, skill.size * 4.6, skill.size * 0.34); coreBeam.rotation.x = Math.PI / 2; coreBeam.position.z = -skill.size * 2.35;
+      const outerBeam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: skill.glow, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      outerBeam.scale.set(skill.size * 0.62, skill.size * 5.2, skill.size * 0.62); outerBeam.rotation.x = Math.PI / 2; outerBeam.position.z = -skill.size * 2.65;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: skill.glow, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.scale.setScalar(skill.size * 3.1);
+      const rings = new THREE.Group();
+      for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(G.torusA, new THREE.MeshBasicMaterial({ color: i ? skill.glow : 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); r.scale.setScalar(skill.size * (0.72 + i * 0.2)); r.position.z = -skill.size * (0.8 + i * 1.25); rings.add(r); mats.push(r.material); }
+      core.add(outerBeam, coreBeam, head, halo, rings); mats.push(head.material, coreBeam.material, outerBeam.material, halo.material);
+      core.userData.beam = { coreBeam, outerBeam, rings, halo };
     } else {
       const ball = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: skill.col }));
       ball.scale.setScalar(skill.size * 0.8);
@@ -671,8 +687,8 @@ export function createVfx(THREE, scene, opts = {}) {
     const _from = from.clone(), _total = Math.max(1, from.distanceTo(target));
     const _fwd = target.clone().sub(from).normalize();
     const _side = new THREE.Vector3(-_fwd.z, 0, _fwd.x).normalize();
-    const _curveAmp = o.curve !== undefined ? o.curve : (style === 'arrow' ? 0.7 : style === 'pierce' ? 0.35 : style === 'frost' ? 1.5 : 1.9) * clamp(_total / 22, 0.35, 1.25) * (Math.random() < 0.5 ? -1 : 1);
-    const _arcH = (style === 'fire' || style === 'orb') ? clamp(_total * 0.045, 0.3, 1.6) : 0.35;
+    const _curveAmp = o.curve !== undefined ? o.curve : (style === 'beam' ? 0 : style === 'arrow' ? 0.7 : style === 'pierce' ? 0.35 : style === 'frost' ? 1.5 : 1.9) * clamp(_total / 22, 0.35, 1.25) * (Math.random() < 0.5 ? -1 : 1);
+    const _arcH = style === 'beam' ? 0 : (style === 'fire' || style === 'orb') ? clamp(_total * 0.045, 0.3, 1.6) : 0.35;
     let _travel = 0;
     L.update = (dt) => {
       if (L.dead) return false;
@@ -725,7 +741,7 @@ export function createVfx(THREE, scene, opts = {}) {
       for (let i = 0; i < tailN; i++) {
         if (style === 'orb') spark(core.position, skill.glow, { life: 0.55, s: skill.size * rnd(1.4, 2.4), g: -1.5, a: 0.75, bounce: false });
         else if (style === 'pierce') spark(core.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3))), skill.glow, { life: 0.65, s: rnd(0.4, 0.9), g: 0, a: 0.8, bounce: false });
-        else if (Math.random() < 0.6) spark(core.position, skill.glow, { life: 0.18, s: 0.35, g: 0, a: 0.7, bounce: false });
+        else if (style === 'beam') { const bm = core.userData.beam; if (bm) { const w = 0.9 + Math.sin(L.t * 42) * 0.14; bm.outerBeam.scale.x = bm.outerBeam.scale.z = skill.size * 0.62 * w; bm.rings.rotation.z += dt * 9; } spark(core.position.clone().addScaledVector(dir, -skill.size * rnd(1, 4)), Math.random() < 0.5 ? 0xffffff : skill.glow, { life: 0.32, s: skill.size * rnd(0.7, 1.3), g: 0, a: 0.8, bounce: false }); } else if (Math.random() < 0.6) spark(core.position, skill.glow, { life: 0.18, s: 0.35, g: 0, a: 0.7, bounce: false });
       }
       if (L.t > 3.4) { L.dead = true; return false; }
       return true;

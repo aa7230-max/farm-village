@@ -2779,22 +2779,22 @@ function updXSkillsCd() {
    새 모델·이미지를 받지 않고 기존 도형·파티클을 재사용해 로딩이 늘지 않아요. */
 const ADV_SKILLS = {
   mage: [
-    { key:'fire', kr:'화염구', em:'🔥', kind:'projectile', dmg:5, splash:2.8, cd:.9, col:0xff7a2a, range:24 },
-    { key:'frost', kr:'서리 창', em:'❄️', kind:'projectile', dmg:5, splash:2.4, cd:1.6, col:0x7fd0ff, range:24, slow:2.2 },
-    { key:'meteor', kr:'유성', em:'☄️', kind:'meteor', dmg:11, splash:4.6, cd:3.6, col:0xff8f4a, range:26 }
+    { key:'fire', kr:'화염구', em:'🔥', kind:'projectile', dmg:5, splash:2.8, cd:3, col:0xff7a2a, range:24 },
+    { key:'frost', kr:'서리 창', em:'❄️', kind:'projectile', dmg:5, splash:2.4, cd:3.5, col:0x7fd0ff, range:24, slow:2.2 },
+    { key:'meteor', kr:'유성', em:'☄️', kind:'meteor', dmg:11, splash:4.6, cd:4, col:0xff8f4a, range:26 }
   ],
   archer: [
-    { key:'volley', kr:'삼연사', em:'🏹', kind:'volley', dmg:3, splash:1.5, cd:.8, col:0xffd27a, range:26 },
-    { key:'rain', kr:'화살비', em:'🌧️', kind:'rain', dmg:2.4, splash:4.4, cd:3, col:0x9fd8ff, range:26 },
-    { key:'pierce', kr:'관통', em:'💨', kind:'pierce', dmg:7, splash:1.8, cd:2.6, col:0x5fe8b0, range:28 }
+    { key:'volley', kr:'삼연사', em:'🏹', kind:'volley', dmg:3, splash:1.5, cd:3, col:0xffd27a, range:26 },
+    { key:'rain', kr:'화살비', em:'🌧️', kind:'rain', dmg:2.4, splash:4.4, cd:3.5, col:0x9fd8ff, range:26 },
+    { key:'pierce', kr:'관통', em:'💨', kind:'pierce', dmg:7, splash:1.8, cd:3.5, col:0x5fe8b0, range:28 }
   ],
   warrior: [
-    { key:'wave', kr:'검기', em:'⚔️', kind:'wave', dmg:6, splash:2.6, cd:1.1, col:0xffc86a, range:20 },
-    { key:'whirl', kr:'회오리', em:'🌪️', kind:'whirl', dmg:5, splash:5.2, cd:2.4, col:0x9ad8ff, range:6 },
-    { key:'slam', kr:'강타', em:'💥', kind:'slam', dmg:9, splash:5, cd:3.4, col:0xff9a4a, range:16 }
+    { key:'wave', kr:'검기', em:'⚔️', kind:'wave', dmg:6, splash:2.6, cd:3, col:0xffc86a, range:20 },
+    { key:'whirl', kr:'회오리', em:'🌪️', kind:'whirl', dmg:5, splash:5.2, cd:3.5, col:0x9ad8ff, range:6 },
+    { key:'slam', kr:'강타', em:'💥', kind:'slam', dmg:9, splash:5, cd:4, col:0xff9a4a, range:16 }
   ]
 };
-const ADV_BLACKHOLE = { key:'blackhole', kr:'블랙홀', em:'🌀', kind:'blackhole', dmg:9, splash:7.5, cd:9, col:0x9b6bff, range:26 };
+const ADV_BLACKHOLE = { key:'blackhole', kr:'블랙홀', em:'🌀', kind:'blackhole', dmg:9, splash:7.5, cd:6, col:0x9b6bff, range:26 };
 let advCd = [0,0,0,0], advLoaded = -1, advHoles = [], advHands = null, advHandOn = false, advHandBusy = false;
 let advVoidCd = 0, advSinkCd = 0, advSlashCd = 0, advVoice = null;
 let advSlowUntil = 0, advSlowCdUntil = 0;
@@ -2809,14 +2809,14 @@ function toggleAdvSlow() {
 }
 function advCounterIncoming() {
   if (!advSlowOn()) return false;
-  let best = null, bd = 14;
+  let best = null, bd = 22;
   for (const p of projs) { if (!p.toPlayer) continue; const d = Math.hypot(p.sp.position.x - px, p.sp.position.z - pz); if (d < bd) { bd = d; best = p; } }
   if (!best) return false;
   const bx = best.sp.position.x, bz = best.sp.position.z;
   scene.remove(best.sp); best.sp.material.dispose(); best.tx.dispose();
   projs.splice(projs.indexOf(best), 1);
   puff(bx, bz, 34, 0x9fe8ff); glowAt(bx, 1.4, bz, 5, 0xffdd88, .7); shockwave(bx, bz, 4);
-  popup(bx, 2.2, bz, '💥 공격 파괴!', '#9fe8ff'); hitFx(.5); vib('skill');
+  popup(bx, 2.2, bz, '💥 스킬로 잘라냄!', '#9fe8ff'); hitFx(.5); vib('skill');
   advSlowUntil = Math.min(advSlowUntil, performance.now() + 700);
   return true;
 }   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
@@ -2960,13 +2960,13 @@ function renderAdvSkills() {
   bb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvTen('bigslash'); });
   box.appendChild(bb);
 
-  // 🛡️0번 + 9~13번 + ⚡기 모으기 + 접기 — 1:1과 같은 번호 전부 아래 바에
+  // 🛡️결계 + 9~13번 + ⚡기 모으기 + 접기 — 1:1과 같은 스킬 전부 아래 바에
   const mkAdv=(em,kr,title,fn,id)=>{const b=document.createElement('button');b.className='advSk';if(id)b.id=id;b.title=title;b.innerHTML=`<b>${em}</b><small>${kr}</small>`;b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn(b,e);});box.appendChild(b);return b;};
   mkAdv('🐌','슬로우','슬로우 (T키 · 음성 “슬로우”) — 큰 공격을 스킬로 부수기',()=>toggleAdvSlow(),'advSlowBtn');
-  mkAdv('🛡️','0 결계','0번 완전 결계 (0키 · 음성 “0번/결계”)',()=>castAdvTen('barrier'));
+  mkAdv('🛡️','결계','결계 (음성 “결계”)',()=>castAdvTen('barrier'));
   mkAdv('🏢','9 아파트','9번 아파트 낙하',()=>castAdvTen('aptdrop'));
   mkAdv('🌊','10 파도','10번 차원 파도',()=>castAdvTen('tidal'));
-  mkAdv('🔮','11 룬빔','11번 룬 빔',()=>castAdvTen('runebeam'));
+  mkAdv('🌟','11 에너지파','11번 에너지파 — 양손 차징 후 굵은 빔',()=>castAdvTen('runebeam'));
   mkAdv('🔥','12 화염파도','12번 화염 파도',()=>castAdvTen('firewave'));
   mkAdv('⛰️','13 지형','13번 지형 가르기',()=>castAdvTen('terra'));
   mkAdv('🌑','18 그림자','18번 그림자 이동 (스토리 1장 해금)',()=>castAdvTen('shadow'));
@@ -3174,7 +3174,7 @@ function advStepDimCrack(g, t) {
 function castAdvVoidGrip() {
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   if (advVoidCd > 0) { toast(`🌑 공허의 움켜쥠 · ${advVoidCd.toFixed(1)}초 뒤에 다시`); return false; }
-  advVoidCd = 6;
+  advVoidCd = 5;
   const tp = advTargetPoint({ range: 26 }, 0), R = 4.2;
   toast('🌑 공허의 움켜쥠!'); vib('ult'); sfx('hole');
   const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
@@ -3227,7 +3227,7 @@ let advKonCd = 0;
 function castAdvKon() {
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   if (advKonCd > 0) { toast(`🦊 콘 · ${advKonCd.toFixed(1)}초 뒤에 다시`); return false; }
-  advKonCd = 18;
+  advKonCd = 12;
   const tp = advTargetPoint({ range: 26 }, 0), R = 6.5;
   toast('🦊 콘! 다른 차원의 여우가 와요'); vib('ult'); sfx('hole');
   screenFlash('#ff2a3a', .34, 1.6);
@@ -3330,7 +3330,7 @@ function castAdvKon() {
 function castAdvSinkhole() {
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   if (advSinkCd > 0) { toast(`🕳️ 싱크홀 · ${advSinkCd.toFixed(1)}초 뒤에 다시`); return false; }
-  advSinkCd = 8;
+  advSinkCd = 6;
   const tp = advTargetPoint({ range: 26 }, 0), R = 5.2, skyY = R * 3.1;
   toast('🕳️ 싱크홀 포털! 바닥과 하늘에 균열이 열려요'); vib('ult'); sfx('hole');
   const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
@@ -3414,7 +3414,7 @@ function castAdvSinkhole() {
 function castAdvBigSlash() {
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   if (advSlashCd > 0) { toast(`🗡️ 베기 · ${advSlashCd.toFixed(1)}초 뒤에 다시`); return false; }
-  advSlashCd = 7;
+  advSlashCd = 5;
   const tp = advTargetPoint({ range: 26 }, 0), R = 6;
   toast('🗡️ 베기 균열! 공간을 갈라요'); vib('ult'); sfx('wave');
   const grp = new THREE.Group(); grp.position.set(tp.x, 2.2, tp.z); scene.add(grp);
@@ -3481,14 +3481,14 @@ function paintAdvVoice() {
   if (sm) sm.textContent = on && st.lastMatch ? st.lastMatch.label : on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
 
-/* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
+/* 🔟 핵심 스킬 14종 (모험) — 음성 결계·1~13번, 연습장·1:1과 같은 스킬 */
 const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra','shadow'];
-let advKiCells = 2, advDomainUsed = 0, advKiCombo = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
+let advKiCells = 3, advDomainUsed = 0, advKiCombo = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 75 시작 = 3칸 (100=4칸), 자연 회복   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
 const advTenCd = {};
-/* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
+/* 🛡️ 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
 function castAdvShadow(){
   if(!G||!running||window.__MB_ON) return false;
-  const now=performance.now(); if((advTenCd.shadow||0)>now){toast('🌑 그림자 이동 · 쿨타임 중');return false;} advTenCd.shadow=now+5000;
+  const now=performance.now(); if((advTenCd.shadow||0)>now){toast('🌑 그림자 이동 · 쿨타임 중');return false;} advTenCd.shadow=now+4000;
   const tp=advTargetPoint({range:26},0), ox=px, oz=pz;
   const dx=tp.x-ox, dz=tp.z-oz, L=Math.hypot(dx,dz)||1;
   for(let i=0;i<5;i++){ const x=ox+dx*i/4, z=oz+dz*i/4; advCleanFx(x,z,i%2?0x8a5cff:0x1a1030,true); puff(x,z,16,i%2?0xb98cff:0x2a1a4a); glowAt(x,1.1,z,4.5,0x8a5cff,.55); }
@@ -3501,10 +3501,10 @@ function castAdvShadow(){
 function castAdvBarrier() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
-  if ((advTenCd.barrier || 0) > now) { toast(`🛡️ 완전 결계 · ${Math.ceil((advTenCd.barrier - now) / 1000)}초 뒤`); return false; }
-  advTenCd.barrier = now + 14000;
+  if ((advTenCd.barrier || 0) > now) { toast(`🛡️ 결계 · ${Math.ceil((advTenCd.barrier - now) / 1000)}초 뒤`); return false; }
+  advTenCd.barrier = now + 8000;
   advBarrierUntil = now + 3500;
-  toast('🛡️ 0번 완전 결계! 3.5초 동안 데미지를 막아요'); sfx('hole'); vib('skill');
+  toast('🛡️ 결계! 3.5초 동안 데미지를 막아요'); sfx('hole'); vib('skill');
   const grp = new THREE.Group(); scene.add(grp);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), new THREE.MeshBasicMaterial({ color: 0x57b6ff, transparent: true, opacity: .18, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(1.76, 1), new THREE.MeshBasicMaterial({ color: 0xbfeaff, wireframe: true, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -3525,7 +3525,7 @@ function castAdvBarrier() {
     const fade = t > 3.0 ? Math.max(0, 1 - (t - 3.0) / .5) : Math.min(1, t / .18);
     dome.material.opacity = .18 * fade; wire.material.opacity = .55 * fade;
     rings.forEach((r2) => { r2.material.opacity = .95 * fade; });
-    if (t >= 3.5) { clearInterval(iv); scene.remove(grp); toast('🛡️ 완전 결계가 풀렸어요'); }
+    if (t >= 3.5) { clearInterval(iv); scene.remove(grp); toast('🛡️ 결계가 풀렸어요'); }
   }, 50);
   return true;
 }
@@ -3533,7 +3533,7 @@ function castAdvAptDrop() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
   if ((advTenCd.aptdrop || 0) > now) { toast(`🏢 아파트 낙하 · ${Math.ceil((advTenCd.aptdrop - now) / 1000)}초 뒤`); return false; }
-  advTenCd.aptdrop = now + 12000;
+  advTenCd.aptdrop = now + 8000;
   const tp = advTargetPoint({ range: 26 }, 0);
   toast('🏢 9번 아파트 낙하!'); sfx('meteor'); vib('ult');
   const apt = new THREE.Group();
@@ -3556,7 +3556,7 @@ function castAdvTidal() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
   if ((advTenCd.tidal || 0) > now) { toast(`🌊 차원 파도 · ${Math.ceil((advTenCd.tidal - now) / 1000)}초 뒤`); return false; }
-  advTenCd.tidal = now + 11000;
+  advTenCd.tidal = now + 8000;
   const tp = advTargetPoint({ range: 26 }, 0);
   toast('🌊 10번 차원 파도!'); sfx('hole'); vib('ult');
   const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
@@ -3578,15 +3578,38 @@ function castAdvTidal() {
   }, 50);
   return true;
 }
-/* 🔮11 룬 빔 · 🔥12 화염 파도 · 🌍13 지형 가르기 (모험) */
+/* 🌟11 에너지파 · 🔥12 화염 파도 · 🌍13 지형 가르기 (모험) */
 function castAdvExtra(key) {
   if (!G || !running || window.__MB_ON) return false;
-  const meta = { runebeam: [11, '🔮', '룬 빔', 9000, 0xd6b8ff, 40], firewave: [12, '🔥', '화염 파도', 10000, 0xffa04a, 38], terra: [13, '🌍', '지형 가르기', 12000, 0xffa04a, 44] }[key];
+  const meta = { runebeam: [11, '🌟', '에너지파', 7000, 0xd6b8ff, 40], firewave: [12, '🔥', '화염 파도', 7000, 0xffa04a, 38], terra: [13, '🌍', '지형 가르기', 8000, 0xffa04a, 44] }[key];
   const now = performance.now();
   if ((advTenCd[key] || 0) > now) { toast(`${meta[1]} ${meta[2]} · ${Math.ceil((advTenCd[key] - now) / 1000)}초 뒤`); return false; }
   advTenCd[key] = now + meta[3];
   const tp = advTargetPoint({ range: 26 }, 0);
   toast(`${meta[1]} ${meta[0]}번 ${meta[2]}!`); sfx('hole'); vib('ult');
+  if (key === 'runebeam') {
+    // 🌟 에너지파(모험): 양손 모아 차징 → 굵은 빔 + 반동. 빔 길 위 적 투사체는 상쇄돼요.
+    const from = muzzle(), to = new THREE.Vector3(tp.x, 1.1, tp.z);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(.42, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false }));
+    orb.position.copy(from); scene.add(orb); glowAt(from.x, from.y, from.z, 3.2, 0xd6b8ff, .8);
+    toast('🌟 에너지파 차징… 양손을 모아요!');
+    tweenTo(.42, 1.05, .65, v => { orb.scale.setScalar(v); orb.position.copy(muzzle()); }, 'out', 0, () => {
+      scene.remove(orb); orb.geometry.dispose(); orb.material.dispose();
+      const dir = to.clone().sub(from), len = Math.max(1, dir.length()); dir.normalize();
+      vx -= dir.x * 7.5; vz -= dir.z * 7.5; hitFx(.65); screenFlash('#d6b8ff', .28, .35);
+      const beamGrp = new THREE.Group(); scene.add(beamGrp);
+      const mkBeam = (r, col, op) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.25, len, 14, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.copy(from).lerp(to, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir); beamGrp.add(m); return m; };
+      const outer = mkBeam(.85, 0x8a5cff, .62), coreB = mkBeam(.42, 0xffffff, .96);
+      for (let i = 1; i <= 4; i++) { const ringM = new THREE.Mesh(new THREE.TorusGeometry(.95 + i * .16, .07, 6, 28), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : 0xd6b8ff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })); ringM.position.copy(from).lerp(to, i / 5); ringM.lookAt(to); beamGrp.add(ringM); }
+      let clashed = 0;
+      for (let i = projs.length - 1; i >= 0; i--) { const pr = projs[i]; if (!pr.toPlayer) continue; const pp = pr.sp.position; const tt = clamp((pp.x - from.x) * dir.x + (pp.z - from.z) * dir.z, 0, len); const cx = from.x + dir.x * tt, cz = from.z + dir.z * tt; if (Math.hypot(pp.x - cx, pp.z - cz) < 2.3) { puff(pp.x, pp.z, 26, 0x9fe8ff); scene.remove(pr.sp); pr.sp.material.dispose(); pr.tx.dispose(); projs.splice(i, 1); clashed++; } }
+      if (clashed) popup(tp.x, 2.4, tp.z, '💥 빔 상쇄!', '#fff3b0');
+      glowAt(tp.x, 1.4, tp.z, 12, 0xd6b8ff, .8); shockwave(tp.x, tp.z, 11); puff(tp.x, tp.z, 42, 0xd6b8ff);
+      advDamageAt(tp.x, tp.z, 9, meta[5] * skillDmgMul(), { kb: 2.8, ground: false });
+      tweenTo(1, 0, .55, v => { outer.material.opacity = .62 * v; coreB.material.opacity = .96 * v; beamGrp.scale.set(1, 1, 1); }, 'out', .25, () => { scene.remove(beamGrp); beamGrp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); });
+    });
+    return true;
+  }
   const grp = new THREE.Group(); grp.position.set(tp.x, 0, tp.z); scene.add(grp);
   const layers = [];
   if (key === 'runebeam') {
@@ -3776,7 +3799,7 @@ function advCleanFx(x, z, col, big) {
   arc.position.set(x, 1.2, z); scene.add(arc);
   tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
-const ADV_KI_COST = { barrier:1, voidgrip:2, kon:3.6, sinkhole:2.2, bigslash:2.2, aptdrop:2.4, tidal:2.4, runebeam:2.2, firewave:2.2, terra:2.4, shadow:1.32 };   // 1:1 기 소모/25
+const ADV_KI_COST = { barrier:.4, voidgrip:.72, kon:1.4, sinkhole:.8, bigslash:.8, aptdrop:1, tidal:1, runebeam:.8, firewave:.8, terra:1, shadow:.48 };   // v55 1:1 기 소모/25
 /* ⚡ 풀충전 연속 3회(모험): 기 4칸을 다 모으면 비싼 스킬도 3번 이어 쓸 수 있어요. */
 function armAdvKiCombo(showToast = true) {
   if (advKiCells < 3.999 || advKiCombo > 0) return false;
@@ -3825,7 +3848,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
   if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
-  if(window.mangaSfx){const _mw={fire:'화르륵!',frost:'쩌저적!',meteor:'슈우웅!',blackhole:'우우웅…',voidgrip:'콰직!',kon:'크르릉!',sinkhole:'쿠구구…',bigslash:'슉! 서걱!',aptdrop:'쿠구구구!',tidal:'콰아아!',runebeam:'파지지직!',firewave:'화아아악!',terra:'쩌어억!',barrier:'우웅!'}[key];if(_mw)mangaSfx(_mw);}
+  if(window.mangaSfx){const _mw={fire:'화르륵!',frost:'쩌저적!',meteor:'슈우웅!',blackhole:'우우웅…',voidgrip:'콰직!',kon:'크르릉!',sinkhole:'쿠구구…',bigslash:'슉! 서걱!',aptdrop:'쿠구구구!',tidal:'콰아아!',runebeam:'콰아아앙!',firewave:'화아아악!',terra:'쩌어억!',barrier:'우웅!'}[key];if(_mw)mangaSfx(_mw);}
   advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal');
   advRecoil(key === 'domain' ? 1.6 : key === 'kon' || key === 'aptdrop' || key === 'tidal' ? 1.15 : key === 'bigslash' || key === 'terra' ? .95 : .72);
   if (key === 'voidgrip') return castAdvVoidGrip();
@@ -3851,7 +3874,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.54');
+      const mod = await import('./battle/voice.js?v=2026.12.18.55');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3869,7 +3892,7 @@ async function toggleAdvVoice() {
   }
   paintAdvVoice();
   const on = await advVoice.toggle();   // 마이크 권한 명시 요청
-  if (on) toast('🎙️ 음성 켜짐 — “0번”~“13번”, “대쉬”, “영역전개”라고 말해 보세요');
+  if (on) toast('🎙️ 음성 켜짐 — “결계”, “1번”~“13번”, “대쉬”, “영역전개”라고 말해 보세요');
   else if (advVoice.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐');
   paintAdvVoice();
 }
@@ -3994,8 +4017,8 @@ function castAdvSkill(slot, power, depth, chargeLv, aimOverride) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
-  if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1.68 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
-  for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
+  if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1.68 : .28)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // v55 자연 회복 7/초 + 기 모으기 42/초
+  for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt);   // 같은 스킬 쿨타임은 기 모으기로 줄지 않아요
   stepAdvCharge(dt);   // 🔥❄️ 차징 구체·게이지
   { const _m = advMotion(); if (_m) _m.chargeLv = advChg ? clamp((performance.now() - advChg.t0) / 1200, 0, 1) : 0; }
   { const w = advWeaveHands(); if (w) { const ci = advHandOn && advHands && advHands.chargeInfo ? advHands.chargeInfo() : null;
@@ -4052,7 +4075,7 @@ function advDash() {
   if (advChg) cancelAdvCharge();   // 대쉬하면 차징 취소
   if (!running || mode !== 'FIELD' || modalOpen) return;
   const d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
-  vx += d.x / L * 10.5; vz += d.z / L * 10.5; dashT = .38; if (window.PotImpact) PotImpact.speedLinesFx(0.9, 420);   // 대쉬 더 멀리 + 잔상·FOV if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
+  const _dashSpd = advFly ? 19 : 16.5; vx += d.x / L * _dashSpd; vz += d.z / L * _dashSpd; dashT = .5; if (window.PotImpact) PotImpact.speedLinesFx(0.9, 420);   // 대쉬 더 멀리 + 잔상·FOV if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
 }
 function advZap() {
   if (!running || mode !== 'FIELD' || modalOpen) return;
@@ -4093,7 +4116,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.54');
+      const mod = await import('./battle/gesture.js?v=2026.12.18.55');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4946,7 +4969,7 @@ app.addEventListener('pointerdown', e => {
     f.textContent = { mage: '🧙', archer: '🏹', warrior: '⚔️' }[profile.cls] || '🧙';
     f.style.borderColor = heroCols[profile.color | 0] || heroCols[0];
     if (n) n.textContent = profile.nick || '모험가';
-    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “0번”부터 “13번”까지 외치면 나가요. 0번은 완전 결계예요.';
+    if (d) d.innerHTML = ({ mage: '마법사 · 번개로 여럿을 한 번에 묶어요.', archer: '궁수 · 화살비로 넓은 곳을 쓸어요.', warrior: '전사 · 가까이서 회전 베기로 밀어내요.' }[profile.cls] || '') + '<br>스킬은 음성으로 “결계”, “1번”부터 “13번”, “영역전개”라고 외치면 나가요.';
   };
   document.querySelectorAll('#colorPick .sw').forEach(b => b.onclick = () => {
     profile.color = +b.dataset.k; saveProfile(); tintPlayer(); paintHero();
@@ -5390,7 +5413,7 @@ function startGame(cont) {
   px = G.px !== undefined ? G.px : 0; pz = G.pz !== undefined ? G.pz : 5;
   $('login').classList.add('hidden');
   $('topR').classList.remove('hidden'); $('hud').classList.remove('hidden'); $('pad').classList.remove('hidden'); $('bPadAtk').classList.remove('hidden'); $('actions').classList.remove('hidden');
-  advDomainUsed = 0; advKiCells = 2; advKiCombo = 0;   // 새 게임: 영역전개 두 번 리셋
+  advDomainUsed = 0; advKiCells = 3; advKiCombo = 0;   // 새 게임: 영역전개 두 번 리셋
   running = true;
   buildWorld();
   if (!cont) spaceFx('intro', () => { storyQueue = (STORY[0]).slice(); openDialog(); });
@@ -6023,7 +6046,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.54';
+const APP_VERSION = '2026.12.18.55';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
