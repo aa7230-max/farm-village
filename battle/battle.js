@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.46';
-import { createVoice } from './voice.js?v=2026.12.17.46';
-import { createVfx } from './vfx.js?v=2026.12.17.46';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.46';
-import { createHands } from './gesture.js?v=2026.12.17.46';
-import { Sfx } from './audio.js?v=2026.12.17.46';
-import { createCompass } from './radar.js?v=2026.12.17.46';
-import { createAtmos } from './atmos.js?v=2026.12.17.46';
-import { createWeaveHands } from './weave.js?v=2026.12.17.46';
-import { createNoTouch } from './notouch.js?v=2026.12.17.46';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.46';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.46';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.46';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.47';
+import { createVoice } from './voice.js?v=2026.12.17.47';
+import { createVfx } from './vfx.js?v=2026.12.17.47';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.47';
+import { createHands } from './gesture.js?v=2026.12.17.47';
+import { Sfx } from './audio.js?v=2026.12.17.47';
+import { createCompass } from './radar.js?v=2026.12.17.47';
+import { createAtmos } from './atmos.js?v=2026.12.17.47';
+import { createWeaveHands } from './weave.js?v=2026.12.17.47';
+import { createNoTouch } from './notouch.js?v=2026.12.17.47';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.47';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.47';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.47';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2204,6 +2204,7 @@ function openBook() {
 const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
 const _tenCastGuard = {};
 function castTenSkill(key, from = 'ten', chargeLv = null) { polishRecord('skills', 1); if (key === 'domain') polishRecord('domains', 1);
+  if (B.hero && B.hero.userData.motion) { B.hero.userData.motion.castKey = key; B.hero.userData.motion.castAt = performance.now() * 0.001; }   // 🎭 스킬별 시전 자세
   if (!B.open || !B.ready || B.over || B.paused) return false;
   const _now = performance.now();
   if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
@@ -3978,7 +3979,8 @@ function knockUnit(f, sk, power = 1, pos = null) {
   f.phys = { tier, t: 0, dur: tier === 0 ? 0.32 : tier === 1 ? 0.75 : 1.5, dx: launch.x, dz: launch.z, down: 0, downDur: 0.95, kp };
   f.stun = Math.max(f.stun || 0, tier === 0 ? 0.28 : tier === 1 ? 0.55 + 0.4 * kp : 0.9 + 0.7 * kp);
   f.spinV = (f.spinV || 0) + (tier === 2 ? 7 + 13 * kp : 2.5 + 6 * kp) * side;
-  if (f === B.player) { B.chg = null; buzz(kp > 0.55 ? HAPTIC.heavy : HAPTIC.hit); }
+  if (f === B.player) { B.chg = null; buzz(kp > 0.55 ? HAPTIC.heavy : HAPTIC.hit);
+    if (B.hero && B.hero.userData.motion) { const _m = B.hero.userData.motion; _m.hurtAt = performance.now() * 0.001; if (tier >= 1) { _m.emotion = 'surprise'; _m.emotionAt = _m.hurtAt; } } }
   else { f.chg = null; f.rest = Math.max(f.rest || 0, 0.5 + 0.7 * kp); buzz(kp > 0.55 ? [0, 22, 16, 30] : HAPTIC.hit); }
   f.jumping = false; f.jv = 0; if (tier === 2) { f.flyMode = false; f.flyHold = false; f.hoverT = 0; f.landing = null; }
   if (f === B.player) { shake(0.3 + 0.8 * kp); hitVignette(kp); }
@@ -4032,7 +4034,8 @@ function stepPhys(u, dt) {
     if (Sfx.calm !== 'quiet') { B.vfx.burst(u.pos.clone().add(V(0, 0.16, 0)), 0xe8dcc4, 9, 0.7); B.vfx.ring(u.pos.clone().setY(0.09), 0xd8cbb2, 2.6, 0.4); }
     if (u === B.player) { shake(0.55); buzz(HAPTIC.heavy); if (window.mangaSfx) mangaSfx('쿠당 !', true); }
   }
-  if (ph.down) { ph.down += dt; if (ph.down >= ph.downDur) u.phys = null; }
+  if (ph.down) { ph.down += dt; if (ph.down >= ph.downDur) { u.phys = null;
+    if (u === B.player && B.hero && B.hero.userData.motion) B.hero.userData.motion.getupAt = performance.now() * 0.001; } }   // 굴러 일어나기 홉
   else if (ph.t >= ph.dur && !u.block) u.phys = null;
 }
 /* 카툰 자세: 움찔 젖힘 → 미끄러짐 기울기 → 누웠다 굴러 일어나기 */
@@ -5145,7 +5148,8 @@ function finish(kind, why) {
   el('mb-over-sub').textContent = `${why} · 남은 체력 나 ${left}% / ${netOn() ? '친구' : 'AI'} ${enemyLeft}% · 부순 적 건물 ${total - aliveBuildings('enemy').length}/${total}`;
   // 무너지는 장면을 잠깐 보여 주고 결과 창
   setTimeout(() => { if (B.open && B.over) el('mb-over').classList.add('on'); }, 900);
-  if (kind === 'win') { Sfx.win(); polishRecord('wins', 1); } else Sfx.lose();
+  if (kind === 'win') { Sfx.win(); polishRecord('wins', 1);
+    if (B.hero && B.hero.userData.motion) { B.hero.userData.motion.emotion = 'victory'; B.hero.userData.motion.emotionAt = performance.now() * 0.001; } } else Sfx.lose();
   markArmed(-1);
 }
 
@@ -5813,7 +5817,8 @@ function step(dt) {
     B.hero.userData.handFollow = _fol && _fol.on ? { on: true, x: _fol.x, y: _fol.y, prepared: !!B.sealPrep } : null;
     const _levT = B.sealPrep ? 1 : 0;
     B.sealLevK = lerp(B.sealLevK || 0, _levT, Math.min(1, dt * 6));
-    B.hero.userData.sealLev = B.sealLevK; }
+    B.hero.userData.sealLev = B.sealLevK;
+    if (B.hero.userData.motion) B.hero.userData.motion.chargeLv = B.chg ? clamp((performance.now() - B.chg.t0) / 1200, 0, 1) : 0; }
   B.hero.rotation.y = P.face + (P.spinA || 0) + (B.melee ? Math.sin((B.melee.t / B.melee.dur) * Math.PI) * (B.melee.stage % 2 ? -0.85 : 0.85) * (B.melee.heavy ? 1.25 : 1) : 0);
   // 💥 넉백 자세: 위로 뜨면 뒤로 젖혀지고, 착지하면 자세를 되찾아요
   const heroTilt = clamp((P.kvY || 0) * 0.055, -0.6, 0.6) - (P.running ? 0.12 : 0);

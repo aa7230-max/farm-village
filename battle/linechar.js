@@ -68,7 +68,10 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     const ankle = joint(knee, sx * 0.04, -0.19, 0.01);
     const shoe = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), ink);
     shoe.position.set(sx * 0.03, -0.03, 0.01); shoe.scale.y = 0.4; ankle.add(shoe);
-    legs.push({ hip, knee, ankle, sx });
+    const toe = joint(ankle, sx * 0.03, -0.045, 0.05);   // 발가락: 차고 나갈 때 마지막으로 굽어요
+    const toeMesh = new THREE.Mesh(new THREE.CircleGeometry(0.07, 14), ink);
+    toeMesh.position.set(0, -0.01, 0.05); toeMesh.scale.y = 0.45; toe.add(toeMesh);
+    legs.push({ hip, knee, ankle, toe, sx });
   }
   // 갈색 코트: 첨부 그림처럼 단순한 사다리꼴 + 검은 나비넥타이. 뒤 그림자 층으로 2.5D 깊이
   shape([[-0.24, 1.24], [0.3, 1.24], [0.38, 0.42], [-0.34, 0.42]], mat(0x2c1a0e,{transparent:true,opacity:.35,side:THREE.DoubleSide}), -0.045);
@@ -85,8 +88,9 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     const wr = joint(el, sx * 0.14, -0.16, 0.01);
     const handOut = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), ink); wr.add(handOut);
     const handIn = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), skin); handIn.position.z = 0.012; wr.add(handIn);
-    for (let i = -1; i <= 1; i++) limbSeg(wr, i * 0.05, -0.09, 0.012, ink, 0.02).position.x += i * 0.02;
-    arms.push({ sh, el, wr, sx });
+    const fingers = [];
+    for (let i = -1; i <= 1; i++) { const fg = limbSeg(wr, i * 0.05, -0.09, 0.012, ink, 0.02); fg.position.x += i * 0.02; fingers.push(fg); }
+    arms.push({ sh, el, wr, sx, fingers });
   }
   // 🦯 지팡이: 왼손 손목에 붙어 바닥까지, 금 손잡이 굽은 머리 (항상 남아요, 팔 따라 늦게 흔들림)
   const cane = new THREE.Group(); cane.position.set(-0.02, 0, 0.015); arms[0].wr.add(cane);
@@ -100,8 +104,8 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
   disc(0, 1.5, 0.3, mat(0xffffff, { side: THREE.DoubleSide }), 0.01, 'head');
   const rim = new THREE.Mesh(new THREE.RingGeometry(0.285, 0.312, 32), ink);
   rim.position.set(0, 1.5, 0.02); add(rim, 'head');
-  disc(0.16, 1.52, 0.032, ink, 0.035, 'head');   // 점 눈
-  seg(-0.24, 1.62, -0.08, 1.65, 0.02, ink, 0.035, 'head');   // 모노클 쪽 눈썹
+  const eyeDot = disc(0.16, 1.52, 0.032, ink, 0.035, 'head');   // 점 눈 (시선·깜빡임·표정)
+  const brow = seg(-0.24, 1.62, -0.08, 1.65, 0.02, ink, 0.035, 'head');   // 모노클 쪽 눈썹
   // 🧐 모노클: 오른쪽 눈 금테 + 유리 + 코트 단추까지 이어지는 줄 (살랑살랑)
   const mono = new THREE.Group(); mono.position.set(-0.16, 1.52, 0.045); mono.userData.part = 'head'; inner.add(mono);
   const monoGlass = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), mat(0xbfe6ff, { transparent: true, opacity: 0.28, depthWrite: false }));
@@ -164,7 +168,12 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
      anticipation(출발 전 웅크림) → stretch(대쉬·점프 늘어남) → squash(착지 눌림),
      팔·다리는 follow-through 스프링으로 늦게 따라오고 늦게 멈춰요. AI 뻣뻣함 없이 손그림 느낌. */
   const anim = { t: 0, px: null, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, sp: 0, phase: 0, squash: 0, land: 0, crouch: 0,
-    armSwing: [0, 0], armVel: [0, 0], legSwing: [0, 0], legVel: [0, 0], lean: 0, leanVel: 0 };
+    armSwing: [0, 0], armVel: [0, 0], legSwing: [0, 0], legVel: [0, 0], lean: 0, leanVel: 0,
+    yaw: null, yawVel: 0, bank: 0, bankVel: 0, skid: 0, airT: 0, wind: 0, windVel: 0, capeFlap: 0, capeVel: 0, hatFlap: 0, hatVel: 0 };
+  /* 🎭 모션 신호: 모드(배틀·모험·거인)가 userData.motion에 적어주면 여기서 연기해요.
+     castKey/castAt(시전 자세), chargeLv(차징 자세), emotion/emotionAt(surprise|focus|victory),
+     hurtAt(움찔), getupAt(굴러 일어나기 홉). 자세한 분류는 motion.md 참고. */
+  g.userData.motion = { castKey: null, castAt: 0, chargeLv: 0, emotion: null, emotionAt: 0, hurtAt: 0, getupAt: 0 };
   const _wp = new THREE.Vector3();
   const spring = (cur, vel, target, stiff, damp, dt) => {
     vel += ((target - cur) * stiff - vel * damp) * dt;
@@ -190,6 +199,42 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     const sp = anim.sp = Math.hypot(anim.vx, anim.vz);
     const moveK = Math.min(1, sp / 5);                            // 걷기 강도
     const dashK = Math.min(1, Math.max(0, (sp - 8) / 10));        // 대쉬 강도
+    const runK = Math.min(1, Math.max(0, (sp - 4.5) / 5));        // 달리기 강도
+    // 🧭 방향 전환 뱅킹: 몸이 회전 방향 안쪽으로 기울고 늦게 돌아와요 (무게중심 이동)
+    const yawNow = g.rotation.y;
+    if (anim.yaw === null) anim.yaw = yawNow;
+    let dyaw = yawNow - anim.yaw; while (dyaw > Math.PI) dyaw -= Math.PI * 2; while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    anim.yaw = yawNow;
+    anim.yawVel += ((dyaw / dt) - anim.yawVel) * Math.min(1, dt * 8);
+    [anim.bank, anim.bankVel] = spring(anim.bank, anim.bankVel, Math.max(-0.4, Math.min(0.4, -anim.yawVel * 0.16)) * (0.3 + moveK), 42, 7.5, dt);
+    // 🛑 급정지 스키드: 달리다 멈추면 몸이 뒤로 젖혀지고 팔이 풍차처럼
+    const decel = (anim.prevSp || 0) - sp; anim.prevSp = sp;
+    if (decel > 6 && sp < 2.5) anim.skid = 1;
+    anim.skid = Math.max(0, anim.skid - dt * 2.2);
+    // 🕊️ 공중 시간: 비행(수평 유지)과 낙하(허우적)를 구분
+    anim.airT = _wp.y > 0.55 ? anim.airT + dt : 0;
+    const flyK = anim.airT > 0.35 && Math.abs(anim.vy) < 2.2 ? Math.min(1, anim.airT) : 0;
+    const fallK = anim.vy < -4.5 ? Math.min(1, (-anim.vy - 4.5) / 6) : 0;
+    // 🌬️ 바람: 가만히 있어도 모자·망토가 펄럭이는 기본 세팅 (느린 돌풍 + 속도 바람)
+    const gust = Math.sin(t * 0.9) * 0.5 + Math.sin(t * 2.7 + 1.3) * 0.3 + Math.sin(t * 6.1) * 0.2;
+    [anim.wind, anim.windVel] = spring(anim.wind, anim.windVel, gust * 0.5 + dashK * 1.6 + runK * 0.7 + flyK * 0.8, 26, 4.5, dt);
+    [anim.capeFlap, anim.capeVel] = spring(anim.capeFlap, anim.capeVel, anim.wind, 34, 3.2, dt);   // 옷자락 스프링 체인(늦게 따라옴)
+    [anim.hatFlap, anim.hatVel] = spring(anim.hatFlap, anim.hatVel, anim.wind * 0.7, 48, 4.2, dt);
+    const M = g.userData.motion || {};
+    const castAge = M.castAt ? now - M.castAt : 99;
+    const castK = castAge < 0.6 ? castAge / 0.6 : 1;              // 시전 진행도
+    const anti = castK < 0.3 ? Math.sin(castK / 0.3 * Math.PI * 0.5) : Math.max(0, 1 - (castK - 0.3) / 0.18);   // anticipation
+    const act = castK >= 0.3 && castK < 0.68 ? Math.sin((castK - 0.3) / 0.38 * Math.PI) : 0;                     // action
+    const fam = { fire: 'throw', frost: 'throw', meteor: 'throw', blackhole: 'throw', bigslash: 'slash',
+      voidgrip: 'summon', kon: 'summon', sinkhole: 'summon', domain: 'summon',
+      aptdrop: 'slam', terra: 'slam', tidal: 'slam', firewave: 'slam', runebeam: 'slam', barrier: 'ward' }[M.castKey] || null;
+    const chLv = Math.max(0, Math.min(1, M.chargeLv || 0));
+    const emoAge = M.emotionAt ? now - M.emotionAt : 99;
+    const emoK = emoAge < 1.1 ? Math.sin(Math.min(1, emoAge / 1.1) * Math.PI) : 0;
+    const hurtAge = M.hurtAt ? now - M.hurtAt : 99;
+    const hurtK = hurtAge < 0.4 ? Math.sin(hurtAge / 0.4 * Math.PI) : 0;
+    const getupAge = M.getupAt ? now - M.getupAt : 99;
+    const getupK = getupAge < 0.55 ? Math.sin(getupAge / 0.55 * Math.PI) : 0;
     anim.phase += dt * (2 + sp * 1.55) * (sp > 0.35 ? 1 : 0);
     anim.land = Math.max(0, anim.land - dt * 3.4);
     anim.crouch = Math.max(0, anim.crouch - dt * 2.6);
@@ -200,18 +245,37 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     const bob = Math.sin(t * Math.PI * 2) * 0.5 + br * 0.5;
     const walkBob = Math.abs(Math.sin(anim.phase)) * 0.055 * moveK;
     const sealLev = g.userData.sealLev || 0;   // 🖐️ 수인 준비 중 살짝 떠올라요
-    inner.position.y = 0.028 + bob * 0.028 * (1 - moveK * 0.6) + walkBob - landSq * 0.05 + sealLev * (0.16 + Math.sin(t * 3.2) * 0.02);
+    const weightShift = Math.sin(t * 0.55) * 0.02 * (1 - moveK);   // 가만히 설 때 체중이 좌우로 옮겨가요
+    inner.position.y = 0.028 + bob * 0.028 * (1 - moveK * 0.6) + walkBob - landSq * 0.05 + sealLev * (0.16 + Math.sin(t * 3.2) * 0.02)
+      - anti * 0.045 + act * (fam === 'summon' ? 0.1 : 0.03) - chLv * 0.05 + getupK * 0.14
+      + (M.emotion === 'victory' ? emoK * Math.abs(Math.sin(emoAge * 9)) * 0.09 : 0);
+    inner.position.x = weightShift + Math.sin(anim.phase) * 0.02 * moveK;
     const sy = 1 + br * 0.02 + airStretch + dashK * 0.07 - landSq * 0.17 + Math.sin(anim.phase * 2) * 0.028 * moveK;
     const sx = 1 - br * 0.012 - airStretch * 0.65 - dashK * 0.045 + landSq * 0.15;
     inner.scale.set(sx, sy, 1);
     // 기울기: 이동 방향으로 몸이 길어지듯 기울고, 멈추면 스프링으로 늦게 돌아와요
     const leanTarget = dashK * 0.22 + moveK * 0.07;
     [anim.lean, anim.leanVel] = spring(anim.lean, anim.leanVel, leanTarget, 55, 9, dt);
-    inner.rotation.x = anim.lean;
-    inner.rotation.z = Math.sin(t * 1.7) * 0.018 + Math.sin(anim.phase) * 0.045 * moveK;
-    coat.scale.x = 1 + br * 0.045 + landSq * 0.08;
-    if (cape) cape.rotation.x = Math.sin(t * 2.1 - 0.7) * 0.05 + dashK * 0.5 + moveK * 0.16;
-    for (const [o, base, amp, lag] of sway) o.rotation.z = base + Math.sin(t * 2.3 - lag) * amp - anim.leanVel * 0.04;
+    inner.rotation.x = anim.lean - anim.skid * 0.3 + flyK * 0.32 - fallK * 0.18
+      + (fam === 'slam' ? -anti * 0.22 + act * 0.34 : fam === 'throw' ? -anti * 0.16 + act * 0.2 : fam === 'summon' ? -act * 0.14 : 0)
+      - chLv * 0.12 - hurtK * 0.22;
+    inner.rotation.z = Math.sin(t * 1.7) * 0.018 + Math.sin(anim.phase) * 0.045 * moveK + anim.bank + weightShift * 1.4
+      + (fam === 'slash' ? -anti * 0.3 + act * 0.42 : 0) + hurtK * 0.18 + getupK * 0.25;
+    inner.rotation.y = (fam === 'throw' ? -anti * 0.4 + act * 0.5 : fam === 'slash' ? -anti * 0.55 + act * 0.7 : 0) + anim.bank * 0.4;
+    coat.scale.x = 1 + br * 0.045 + landSq * 0.08 + Math.abs(anim.capeFlap) * 0.03;
+    coat.rotation.z = anim.capeFlap * 0.05 + Math.sin(t * 3.1 - 0.9) * 0.012;   // 코트 자락 펄럭임
+    if (cape) { cape.rotation.x = Math.sin(t * 2.1 - 0.7) * 0.06 + anim.capeFlap * 0.34 + dashK * 0.5 + moveK * 0.16;
+      cape.rotation.z = anim.capeFlap * 0.1 + Math.sin(t * 4.3 - 1.6) * 0.03 * (0.4 + Math.abs(anim.wind)); }
+    for (const [o, base, amp, lag] of sway) o.rotation.z = base + Math.sin(t * 2.3 - lag) * amp * (1 + Math.abs(anim.wind) * 0.9) - anim.leanVel * 0.04 + anim.hatFlap * amp * 1.6;
+    // 👁️ 시선·깜빡임·표정: 눈이 천천히 돌아다니고, 놀람/집중/승리로 바뀌어요
+    const blink = (t % 3.7) < 0.11 ? 0.12 : 1;
+    const gazeX = Math.sin(t * 0.43) * 0.035 + Math.sin(t * 1.31) * 0.012;
+    eyeDot.position.x = 0.16 + gazeX + (fam ? 0.02 : 0);
+    eyeDot.position.y = 1.52 + Math.sin(t * 0.71) * 0.018 + (M.emotion === 'surprise' ? emoK * 0.03 : 0);
+    const eyeS = (M.emotion === 'surprise' ? 1 + emoK * 0.9 : M.emotion === 'focus' || chLv > 0.6 ? 0.75 : 1) * (1 + hurtK * 0.5);
+    eyeDot.scale.set(eyeS, eyeS * blink, 1);
+    brow.rotation.z = (M.emotion === 'focus' || chLv > 0.3 ? -0.42 : M.emotion === 'surprise' ? 0.3 * emoK : 0) + Math.sin(t * 1.9) * 0.03;
+    brow.position.y = 1.635 + (M.emotion === 'surprise' ? emoK * 0.035 : 0);
     // 팔: 다리와 반대로 스윙, 팔꿈치·손목은 한 박자 늦게, 스윙 끝에서 팔이 살짝 늘어나요
     for (let i = 0; i < 2; i++) {
       const A = arms[i], dir = i === 0 ? 1 : -1;
@@ -226,6 +290,28 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
       A.el.scale.y = 1 + Math.abs(anim.armVel[i]) * 0.045;         // 팔 늘어남
       A.wr.rotation.x = Math.sin(t * 2.6 + i * 2.1) * 0.14 - anim.armVel[i] * 0.16;   // 손목 늦은 흔들림
       A.wr.rotation.z = A.sx * Math.sin(t * 1.8 + i) * 0.08;
+      // 🎭 시전 자세(스킬 계열별) + 차징 자세 + 감정 — 기본 스윙 위에 얹어요
+      if (fam === 'throw' && i === 1) { A.sh.rotation.x += anti * 1.15 - act * 1.9; A.el.rotation.x += anti * 0.7 - act * 0.5; }
+      else if (fam === 'slash') { A.sh.rotation.x += -anti * 1.3 + act * 1.7; A.sh.rotation.z += A.sx * (anti * 0.5 - act * 0.7); }
+      else if (fam === 'summon') { A.sh.rotation.x += -anti * 0.5 - act * 1.55; A.sh.rotation.z += A.sx * (0.25 + act * 0.45); A.el.rotation.x += -act * 0.4; }
+      else if (fam === 'slam') { A.sh.rotation.x += -anti * 1.7 + act * 1.5; A.el.rotation.x += anti * 0.5; }
+      else if (fam === 'ward') { A.sh.rotation.x += -act * 0.95; A.sh.rotation.z += -A.sx * act * 0.55; A.el.rotation.x += -act * 0.8; }
+      if (chLv > 0) {   // 차징: 팔을 뒤로 당겨 부들부들, 손가락이 주문처럼 꿈틀
+        A.sh.rotation.x += chLv * 0.75 + Math.sin(t * (14 + chLv * 22) + i * 2) * 0.035 * chLv;
+        A.el.rotation.x += chLv * 0.55;
+      }
+      if (M.emotion === 'victory' && emoK > 0) { A.sh.rotation.x += -emoK * 2.4; A.sh.rotation.z += A.sx * emoK * 0.4; }
+      if (hurtK > 0) { A.sh.rotation.x += -hurtK * 0.9; A.el.rotation.x += -hurtK * 0.7; }   // 움찔하며 가드
+      A.sh.rotation.x += flyK * (-0.9 + Math.sin(t * 3.4 + i * Math.PI) * 0.22)   // 비행: 팔 벌려 균형
+        + fallK * (-2.2 + Math.sin(t * 13 + i * Math.PI) * 0.55)                 // 낙하: 허우적
+        + anim.skid * Math.sin(t * 16 + i * Math.PI) * 0.8;                       // 스키드 풍차
+      A.sh.rotation.z += flyK * A.sx * 0.55;
+      // 🖐️ 손가락 주문 동작: 시전·차징·수인 때 손가락이 차례로 꿈틀거려요
+      const wig = Math.max(act, chLv, sealLev);
+      A.fingers.forEach((fg, fi) => {
+        fg.rotation.z = Math.sin(t * (6 + wig * 16) + fi * 1.9 + i * 2.4) * (0.08 + wig * 0.5);
+        fg.scale.y = 1 + wig * 0.35 * (0.5 + 0.5 * Math.sin(t * 9 + fi * 2.2));
+      });
       // 🖐️ 오른팔이 실제 오른손을 부드럽게 따라가요(수인 준비 땐 더 크게)
       const hf = g.userData.handFollow;
       if (i === 1 && hf && hf.on) {
@@ -236,16 +322,27 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
         A.wr.rotation.z += hf.x * 0.3 * kk;
       }
     }
-    // 다리: 무릎 굽힘·발목 탄성, 보폭 끝에서 다리가 늘어나고 착지 때 눌려요
+    // 🦵 달리기 사이클 분화: 허벅지(hip)→무릎(knee)→정강이→발목(ankle)→발가락(toe)이 위상을 어긋나게 이어져요.
+    // 접지(contact) 눌림 → 차기(push-off) 발가락까지 → 공중(swing) 무릎 접어 넘기기 → 착지 준비.
     for (let i = 0; i < 2; i++) {
       const L = legs[i];
-      const target = Math.sin(anim.phase + (i ? 0 : Math.PI)) * moveK;
+      const ph = anim.phase + (i ? 0 : Math.PI);
+      const target = Math.sin(ph) * moveK;
       [anim.legSwing[i], anim.legVel[i]] = spring(anim.legSwing[i], anim.legVel[i], target, 85, 10, dt);
       const sw = anim.legSwing[i];
-      L.hip.rotation.x = sw * 0.85 - dashK * 0.3;
-      L.knee.rotation.x = Math.max(0, -Math.cos(anim.phase + (i ? 0 : Math.PI))) * (0.25 + moveK * 0.85) + landSq * 0.55;
-      L.hip.scale.y = 1 + Math.abs(sw) * 0.13 * moveK - landSq * 0.12;   // 다리 늘어남/눌림
-      L.ankle.rotation.x = -sw * 0.5 + Math.sin(anim.phase * 2 + i * Math.PI) * 0.18 * moveK - landSq * 0.3;
+      const amp = 0.55 + runK * 0.75;                                   // 달릴수록 보폭 크게
+      L.hip.rotation.x = sw * amp - dashK * 0.3 + flyK * 0.35 + fallK * Math.sin(t * 11 + i * Math.PI) * 0.5;
+      // 무릎: 다리가 뒤로 차인 뒤 접혀 앞으로 넘어올 때 가장 많이 굽어요
+      const kneeBend = Math.max(0, Math.sin(ph - 2.1)) ** 1.4;
+      L.knee.rotation.x = kneeBend * (0.35 + moveK * 0.7 + runK * 0.85) + landSq * 0.55 + flyK * 0.3;
+      L.hip.scale.y = 1 + Math.abs(sw) * 0.13 * moveK - landSq * 0.12;   // 허벅지 늘어남/눌림
+      L.knee.scale.y = 1 + kneeBend * 0.1 * runK;                       // 정강이 탄성
+      // 발목: 접지 때 뒤꿈치→발바닥 롤, 차기 때 발끝으로 밀어요
+      const roll = Math.sin(ph + 0.7);
+      L.ankle.rotation.x = -sw * 0.45 + roll * (0.16 + runK * 0.34) * moveK - landSq * 0.3 + flyK * 0.55;
+      // 발가락: 차고 나가는 마지막 순간에만 굽었다 펴져요
+      const toeOff = Math.max(0, Math.sin(ph + 1.5)) ** 3;
+      L.toe.rotation.x = -toeOff * (0.3 + runK * 0.65) * moveK + flyK * 0.3;
     }
   };
   ring.onBeforeRender = breatheTick; coat.onBeforeRender = breatheTick;   // 그룹이 아닌 메시에 붙여야 렌더 때 불려요(시간 기반이라 중복 호출돼도 같아요)

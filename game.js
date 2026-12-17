@@ -3788,6 +3788,11 @@ function payAdvKi(cost) {
   advKiCells -= cost; paintAdvDomainBtn();
 }
 const _advCastGuard = {};
+function advMotion() {   // 🎭 라인 히어로 모션 신호 찾기
+  if (!playerModel) return null;
+  for (const c of playerModel.children) if (c.userData && c.userData.motion) return c.userData.motion;
+  return null;
+}
 function castAdvTen(key) {
   const _now = performance.now();
   if (_now - (_advCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
@@ -3800,6 +3805,7 @@ function castAdvTen(key) {
     payAdvKi(_cost);
   }
   { const w = advWeaveHands(); if (w) w.burst(key); }   // 🧶 파도=잎 소용돌이 · 지형=바위 들어올리기 손짓
+  { const _m = advMotion(); if (_m) { _m.castKey = key; _m.castAt = performance.now() * .001; } }
   if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
@@ -3829,7 +3835,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.46');
+      const mod = await import('./battle/voice.js?v=2026.12.17.47');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3975,6 +3981,7 @@ function updateAdv(dt) {
   if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1.68 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
   stepAdvCharge(dt);   // 🔥❄️ 차징 구체·게이지
+  { const _m = advMotion(); if (_m) _m.chargeLv = advChg ? clamp((performance.now() - advChg.t0) / 1200, 0, 1) : 0; }
   { const w = advWeaveHands(); if (w) { const ci = advHandOn && advHands && advHands.chargeInfo ? advHands.chargeInfo() : null;
     w.update(dt, { fp: fpBlend, charging: !!advChg, key: advChg ? advChg.key : '', level: advChg ? clamp((performance.now() - advChg.t0) / 1200, 0, 1) : 0,
       hand: ci ? { on: true, x: ci.ax || 0, y: ci.ay || 0, spread: clamp(.5 + (ci.depth || 0) * .35, 0, 1) } : (advHands && advHands.followInfo && advHands.followInfo().on ? (() => { const f = advHands.followInfo(); return { on: true, x: f.x, y: f.y, spread: clamp(.5 + (f.depth || 0) * .35, 0, 1) }; })() : null),
@@ -4070,7 +4077,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.46');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.47');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5994,7 +6001,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.46';
+const APP_VERSION = '2026.12.17.47';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
