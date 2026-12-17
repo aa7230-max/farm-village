@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.60';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.60';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.60';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.60';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.60';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.60';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.60';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.60';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.60';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.60';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.61';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.61';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.61';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.61';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.61';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.61';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.61';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.61';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.61';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.61';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -1692,11 +1692,11 @@ function updateTitans(dt, now) {
       t.mode = 'walk'; moveSpeed = titanSteer(t, dir, 0, dt, now, 3.2);
       if (now - t.stateAt > 430) {
         t.state = 'jump'; t.stateAt = now;
-        const flight = clamp(playerDist / 30, .72, 1.25);
-        const aim = S.pos.clone().addScaledVector(S.vel, flight * .72);
+        const flight = clamp(playerDist / 34, .72, 1.45);
+        const aim = S.pos.clone().addScaledVector(S.vel, flight * ((S.wire || S.flyTarget) ? .95 : .72));   // 와이어 궤적 예측
         const jumpDir = aim.sub(t.pos).setY(0); const jd = Math.max(1, jumpDir.length()); jumpDir.normalize();
-        t.vel.copy(jumpDir).multiplyScalar(clamp(jd / flight, 16, 29));
-        t.vy = 12.5 + t.stage * 1.1 + clamp(playerDist * .045, 0, 3.5); t.jumpY = Math.max(t.jumpY, .01);
+        t.vel.copy(jumpDir).multiplyScalar(clamp(jd / flight, 16, 38));
+        t.vy = 13.5 + t.stage * 1.2 + clamp(playerDist * .055, 0, 5) + clamp(S.pos.y * .12, 0, 6);   // 높은 와이어까지 닿게 t.jumpY = Math.max(t.jumpY, .01);
         t.squashV += 2.6; burst(t.pos.clone().add(V3(0, .5, 0)), 0xd8c8ae, 14, 7, .7, 1.6);
         mangaWord('쿵 !', false); vibrate(35);
       }
@@ -1707,14 +1707,22 @@ function updateTitans(dt, now) {
       const wantYaw = Math.atan2(t.vel.x, t.vel.z);
       t.yaw += clamp(angleDelta(wantYaw, t.yaw), -dt * .6, dt * .6);
       moveSpeed = Math.hypot(t.vel.x, t.vel.z);
+      if ((S.wire || S.flyTarget) && !S.grabbed && playerDist < 13 * t.mesh.scale && Math.abs((t.pos.y + t.jumpY + t.mesh.height * .85) - S.pos.y) < 11 && now - t.attackAt > 1800 && now >= S.barrierUntil) {
+        t.attackAt = now; S.hurtAt = now; S.hp = Math.max(0, S.hp - 12);
+        const away = S.pos.clone().sub(t.pos).setY(0).normalize(); S.vel.addScaledVector(away, 26); S.vel.y -= 6;
+        S.wire = null; wireLine.visible = anchorMark.visible = false;   // 와이어 끊고 떨어뜨려요
+        burst(S.pos.clone().add(V3(0, 1.2, 0)), 0xff5555, 20, 9, .6, 1.3);
+        toast('👹 거인이 점프해 와이어를 쳤어요!'); mangaWord('휘익 !', true); vibrate([50, 30, 70]); updateHud();
+        if (S.hp <= 0) endGame(false);
+      }
       if (t.jumpY <= 0 && t.vy < 0) {
-        t.jumpY = 0; t.vy = 0; t.state = 'stalk'; t.stateAt = now; t.nextJump = now + rand(4200, 7800);
+        t.jumpY = 0; t.vy = 0; t.state = 'stalk'; t.stateAt = now; t.nextJump = now + rand(3000, 5600);
         t.squashV -= 3.4; t.vel.multiplyScalar(.42);
         burst(t.pos.clone().add(V3(0, .6, 0)), 0xd8c8ae, 24, 9, .9, 2);
         if (playerDist < 55) S.shake = Math.max(S.shake, .75);
         mangaWord('쿠와앙 !', true); vibrate([45, 25, 60]);
         damageBuildings(t.pos.clone(), .1, 1, '거인 착지');
-        if (playerDist < 10.5 * t.mesh.scale && S.pos.y < t.mesh.height * .85) grabPlayer(t, now);
+        if (playerDist < 12.5 * t.mesh.scale && S.pos.y < t.mesh.height * 1.05) grabPlayer(t, now);
       }
     } else if (t.aggro && pB && S.pos.y > t.mesh.height * .72) {
       // 지붕 위 플레이어: 건물 벽을 기어 올라와 잡아먹으려 해요
@@ -1732,7 +1740,7 @@ function updateTitans(dt, now) {
     } else if (t.aggro) {
       t.mode = 'walk'; if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 11);
       // 거리마다 다른 리듬: 멀면 성큼성큼, 가까우면 달리고, 중간 거리에서는 웅크렸다 점프해 덤벼들어요.
-      if (playerDist > 23 && playerDist < 62 && S.pos.y < t.mesh.height * 1.25 && now >= t.nextJump) {
+      if (playerDist > 18 && playerDist < 88 && (S.pos.y < t.mesh.height * 1.7 || S.wire || S.flyTarget) && now >= t.nextJump) {   // v61 건물 사이 점프해 와이어 플레이어 추격
         t.state = 'crouch'; t.stateAt = now; toast('👹 거인이 웅크렸어요 — 점프해 덤벼듭니다!', 1300); vibrate(40);
       }
       const burstRun = .82 + Math.max(0, Math.sin(now * .00045 + t.seed * 3.1)) * .48;   // 계속 같은 속도가 아니라 몰아 달렸다 숨 고르기
@@ -1923,7 +1931,7 @@ function updatePlayer(dt) {
   if (move.lengthSq() > 1) move.normalize();
   const airborne = S.pos.y > groundHeight(S.pos) + .35;
   const gathering = (S.gatherHeld || S.gatherHand) && S.ki < 100;
-  if (S.ki < 100) { const _bk = S.ki; S.ki = Math.min(100, S.ki + (gathering ? 42 : 7) * dt); if (_bk < 99.5 && S.ki >= 99.5) armKiCombo(true); } // v55 자연 회복 7/초 + 기 모으기 42/초
+  if (S.ki < 100) { const _bk = S.ki; S.ki = Math.min(100, S.ki + (gathering ? 55 : 14) * dt); if (_bk < 99.5 && S.ki >= 99.5) armKiCombo(true); } // v61 기 자동 회복 14/초 + 기 모으기 55/초
   if (gathering) {
     const beforeKi = S.ki;
     if (beforeKi < 99.5 && S.ki >= 99.5) armKiCombo(true);
@@ -2205,10 +2213,10 @@ function voiceCommand(cands, isFinal = true) { // 후보 전부 점수화(공유
   const shown = hit.text || list[0].text;
   $('voiceText').textContent = `🎙️ “${shown}”${hit.key ? ' → ' + (hit.label || VOICE_LABEL[hit.key] || hit.key) + (r.ambiguous && !useExtra ? ' ? 애매해요' : r.confirm && !useExtra ? ' ✓확인' : '') : ''}`;
   if (!hit.key || (r.ambiguous && !useExtra)) return false;
-  if (!isFinal && hit.score < 76) return false;
+  if (!isFinal && hit.score < 68) return false;   // v61 부분 인식 더 빨리 실행
   if (isFinal && hit.score < 50) return false;
   const now = performance.now();
-  if (hit.key === lastVoiceKey && now - lastVoiceAt < 700) return true; // 부분→최종 중복 방지
+  if (hit.key === lastVoiceKey && now - lastVoiceAt < 450) return true; // 부분→최종 중복 방지
   lastVoiceKey = hit.key; lastVoiceAt = now;
   const NUM = { shadow:18, barrier:0, fire:1, frost:2, meteor:3, blackhole:4, voidgrip:5, kon:6, sinkhole:7, bigslash:8, aptdrop:9, tidal:10, runebeam:11, firewave:12, terra:13, shadow:18 };
   if (hands && hands.confirmSealVoice && sealPrep && sealPrep.key === hit.key && hands.confirmSealVoice(hit.key)) return true;
@@ -2256,7 +2264,7 @@ async function toggleVoice() {
       voiceCommand(cands, e.results[i].isFinal); // 후보 5개 동시 점수화 + 부분 인식 조기 실행
     }
   };
-  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 450; recognition._wait = Math.min(2500, w * 1.55); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
+  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 180; recognition._wait = Math.min(1200, w * 1.4); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} recognition.start();
   toast('음성 켜짐 · “슬로우 / 결계·1번~13번 / 영역전개 / 와이어 / 베기”');
@@ -2328,7 +2336,7 @@ function resetGame(stageArg, opts = {}) {
   wireLine.visible = anchorMark.visible = false; railLine.visible = selectMark.visible = false; railRings.forEach((r) => { r.visible = false; });
   $('startPanel').style.display = 'none'; $('endPanel').hidden = true;
   applyStageTheme(stage); saveProgress({ stage });
-  camera.position.set(0, 64, WORLD + 90); // 벽 너머에서 새 마을을 보며 시작
+  camera.position.set(0, 64, WORLD + 90); S.shake = 0; S.cameraKick = 0; S.last = performance.now(); // 벽 너머에서 새 마을을 보며 시작(떨림 방지 초기화)
   startWave(); updateHud(); refreshStageSelect();
 }
 function endGame(won) {
@@ -2407,9 +2415,11 @@ function loop(nowMs) {
     camera.lookAt(0, 12, 0);
     playerMesh.root.position.copy(S.pos);
   }
-  if (S.playing && nowMs < S.introUntil) { // 벽 너머 새 마을이 보이는 인트로 카메라
-    const k = 1 - clamp((S.introUntil - nowMs) / 2600, 0, 1);
-    camera.position.lerp(V3(0, 64 - k * 40, WORLD + 90 - k * (WORLD + 52)), .045);
+  if (S.playing && nowMs < S.introUntil) { // v61 인트로 떨림 수정: 프레임률 무관 고정 궤도 + 흔들림 0
+    const raw = 1 - clamp((S.introUntil - nowMs) / 2600, 0, 1);
+    const k = raw * raw * (3 - 2 * raw);
+    S.shake = 0; S.cameraKick = 0;
+    camera.position.set(0, 64 - k * 40, WORLD + 90 - k * (WORLD + 52));
     camera.lookAt(0, 16, 0);
   }
   weave.update(dt, { fp: S.fp && S.playing ? 1 : 0, charging: !!titanChg, key: titanChg ? titanChg.key : '',

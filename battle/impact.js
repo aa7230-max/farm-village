@@ -23,28 +23,29 @@ function ensure() {
 function drawLines(k, enemy) {
   const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2;
   const c = calm(), off = flashOff();
-  const cap = off ? 0.16 : c === 'quiet' ? 0.36 : c === 'flashy' ? 0.72 : 0.6;   // 🌑 노출 캡: 흰 화면으로 날아가지 않게
+  const cap = off ? 0.1 : c === 'quiet' ? 0.22 : c === 'flashy' ? 0.42 : 0.34;   // v61 얇게: 화면 덮지 않게 알파 상한 하향
   const a = Math.min(cap, k * cap);
-  const slow = ema > 26;                                   // 자동 품질 하향: 느리면 선 개수 절반
-  const n = Math.round((c === 'quiet' ? 14 : c === 'flashy' ? 34 : 24) * (slow ? 0.5 : 1));
+  const slow = ema > 26;
+  const n = Math.round((c === 'quiet' ? 10 : c === 'flashy' ? 22 : 16) * (slow ? 0.5 : 1));
   ctx.clearRect(0, 0, W, H);
-  // 가장자리 어둠 비네트(흑백 반전 느낌은 어둡게 — 과노출 방지)
-  const g = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.18, cx, cy, Math.max(W, H) * 0.72);
+  const g = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.34, cx, cy, Math.max(W, H) * 0.78);
   g.addColorStop(0, 'rgba(0,0,0,0)');
-  g.addColorStop(1, `rgba(5,3,12,${a})`);
+  g.addColorStop(1, `rgba(5,3,12,${a * 0.45})`);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  if (enemy) { ctx.fillStyle = `rgba(255,40,50,${a * 0.22})`; ctx.fillRect(0, 0, W, 6); ctx.fillRect(0, H - 6, W, 6); }
-  // 집중선: 중심을 비우고 가장자리에서 뻗어요
-  ctx.lineCap = 'round';
+  if (enemy) { ctx.fillStyle = `rgba(255,40,50,${a * 0.18})`; ctx.fillRect(0, 0, W, 4); ctx.fillRect(0, H - 4, W, 4); }
+  // v61 뾰족한 삼각 속도선: 가장자리에서만 짧게, 중심·화면 대부분은 비워요
   for (let i = 0; i < n; i++) {
-    const ang = (i / n) * Math.PI * 2 + (impactState.frames % 7) * 0.13;
-    const r0 = Math.min(W, H) * (0.2 + (i % 3) * 0.06), r1 = Math.max(W, H) * (0.62 + (i % 4) * 0.06);
-    ctx.strokeStyle = i % 4 === 0 && !off ? `rgba(255,255,255,${a * 0.85})` : `rgba(8,6,16,${a})`;
-    ctx.lineWidth = i % 4 === 0 ? 4 : 8;
+    const ang = (i / n) * Math.PI * 2 + (impactState.frames % 7) * 0.13 + (i % 3) * 0.05;
+    const r0 = Math.min(W, H) * (0.34 + (i % 3) * 0.05), r1 = Math.max(W, H) * (0.58 + (i % 4) * 0.045);
+    const dx = Math.cos(ang), dy = Math.sin(ang) * 0.72;
+    const px = -dy, py = dx, half = (i % 4 === 0 ? 1.1 : 1.7);   // 굵기 2~3px 수준
+    const x0 = cx + dx * r0, y0 = cy + dy * r0, x1 = cx + dx * r1, y1 = cy + dy * r1;
+    ctx.fillStyle = i % 4 === 0 && !off ? `rgba(255,255,255,${a * 0.8})` : `rgba(8,6,16,${a})`;
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0 * 0.72);
-    ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1 * 0.72);
-    ctx.stroke();
+    ctx.moveTo(x0, y0);                       // 뾰족한 안쪽 끝
+    ctx.lineTo(x1 + px * half, y1 + py * half);
+    ctx.lineTo(x1 - px * half, y1 - py * half);
+    ctx.closePath(); ctx.fill();
   }
 }
 function tick(now) {

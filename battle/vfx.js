@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.60';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.61';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -621,6 +621,104 @@ export function createVfx(THREE, scene, opts = {}) {
     return false;
   }
 
+
+  /* ✋ 손 출발 빔·차원 포털·실 줄기 (v61): 스킬이 내 손/내 뒤 차원에서 시작되는 게 보이게.
+     원통 2겹(흰 코어+색 외피)+손바닥 빛+마법진 고리만, 풀 상한·노출 캡 안. */
+  const _up = new THREE.Vector3(0, 1, 0);
+  function beamMesh(a, dir, len, radius, color, opacity, additive = true) {
+    const m = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: pal(color), transparent: true, opacity: opacity * fxAlpha(), depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));
+    m.scale.set(radius, Math.max(0.01, len), radius);
+    m.position.copy(a).addScaledVector(dir, len / 2);
+    m.quaternion.setFromUnitVectors(_up, dir.clone().normalize());
+    return m;
+  }
+  function handBeam(from, to, color = 0x9fe4ff, o = {}) {
+    if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return null;
+    const a = from.clone(), dir = to.clone().sub(a); const total = dir.length() || 1; dir.divideScalar(total);
+    const len = Math.min(total, o.maxLen || 26);
+    const g = new THREE.Group(); const mats = [];
+    const outer = beamMesh(a, dir, len, o.radius || 0.16, color, 0.5); mats.push(outer.material);
+    const core = beamMesh(a, dir, len, (o.radius || 0.16) * 0.45, 0xffffff, 0.95); mats.push(core.material);
+    const palm = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: pal(color), transparent: true, opacity: 0.95 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending }));
+    palm.position.copy(a); palm.scale.setScalar(o.palm || 1.5); mats.push(palm.material);
+    const ringM = new THREE.Mesh(G.thinRing, new THREE.MeshBasicMaterial({ color: pal(color), transparent: true, opacity: 0.9 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    ringM.position.copy(a).addScaledVector(dir, 0.25); ringM.scale.setScalar(o.ring || 0.85);
+    ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); mats.push(ringM.material);
+    g.add(outer, core, palm, ringM); scene.add(g);
+    const e = { kind: 'handbeam', m: g, mats, outer, core, palm, ringM, a, dir, len, radius: o.radius || 0.16, t: 0, dur: o.dur || 0.55 };
+    fx.push(e);
+    for (let i = 0; i < (Q ? 5 : 3); i++) { const p = a.clone().addScaledVector(dir, 0.4 + i * 0.55); spark(p, i % 2 ? 0xffffff : color, { vx: dir.x * 5, vy: dir.y * 5, vz: dir.z * 5, g: 0, life: 0.4, s: 0.3, bounce: false }); }
+    return e;
+  }
+  function stepHandBeam(e, dt) {
+    const k = e.t / e.dur, grow = Math.min(1, e.t / 0.12), fade = 1 - Math.max(0, (k - 0.45) / 0.55);
+    const len = e.len * grow;
+    for (const [mesh, r] of [[e.outer, e.radius], [e.core, e.radius * 0.45]]) {
+      mesh.scale.set(r * (0.7 + 0.5 * fade), Math.max(0.01, len), r * (0.7 + 0.5 * fade));
+      mesh.position.copy(e.a).addScaledVector(e.dir, len / 2);
+    }
+    e.mats.forEach((m, i) => { m.opacity = (i === 0 ? 0.5 : i === 1 ? 0.95 : i === 2 ? 0.95 : 0.9) * fxAlpha() * fade; });
+    e.palm.scale.setScalar(1.5 * (0.75 + 0.45 * fade));
+    e.ringM.rotation.z += dt * 7;
+    if (e.t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); return true; }
+    return false;
+  }
+  /* 🌀 내 뒤 차원 포털: 검은 원+보라/붉은 고리 2겹이 열리며 소환물이 길게 뻗어 나와요 */
+  function dimensionPortal(pos, lookAt, color = 0x8a5cff, o = {}) {
+    if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return null;
+    const g = new THREE.Group(); g.position.copy(pos); const mats = [];
+    const disc = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ color: 0x07030f, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide })); mats.push(disc.material);
+    const r1 = new THREE.Mesh(G.thinRing, new THREE.MeshBasicMaterial({ color: pal(color), transparent: true, opacity: 0.95 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); mats.push(r1.material);
+    const r2 = new THREE.Mesh(G.thinRing, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); r2.scale.setScalar(0.78); mats.push(r2.material);
+    const shards = new THREE.Group();
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; const s = new THREE.Mesh(G.shard, r1.material); s.position.set(Math.cos(a) * 1.12, Math.sin(a) * 1.12, 0); s.scale.set(0.09, 0.3, 0.09); s.rotation.z = a; shards.add(s); }
+    g.add(disc, r1, r2, shards); g.scale.setScalar(0.01);
+    if (lookAt) g.lookAt(lookAt); scene.add(g);
+    const e = { kind: 'portal', m: g, mats, r1, r2, shards, t: 0, dur: o.dur || 1.6, R: o.R || 2.6 };
+    fx.push(e); flashLight(pos.clone(), color, 4.5, 16, 0.5);
+    return e;
+  }
+  function stepPortal(e, dt) {
+    const k = e.t / e.dur, open = Math.min(1, e.t / 0.22), close = 1 - Math.max(0, (k - 0.78) / 0.22);
+    e.m.scale.setScalar(Math.max(0.01, e.R * (0.25 + 0.75 * open) * close));
+    e.r1.rotation.z += dt * 2.6; e.r2.rotation.z -= dt * 3.8; e.shards.rotation.z -= dt * 1.4;
+    e.mats.forEach((m, i) => { if (i) m.opacity = (i === 1 ? 0.95 : 0.7) * fxAlpha() * close; });
+    if (e.t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); return true; }
+    return false;
+  }
+  /* 🧵 실 줄기: 손에서 땅/상대까지 곡선으로 뻗는 보라 실 여러 가닥 — 시작점이 손인 게 보여요 */
+  function tetherThreads(from, to, color = 0xa06bff, o = {}) {
+    if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return null;
+    const g = new THREE.Group(); const mats = [];
+    const n = o.n || (Q ? 5 : 3), segs = 9;
+    const dir = to.clone().sub(from); const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    for (let j = 0; j < n; j++) {
+      const mat = new THREE.MeshBasicMaterial({ color: pal(j === 0 ? 0xffffff : color), transparent: true, opacity: (j === 0 ? 0.95 : 0.75) * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      mats.push(mat);
+      const off = (j - (n - 1) / 2) * 0.34, sag = (o.sag ?? 1.6) * (0.7 + Math.abs(off));
+      let prev = from.clone();
+      for (let i = 1; i <= segs; i++) {
+        const t = i / segs, bend = Math.sin(t * Math.PI);
+        const p = from.clone().lerp(to, t).addScaledVector(side, off * bend); p.y -= sag * bend * 0.35; p.y += Math.sin(t * 9 + j * 2.1) * 0.12 * bend;
+        const d = p.clone().sub(prev), len = d.length() || 0.01;
+        const seg = beamMesh(prev, d.normalize(), len, j === 0 ? 0.055 : 0.04, j === 0 ? 0xffffff : color, 1);
+        seg.material.dispose(); seg.material = mat; g.add(seg); prev = p;
+      }
+    }
+    const palm = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: pal(color), transparent: true, opacity: 0.95 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending }));
+    palm.position.copy(from); palm.scale.setScalar(1.6); mats.push(palm.material); g.add(palm);
+    scene.add(g);
+    const e = { kind: 'threads', m: g, mats, palm, t: 0, dur: o.dur || 1.15 };
+    fx.push(e); return e;
+  }
+  function stepThreads(e, dt) {
+    const k = e.t / e.dur, fade = Math.min(1, e.t / 0.1) * (1 - Math.max(0, (k - 0.55) / 0.45));
+    e.mats.forEach((m, i) => { m.opacity = (i === e.mats.length - 1 ? 0.95 : i === 0 ? 0.95 : 0.75) * fxAlpha() * fade * (0.82 + 0.18 * Math.sin(e.t * 22 + i)); });
+    e.palm.scale.setScalar(1.6 * (0.8 + 0.35 * fade));
+    if (e.t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); return true; }
+    return false;
+  }
+
   /* ══════════════ 탄 계열 ══════════════ */
   /** 일반 유도 탄: 화염구·화살·관통 화살·블랙홀 씨앗 */
   function projectile(skill, from, target, onArrive, o = {}) {
@@ -1145,13 +1243,13 @@ export function createVfx(THREE, scene, opts = {}) {
   // 집중선·속도선: 중심에서 뻗는 얇은 검은 선
   function focusLines(pos, color = null, R = 4, dur = 0.45) { color = color ?? inkCol();
     return inkGroup(pos, dur, (g, bas) => {
-      const n = inkN(18);
+      const n = inkN(12);   // v61 더 얇고 뾰족하게, 화면 덮지 않게
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + rnd(-0.08, 0.08), len = R * rnd(0.5, 1);
-        const line = new THREE.Mesh(G.box, bas(i % 4 === 0 ? color : inkCol(), 0.78));
-        line.scale.set(len, 0.035, 0.02);
+        const line = new THREE.Mesh(G.spike, bas(i % 4 === 0 ? color : inkCol(), 0.62));   // 뾰족한 삼각 선
+        line.scale.set(0.022, len, 0.014);
         line.position.set(Math.cos(a) * (R * 0.55 + len / 2), Math.sin(a) * (R * 0.55 + len / 2), 0);
-        line.rotation.z = a; g.add(line);
+        line.rotation.z = a - Math.PI / 2; g.add(line);
       }
     });
   }
@@ -1160,7 +1258,7 @@ export function createVfx(THREE, scene, opts = {}) {
     if (calm === 'quiet') return null;
     return inkGroup(pos, dur, (g, bas) => {
       const m = bas(inkCol(), 0.88);
-      for (const [x, y, w, h] of [[0, R, R * 2.2, 0.14], [0, -R, R * 2.2, 0.14], [-R * 1.1, 0, 0.14, R * 2.1], [R * 1.1, 0, 0.14, R * 2.1]]) {
+      for (const [x, y, w, h] of [[0, R, R * 2.2, 0.05], [0, -R, R * 2.2, 0.05], [-R * 1.1, 0, 0.05, R * 2.1], [R * 1.1, 0, 0.05, R * 2.1]]) {
         const bar = new THREE.Mesh(G.box, m); bar.scale.set(w, h, 0.02); bar.position.set(x, y, 0); g.add(bar);
       }
     });
@@ -2892,6 +2990,12 @@ export function createVfx(THREE, scene, opts = {}) {
       } else if (e.kind === 'light') {
         e.m.intensity = e.peak * (1 - k) * (1 - k);
         if (done) { e.m.intensity = 0; e.m.position.set(0, -50, 0); lights--; }
+      } else if (e.kind === 'handbeam') {
+        if (stepHandBeam(e, dt)) done = true;
+      } else if (e.kind === 'portal') {
+        if (stepPortal(e, dt)) done = true;
+      } else if (e.kind === 'threads') {
+        if (stepThreads(e, dt)) done = true;
       } else if (e.kind === 'clock') {
         if (stepClock(e, dt)) done = true;
       } else if (e.kind === 'bolt') {
@@ -3017,7 +3121,7 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.kind === 'hexshard') { e.m.visible = false; hexPool.push(e.m); hexLive--; continue; }
       if (e.kind === 'chunk' && e.pooled) { e.m.visible = false; chunkPool.push(e.m); chunkLive--; continue; }
       if (e.kind === 'mesh') e.m.material.dispose();
-      if (e.kind === 'ink') (e.mats || []).forEach((m) => m.dispose());
+      if (e.kind === 'ink' || e.kind === 'handbeam' || e.kind === 'portal' || e.kind === 'threads') (e.mats || []).forEach((m) => m.dispose());
       if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash' || e.kind === 'aptdrop' || e.kind === 'tidal' || e.kind === 'domainult' || e.kind === 'domainarcher' || e.kind === 'domainwarrior' || e.kind === 'runebeam' || e.kind === 'firewave' || e.kind === 'terrasplit') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
       if (e.mat2) e.mat2.dispose();
@@ -3042,7 +3146,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, clockCircle, hexShatter, debrisChunks, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
+    explosion, castRing, cleanFx, handBeam, dimensionPortal, tetherThreads, clockCircle, hexShatter, debrisChunks, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; }, setCalm(v) { if (['quiet','normal','flashy'].includes(v)) calm = v; }, get calm() { return calm; }, fxState() { return { calm, live: live.length, fx: fx.length, lights }; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },
