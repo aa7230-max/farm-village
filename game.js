@@ -3681,7 +3681,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.31');
+      const mod = await import('./battle/voice.js?v=2026.12.17.32');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3885,7 +3885,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.31');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.32');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5325,7 +5325,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (window.__MB_ON) return;   // ⚔️ 1:1 마법 배틀 중에는 배틀 화면만 그려요 (battle/battle.js)
   if (DUEL.open) return;   // 아파트 대결 중에는 대결 화면만 그려요
-  if (HS.open) return;     // 거인 방어 중에는 거인 방어 화면만 그려요
+  if (HS.open) return;     // 거인 진격 중에는 거인 진격 화면만 그려요
   try { tick(now); } catch (e) { frameErrors++; if (frameErrors < 5) showErr('FRAME: ' + (e.stack || e.message)); }
   if (doomAnim) { const dd = doomLast ? Math.max(.008, Math.min(.05, (now - doomLast) / 1000)) : .016; doomLast = now; try { doomUpdate(dd); } catch (e) { showErr('DOOM: ' + (e.stack || e.message)); doomAnim = null; } }
   else doomLast = 0;
@@ -5789,7 +5789,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.31';
+const APP_VERSION = '2026.12.17.32';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -6620,7 +6620,7 @@ function duelInvitePrompt(p) {
   const adv = document.createElement('button'); adv.className = 'btn leaf'; adv.textContent = '🌿 같이 모험'; adv.style.marginLeft = '6px';
   const mag = document.createElement('button'); mag.className = 'btn'; mag.textContent = '🔮 마법 배틀'; mag.style.marginLeft = '6px';
   mag.style.cssText += ';background:linear-gradient(160deg,#7a4bd0,#3b2a7a);color:#fff6dc;border-color:#3b2a7a';
-  const hs = document.createElement('button'); hs.className = 'btn'; hs.textContent = '🧱 거인 방어'; hs.style.marginLeft = '6px';
+  const hs = document.createElement('button'); hs.className = 'btn'; hs.textContent = '🧱 거인 진격'; hs.style.marginLeft = '6px';
   const no = document.createElement('button'); no.className = 'btn'; no.textContent = '거절'; no.style.marginLeft = '6px';
   mag.onclick = () => {   // 초대한 친구도 자동으로 마법 배틀로 넘어와요
     d.remove();
@@ -7044,7 +7044,7 @@ function closeDuel() {
 }
 const _bDuel = document.getElementById('bDuel'); if (_bDuel) _bDuel.onclick = openDuel;
 
-/* ================= 거인 방어 =================
+/* ================= 거인 진격 =================
    titan/ 폴더의 입체기동 방어 모드를 화면 위에 열어요. 기존 촛불 숨바꼭질 자리를 교체했어요.
    - 처치/웨이브 보석은 지금 하는 모험에 더해져요 (모험 전이면 다음 모험 시작 때). */
 const HS = { open: false, frame: null, freeze0: false, modal0: false };
@@ -7059,7 +7059,7 @@ function openHideSeek(join) {
   if (NET.code && ROOM_RE.test(NET.code)) q.set('room', NET.code);
   if (join) q.set('join', '1');
   const f = document.createElement('iframe');
-  f.id = 'hsFrame'; f.title = '거인 방어';
+  f.id = 'hsFrame'; f.title = '거인 진격';
   f.src = 'titan/index.html' + (q.toString() ? '?' + q.toString() : '');
   f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:96;background:#9fc7d8';
   document.body.appendChild(f); HS.frame = f;
@@ -7077,7 +7077,7 @@ function hsPayGems() {
   let n = 0; try { n = +localStorage.getItem(HS_GEMS_KEY) || 0; } catch (e) {}
   if (!n || !G || !G.res || HS.open) return;
   G.res.gems += n; try { localStorage.removeItem(HS_GEMS_KEY); } catch (e) {}
-  persistRun(); toast('🧱 거인 방어 보상: 보석 +' + n);
+  persistRun(); toast('🧱 거인 진격 보상: 보석 +' + n);
 }
 window.addEventListener('message', (e) => {
   if (!HS.frame || e.source !== HS.frame.contentWindow || !e.data || typeof e.data !== 'object') return;
@@ -7095,7 +7095,7 @@ function hsInvitePrompt(p) {
   const old = document.getElementById('hsInv'); if (old) old.remove();
   const d = document.createElement('div'); d.id = 'hsInv';
   d.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:95;background:var(--paper);border:3px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:900;color:#4a3320;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:88vw';
-  d.textContent = '🧱 ' + String(p.nick || '친구').slice(0, 10) + '님이 거인 방어에 초대했어요!';
+  d.textContent = '🧱 ' + String(p.nick || '친구').slice(0, 10) + '님이 거인 진격에 초대했어요!';
   const row = document.createElement('div'); row.style.marginTop = '8px';
   const ok = document.createElement('button'); ok.className = 'btn primary'; ok.textContent = '🧱 같이 방어';
   const no = document.createElement('button'); no.className = 'btn'; no.textContent = '다음에'; no.style.marginLeft = '6px';
