@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팜게임 · 거인 방어</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.24">
+<link rel="stylesheet" href="styles.css?v=2026.12.17.25">
 <script src="../vendor/three.min.js"></script>
 <script src="../vendor/fflate.min.js"></script>
 <script src="../vendor/FBXLoader.js"></script>
@@ -66,7 +66,7 @@
   <button id="wireBtn" class="wire">🪝<span>와이어</span></button>
   <button id="slashBtn" class="slash">⚔️<span>베기</span></button>
   <button id="gatherBtn" class="small gather">⚡<span>기 모으기</span></button>
-  <button id="domainBtn" class="domain">💀<span>영역전개 · 2회</span></button>
+  <button id="domainBtn" class="domain">💀<span>영역전개 · 기 풀충전</span></button>
 </nav>
 
 <section id="startPanel">
@@ -76,19 +76,19 @@
     <p>큰 건물 사이를 와이어와 가스로 날아다니며, 마을로 오는 거대한 거인의 <b>목덜미</b>를 베어 마을을 지키세요.</p>
     <div class="how">
       <span>🕹️ 왼쪽 스틱 이동</span>
-      <span>👆 화면 드래그 시점</span>
+      <span>👆 드래그 시점 · 하늘까지 올려다보기</span>
       <span>🪝 와이어 고정·해제</span>
       <span>💨 가스 무한 · 와이어+대시/손으로 분사</span>
       <span>⚔️ 가까이서 베기</span>
       <span>🎙️ “슬로우·와이어·베기·대시”</span>
       <span>🐌 슬로우 버튼/T키/음성 “슬로우” = 거인 느려지고 마법 자동 조준</span>
-      <span>💥 스킬 3번 맞거나 목덜미 크리티컬이면 거인 바로 파괴</span>
+      <span>💥 스킬 2번 맞거나 목덜미 크리티컬이면 거인 바로 파괴 · 맞으면 머리 위 HP 바</span>
       <span>👹 거인이 당신을 보면 향해 덤벼들어요</span>
       <span>✋ 손가락 1 와이어 · 2 가스 · 3 베기 · 4 대시</span>
       <span>🏠 건물 터치 = 그 건물로 자동 비행</span>
       <span>🪢 건물 잇기 = 두 건물 사이 하늘 레일</span>
       <span>🔢 원래 스킬 0~13번 · 음성/버튼/키보드</span>
-      <span>💀 기 4칸 영역전개 · 게임당 2회</span>
+      <span>💀 영역전개 제한 없음 · 기 풀충전(100)을 다 쓰면 발동</span>
       <span>⚡ 기 풀충전 = 스킬 연속 3회 · 기 모으기 빠르게</span><span>🔍 상단 줌 · 👁 1인칭 버튼/P키 · 핀치 줌</span>
       <span>🏚️ 건물은 큰 공격 2번이면 붕괴</span>
     </div>
@@ -107,6 +107,6 @@
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.24"></script>
+<script type="module" src="titan.js?v=2026.12.17.25"></script>
 </body>
 </html>
