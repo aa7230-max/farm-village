@@ -136,3 +136,12 @@ body.speedlines #vignette{background:repeating-conic-gradient(from 0deg at 50% 5
 @media (max-width:620px){.hud-card.center{display:block;max-width:36vw}.hud-card.center span{display:none}#waveText{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#storyCard{top:calc(118px + env(safe-area-inset-top))}}
 
 button,canvas,img{touch-action:none;-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+
+/* v59 방향키 위로·크게 */
+#joy{width:132px;height:132px;left:calc(18px + env(safe-area-inset-left));bottom:calc(92px + env(safe-area-inset-bottom))}
+#joyKnob{width:58px;height:58px;margin:-29px}
+#voiceBtn{bottom:calc(240px + env(safe-area-inset-bottom))}
+#handBtn{bottom:calc(240px + env(safe-area-inset-bottom))}
+#skillDock{left:calc(164px + env(safe-area-inset-left))}
+@media (max-width:760px){#joy{width:116px;height:116px;bottom:calc(82px + env(safe-area-inset-bottom))}#joyKnob{width:52px;height:52px;margin:-26px}#voiceBtn{bottom:calc(212px + env(safe-area-inset-bottom))}#handBtn{bottom:calc(212px + env(safe-area-inset-bottom))}#skillDock{left:calc(140px + env(safe-area-inset-left))}}
+@media (max-height:560px){#joy{width:104px;height:104px;bottom:calc(64px + env(safe-area-inset-bottom))}#voiceBtn{bottom:calc(180px + env(safe-area-inset-bottom))}#handBtn{bottom:calc(180px + env(safe-area-inset-bottom))}}

@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.58';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.58';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.58';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.58';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.58';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.58';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.58';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.58';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.58';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.58';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.59';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.59';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.59';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.59';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.59';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.59';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.59';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.59';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.59';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.59';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -1591,7 +1591,7 @@ function spawnTitan() {
   const hp = Math.round(170 + stage * 95 + idx * 16);
   titans.push({
     mesh, pos, hp, maxHp: hp, stage, idx,
-    speed: 2.1 + stage * 0.38 + rand(0, .5), phase: rand(0, 9), attackAt: 0, smashAt: 0, dead: false, deathAt: 0,
+    speed: 2.85 + stage * 0.46 + rand(0, .55), phase: rand(0, 9), attackAt: 0, smashAt: 0, dead: false, deathAt: 0,
     hitCount: 0, aggro: false, roarAt: 0, mode: 'walk', climbB: null, stunUntil: 0, bornAt: performance.now(),   // 🎨 안개·땅에서 서서히 솟아 등장
   });
   S.spawnedTotal++;
@@ -1637,7 +1637,7 @@ function updateTitans(dt, now) {
     }
   }
   if (S.playing && S.spawnLeft > 0 && now >= S.spawnAt) {
-    spawnTitan(); S.spawnLeft--; S.spawnAt = now + Math.max(1800, 5200 - S.wave * 350);
+    spawnTitan(); S.spawnLeft--; S.spawnAt = now + Math.max(1300, 3600 - S.wave * 300);
   }
   for (let i = titans.length - 1; i >= 0; i--) {
     const t = titans[i];
@@ -1652,9 +1652,9 @@ function updateTitans(dt, now) {
     const dist = toCenter.length();
     const playerDist = t.pos.distanceTo(S.pos);
     // 플레이어를 보면(95m 안) 마을보다 먼저 향해 덤벼들어요.
-    const seesPlayer = S.playing && playerDist < 95;
+    const seesPlayer = S.playing && playerDist < 155;
     if (seesPlayer && !t.aggro) { t.aggro = true; if (now - t.roarAt > 6000) { t.roarAt = now; toast('👹 거인이 당신을 봤어요! 덤벼듭니다!', 1500); vibrate(45); } }
-    if (playerDist > 130) t.aggro = false;
+    if (playerDist > 195) t.aggro = false;
     let dir;
     const pB = playerBuilding();
     const stunned = now < (t.stunUntil || 0);
@@ -1675,7 +1675,7 @@ function updateTitans(dt, now) {
     } else if (t.aggro) {
       t.mode = 'walk'; if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 11);
       dir = S.pos.clone().sub(t.pos).setY(0).normalize();
-      const lunge = playerDist < 26 ? 2.15 : 1.55;
+      const lunge = playerDist < 34 ? 2.85 : 2.05;
       if (playerDist > 8.5 * t.mesh.scale) t.pos.addScaledVector(dir, t.speed * lunge * dt);
       t.mesh.head.lookAt(S.pos.clone().add(V3(0, 1.5, 0)));
       if (playerDist < 7.2 * t.mesh.scale && S.pos.y < t.mesh.height * .8 && now - t.attackAt > 2600) { t.attackAt = now; grabPlayer(t, now); }
@@ -1685,14 +1685,14 @@ function updateTitans(dt, now) {
       if (dist > 25) t.pos.addScaledVector(dir, t.speed * dt);
     }
     // 건물 부수기: 길목 건물을 두 번 때리면 붕괴(1타 균열·기울어짐, 2타 무너짐)
-    if (!stunned && t.mode === 'walk' && now - t.smashAt > 2300) {
+    if (!stunned && t.mode === 'walk' && now - t.smashAt > 1450) {
       for (const b of buildings) {
         if (b.destroyed || b.tower || b === pB) continue;
         if (Math.hypot(t.pos.x - b.x, t.pos.z - b.z) < Math.max(b.w, b.d) / 2 + 6.5 * t.mesh.scale) {
           t.smashAt = now; t.smashAnimAt = now;
-          const r = damageBuildings(V3(b.x, 0, b.z), .1, 1, '거인 주먹');
-          if (r.changed) { S.village = Math.max(0, S.village - 10); S.shake = Math.max(S.shake, .65);
-            toast(b.destroyed ? '🏚️ 거인이 건물을 무너뜨렸어요!' : '🧱 거인이 건물을 때렸어요 — 한 번 더 맞으면 무너져요!', 1900); updateHud();
+          const r = damageBuildings(V3(b.x, 0, b.z), .1, 2, '거인 주먹');
+          if (r.changed) { S.village = Math.max(0, S.village - 16); S.shake = Math.max(S.shake, .65);
+            toast('🏚️ 거인이 건물을 한 번에 무너뜨렸어요! 막아야 해요!', 1900); updateHud();
             if (S.village <= 0) endGame(false); }
           break;
         }
@@ -2055,10 +2055,10 @@ function voiceCommand(cands, isFinal = true) { // 후보 전부 점수화(공유
   const shown = hit.text || list[0].text;
   $('voiceText').textContent = `🎙️ “${shown}”${hit.key ? ' → ' + (hit.label || VOICE_LABEL[hit.key] || hit.key) + (r.ambiguous && !useExtra ? ' ? 애매해요' : r.confirm && !useExtra ? ' ✓확인' : '') : ''}`;
   if (!hit.key || (r.ambiguous && !useExtra)) return false;
-  if (!isFinal && hit.score < 82) return false;
-  if (isFinal && hit.score < 56) return false;
+  if (!isFinal && hit.score < 76) return false;
+  if (isFinal && hit.score < 50) return false;
   const now = performance.now();
-  if (hit.key === lastVoiceKey && now - lastVoiceAt < 1100) return true; // 부분→최종 중복 방지
+  if (hit.key === lastVoiceKey && now - lastVoiceAt < 700) return true; // 부분→최종 중복 방지
   lastVoiceKey = hit.key; lastVoiceAt = now;
   const NUM = { shadow:18, barrier:0, fire:1, frost:2, meteor:3, blackhole:4, voidgrip:5, kon:6, sinkhole:7, bigslash:8, aptdrop:9, tidal:10, runebeam:11, firewave:12, terra:13, shadow:18 };
   if (hands && hands.confirmSealVoice && sealPrep && sealPrep.key === hit.key && hands.confirmSealVoice(hit.key)) return true;
@@ -2102,14 +2102,11 @@ async function toggleVoice() {
   recognition.lang = 'ko-KR'; recognition.continuous = true; recognition.interimResults = true; recognition.maxAlternatives = 5;
   recognition.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const alts = [...e.results[i]].map((r) => r.transcript);
-      // 후보 전부 검사: 명령어가 들어있는 후보를 우선 실행해 인식 정확도를 높여요.
-      let done = false;
-      for (const alt of alts) { if (/슬로|영역|\d+번|번|결계|불꽃|얼음|운석|블랙홀|움켜|콘|싱크홀|아파트|파도|룬|지형|와이어|갈고리|베기|배기|대시|대쉬|가스|날아|기모/.test(alt)) { done = voiceCommand(alt); if (done) break; } }
-      if (!done && alts[0]) voiceCommand(alts[0]);
+      const cands = [...e.results[i]].map((r) => ({ text: r.transcript, confidence: r.confidence || 0 }));
+      voiceCommand(cands, e.results[i].isFinal); // 후보 5개 동시 점수화 + 부분 인식 조기 실행
     }
   };
-  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 1400; recognition._wait = Math.min(6000, w * 1.8); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
+  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 450; recognition._wait = Math.min(2500, w * 1.55); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} recognition.start();
   toast('음성 켜짐 · “슬로우 / 결계·1번~13번 / 영역전개 / 와이어 / 베기”');
