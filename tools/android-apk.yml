@@ -15,7 +15,7 @@ on:
       - 'battle/**'
       - 'assets/**'
       - 'vendor/**'
-      - 'hideseek/**'
+      - 'titan/**'
       - 'tools/sync-android-web.py'
       - 'tools/make-android-icons.py'
       - 'android/**'

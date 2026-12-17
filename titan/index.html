@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>팜게임 · 거인 방어</title>
+<link rel="stylesheet" href="styles.css?v=2026.12.17.18">
+<script src="../vendor/three.min.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+<div id="slashFlash"></div>
+
+<header id="hud">
+  <div class="hud-card village">
+    <b>🏰 마을</b>
+    <div class="bar"><i id="villageFill"></i></div>
+    <span id="villageText">1000 / 1000</span>
+  </div>
+  <div class="hud-card center">
+    <b id="waveText">1웨이브</b>
+    <span id="titanText">거인 0 · 처치 0</span>
+  </div>
+  <div class="hud-card player">
+    <b>❤ <span id="hpText">100</span></b>
+    <label>가스 <span class="bar gas"><i id="gasFill"></i></span></label>
+    <label>칼날 <span class="bar blade"><i id="bladeFill"></i></span></label>
+  </div>
+  <button id="closeBtn" aria-label="닫기">✕</button>
+</header>
+
+<div id="targetHint">목덜미의 붉은 약점을 베세요</div>
+<div id="toast"></div>
+<div id="damageLayer"></div>
+<div id="voiceText"></div>
+
+<div id="handBox">
+  <video id="handVideo" playsinline muted></video>
+  <canvas id="handOverlay" width="320" height="180"></canvas>
+  <span id="handState">손 조작 꺼짐</span>
+</div>
+
+<div id="joy"><div id="joyKnob"></div></div>
+
+<nav id="actions" aria-label="거인 방어 조작">
+  <button id="voiceBtn" class="small">🎙️<span>음성</span></button>
+  <button id="handBtn" class="small">✋<span>손</span></button>
+  <button id="dashBtn">💨<span>대시</span></button>
+  <button id="gasBtn" class="gas">🔥<span>가스</span></button>
+  <button id="wireBtn" class="wire">🪝<span>와이어</span></button>
+  <button id="slashBtn" class="slash">⚔️<span>베기</span></button>
+</nav>
+
+<section id="startPanel">
+  <div class="panel">
+    <div class="eyebrow">새 모드 · 뼈대 버전</div>
+    <h1>🧱 거인 방어</h1>
+    <p>큰 건물 사이를 와이어와 가스로 날아다니며, 마을로 오는 거대한 거인의 <b>목덜미</b>를 베어 마을을 지키세요.</p>
+    <div class="how">
+      <span>🕹️ 왼쪽 스틱 이동</span>
+      <span>👆 화면 드래그 시점</span>
+      <span>🪝 와이어 고정·해제</span>
+      <span>🔥 가스 꾹 눌러 분사</span>
+      <span>⚔️ 가까이서 베기</span>
+      <span>🎙️ “와이어·가스·베기·대시”</span>
+      <span>✋ 손가락 1 와이어 · 2 가스 · 3 베기 · 4 대시</span>
+    </div>
+    <button id="startBtn">▶ 방어 시작</button>
+    <button id="panelClose">홈으로</button>
+    <small>원본 캐릭터·이미지는 쓰지 않고, 입체기동과 약점 공략의 원리만 팜게임식으로 재해석했어요.</small>
+  </div>
+</section>
+
+<section id="endPanel" hidden>
+  <div class="panel">
+    <h1 id="endTitle">마을을 지켰어요</h1>
+    <p id="endText"></p>
+    <button id="restartBtn">↻ 다시 방어</button>
+    <button id="endClose">홈으로</button>
+  </div>
+</section>
+
+<script type="module" src="titan.js?v=2026.12.17.18"></script>
+</body>
+</html>
