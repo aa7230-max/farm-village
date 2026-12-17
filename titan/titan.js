@@ -1,10 +1,10 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.23';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.23';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.23';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.23';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.24';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.24';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.24';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.24';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1457,10 +1457,13 @@ function updatePlayer(dt) {
     camera.fov = 62 + clamp(speed * .3, 0, 14) + S.cameraKick * 9; camera.updateProjectionMatrix();
     return;
   }
+  // 시선 방향은 모험·마법대결과 동일: 위로 끌면(camPitch↑) 카메라가 낮아지고 보는 곳이 올라가 하늘을 봐요.
+  // 예전엔 camPitch↑일 때 카메라가 올라가 시선이 아래로 가는 반대 방향이었어요.
+  const camEl = clamp(.49 - (S.camPitch - .18) * .7, -.08, 1.02);
   const camPos = S.pos.clone().add(V3(
-    Math.sin(S.camYaw) * Math.cos(S.camPitch) * camDist,
-    4.2 + Math.sin(S.camPitch) * camDist,
-    Math.cos(S.camYaw) * Math.cos(S.camPitch) * camDist,
+    Math.sin(S.camYaw) * Math.cos(camEl) * camDist,
+    Math.sin(camEl) * camDist,
+    Math.cos(S.camYaw) * Math.cos(camEl) * camDist,
   ));
   camPos.y = Math.max(camPos.y, groundHeight(camPos) + 3.2, S.pos.y + 3.4);
   for (let i = 1; i <= 10; i++) { // 카메라와 캐릭터 사이 지붕이 시야를 막으면 카메라를 들어 올려요
@@ -1473,7 +1476,7 @@ function updatePlayer(dt) {
     camera.position.x += rand(-S.shake, S.shake); camera.position.y += rand(-S.shake, S.shake) * .6;
     S.shake = Math.max(0, S.shake - dt * 1.8);
   }
-  camera.lookAt(S.pos.clone().add(V3(0, 2.6, 0)).addScaledVector(f, 4.5));
+  camera.lookAt(S.pos.clone().add(V3(0, 2.6 + (S.camPitch - .18) * 6.5, 0)).addScaledVector(f, 4.5));
   S.cameraKick = Math.max(0, S.cameraKick - dt * 2.1);
   camera.fov = 58 + clamp(speed * .28, 0, 13) + S.cameraKick * 9; camera.updateProjectionMatrix();
 }
@@ -1691,5 +1694,5 @@ function loop(nowMs) {
 requestAnimationFrame(loop);
 
 /* 테스트/디버그용 작은 문 */
-window.TitanDebug = { MAP_SEED, S, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
+window.TitanDebug = { MAP_SEED, S, camera, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
 if (new URLSearchParams(location.search).has('autostart')) resetGame();
