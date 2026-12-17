@@ -2520,6 +2520,78 @@ function advCounterIncoming() {
 }   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
 let advIntents = [], advLookBase = null, advFocus = false;
 function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), ADV_BLACKHOLE]; }
+/* 🔥❄️ 차징 (모험) — battle/skills.js chargeScale과 같은 배율표. 꾹 누르면 손 앞 구체가 커지고 떼면 발사. */
+function advChargeScale(level) { const lv = clamp(+level || 0, 0, 1), e = lv * lv * (3 - 2 * lv);
+  return { level: lv, stage: lv >= .999 ? 3 : lv >= .62 ? 2 : lv >= .25 ? 1 : 0, size: 1 + .95 * e, speed: 1 + .35 * e, splash: 1 + .9 * e, dmg: 1 + 1.1 * e, knock: 1 + .8 * e }; }
+const advIsChargeKey = k => k === 'fire' || k === 'frost';
+let advChg = null, advChgOrb = null, advChgLv = 0;
+function advChargeOrb() {
+  if (advChgOrb) return advChgOrb;
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
+  const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const shell = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xff6a1a, transparent: true, opacity: .75, depthWrite: false }));
+  const ringA = new THREE.Mesh(new THREE.TorusGeometry(1.25, .055, 5, 40), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ringB = new THREE.Mesh(new THREE.TorusGeometry(1.7, .035, 5, 44), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const orbit = new THREE.Group(), shardMat = new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending });
+  const spikeGeo = new THREE.ConeGeometry(1, 1, 5); spikeGeo.translate(0, .5, 0);
+  const shards = [];
+  for (let i = 0; i < 7; i++) { const sh = new THREE.Mesh(spikeGeo, shardMat); orbit.add(sh); shards.push(sh); }
+  g.add(shell, wire, ringA, ringB, orbit, core);
+  advChgOrb = { g, core, wire, shell, ringA, ringB, orbit, shards, shardMat };
+  return advChgOrb;
+}
+function advChargeGauge() {
+  let el = $('advChargeGauge');
+  if (!el) { el = document.createElement('div'); el.id = 'advChargeGauge';
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 118px);transform:translateX(-50%);z-index:65;min-width:200px;max-width:74vw;padding:6px 12px;border-radius:15px;background:rgba(18,24,40,.66);border:1.5px solid rgba(255,255,255,.45);color:#fff8ea;text-align:center;pointer-events:none;display:none;font-weight:900;font-size:13px';
+    el.innerHTML = '<b></b><div style="height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:5px"><i style="display:block;height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#ffd27a,#ff8a3a,#fff3b0)"></i></div>';
+    document.body.appendChild(el); }
+  return el;
+}
+function beginAdvCharge(slot, src, pid) {
+  const sk = advSkills()[slot]; if (!sk || !advIsChargeKey(sk.key)) return false;
+  if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
+  if (performance.now() < advStunUntil || advCd[slot] > 0) return false;
+  advChg = { slot, src, pid, t0: performance.now(), key: sk.key }; advChgLv = 0;
+  advChargeOrb(); advChargeGauge().style.display = 'block';
+  return true;
+}
+function cancelAdvCharge() { advChg = null; advChgLv = 0; if (advChgOrb) advChgOrb.g.visible = false; const el = $('advChargeGauge'); if (el) el.style.display = 'none'; }
+function releaseAdvCharge(src, cancel) {
+  const c = advChg; if (!c || c.src !== src) return false;
+  const held = (performance.now() - c.t0) / 1000, lv = clamp(held / 1.2, 0, 1);
+  cancelAdvCharge();
+  if (cancel) return true;
+  return castAdvSkill(c.slot, held < .2 ? .6 : .35 + lv * .65, 0, held < .2 ? 0 : lv);
+}
+function stepAdvCharge(dt) {
+  if (!advChg) return;
+  if (performance.now() < advStunUntil || !running || window.__MB_ON) { cancelAdvCharge(); return; }   // 피격 경직이면 차징 취소
+  const sk = advSkills()[advChg.slot], fire = advChg.key === 'fire';
+  const lv = clamp((performance.now() - advChg.t0) / 1200, 0, 1);
+  advChgLv += (lv - advChgLv) * Math.min(1, dt * 9);   // delta-time 보간
+  const e = advChgLv * advChgLv * (3 - 2 * advChgLv), R = .28 + .62 * e, o = advChargeOrb(), m = muzzle(), d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
+  o.g.visible = true;
+  o.g.position.set(m.x + d.x / L * (.8 + .5 * e), m.y + Math.sin(performance.now() / 160) * .05, m.z + d.z / L * (.8 + .5 * e));
+  o.core.scale.setScalar(R * (fire ? .52 : .4)); o.core.material.color.setHex(fire ? 0xfff6d8 : 0xeaf9ff);
+  o.wire.scale.setScalar(R * 1.12); o.wire.rotation.y += dt * (1.6 + 4.5 * e); o.wire.rotation.x += dt * (.9 + 2.4 * e);
+  o.wire.material.color.setHex(fire ? 0xff7a2a : 0x7fd0ff);
+  o.shell.scale.setScalar(R * (fire ? 3.4 : 2.7)); o.shell.material.color.setHex(fire ? 0xff6a1a : 0x9fe4ff); o.shell.material.opacity = .55 + .35 * e;
+  o.ringA.scale.setScalar(R * .92); o.ringB.scale.setScalar(R * .72);
+  o.ringA.rotation.x += dt * (2.2 + 5 * e); o.ringB.rotation.x -= dt * (1.8 + 4 * e); o.ringB.rotation.z += dt * (2.6 + 5 * e);
+  o.ringA.material.color.setHex(fire ? 0xffd27a : 0xbfeaff);
+  o.orbit.rotation.z += dt * (3 + 8 * e); o.orbit.rotation.x = .5;
+  o.shardMat.color.setHex(fire ? 0xff5a14 : 0xe8f9ff);
+  o.shards.forEach((sh, i) => { const a = i / o.shards.length * Math.PI * 2, rr = R * (1.05 + .35 * e);
+    sh.position.set(Math.cos(a) * rr, Math.sin(a) * rr, fire ? -R * .3 : 0);
+    if (fire) { sh.scale.set(R * .2, R * (.9 + 1.5 * e), R * .2); sh.rotation.set(Math.PI / 2 + Math.sin(a) * .6, 0, -Math.cos(a) * .6); }
+    else { sh.scale.set(R * .2, R * (.55 + .9 * e), R * .2); sh.rotation.set(0, 0, a - Math.PI / 2); } });
+  if (Math.random() < .75) { const a = rnd(0, 6.28); glowAt(o.g.position.x + Math.cos(a) * 1.6, o.g.position.y + rnd(-.8, .8), o.g.position.z + Math.sin(a) * 1.6, .55, fire ? 0xffb648 : 0xbfeaff, .5); }   // 입자 흡입 느낌
+  const el = advChargeGauge(), sc = advChargeScale(lv);
+  el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'} · 떼면 발사`;
+  el.querySelector('i').style.transform = `scaleX(${lv.toFixed(3)})`;
+}
 function renderAdvSkills() {
   const box = $('advSkills'); if (!box || !G) return;
   box.innerHTML = ''; box.classList.add('show');
@@ -2527,7 +2599,11 @@ function renderAdvSkills() {
     const b = document.createElement('button'); b.className = 'advSk'; b.dataset.slot = i;
     b.title = `${i + 1}번 ${sk.kr} (숫자키 ${i + 1} · 손가락 ${i + 1}개 · 음성 “${sk.kr}”)`;
     b.innerHTML = `<span class="cd"></span><b>${sk.em}</b><small>${sk.kr}</small>`;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castAdvSkill(i, .85, 0); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation();
+      if (advIsChargeKey(sk.key) && beginAdvCharge(i, 'button', e.pointerId)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} }
+      else castAdvSkill(i, .85, 0); });
+    b.addEventListener('pointerup', e => { if (advChg && advChg.src === 'button' && advChg.pid === e.pointerId) releaseAdvCharge('button'); });
+    b.addEventListener('pointercancel', e => { if (advChg && advChg.src === 'button' && advChg.pid === e.pointerId) releaseAdvCharge('button', true); });
     box.appendChild(b);
   });
   // 🌑 공허의 움켜쥠 + 🎙️ 음성 공격 (연습장 아이디어 1호 — 모험에서도 같은 기술)
@@ -2675,7 +2751,8 @@ function advProjectile(sk, tx, tz, dmg, delay, spread) {
     const ballGeo = new THREE.SphereGeometry(.2, 12, 10); geos.push(ballGeo);
     grp.add(new THREE.Mesh(ballGeo, M({ color: sk.col, transparent: true, opacity: .96, blending: THREE.AdditiveBlending, depthWrite: false })));
   }
-  const dist = from.distanceTo(to), dur = clamp(dist / 30, .22, .9);
+  const chLv2 = clamp(sk.charge || 0, 0, 1); grp.scale.setScalar(1 + .85 * chLv2 * chLv2);
+  const dist = from.distanceTo(to), dur = clamp(dist / (30 * (1 + .35 * chLv2)), .18, .9);
   const dir = to.clone().sub(from).normalize();
   tweenTo(0, 1, dur, v => {
     grp.position.lerpVectors(from, to, v); grp.position.y += Math.sin(v * Math.PI) * .55;
@@ -2696,12 +2773,12 @@ function advProjectile(sk, tx, tz, dmg, delay, spread) {
     scene.remove(grp); geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose());
     if (sk.key === 'fire') { // 폭발 + 번지는 불 + 연기
       glowAt(to.x, .9, to.z, sk.splash * 2.2, 0xff8a2a, .45);
-      puff(to.x, to.z, 18, 0xff7a24); puff(to.x, to.z, 10, 0xffd27a); puff(to.x, to.z, 8, 0x4a3a30);
+      puff(to.x, to.z, Math.round(18 * (1 + chLv2)), 0xff7a24); puff(to.x, to.z, Math.round(10 * (1 + chLv2)), 0xffd27a); puff(to.x, to.z, 8, 0x4a3a30);
       shockwave(to.x, to.z, sk.splash); igniteAt(to.x, to.z); igniteAt(to.x + rnd(-1,1), to.z + rnd(-1,1));
       screenFlash('#ffb070', .22, .3); hitFx(.34);
     } else if (sk.key === 'frost') { // 얼음 가시가 솟았다가 부서져요
       glowAt(to.x, .8, to.z, sk.splash * 1.8, 0x9fe4ff, .4);
-      puff(to.x, to.z, 14, 0xe8f9ff); shockwave(to.x, to.z, sk.splash);
+      puff(to.x, to.z, Math.round(14 * (1 + chLv2)), 0xe8f9ff); shockwave(to.x, to.z, sk.splash);
       const spikeMat = new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: .92 });
       for (let i = 0; i < 8; i++) {
         const c = i === 0, ang = i / 7 * Math.PI * 2, r = c ? 0 : rnd(.5, 1.5), h = c ? 2.6 : rnd(1.1, 1.9);
@@ -2718,7 +2795,7 @@ function advProjectile(sk, tx, tz, dmg, delay, spread) {
       glowAt(to.x, .8, to.z, sk.splash * 1.5, sk.col, .38); puff(to.x, to.z, 12, sk.col); shockwave(to.x, to.z, sk.splash);
       hitFx(.28);
     }
-    advDamageAt(to.x, to.z, sk.splash, dmg, { kb:.9, slow:sk.slow || 0 });
+    advDamageAt(to.x, to.z, sk.splash, dmg, { kb:.9 * (1 + .8 * chLv2), slow:sk.slow || 0 });
     hitStop(.035);
   });
 }
@@ -3288,7 +3365,7 @@ function castAdvTen(key) {
   if (key === 'runebeam' || key === 'firewave' || key === 'terra') return castAdvExtra(key);
   if (key === 'domain') return castAdvDomainUlt();
   const i = advSkills().findIndex(sk => sk.key === key);
-  if (i >= 0) return castAdvSkill(i, .95, 0);
+  if (i >= 0) return castAdvSkill(i, advIsChargeKey(key) ? .55 : .95, 0, advIsChargeKey(key) ? .3 : null);
   // 다른 직업이어도 1~4번은 같은 번호로 나가요
   const mage = [...ADV_SKILLS.mage, ADV_BLACKHOLE];
   const sk = mage.find(x => x.key === key); if (!sk || !G || !running) return false;
@@ -3302,7 +3379,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.25');
+      const mod = await import('./battle/voice.js?v=2026.12.17.26');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3322,20 +3399,22 @@ async function toggleAdvVoice() {
   else if (advVoice.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐');
   paintAdvVoice();
 }
-function castAdvSkill(slot, power, depth) {
+function castAdvSkill(slot, power, depth, chargeLv) {
   const _now = performance.now();
   if (_now - (_advCastGuard['slot' + slot] || 0) < 550) return false;
   _advCastGuard['slot' + slot] = _now;
   if (performance.now() < advStunUntil) return false;   // 🥴 경직 중 스킬 불가
   advCounterIncoming();
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
-  const sk = advSkills()[slot]; if (!sk || advCd[slot] > 0) return false;
+  const sk0 = advSkills()[slot]; if (!sk0 || advCd[slot] > 0) return false;
   power = clamp(power == null ? .85 : power, .35, 1.6);
+  const chSc = advIsChargeKey(sk0.key) ? advChargeScale(chargeLv == null ? clamp((power - .35) / .65, 0, 1) : chargeLv) : null;
+  const sk = chSc ? { ...sk0, charge: chSc.level, splash: sk0.splash * chSc.splash, slow: sk0.slow ? sk0.slow * (1 + chSc.level * .7) : sk0.slow } : sk0;
   advCd[slot] = sk.cd * (advGathering() ? .72 : 1); advLoaded = -1;
-  const dmg = sk.dmg * power * skillDmgMul() * (1 + .08 * (G.skillLv || 0));
+  const dmg = sk.dmg * power * (chSc ? chSc.dmg : 1) * skillDmgMul() * (1 + .08 * (G.skillLv || 0));
   const d = camFwd(); if (Math.hypot(d.x, d.z) > .05) rotY = Math.atan2(d.x, d.z);
   const tp = advTargetPoint(sk, depth);
-  advCastPose(sk); toast(`${sk.em} ${sk.kr}!`);
+  advCastPose(sk); toast(`${sk.em} ${sk.kr}${chSc && chSc.stage >= 3 ? ' 풀차징!' : chSc && chSc.stage ? ' ' + chSc.stage + '단!' : ''}`);
   if (sk.kind === 'projectile') advProjectile(sk, tp.x, tp.z, dmg, 0, 0);
   else if (sk.kind === 'volley') for (let i = 0; i < 3; i++) advProjectile(sk, tp.x, tp.z, dmg, i * .13, (i - 1) * .55);
   else if (sk.kind === 'meteor') {
@@ -3424,6 +3503,7 @@ function castAdvSkill(slot, power, depth) {
 function updateAdv(dt) {
   if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1.68 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
+  stepAdvCharge(dt);   // 🔥❄️ 차징 구체·게이지
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
   if (advSinkCd > 0) { advSinkCd = Math.max(0, advSinkCd - dt); const sb = $('advSink'); if (sb) sb.style.opacity = advSinkCd > 0 ? .55 : 1; }
@@ -3461,6 +3541,7 @@ function updateAdv(dt) {
   if (window.__MB_ON && advHandOn) stopAdvHands();
 }
 function advDash() {
+  if (advChg) cancelAdvCharge();   // 대쉬하면 차징 취소
   if (!running || mode !== 'FIELD' || modalOpen) return;
   const d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
   vx += d.x / L * 16; vz += d.z / L * 16;   // 대쉬 더 멀리 if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
@@ -3498,7 +3579,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.25');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.26');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4111,14 +4192,16 @@ function setupInput() {
   pad.addEventListener('pointerup', joyEnd); pad.addEventListener('pointercancel', joyEnd);
   window.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) e.preventDefault(); keys[e.key.toLowerCase()] = true; });
   document.addEventListener('pointerdown', e => { if (!e.target.closest || !e.target.closest('input,textarea')) { const a = document.activeElement; if (a && a.blur && a !== document.body && !a.closest('input,textarea')) a.blur(); } }, true);
-  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.code === 'KeyA' || e.code === 'KeyE') { attackHeld = false; chargeRelease(false); } });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.code === 'KeyA' || e.code === 'KeyE') { attackHeld = false; chargeRelease(false); } if (advChg && advChg.src === 'key' && advChg.pid === e.code) releaseAdvCharge('key'); });
   // 왼손 행동 키: A 공격 · S 스킬 · D 건설 · Z 채집 · X 대화/거래 · Space 건물 놓기
   const KEY_ACT = { KeyA: 'bHit', KeyE: 'bHit', KeyS: 'bSkill', KeyD: 'bBuild', KeyZ: 'bGather', KeyX: 'bTalk', KeyF: 'bSnipe' };
   window.addEventListener('keydown', e => {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (!running || modalOpen || e.repeat) return;
     if (e.code === 'KeyQ') { e.preventDefault(); camTurn(-1); return; }
-    if (/^Digit[1-4]$/.test(e.code)) { e.preventDefault(); const slot = +e.code.slice(5) - 1; flashKey(String(slot + 1), advSkills()[slot].kr); castAdvSkill(slot, .9, 0); return; }
+    if (/^Digit[1-4]$/.test(e.code)) { e.preventDefault(); const slot = +e.code.slice(5) - 1; flashKey(String(slot + 1), advSkills()[slot].kr);
+      if (advIsChargeKey(advSkills()[slot].key) && beginAdvCharge(slot, 'key', e.code)) return;
+      castAdvSkill(slot, .9, 0); return; }
     if (e.code === 'Digit5') { e.preventDefault(); castAdvTen('voidgrip'); return; }
     if (e.code === 'Digit6') { e.preventDefault(); castAdvTen('kon'); return; }
     if (e.code === 'Digit7') { e.preventDefault(); castAdvTen('sinkhole'); return; }
@@ -5392,7 +5475,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.25';
+const APP_VERSION = '2026.12.17.26';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
