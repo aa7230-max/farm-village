@@ -1,12 +1,12 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.38';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.38';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.38';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.38';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.38';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.38';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.39';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.39';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.39';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.39';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.39';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.39';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -495,8 +495,24 @@ function buildTitan(scale = 1, kind = 0) {
       arm2.rotation.z = side * .5; limbs.arms.push(arm2);
     }
   }
+  // ✏️ 라인 실루엣 다양화: 길쭉 / 네발 기는 자세 / 큰 머리 / 네 팔(기존) + 해칭 그림자·얼굴 해칭
+  const variant = ['long', 'crawl', 'bighead', 'fourarm'][kind % 4];
+  if (variant === 'long') { torso.scale.set(.72, 1.22, .6); head.scale.setScalar(.78); limbs.arms.forEach(a => a.scale.set(.8, 1.3, .8)); }
+  else if (variant === 'crawl') { torso.rotation.x = .85; torso.position.y = H * .56; head.position.set(0, H * .72, 2.2 * scale); limbs.arms.forEach(a => { a.rotation.x = -.7; a.scale.set(1, 1.25, 1); }); }
+  else if (variant === 'bighead') { head.scale.setScalar(1.45); torso.scale.set(.85, .9, .65); }
+  const inkM = flat(0x17110d);
+  for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {   // 볼 해칭 선
+    const h = new THREE.Mesh(new THREE.BoxGeometry(.55 * scale, .07 * scale, .05 * scale), inkM);
+    h.position.set(side * 1.25 * scale, (-.15 - i * .22) * scale, 1.55 * scale); h.rotation.z = side * -.5; head.add(h);
+  }
+  const hatch = new THREE.Group(); hatch.rotation.x = -Math.PI / 2; hatch.position.y = .06; root.add(hatch);
+  const hatchM = new THREE.MeshBasicMaterial({ color: 0x17110d, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide });
+  for (let i = -4; i <= 4; i++) {
+    const h = new THREE.Mesh(new THREE.PlaneGeometry(.22 * scale, (7 - Math.abs(i) * .8) * scale), hatchM);
+    h.position.set(i * .85 * scale, 0, 0); h.rotation.z = .6; hatch.add(h);
+  }
   scene.add(root);
-  return { root, head, nape, napeRing, limbs, scale, height: H, hpBar, hpFill, jaw, torso };
+  return { root, head, nape, napeRing, limbs, scale, height: H, hpBar, hpFill, jaw, torso, variant };
 }
 
 /* ---------- 상태 ---------- */
@@ -1168,7 +1184,7 @@ function showTitanHp(t) {
 }
 function hurtTitan(t, dmg, point, crit = false) {
   if (!t || t.dead) return;
-  t.hitCount = (t.hitCount || 0) + 1;
+  t.hitCount = (t.hitCount || 0) + 1; t.lineHitAt = performance.now();   // ✏️ 피격 선 흔들림
   t.hp -= dmg;
   showTitanHp(t);
   if (crit || t.hitCount >= 2) { // 크리티컬 또는 스킬 2번 맞으면 바로 부서짐
@@ -1590,7 +1606,8 @@ function updateTitans(dt, now) {
     t.mesh.limbs.legs[0].rotation.x = Math.sin(t.phase) * .55;
     t.mesh.limbs.legs[1].rotation.x = -Math.sin(t.phase) * .55;
     t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = (ai % 2 ? 1 : -1) * Math.sin(t.phase + ai * 1.3) * .46; });
-    t.mesh.head.rotation.z = Math.sin(t.phase * .55) * .08;
+    t.mesh.head.rotation.z = Math.sin(t.phase * .55) * .08 + Math.sin(now * .09) * .14 * Math.max(0, 1 - (now - (t.lineHitAt || 0)) / 420);
+    t.mesh.root.rotation.z = Math.sin(now * .11) * .035 * Math.max(0, 1 - (now - (t.lineHitAt || 0)) / 420);
     t.mesh.napeRing.scale.setScalar(1 + Math.sin(now * .008) * .12);
     if (t.mode === 'climb') { t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.9 + (ai % 2 ? 1 : -1) * Math.sin(t.phase * 1.7) * .85; }); t.mesh.limbs.legs.forEach((leg, li) => { leg.rotation.x = (li ? 1 : -1) * Math.sin(t.phase * 1.7) * .9; }); }
     else if (now - (t.smashAnimAt || 0) < 520) t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = ai === 0 ? -2.6 + (now - t.smashAnimAt) / 520 * 2.4 : .4; });

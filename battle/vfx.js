@@ -709,6 +709,7 @@ export function createVfx(THREE, scene, opts = {}) {
     m.rotation.x = m2.rotation.x = -Math.PI / 2 + 0.25;
     m.rotation.z = m2.rotation.z = Math.PI / 2;
     scene.add(g);
+    inkStroke(from.clone().setY(Math.max(1.1, from.y)), dir, 4.5);   // ✏️ 잉크 붓 획 궤적
     const L = { t: 0, dur: (skill.range || 30) / (skill.speed || 26) };
     L.update = (dt) => {
       L.t += dt;
@@ -891,8 +892,61 @@ export function createVfx(THREE, scene, opts = {}) {
       spark(new THREE.Vector3().lerpVectors(from, to, k).add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(0.3, 1.6), rnd(-0.3, 0.3))), color, { g: 0, life: 0.35 + k * 0.2, s: rnd(0.4, 0.8), a: 0.75, bounce: false, shrink: 0.6 });
     }
     ring(from, color, 2, 0.3);
+    focusLines(from.clone().add(new THREE.Vector3(0, 1.1, 0)), color, 2.6, 0.35);   // ✏️ 속도선
     const dn = Q ? 5 : 3;   // 그림자 대시 잔상(픽셀 다이아)
     for (let i = 0; i < dn; i++) { const k = i / dn; pixelSprite(new THREE.Vector3().lerpVectors(from, to, k).add(new THREE.Vector3(0, 1, 0)), color, 1, 1.1 - k * 0.5, 0.4, 0, 0.2, 0, 2); }
+  }
+
+  /* ✏️ 만화 잉크 연출 — 선 몇 개로만, calm 단계 상한 안에서 (조용히=절반, 화려하게=더) */
+  const inkN = (n) => Math.max(2, Math.round(n * (calm === 'quiet' ? 0.45 : calm === 'flashy' ? 1.3 : 1) * (Q ? 1 : 0.6)));
+  function inkGroup(pos, dur, build, spin = 0) {
+    if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return null;
+    const g = new THREE.Group(); g.position.copy(pos);
+    const mats = [];
+    const bas = (c, op = 0.92) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    build(g, bas);
+    scene.add(g);
+    const e = { kind: 'ink', m: g, mats, t: 0, dur, spin };
+    fx.push(e); return e;
+  }
+  // 집중선·속도선: 중심에서 뻗는 얇은 검은 선
+  function focusLines(pos, color = 0x17110d, R = 4, dur = 0.45) {
+    return inkGroup(pos, dur, (g, bas) => {
+      const n = inkN(18);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + rnd(-0.08, 0.08), len = R * rnd(0.5, 1);
+        const line = new THREE.Mesh(G.box, bas(i % 4 === 0 ? color : 0x17110d, 0.85));
+        line.scale.set(len, 0.035, 0.02);
+        line.position.set(Math.cos(a) * (R * 0.55 + len / 2), Math.sin(a) * (R * 0.55 + len / 2), 0);
+        line.rotation.z = a; g.add(line);
+      }
+    });
+  }
+  // 만화 컷 프레임: 큰 공격 순간 검은 테두리 사각 컷
+  function cutFrame(pos, R = 5, dur = 0.5) {
+    if (calm === 'quiet') return null;
+    return inkGroup(pos, dur, (g, bas) => {
+      const m = bas(0x17110d, 0.95);
+      for (const [x, y, w, h] of [[0, R, R * 2.2, 0.14], [0, -R, R * 2.2, 0.14], [-R * 1.1, 0, 0.14, R * 2.1], [R * 1.1, 0, 0.14, R * 2.1]]) {
+        const bar = new THREE.Mesh(G.box, m); bar.scale.set(w, h, 0.02); bar.position.set(x, y, 0); g.add(bar);
+      }
+    });
+  }
+  // 잉크 붓 획: 굵게 시작해 가늘어지는 먹 궤적 + 먹 번짐 방울
+  function inkStroke(pos, dir, len = 5, color = 0x17110d) {
+    const e = inkGroup(pos, 0.55, (g, bas) => {
+      const n = inkN(7);
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1);
+        const segm = new THREE.Mesh(G.box, bas(color, 0.92 - k * 0.4));
+        segm.scale.set(len / n * 1.3, 0.34 * (1 - k * 0.85), 0.03);
+        segm.position.set((k - 0.5) * len, Math.sin(k * Math.PI) * 0.5, 0);
+        segm.rotation.z = 0.35 * (1 - k * 2); g.add(segm);
+      }
+    });
+    if (e) e.m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2;
+    for (let i = 0; i < inkN(6); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.4, 1), rnd(-1.6, 1.6))), 0x17110d, { normal: true, g: 2, life: rnd(0.4, 0.8), s: rnd(0.25, 0.6), a: 0.75, bounce: false, shrink: -0.6 });
+    return e;
   }
 
   /* ── 차징: 손(주인공) 쪽으로 빛이 모이고, 발밑 마법진이 커지며, 떨어질 자리에 조준 원 + 포물선 ── */
@@ -938,6 +992,8 @@ export function createVfx(THREE, scene, opts = {}) {
     // 발밑 마법진
     chRing.position.set(o.from.x, 0.07, o.from.z); chRing2.position.copy(chRing.position);
     chRing.scale.setScalar(0.9 + lv * 1.1 + Math.sin(chT * 10) * 0.05); chRing.rotation.z += dt * (2 + lv * 6);
+    chRing.material.opacity = 0.55 + lv * 0.45;   // ✏️ 차징할수록 선이 굵고 진하게 (링 스케일+불투명도)
+    if (lv > 0.55 && Math.random() < dt * (calm === 'quiet' ? 3 : 7)) spark(hand.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.5, 0.9), rnd(-0.9, 0.9))), 0x17110d, { normal: true, g: 0, life: 0.32, s: 0.16 + lv * 0.3, a: 0.8, bounce: false, shrink: 0.2 }); // 떨리는 먹선
     chRing2.scale.setScalar(0.8 + lv * 1.0); chRing2.rotation.z -= dt * (1.5 + lv * 4);
     chRing2.material.opacity = 0.12 + lv * 0.25;
     // 빛이 손 쪽으로 모여요
@@ -1048,7 +1104,16 @@ export function createVfx(THREE, scene, opts = {}) {
       rune.position.set(Math.cos(a) * 2.15 * sz, Math.sin(a) * 2.15 * sz, 0); rune.rotation.z = a + Math.PI / 2;
       magic.add(rune);
     }
-    grp.add(aura, rim, diskB, diskA, photon, r1, r2, magic, core);
+    // ✏️ 먹물 소용돌이 팔 — 검은 먹 선이 나선으로 감겨 들어가요
+    const inkArms = new THREE.Group();
+    for (let i = 0; i < inkN(10); i++) {
+      const a = (i / 10) * TAU;
+      const arm = new THREE.Mesh(G.box, mat({ color: 0x0a0614, opacity: 0.9 }));
+      arm.scale.set(2.4 * sz, 0.09 * sz, 0.03);
+      arm.position.set(Math.cos(a) * 2.5 * sz, Math.sin(a) * 2.5 * sz, 0.1);
+      arm.rotation.z = a + 0.85; inkArms.add(arm);
+    }
+    grp.add(aura, rim, diskB, diskA, photon, r1, r2, magic, inkArms, core);
     grp.scale.setScalar(0.4);
     scene.add(grp);
     // 땅에 드리운 그림자(어디에 생겼는지 보이게)
@@ -1075,6 +1140,7 @@ export function createVfx(THREE, scene, opts = {}) {
       diskB.material.opacity = 0.5 + 0.08 * Math.sin(L.t * 4.3 + 1.1);
       r1.rotation.z += dt * (3.4 + k * 4); r2.rotation.z -= dt * (2.2 + k * 3);
       magic.rotation.z += dt * (1.6 + k * 2.2);
+      inkArms.rotation.z -= dt * (2.4 + k * 3.6);   // 먹물 소용돌이 회전
       magicRings.forEach((mr, i) => { mr.rotation.z += dt * (i % 2 ? -2.8 : 2.1) * (1 + k); mr.material.opacity = 0.55 + 0.35 * grow; });
       core.rotation.y += dt * 1.2;
       rim.material.opacity = 0.28 + 0.16 * (0.5 + 0.5 * Math.sin(L.t * 9)) + k * 0.2;
@@ -1470,8 +1536,18 @@ export function createVfx(THREE, scene, opts = {}) {
       trail.scale.set(R * 0.03, R * 0.34, R * 0.03); g.add(trail);
       loopers.push({ m: star, trail, a: rnd(0, TAU), ph: i / 14, sp: rnd(0.32, 0.48) });
     }
+    // ✏️ 종이 찢김 — 포털 가장자리에서 종이 조각이 말려 올라가요 (어둠+불꽃 유지)
+    const flaps = [];
+    for (let i = 0; i < inkN(9); i++) {
+      const a = (i / 9) * TAU + rnd(-0.15, 0.15);
+      const flap = new THREE.Mesh(G.box, bas(i % 3 ? 0xf5eeda : 0xffe9b0, 0.95, false));
+      flap.scale.set(R * 0.34, 0.03, R * 0.22);
+      flap.position.set(Math.cos(a) * R * 1.08, 0.22, Math.sin(a) * R * 1.08);
+      flap.rotation.set(rnd(-0.9, -0.4), -a, rnd(-0.3, 0.3));
+      g.add(flap); flaps.push(flap);
+    }
     scene.add(g);
-    const e = { kind: 'sinkhole', m: g, mats, hole, galaxy, sky, skyGalaxy, skyY, shaft, rings, runeRings, arms, rocks, loopers, t: 0, dur: 6.1, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null, onHit: o.onHit || null, dropPos: o.dropPos ? o.dropPos.clone().setY(0) : pos.clone().setY(0) };
+    const e = { kind: 'sinkhole', m: g, mats, hole, galaxy, sky, skyGalaxy, skyY, shaft, rings, runeRings, arms, rocks, loopers, flaps, t: 0, dur: 6.1, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null, onHit: o.onHit || null, dropPos: o.dropPos ? o.dropPos.clone().setY(0) : pos.clone().setY(0) };
     fx.push(e); sinkLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xff6a1a, 8, 26, 0.8);
     return e;
@@ -1486,6 +1562,7 @@ export function createVfx(THREE, scene, opts = {}) {
     e.m.scale.set(Math.max(0.01, open), 1, Math.max(0.01, open));
     const loopBoost = 1 + Math.min(2, Math.floor(Math.max(0, t - 0.6) / 1.8)) * 0.45;   // 회차마다 빨라져요
     e.arms.rotation.y -= dt * (2.4 + seg(0.4, 1.2) * 5) * loopBoost;
+    (e.flaps || []).forEach((f, i) => { f.rotation.x = -0.65 + Math.sin(t * 5 + i * 1.7) * 0.28 * open; });   // 종이 말림 흔들림
     e.galaxy.rotation.z -= dt * 2.8 * loopBoost;
     e.skyGalaxy.rotation.z += dt * 3.4 * loopBoost;
     e.sky.rotation.y += dt * 0.9 * loopBoost;
@@ -1543,6 +1620,7 @@ export function createVfx(THREE, scene, opts = {}) {
   let slashLive = null;
   function bigSlash(pos, R = 6, o = {}) {
     if (slashLive) slashLive.t = slashLive.dur;
+    inkStroke(pos.clone(), new THREE.Vector3(1, 0, 0), R * 2.2); cutFrame(pos.clone(), R * 1.15, 0.55); focusLines(pos.clone(), 0xff6a1a, R * 1.2, 0.5);   // ✏️ 잉크 베기+만화 컷+집중선
     const g = new THREE.Group(); g.position.copy(pos);
     const mats = [];
     const bas = (c, op = 0.95, add = true) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
@@ -1796,6 +1874,7 @@ export function createVfx(THREE, scene, opts = {}) {
   /* 💀 영역전개 최종필살기 — 조각난 하늘에서 최종형 거인 실루엣(해골·긴 척추·갈비뼈)이 내려와 물어 으깨요. 원리만 재해석, 절차적 부위만 사용 */
   let domainLive = null;
   function domainSkull(pos, R = 12, o = {}) {
+    focusLines(pos.clone().setY(2.2), 0xff2a4a, R * 0.85, 0.8); cutFrame(pos.clone().setY(2.2), R * 0.8, 0.8);   // ✏️ 영역전개 집중선+만화 컷
     if (domainLive) domainLive.t = domainLive.dur;
     const g = new THREE.Group(); g.position.copy(pos).setY(0);
     const mats = [];
@@ -1973,6 +2052,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* 🏹 궁수 영역전개 — 하늘 전체 소용돌이 + 우박 다단 낙하 */
   function domainArcher(pos, R = 12, o = {}) {
+    focusLines(pos.clone().setY(2.2), 0xff2a4a, R * 0.85, 0.8); cutFrame(pos.clone().setY(2.2), R * 0.8, 0.8);   // ✏️ 영역전개 집중선+만화 컷
     if (domainLive) domainLive.t = domainLive.dur;
     const g = new THREE.Group(); g.position.copy(pos).setY(0);
     const mats = [];
@@ -2044,6 +2124,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /* ⚔️ 전사 영역전개 — 맵 절반이 갈라지고 갈라진 공간이 검게 그을려요 */
   function domainWarrior(pos, R = 12, o = {}) {
+    focusLines(pos.clone().setY(2.2), 0xff2a4a, R * 0.85, 0.8); cutFrame(pos.clone().setY(2.2), R * 0.8, 0.8);   // ✏️ 영역전개 집중선+만화 컷
     if (domainLive) domainLive.t = domainLive.dur;
     const g = new THREE.Group(); g.position.copy(pos).setY(0); g.rotation.y = o.yaw || 0;
     const mats = [];
@@ -2426,6 +2507,12 @@ export function createVfx(THREE, scene, opts = {}) {
         if (stepFireWave(e, dt)) done = true;
       } else if (e.kind === 'terrasplit') {
         if (stepTerraSplit(e, dt)) done = true;
+      } else if (e.kind === 'ink') {
+        const fade = Math.min(1, e.t / 0.07) * (1 - Math.max(0, (k - 0.45) / 0.55));
+        e.mats.forEach((m) => { m.opacity = 0.92 * fade; });
+        e.m.scale.setScalar(1 + k * 0.35);
+        if (e.spin) e.m.rotation.z += e.spin * dt;
+        if (done) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); }
       } else if (e.kind === 'delay') {
         if (done) { try { e.fire(); } catch (err) { } }
       }
@@ -2452,6 +2539,7 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.kind === 'light') { e.m.intensity = 0; lights--; }
       if (e.kind === 'pixel') { e.m.visible = false; pixelPool.push(e.m); pixelLive--; continue; }
       if (e.kind === 'mesh') e.m.material.dispose();
+      if (e.kind === 'ink') (e.mats || []).forEach((m) => m.dispose());
       if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash' || e.kind === 'aptdrop' || e.kind === 'tidal' || e.kind === 'domainult' || e.kind === 'domainarcher' || e.kind === 'domainwarrior' || e.kind === 'runebeam' || e.kind === 'firewave' || e.kind === 'terrasplit') (e.mats || []).forEach((m) => m.dispose());
       if (e.mat) e.mat.dispose();
       if (e.mat2) e.mat2.dispose();
@@ -2476,7 +2564,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
+    explosion, castRing, cleanFx, focusLines, cutFrame, inkStroke, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; }, setCalm(v) { if (['quiet','normal','flashy'].includes(v)) calm = v; }, get calm() { return calm; }, fxState() { return { calm, live: live.length, fx: fx.length, lights }; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },
