@@ -6,14 +6,15 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.27';
-import { createVoice } from './voice.js?v=2026.12.17.27';
-import { createVfx } from './vfx.js?v=2026.12.17.27';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.27';
-import { createHands } from './gesture.js?v=2026.12.17.27';
-import { Sfx } from './audio.js?v=2026.12.17.27';
-import { createCompass } from './radar.js?v=2026.12.17.27';
-import { createAtmos } from './atmos.js?v=2026.12.17.27';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.28';
+import { createVoice } from './voice.js?v=2026.12.17.28';
+import { createVfx } from './vfx.js?v=2026.12.17.28';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.28';
+import { createHands } from './gesture.js?v=2026.12.17.28';
+import { Sfx } from './audio.js?v=2026.12.17.28';
+import { createCompass } from './radar.js?v=2026.12.17.28';
+import { createAtmos } from './atmos.js?v=2026.12.17.28';
+import { createWeaveHands } from './weave.js?v=2026.12.17.28';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2569,6 +2570,7 @@ export async function open(opts = {}) {
   el('mb-foeplate').querySelector('b').textContent = `${foeIcon()} ${foeName()}`;
 
   B.vfx = createVfx(THREE, B.scene, { onShake: (p) => shake(p), quality: B.tier.q });
+  B.weave = createWeaveHands(THREE, B.camera, B.scene);   // 🧶 1인칭 귀여운 손으로 원소 빚기
   B.vfx.makeWard(1.4);
   B.vfx.warmup(B.renderer, B.camera);   // 첫 스킬 멈춤 방지
 
@@ -4010,6 +4012,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : B.dc.dmg * (B.stageDmg || 1));
   const chScale = isChargeKey(sk.key) ? chargeScale(o.charge || 0) : null;
   if (isP && netOn()) netCast(sk, power, aim, tgt, chScale ? chScale.level : 0);
+  if (isP && B.weave) B.weave.burst(sk.key);   // 🧶 놓으면 귀여운 손이 밀어내듯 발사
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
   Sfx.cast(sk.key);
@@ -5052,13 +5055,17 @@ function stepCharge(dt) {
       el('mb-skill')?.classList.remove('chg', 'full');
     }
     B.vfx && B.vfx.charge(dt, null);
+    B.weave && B.weave.update(dt, { fp: B.fpK || 0, charging: false, moving: !!(B.player && B.player.moving) });
     return;
   }
   const sk = B.skills[cs.slot];
   const tgt = currentTarget();
   const to = chargeAim(sk, tgt, cs.depth);
   const full = cs.level >= 0.999;
-  B.vfx.charge(dt, { on: true, key: sk.key, from: B.player.pos.clone().setY(B.player.air), to, level: cs.level, col: sk.col, radius: sk.kind === 'whirl' ? sk.splash : Math.max(1.2, sk.splash * 0.8 * (isChargeKey(sk.key) ? chargeScale(cs.level).splash : 1)) });
+  B.vfx.charge(dt, { on: true, key: sk.key, fp: B.fpK || 0, from: B.player.pos.clone().setY(B.player.air), to, level: cs.level, col: sk.col, radius: sk.kind === 'whirl' ? sk.splash : Math.max(1.2, sk.splash * 0.8 * (isChargeKey(sk.key) ? chargeScale(cs.level).splash : 1)) });
+  B.weave && B.weave.update(dt, { fp: B.fpK || 0, charging: true, key: sk.key, level: cs.level,
+    hand: cs.src === 'hand' ? { on: true, x: cs.ax || 0, y: cs.ay || 0, spread: clamp(0.5 + (cs.depth || 0) * 0.35, 0, 1) } : null,
+    moving: !!(B.player && B.player.moving) });
   if (full && !B.chgFull) { B.chgFull = true; buzz(12); Sfx.cast('thunder'); }
   if (!box) return;
   B.chgShown = true;
@@ -5921,6 +5928,7 @@ export function close() {
   B.projectiles = [];
   B.holes.forEach((h) => { try { h.dispose(); } catch (e) { } });
   B.holes = []; B.timers = []; B.intents = []; B.leap = null; B.botLeap = null;
+  try { B.weave?.dispose(); } catch (e) { } B.weave = null;
   try { B.vfx?.dispose(); } catch (e) { }
   try { B.arena?.dispose(); } catch (e) { }
   if (B.enemyWardMesh) { B.scene.remove(B.enemyWardMesh); B.enemyWardMesh.geometry.dispose(); B.enemyWardMesh.material.dispose(); B.enemyWardMesh = null; }
@@ -5973,7 +5981,7 @@ export function debugState() {
     foe: B.enemy ? foeName() : '',
     ki: B.player ? { me: +B.player.ki.toFixed(1), combo: B.player.kiCombo || 0, foe: +(B.enemy.ki ?? 0).toFixed(1), gather: !!B.player.gather, foeGather: !!B.enemy.gather } : null,
     diff: B.dc ? B.dc.key : '', fp: !!B.fp, fpK: +(B.fpK || 0).toFixed(2), viewLabel: el('mb-view') ? el('mb-view').textContent : '', handLook: B.handLook ? { y: +B.handLook.y.toFixed(2), p: +B.handLook.p.toFixed(2) } : null, flyMode: !!(B.player && B.player.flyMode), jumping: !!(B.player && B.player.jumping),
-    fpTgt: B.fpTgt ? B.fpTgt.t : null, handMode: B.handMode,
+    fpTgt: B.fpTgt ? B.fpTgt.t : null, handMode: B.handMode, weave: B.weave ? B.weave.debug() : null,
     air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
     botChg: B.enemy && B.enemy.chg ? { key: B.enemy.chg.sk.key, t: +B.enemy.chg.t.toFixed(2), dur: B.enemy.chg.dur } : null,
     lockId: B.lockId || null, camSnap: +(B.camSnap || 0).toFixed(2),

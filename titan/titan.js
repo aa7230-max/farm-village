@@ -1,10 +1,11 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.27';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.27';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.27';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.27';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.28';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.28';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.28';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.28';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.28';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,6 +31,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, .1, 1100);
 /* 마법대결 vfx.js를 그대로 공유 — 거인방어도 같은 스킬 연출(맵/적만 다름) */
 const vfx = createVfx(THREE, scene, { quality: isPad ? 0 : 1, onShake: (v) => { S.shake = Math.max(S.shake, v * .6); } });
 vfx.warmup(renderer, camera);   // 첫 스킬 멈춤 방지(셰이더 미리 컴파일)
+const weave = createWeaveHands(THREE, camera, scene);   // 🧶 1인칭 귀여운 손 원소 빚기
 const vfxShots = [];
 const hemi = new THREE.HemisphereLight(0xffe2bd, 0x5f4a38, .82); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc98a, 1.18);
@@ -1073,7 +1075,7 @@ function stepTitanCharge(dt) {
   const sk = TEN_SKILLS.find((x) => x.n === titanChg.n);
   const lv = clamp((performance.now() - titanChg.t0) / 1200, 0, 1), sc = chargeScale(lv);
   const { point } = skillTargetPoint();
-  vfx.charge(dt, { on: true, key: titanChg.key, from: S.pos.clone(), to: point, level: lv,
+  vfx.charge(dt, { on: true, key: titanChg.key, fp: S.fp ? 1 : 0, from: S.pos.clone(), to: point, level: lv,
     col: SKILL_COL[titanChg.key], radius: Math.max(3, (SKILL_BY_KEY[titanChg.key].splash || 3) * sc.splash) });
   const el = titanChargeGauge();
   el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'} · 떼면 발사`;
@@ -1228,7 +1230,7 @@ function castSkill(n, chargeLv = null) {
   if ((S.skillCd[sk.key] || 0) > now) { toast(`${sk.n}번 ${sk.kr} · ${Math.ceil((S.skillCd[sk.key] - now) / 1000)}초 뒤`); return false; }
   const ki = SKILL_KI[sk.key] ?? def.ki ?? 50;
   if (!canPaySkillKi(ki)) { toast(`기가 부족해요 · ${sk.kr} 기 ${ki} 필요 (지금 ${Math.floor(S.ki)}) — ⚡ 기 모으기`); return false; }
-  paySkillKi(ki); S.skillCd[sk.key] = now + sk.cd * 1000;
+  paySkillKi(ki); S.skillCd[sk.key] = now + sk.cd * 1000; weave.burst(sk.key);   // 🧶 손이 밀어내듯 발사
   const col = SKILL_COL[sk.key] || def.glow || 0xffffff;
   const from = S.pos.clone().add(V3(0, 2.2, 0)).addScaledVector(facing(), 3.4);
   // 마법대결 cleanFx 마법진 + castRing 그대로
@@ -1834,6 +1836,10 @@ function loop(nowMs) {
     camera.lookAt(0, 12, 0);
     playerMesh.root.position.copy(S.pos);
   }
+  weave.update(dt, { fp: S.fp && S.playing ? 1 : 0, charging: !!titanChg, key: titanChg ? titanChg.key : '',
+    level: titanChg ? clamp((performance.now() - titanChg.t0) / 1200, 0, 1) : 0,
+    hand: (handOn && hands && hands.chargeInfo && hands.chargeInfo()) ? (() => { const ci = hands.chargeInfo(); return { on: true, x: ci.ax || 0, y: ci.ay || 0, spread: clamp(0.5 + (ci.depth || 0) * 0.35, 0, 1) }; })() : null,
+    moving: !!(S.vel && S.vel.length() > 4) });
   updateParticles(dt * (isSlow() ? .4 : 1));
   if (!(S.playing && !S.over)) vfx.update(dt);
   if (!(S.playing && !S.over)) updateFx(dt);
@@ -1842,5 +1848,5 @@ function loop(nowMs) {
 requestAnimationFrame(loop);
 
 /* 테스트/디버그용 작은 문 */
-window.TitanDebug = { MAP_SEED, S, camera, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, beginTitanCharge, releaseTitanCharge, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
+window.TitanDebug = { MAP_SEED, S, camera, weave, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, beginTitanCharge, releaseTitanCharge, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
 if (new URLSearchParams(location.search).has('autostart')) resetGame();

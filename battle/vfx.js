@@ -951,20 +951,21 @@ export function createVfx(THREE, scene, opts = {}) {
       const e = chLv * chLv * (3 - 2 * chLv);
       const dirv = o.to.clone().sub(hand).setY(0);
       if (dirv.lengthSq() < 0.01) dirv.set(0, 0, -1); dirv.normalize();
-      const R = 0.3 + 0.68 * e;
+      const fpK0 = clamp(o.fp || 0, 0, 1); const R = (0.3 + 0.68 * e) * (1 - 0.72 * fpK0);
       orb.visible = true;
-      orb.position.copy(hand).addScaledVector(dirv, 0.75 + 0.35 * e);
-      orb.position.y += 0.22 + Math.sin(chT * 6) * 0.05 + (fire ? 0 : 0.08);
-      orbCore.scale.setScalar(R * (fire ? 0.52 : 0.4) * (1 + 0.07 * Math.sin(chT * (10 + 14 * e))));
-      orbCore.material.color.setHex(fire ? 0xfff6d8 : 0xeaf9ff);
+      const fpK = clamp(o.fp || 0, 0, 1);
+      orb.position.copy(hand).addScaledVector(dirv, 0.75 + 0.35 * e + fpK * 0.85);
+      orb.position.y += 0.22 - fpK * 0.16 + Math.sin(chT * 6) * 0.05 + (fire ? 0 : 0.08);
+      orbCore.scale.setScalar(R * (fire ? 0.34 + 0.3 * e : 0.16 + 0.34 * e) * (1 + 0.07 * Math.sin(chT * (10 + 14 * e))));   // 빚기 단계 완성
+      orbCore.material.color.setHex(fire ? 0xffa63e : 0x9fdcff);
       orbWire.scale.setScalar(R * 1.12);
       orbWire.rotation.y += dt * (1.6 + 4.5 * e); orbWire.rotation.x += dt * (0.9 + 2.4 * e);
       orbWire.material.color.setHex(fire ? 0xff7a2a : 0x7fd0ff);
       orbWire.material.opacity = 0.35 + 0.4 * e;
-      orbShell.scale.setScalar(R * (fire ? 3.4 : 2.7));
+      orbShell.scale.setScalar(R * (fire ? 3.4 : 2.7) * (1 - 0.55 * fpK));
       orbShell.material.color.setHex(fire ? 0xff6a1a : 0x9fe4ff);
-      orbShell.material.opacity = fire ? 0.62 + 0.3 * e : 0.4 + 0.35 * e;
-      orbRingA.scale.setScalar(R * 0.92); orbRingB.scale.setScalar(R * 0.72);
+      orbShell.material.opacity = (fire ? 0.62 + 0.3 * e : 0.4 + 0.35 * e) * (1 - 0.45 * fpK);
+      orbRingA.scale.setScalar(R * (fire ? 0.8 + 0.25 * e : 1.55 - 0.55 * e)); orbRingB.scale.setScalar(R * (fire ? 0.62 + 0.2 * e : 1.25 - 0.4 * e));   // ❄️ 고리→결정
       orbRingA.rotation.x += dt * (2.2 + 5 * e); orbRingA.rotation.y -= dt * (1.4 + 3 * e);
       orbRingB.rotation.x -= dt * (1.8 + 4 * e); orbRingB.rotation.z += dt * (2.6 + 5 * e);
       orbRingA.material.color.setHex(fire ? 0xffd27a : 0xbfeaff);
