@@ -2768,7 +2768,11 @@ function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), A
 function advChargeScale(level) { const lv = clamp(+level || 0, 0, 1), e = lv * lv * (3 - 2 * lv);
   return { level: lv, stage: lv >= .999 ? 3 : lv >= .62 ? 2 : lv >= .25 ? 1 : 0, size: 1 + .95 * e, speed: 1 + .35 * e, splash: 1 + .9 * e, dmg: 1 + 1.1 * e, knock: 1 + .8 * e }; }
 const advIsChargeKey = k => k === 'fire' || k === 'frost';
-let advChg = null, advChgOrb = null, advChgLv = 0;
+let advChg = null, advChgOrb = null, advChgLv = 0, advWeave = null;
+function advWeaveHands() {   // 🧶 1인칭 귀여운 손 (battle/weave.js 공유, boot 모듈이 노출)
+  if (!advWeave && window.FarmWeave && camera && scene) advWeave = window.FarmWeave.createWeaveHands(THREE, camera, scene);
+  return advWeave;
+}
 function advChargeOrb() {
   if (advChgOrb) return advChgOrb;
   const g = new THREE.Group(); g.visible = false; scene.add(g);
@@ -2815,14 +2819,16 @@ function stepAdvCharge(dt) {
   const sk = advSkills()[advChg.slot], fire = advChg.key === 'fire';
   const lv = clamp((performance.now() - advChg.t0) / 1200, 0, 1);
   advChgLv += (lv - advChgLv) * Math.min(1, dt * 9);   // delta-time 보간
-  const e = advChgLv * advChgLv * (3 - 2 * advChgLv), R = .28 + .62 * e, o = advChargeOrb(), m = muzzle(), d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
+  const e = advChgLv * advChgLv * (3 - 2 * advChgLv), R = (.28 + .62 * e) * (1 - .72 * (fpBlend || 0)), o = advChargeOrb(), m = muzzle(), d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
   o.g.visible = true;
-  o.g.position.set(m.x + d.x / L * (.8 + .5 * e), m.y + Math.sin(performance.now() / 160) * .05, m.z + d.z / L * (.8 + .5 * e));
-  o.core.scale.setScalar(R * (fire ? .52 : .4)); o.core.material.color.setHex(fire ? 0xfff6d8 : 0xeaf9ff);
+  const fpK = fpBlend || 0;
+  o.g.position.set(m.x + d.x / L * (.8 + .5 * e + fpK * .85), m.y - fpK * .1 + Math.sin(performance.now() / 160) * .05, m.z + d.z / L * (.8 + .5 * e + fpK * .85));
+  o.core.scale.setScalar(R * (fire ? .34 + .3 * e : .16 + .34 * e));   // 빚기 단계 완성
+  o.core.material.color.setHex(fire ? 0xffa63e : 0x9fdcff);
   o.wire.scale.setScalar(R * 1.12); o.wire.rotation.y += dt * (1.6 + 4.5 * e); o.wire.rotation.x += dt * (.9 + 2.4 * e);
   o.wire.material.color.setHex(fire ? 0xff7a2a : 0x7fd0ff);
-  o.shell.scale.setScalar(R * (fire ? 3.4 : 2.7)); o.shell.material.color.setHex(fire ? 0xff6a1a : 0x9fe4ff); o.shell.material.opacity = .55 + .35 * e;
-  o.ringA.scale.setScalar(R * .92); o.ringB.scale.setScalar(R * .72);
+  o.shell.scale.setScalar(R * (fire ? 3.4 : 2.7) * (1 - .55 * fpK)); o.shell.material.color.setHex(fire ? 0xff6a1a : 0x9fe4ff); o.shell.material.opacity = (.55 + .35 * e) * (1 - .45 * fpK);
+  o.ringA.scale.setScalar(R * (fire ? .8 + .25 * e : 1.55 - .55 * e)); o.ringB.scale.setScalar(R * (fire ? .62 + .2 * e : 1.25 - .4 * e));   // ❄️ 물 고리가 돌며 결정으로 굳어요
   o.ringA.rotation.x += dt * (2.2 + 5 * e); o.ringB.rotation.x -= dt * (1.8 + 4 * e); o.ringB.rotation.z += dt * (2.6 + 5 * e);
   o.ringA.material.color.setHex(fire ? 0xffd27a : 0xbfeaff);
   o.orbit.rotation.z += dt * (3 + 8 * e); o.orbit.rotation.x = .5;
@@ -3596,6 +3602,7 @@ function castAdvTen(key) {
     if (!canPayAdvKi(_cost)) { toast(`⚡ 기가 모자라요 (${Math.floor(advKiCells * 25)}/${Math.round(_cost * 25)}) — ⚡ 버튼을 눌러 기를 모아요`); vib('skill'); return false; }
     payAdvKi(_cost);
   }
+  { const w = advWeaveHands(); if (w) w.burst(key); }   // 🧶 파도=잎 소용돌이 · 지형=바위 들어올리기 손짓
   if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
@@ -3624,7 +3631,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.27');
+      const mod = await import('./battle/voice.js?v=2026.12.17.28');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3659,7 +3666,7 @@ function castAdvSkill(slot, power, depth, chargeLv) {
   const dmg = sk.dmg * power * (chSc ? chSc.dmg : 1) * skillDmgMul() * (1 + .08 * (G.skillLv || 0));
   const d = camFwd(); if (Math.hypot(d.x, d.z) > .05) rotY = Math.atan2(d.x, d.z);
   const tp = advTargetPoint(sk, depth);
-  advCastPose(sk); toast(`${sk.em} ${sk.kr}${chSc && chSc.stage >= 3 ? ' 풀차징!' : chSc && chSc.stage ? ' ' + chSc.stage + '단!' : ''}`);
+  advCastPose(sk); { const w = advWeaveHands(); if (w) w.burst(sk.key); } toast(`${sk.em} ${sk.kr}${chSc && chSc.stage >= 3 ? ' 풀차징!' : chSc && chSc.stage ? ' ' + chSc.stage + '단!' : ''}`);
   if (sk.kind === 'projectile') advProjectile(sk, tp.x, tp.z, dmg, 0, 0);
   else if (sk.kind === 'volley') for (let i = 0; i < 3; i++) advProjectile(sk, tp.x, tp.z, dmg, i * .13, (i - 1) * .55);
   else if (sk.kind === 'meteor') {
@@ -3749,6 +3756,10 @@ function updateAdv(dt) {
   if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1.68 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
   stepAdvCharge(dt);   // 🔥❄️ 차징 구체·게이지
+  { const w = advWeaveHands(); if (w) { const ci = advHandOn && advHands && advHands.chargeInfo ? advHands.chargeInfo() : null;
+    w.update(dt, { fp: fpBlend, charging: !!advChg, key: advChg ? advChg.key : '', level: advChg ? clamp((performance.now() - advChg.t0) / 1200, 0, 1) : 0,
+      hand: ci ? { on: true, x: ci.ax || 0, y: ci.ay || 0, spread: clamp(.5 + (ci.depth || 0) * .35, 0, 1) } : null,
+      moving: Math.hypot(vx, vz) > .5 }); } }
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
   if (advSinkCd > 0) { advSinkCd = Math.max(0, advSinkCd - dt); const sb = $('advSink'); if (sb) sb.style.opacity = advSinkCd > 0 ? .55 : 1; }
@@ -3824,7 +3835,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.27');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.28');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5728,7 +5739,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.27';
+const APP_VERSION = '2026.12.17.28';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
