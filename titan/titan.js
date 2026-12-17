@@ -1,11 +1,11 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.28';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.28';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.28';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.28';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.28';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.29';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.29';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.29';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.29';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.29';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1279,7 +1279,7 @@ function castSkill(n, chargeLv = null) {
     vfx.konFox(ground.clone(), R, { onBite: () => hit(point.clone()), onBlast: () => { damageBuildings(point, R + 6, 1, '콘 폭발'); } });
   } else if (sk.key === 'sinkhole') {
     Sfx.skill && Sfx.skill('sinkhole');
-    vfx.sinkhole(ground.clone(), R * .9, { dropPos: ground.clone().add(V3(6, 0, 5)), onSwallow: () => hit(point.clone()), onDrop: () => damageBuildings(point, R + 4, 1, '싱크홀 낙하') });
+    vfx.sinkhole(ground.clone(), R * .9, { dropPos: ground.clone().add(V3(6, 0, 5)), onSwallow: (loop) => burst(point, 0xb98cff, 10 + loop * 4, 5, .6, 1.4), onDrop: (loop) => { if (loop >= 3) { hit(point.clone()); damageBuildings(point, R + 4, 1, '싱크홀 포털 최종 낙하'); } else damageBuildings(point, R + 2, .5, '싱크홀 포털 낙하'); } });
   } else if (sk.key === 'bigslash') {
     Sfx.skill && Sfx.skill('slash');
     const yaw = Math.atan2(point.x - S.pos.x, point.z - S.pos.z);

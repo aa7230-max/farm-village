@@ -91,14 +91,14 @@ export const KON_ULT = {
 export const SINKHOLE = {
   key: 'sinkhole', kr: '싱크홀', krShort: '싱크홀', em: '🕳️', kind: 'sinkhole',
   dmg: 58, splash: 6.8, bld: 2.0, cd: 8, ki: 55, speed: 0, size: 1.8, col: 0x2a1a3a, glow: 0xb06bff, range: 64,
-  desc: '바닥에 소용돌이 구멍이 뚫려 대상이 떨어졌다가 2초 뒤 하늘에서 떨어져요 (7키·음성 “싱크홀”)',
+  desc: '바닥·하늘 균열 포털 쌍이 열려 대상이 3회 낙하 루프를 돌며 회차마다 더 아프게 떨어져요 (7키·음성 “싱크홀”)',
 };
 
 /* 🗡️ 베기 — 거대한 빛의 궤적 두 번이 건물을 4조각으로 갈라 무너뜨리고, 맞은 적은 멀리 날아가요. */
 export const BIG_SLASH = {
   key: 'bigslash', kr: '베기', krShort: '베기', em: '🗡️', kind: 'bigslash',
   dmg: 66, splash: 8.5, bld: 2.5, cd: 7, ki: 55, speed: 0, size: 2.0, col: 0xfff6d6, glow: 0x7fe8ff, range: 64,
-  desc: '거대한 베기 궤적이 건물을 4조각으로 깔끔하게 베어 버리고 적은 멀리 날아가요 (8키·음성 “베기”)',
+  desc: '참격이 은하 균열로 열려 건물을 4조각으로 가르고 적은 멀리 날아가요 (8키·음성 “베기”)',
 };
 
 export const SHIELD = {
@@ -193,7 +193,7 @@ export const TEN_SKILLS = [
   { n:4, key:'blackhole', kr:'블랙홀', em:'🌀', cd:9, desc:'빨아들였다가 한 번에 튕겨 날려요' },
   { n:5, key:'voidgrip', kr:'움켜쥠', em:'🌑', cd:6, desc:'차원 포털에서 거대한 팔이 나와 움켜쥐어요' },
   { n:6, key:'kon', kr:'콘', em:'🦊', cd:18, desc:'다른 차원의 거대 여우가 물어버려요' },
-  { n:7, key:'sinkhole', kr:'싱크홀', em:'🕳️', cd:8, desc:'바닥 구멍에 빠졌다가 하늘에서 떨어져요' },
+  { n:7, key:'sinkhole', kr:'싱크홀', em:'🕳️', cd:8, desc:'바닥·하늘 포털로 3회 낙하 루프' },
   { n:8, key:'bigslash', kr:'베기', em:'🗡️', cd:7, desc:'건물을 4조각으로 베고 적은 멀리 날아가요' },
   { n:9, key:'aptdrop', kr:'아파트 낙하', em:'🏢', cd:12, desc:'하늘에서 거대한 아파트가 떨어져 부숴져요' },
   { n:10, key:'tidal', kr:'차원 파도', em:'🌊', cd:11, desc:'차원 파도가 물 회오리로 날려버려요' },
