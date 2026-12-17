@@ -1,11 +1,11 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.30';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.30';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.30';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.30';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.30';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.31';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.31';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.31';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.31';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.31';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -485,7 +485,7 @@ function buildTitan(scale = 1, kind = 0) {
 
 /* ---------- 상태 ---------- */
 const S = {
-  playing: false, over: false, wave: 1, kills: 0, village: 1000, villageMax: 1000,
+  playing: false, over: false, wave: 1, stage: 1, kills: 0, spawnedTotal: 0, totalTitans: 12, grabbed: null, eaten: false, village: 1000, villageMax: 1000,
   hp: 100, gas: 100, blade: 100, pos: V3(0, 2, 58), vel: V3(), yaw: Math.PI, pitch: .18,
   wire: null, gasHeld: false, handGas: false, slashAt: 0, hurtAt: 0, spawnLeft: 0, spawnAt: 0,
   joy: { x: 0, y: 0 }, keys: {}, camYaw: Math.PI, camPitch: .18, shake: 0, last: performance.now(),
@@ -967,7 +967,16 @@ function speedLines(on = true) {
   document.body.classList.toggle('speedlines', on);
   if (on) { clearTimeout(speedLines._t); speedLines._t = setTimeout(() => document.body.classList.remove('speedlines'), 650); }
 }
+function escapeGrab(kind) {
+  if (!S.grabbed) return false;
+  const t = S.grabbed.t; S.grabbed = null; t.stunUntil = performance.now() + 2400; t.mode = 'walk';
+  const away = S.pos.clone().sub(t.pos).setY(0).normalize(); S.vel.copy(away).multiplyScalar(46); S.vel.y = 22;
+  S.slowUntil = 0; document.body.classList.remove('slowmo');
+  toast(kind === 'slash' ? '🗡️ 손가락을 베어 빠져나왔어요! 거인이 움찔해요' : '💨 대쉬로 손아귀에서 빠져나왔어요!', 2200);
+  burst(S.pos.clone(), 0xffd34d, 26, 10, .7, 1.5); vibrate([40,30,60]); return true;
+}
 function dash() {
+  if (escapeGrab('dash')) return;
   if (titanChg) cancelTitanCharge();   // 대쉬하면 차징 취소
   if (!S.playing || S.over) return;
   cancelRail(true); S.flyTarget = null;
@@ -981,6 +990,7 @@ function dash() {
 }
 function slash() {
   if (!S.playing || S.over) return;
+  if (escapeGrab('slash')) return;
   const now = performance.now();
   if (now - S.slashAt < 330) return;
   S.slashAt = now;
@@ -1338,24 +1348,58 @@ function castDomain() {
 
 /* ---------- 거인 웨이브 ---------- */
 function spawnTitan() {
+  const idx = S.spawnedTotal; if (idx >= S.totalTitans) return;
+  const stage = Math.floor(idx / 3) + 1; S.stage = stage;
   const side = Math.floor(rand(0, 4));
   const a = side * Math.PI / 2 + rand(-.22, .22);
-  const scale = rand(.82, 1.28) + Math.min(.45, S.wave * .045);
-  const mesh = buildTitan(scale, Math.floor(rand(0, 4)));
+  // 스테이지마다 확실히 커져요: 1단계 ~0.95배 → 4단계 ~1.85배 (마지막이 가장 큼)
+  const scale = 0.72 + stage * 0.24 + (idx % 3) * 0.07 + rand(-.03, .03);
+  const mesh = buildTitan(scale, idx % 4);
   const pos = V3(Math.cos(a) * (WORLD - 14), 0, Math.sin(a) * (WORLD - 14));
   mesh.root.position.copy(pos);
+  const hp = Math.round(170 + stage * 95 + idx * 16);
   titans.push({
-    mesh, pos, hp: 210 + S.wave * 38 + scale * 70, maxHp: 210 + S.wave * 38 + scale * 70,
-    speed: rand(2.4, 3.6) + S.wave * .12, phase: rand(0, 9), attackAt: 0, dead: false, deathAt: 0, hitCount: 0, aggro: false, roarAt: 0,
+    mesh, pos, hp, maxHp: hp, stage, idx,
+    speed: 2.1 + stage * 0.38 + rand(0, .5), phase: rand(0, 9), attackAt: 0, smashAt: 0, dead: false, deathAt: 0,
+    hitCount: 0, aggro: false, roarAt: 0, mode: 'walk', climbB: null, stunUntil: 0,
   });
+  S.spawnedTotal++;
 }
-function startWave() {
-  S.spawnLeft = 2 + S.wave * 2;
+function startWave() { startStage(); }
+function startStage() {
+  S.stage = Math.min(4, Math.floor(S.kills / 3) + 1);
+  S.spawnLeft = Math.min(3, S.totalTitans - S.spawnedTotal);
   S.spawnAt = performance.now();
-  toast(`🧱 ${S.wave}웨이브 · 거인 ${S.spawnLeft}마리가 마을로 옵니다`, 2600);
+  const size = ['작은 거인', '큰 거인', '거대한 거인', '최종 거인'][S.stage - 1];
+  toast(`👹 ${S.stage}스테이지/4 · ${size} ${S.spawnLeft}마리 · 남은 거인 ${S.totalTitans - S.kills}/12 — 죽이거나 잡아먹히거나!`, 3200);
   updateHud();
 }
+function playerBuilding() {
+  if (S.pos.y < 11) return null;
+  let best = null, bd = 1e9;
+  for (const b of buildings) { if (b.destroyed || b.tower) continue;
+    const d = Math.hypot(S.pos.x - b.x, S.pos.z - b.z);
+    if (d < Math.max(b.w, b.d) / 2 + 7 && d < bd) { bd = d; best = b; } }
+  return best;
+}
+function grabPlayer(t, now) {
+  if (S.grabbed || S.over || now < S.barrierUntil) return;
+  S.grabbed = { t, until: now + 1700 }; t.mode = 'grab';
+  S.slowUntil = now + 1700; document.body.classList.add('slowmo');
+  toast('✋ 잡혔어요!! 대쉬나 베기로 빠져나오세요 — 안 그러면 잡아먹혀요!', 2400);
+  mangaWord('꽉!!'); S.shake = Math.max(S.shake, .8); vibrate([70, 40, 90]);
+}
 function updateTitans(dt, now) {
+  if (S.grabbed) {
+    const gt = S.grabbed.t;
+    if (gt.dead) { S.grabbed = null; }
+    else {
+      const mouth = gt.pos.clone().add(V3(0, gt.mesh.height * .92, 0));
+      S.pos.lerp(mouth, clamp(dt * 3.2, 0, 1)); S.vel.multiplyScalar(.6);
+      gt.mesh.jaw.position.y = (-1.7 + Math.sin(now * .02) * .25) * gt.mesh.scale;
+      if (now >= S.grabbed.until) { S.grabbed = null; S.eaten = true; S.hp = 0; endGame(false); return; }
+    }
+  }
   if (S.playing && S.spawnLeft > 0 && now >= S.spawnAt) {
     spawnTitan(); S.spawnLeft--; S.spawnAt = now + Math.max(1800, 5200 - S.wave * 350);
   }
@@ -1376,25 +1420,61 @@ function updateTitans(dt, now) {
     if (seesPlayer && !t.aggro) { t.aggro = true; if (now - t.roarAt > 6000) { t.roarAt = now; toast('👹 거인이 당신을 봤어요! 덤벼듭니다!', 1500); vibrate(45); } }
     if (playerDist > 130) t.aggro = false;
     let dir;
-    if (t.aggro) {
+    const pB = playerBuilding();
+    const stunned = now < (t.stunUntil || 0);
+    if (stunned) { dir = S.pos.clone().sub(t.pos).setY(0).normalize(); }
+    else if (t.mode === 'grab') { dir = S.pos.clone().sub(t.pos).setY(0).normalize(); }
+    else if (t.aggro && pB && S.pos.y > t.mesh.height * .72) {
+      // 지붕 위 플레이어: 건물 벽을 기어 올라와 잡아먹으려 해요
+      const toB = V3(pB.x - t.pos.x, 0, pB.z - t.pos.z); const bd = toB.length();
+      dir = toB.normalize();
+      const wallDist = Math.max(pB.w, pB.d) / 2 + 4.5 * t.mesh.scale;
+      if (bd > wallDist) { t.mode = 'walk'; t.pos.addScaledVector(dir, t.speed * 1.7 * dt); if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 9); }
+      else {
+        t.mode = 'climb'; t.climbB = pB;
+        t.pos.y += dt * Math.max(7, pB.top * .16) * (0.85 + t.stage * .12);           // 단계가 높을수록 빨리 기어올라요
+        if (Math.random() < dt * 2.2) burst(t.pos.clone().add(V3(rand(-3,3), t.mesh.height * .55, rand(-3,3))), 0xd8c8ae, 7, 5, .7, 1.4);
+        if (t.pos.y + t.mesh.height * .88 >= S.pos.y && playerDist < 17 * t.mesh.scale) grabPlayer(t, now);
+      }
+    } else if (t.aggro) {
+      t.mode = 'walk'; if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 11);
       dir = S.pos.clone().sub(t.pos).setY(0).normalize();
-      const lunge = playerDist < 26 ? 2.15 : 1.55; // 가까우면 도약하듯 가속
+      const lunge = playerDist < 26 ? 2.15 : 1.55;
       if (playerDist > 8.5 * t.mesh.scale) t.pos.addScaledVector(dir, t.speed * lunge * dt);
-      t.mesh.head.lookAt(S.pos.clone().add(V3(0, 1.5, 0))); // 시선 고정
+      t.mesh.head.lookAt(S.pos.clone().add(V3(0, 1.5, 0)));
+      if (playerDist < 7.2 * t.mesh.scale && S.pos.y < t.mesh.height * .8 && now - t.attackAt > 2600) { t.attackAt = now; grabPlayer(t, now); }
     } else {
+      t.mode = 'walk'; if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 11);
       dir = toCenter.normalize();
       if (dist > 25) t.pos.addScaledVector(dir, t.speed * dt);
     }
+    // 건물 부수기: 길목 건물을 두 번 때리면 붕괴(1타 균열·기울어짐, 2타 무너짐)
+    if (!stunned && t.mode === 'walk' && now - t.smashAt > 2300) {
+      for (const b of buildings) {
+        if (b.destroyed || b.tower || b === pB) continue;
+        if (Math.hypot(t.pos.x - b.x, t.pos.z - b.z) < Math.max(b.w, b.d) / 2 + 6.5 * t.mesh.scale) {
+          t.smashAt = now; t.smashAnimAt = now;
+          const r = damageBuildings(V3(b.x, 0, b.z), .1, 1, '거인 주먹');
+          if (r.changed) { S.village = Math.max(0, S.village - 10); S.shake = Math.max(S.shake, .65);
+            toast(b.destroyed ? '🏚️ 거인이 건물을 무너뜨렸어요!' : '🧱 거인이 건물을 때렸어요 — 한 번 더 맞으면 무너져요!', 1900); updateHud();
+            if (S.village <= 0) endGame(false); }
+          break;
+        }
+      }
+    }
     t.phase += dt * (2.2 + t.speed * .35);
     t.mesh.root.position.copy(t.pos);
-    t.mesh.root.position.y = Math.abs(Math.sin(t.phase)) * .55 * t.mesh.scale;
+    t.mesh.root.position.y = t.pos.y + (t.mode === 'climb' ? 0 : Math.abs(Math.sin(t.phase)) * .55 * t.mesh.scale);
+    t.mesh.root.rotation.x = t.mode === 'climb' ? .38 : 0;
     t.mesh.root.rotation.y = Math.atan2(dir.x, dir.z);
     t.mesh.limbs.legs[0].rotation.x = Math.sin(t.phase) * .55;
     t.mesh.limbs.legs[1].rotation.x = -Math.sin(t.phase) * .55;
     t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = (ai % 2 ? 1 : -1) * Math.sin(t.phase + ai * 1.3) * .46; });
     t.mesh.head.rotation.z = Math.sin(t.phase * .55) * .08;
     t.mesh.napeRing.scale.setScalar(1 + Math.sin(now * .008) * .12);
-    if (t.aggro) t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.35 + (ai % 2 ? -1 : 1) * Math.sin(now * .006 + ai) * .38; }); // 팔 뻗어 잡으려 함
+    if (t.mode === 'climb') { t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.9 + (ai % 2 ? 1 : -1) * Math.sin(t.phase * 1.7) * .85; }); t.mesh.limbs.legs.forEach((leg, li) => { leg.rotation.x = (li ? 1 : -1) * Math.sin(t.phase * 1.7) * .9; }); }
+    else if (now - (t.smashAnimAt || 0) < 520) t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = ai === 0 ? -2.6 + (now - t.smashAnimAt) / 520 * 2.4 : .4; });
+    else if (t.aggro) t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.35 + (ai % 2 ? -1 : 1) * Math.sin(now * .006 + ai) * .38; });
 
     if (t.mesh.hpBar.visible) {
       if (now > (t.hpBarUntil || 0)) t.mesh.hpBar.visible = false;
@@ -1415,7 +1495,7 @@ function updateTitans(dt, now) {
       updateHud();
       if (S.village <= 0) endGame(false);
     }
-    if (playerDist < (t.aggro ? 13.5 : 11) * t.mesh.scale && S.pos.y < t.mesh.height * .9 && now - t.attackAt > 1500 && now - S.hurtAt > 900 && now >= S.barrierUntil) {
+    if (!S.grabbed && t.mode !== 'climb' && playerDist < (t.aggro ? 13.5 : 11) * t.mesh.scale && S.pos.y < t.pos.y + t.mesh.height * .9 && now - t.attackAt > 1500 && now - S.hurtAt > 900 && now >= S.barrierUntil) {
       t.attackAt = now; S.hurtAt = now;
       S.hp = Math.max(0, S.hp - 16);
       const away = S.pos.clone().sub(t.pos).setY(0).normalize();
@@ -1427,9 +1507,11 @@ function updateTitans(dt, now) {
     }
   }
   if (S.playing && !S.over && S.spawnLeft === 0 && titans.every((t) => t.dead)) {
-    S.wave++; S.village = Math.min(S.villageMax, S.village + 90); S.gas = 100; S.blade = 100; S.hp = Math.min(100, S.hp + 35);
+    if (S.kills >= S.totalTitans) { endGame(true); return; }
+    S.wave = S.stage + 1; S.village = Math.min(S.villageMax, S.village + 70); S.gas = 100; S.blade = 100; S.hp = Math.min(100, S.hp + 30);
     parent.postMessage({ type: 'hs-reward', gems: 2 }, '*');
-    startWave();
+    toast(`✅ ${S.stage}스테이지 클리어! 더 큰 거인이 옵니다`, 2400);
+    startStage();
   }
 }
 
@@ -1633,9 +1715,9 @@ function updatePlayer(dt) {
 function updateHud() {
   $('villageFill').style.width = (S.village / S.villageMax * 100) + '%';
   $('villageText').textContent = `${Math.ceil(S.village)} / ${S.villageMax}`;
-  $('waveText').textContent = `${S.wave}웨이브`;
+  $('waveText').textContent = `${S.stage}스테이지/4`;
   const alive = titans.filter((t) => !t.dead).length;
-  $('titanText').textContent = `거인 ${alive + S.spawnLeft} · 처치 ${S.kills}`;
+  $('titanText').textContent = `남은 거인 ${S.totalTitans - S.kills}/12 · 처치 ${S.kills}`;
   $('hpText').textContent = Math.ceil(S.hp);
   $('bladeFill').style.width = S.blade + '%';
   const cells = Math.floor(S.ki / 25);
@@ -1783,7 +1865,7 @@ function resetGame() {
   fxMeshes.forEach((f) => scene.remove(f.mesh)); fxMeshes.length = 0;
   resetBuildings();
   Object.assign(S, {
-    playing: true, over: false, wave: 1, kills: 0, village: S.villageMax, hp: 100, gas: 100, blade: 100,
+    playing: true, over: false, wave: 1, stage: 1, kills: 0, spawnedTotal: 0, grabbed: null, eaten: false, village: S.villageMax, hp: 100, gas: 100, blade: 100,
     pos: V3(0, 2, 58), vel: V3(), wire: null, gasHeld: false, handGas: false, spawnLeft: 0, camYaw: Math.PI, camPitch: .18,
     ki: 50, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0, linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null,
   });
@@ -1795,8 +1877,8 @@ function resetGame() {
 function endGame(won) {
   if (S.over) return;
   S.over = true; S.playing = false;
-  $('endTitle').textContent = won ? '마을을 지켰어요!' : (S.hp <= 0 ? '쓰러졌어요…' : '마을이 무너졌어요…');
-  $('endText').textContent = `${S.wave}웨이브 · 거인 ${S.kills}마리 처치 · 마을 체력 ${Math.ceil(S.village)}`;
+  $('endTitle').textContent = won ? '🏆 거인 12마리 전부 처치! 마을을 지켰어요!' : (S.eaten ? '👹 잡아먹혔어요…' : (S.hp <= 0 ? '쓰러졌어요…' : '마을이 무너졌어요…'));
+  $('endText').textContent = `${S.stage}스테이지/4 · 거인 ${S.kills}/12마리 처치 · 마을 체력 ${Math.ceil(S.village)}`;
   $('endPanel').hidden = false;
   vibrate([80, 50, 120]);
 }
@@ -1848,5 +1930,5 @@ function loop(nowMs) {
 requestAnimationFrame(loop);
 
 /* 테스트/디버그용 작은 문 */
-window.TitanDebug = { MAP_SEED, S, camera, weave, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, beginTitanCharge, releaseTitanCharge, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
+window.TitanDebug = { startStage, playerBuilding, grabPlayer, escapeGrab, MAP_SEED, S, camera, weave, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, beginTitanCharge, releaseTitanCharge, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
 if (new URLSearchParams(location.search).has('autostart')) resetGame();
