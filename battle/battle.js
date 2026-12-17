@@ -6,16 +6,16 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.30';
-import { createVoice } from './voice.js?v=2026.12.17.30';
-import { createVfx } from './vfx.js?v=2026.12.17.30';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.30';
-import { createHands } from './gesture.js?v=2026.12.17.30';
-import { Sfx } from './audio.js?v=2026.12.17.30';
-import { createCompass } from './radar.js?v=2026.12.17.30';
-import { createAtmos } from './atmos.js?v=2026.12.17.30';
-import { createWeaveHands } from './weave.js?v=2026.12.17.30';
-import { createNoTouch } from './notouch.js?v=2026.12.17.30';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.31';
+import { createVoice } from './voice.js?v=2026.12.17.31';
+import { createVfx } from './vfx.js?v=2026.12.17.31';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.31';
+import { createHands } from './gesture.js?v=2026.12.17.31';
+import { Sfx } from './audio.js?v=2026.12.17.31';
+import { createCompass } from './radar.js?v=2026.12.17.31';
+import { createAtmos } from './atmos.js?v=2026.12.17.31';
+import { createWeaveHands } from './weave.js?v=2026.12.17.31';
+import { createNoTouch } from './notouch.js?v=2026.12.17.31';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5228,32 +5228,44 @@ function drawNoTouch() {
   // 도형 가이드선 + 진행률
   if (st.candidate && st.left && st.right) {
     const a = pt(st.left), b = pt(st.right), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-    ctx.strokeStyle = 'rgba(255,180,90,.95)'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,220,170,.55)'; ctx.lineWidth = 2; ctx.setLineDash([5, 7]); ctx.beginPath();
     if (st.candidate === 'triangle') { ctx.moveTo(cx, Math.min(a.y, b.y) - 70); ctx.lineTo(a.x, a.y + 30); ctx.lineTo(b.x, b.y + 30); ctx.closePath(); }
     else if (st.candidate === 'circle') ctx.arc(cx, cy, Math.max(46, Math.hypot(b.x - a.x, b.y - a.y) / 2), 0, Math.PI * 2);
     else if (st.candidate === 'cross') { ctx.moveTo(a.x, a.y - 55); ctx.lineTo(b.x, b.y + 55); ctx.moveTo(b.x, b.y - 55); ctx.lineTo(a.x, a.y + 55); }
     else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
     ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 7; ctx.beginPath();
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.5; ctx.shadowColor = '#ffb347'; ctx.shadowBlur = 9; ctx.beginPath();
     ctx.arc(cx, cy - 92, 26, -Math.PI / 2, -Math.PI / 2 + st.progress * Math.PI * 2); ctx.stroke();
     ctx.fillStyle = 'rgba(10,8,20,.72)'; const label = st.label || '';
-    ctx.font = '900 20px system-ui'; const tw = ctx.measureText(label).width;
-    ctx.beginPath(); ctx.roundRect(cx - tw / 2 - 14, cy - 150, tw + 28, 36, 18); ctx.fill();
-    ctx.fillStyle = '#ffe9c9'; ctx.textAlign = 'center'; ctx.fillText(label, cx, cy - 125);
+    ctx.font = '700 15px system-ui'; const tw = ctx.measureText(label).width;
+    ctx.shadowBlur = 0; ctx.beginPath(); ctx.roundRect(cx - tw / 2 - 11, cy - 142, tw + 22, 28, 14); ctx.fill();
+    ctx.fillStyle = '#ffe9c9'; ctx.textAlign = 'center'; ctx.fillText(label, cx, cy - 123);
   }
   if (st.joy.active) {   // 조이스틱 기준점·기울기
     const ax = st.joy.ax * W, ay = st.joy.ay * H;
-    ctx.strokeStyle = 'rgba(255,210,122,.8)'; ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255,210,122,.65)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(ax, ay, 54, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(ax + st.joy.x * 54, ay + st.joy.z * 54, 15, 0, Math.PI * 2); ctx.fill();
+    if (st.joy.dir) {   // 8방향 화살표 피드백: 지금 어느 방향으로 가는지 크게
+      ctx.strokeStyle = 'rgba(255,211,77,.9)'; ctx.lineWidth = 2.5; ctx.shadowColor = '#ffb347'; ctx.shadowBlur = 8; ctx.beginPath();
+      ctx.moveTo(ax, ay); ctx.lineTo(ax + st.joy.x * 86, ay + st.joy.z * 86); ctx.stroke();
+      ctx.fillStyle = 'rgba(10,8,20,.72)'; ctx.beginPath(); ctx.roundRect(ax - 34, ay - 104, 68, 40, 20); ctx.fill();
+      ctx.fillStyle = '#ffd34d'; ctx.font = '900 26px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(st.joy.dir + ' ' + Math.round((st.joy.mag || 0) * 100) + '%', ax, ay - 75);
+    }
   }
-  for (const h of hands) {   // 둥글고 통통한 귀여운 손
+  // 손끝 점 2개 + 얇은 빛 선만 — 굵은 손 예시는 빼고 정해진 선 모양(글리프)이 완성되면 발동
+  if (hands.length === 2) {
+    const a = pt(hands[0]), b = pt(hands[1]);
+    ctx.strokeStyle = 'rgba(255,240,210,.5)'; ctx.lineWidth = 1.5; ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  for (const h of hands) {
     const { x, y } = pt(h);
-    ctx.fillStyle = 'rgba(255,205,170,.96)'; ctx.strokeStyle = 'rgba(120,60,30,.55)'; ctx.lineWidth = 3;
-    for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.ellipse(x + i * 20, y - 34, 11, 17, i * 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-    ctx.beginPath(); ctx.ellipse(x, y, 34, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,150,170,.85)';
-    for (const [dx, dy] of [[-16, 4], [0, 10], [16, 4]]) { ctx.beginPath(); ctx.ellipse(x + dx, y + dy, 7, 5, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.shadowColor = '#ffd9a0'; ctx.shadowBlur = 12;
+    ctx.fillStyle = '#fff3d9'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,217,160,.8)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke();
   }
 }
 

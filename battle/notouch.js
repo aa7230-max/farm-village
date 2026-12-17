@@ -21,7 +21,7 @@ export function createNoTouch(opts = {}) {
   const onMove = opts.onMove || (() => {}), onShape = opts.onShape || (() => {});
   const onGather = opts.onGather || (() => {}), onDash = opts.onDash || (() => {}), onLog = opts.onLog || (() => {});
   const S = {
-    joy: { active: false, ax: 0, ay: 0, x: 0, z: 0, vert: 0, dashAt: 0 },
+    joy: { active: false, ax: 0, ay: 0, x: 0, z: 0, vert: 0, dashAt: 0, sector: -1, dir: '', mag: 0, size0: 0, px: 0, py: 0, ldx: 0, ldy: 0 },
     cand: '', candAt: 0, progress: 0, fired: '', firedAt: 0, absentAt: 0, gather: false,
     prevDist: 0, prevDistAt: 0, closeAt: 0, last: null, hands: null, consumeRight: false,
   };
@@ -33,7 +33,7 @@ export function createNoTouch(opts = {}) {
   function setGather(v) { if (v !== S.gather) { S.gather = v; onGather(v); if (v) onLog('🙏 합장 · 기를 모아요'); } }
   function stopJoy() {
     if (!S.joy.active && !S.joy.x && !S.joy.z && !S.joy.vert) return;
-    S.joy.active = false; S.joy.x = 0; S.joy.z = 0; S.joy.vert = 0;
+    S.joy.active = false; S.joy.x = 0; S.joy.z = 0; S.joy.vert = 0; S.joy.sector = -1; S.joy.dir = ''; S.joy.mag = 0;
     onMove({ x: 0, z: 0, vert: 0, active: false });
   }
 
@@ -81,15 +81,47 @@ export function createNoTouch(opts = {}) {
     if (cand || !L.present || open(L)) stopJoy();
     else if (grip) {
       const p = pred(L);
-      if (!S.joy.active) { S.joy.active = true; S.joy.ax = p.x; S.joy.ay = p.y; onLog('🕹️ 왼손 조이스틱 · 손을 움직여 이동, 펴면 정지'); }
-      const soft = (v) => { const a = Math.abs(v); return a < 0.035 ? 0 : Math.sign(v) * clamp((a - 0.035) / 0.185, 0, 1); };  // 데드존+풀스틱 0.22
-      S.joy.x = lerp(S.joy.x, soft(p.x - S.joy.ax), 0.4);
-      S.joy.z = lerp(S.joy.z, soft(p.y - S.joy.ay), 0.4);
-      // 기울기(roll): 손목→중지 뿌리 방향이 옆으로 기울면 상승/하강(히스테리시스 경계 0.5/0.34)
-      const w = tip(L, 0), m = tip(L, 9);
-      const roll = Math.atan2(m.x - w.x, Math.max(0.02, w.y - m.y));
-      S.joy.vert = S.joy.vert ? (Math.abs(roll) > 0.34 ? Math.sign(roll) : 0) : (Math.abs(roll) > 0.55 ? Math.sign(roll) : 0);
-      onMove({ x: S.joy.x, z: S.joy.z, vert: S.joy.vert, active: true });
+      if (!S.joy.active) { S.joy.active = true; S.joy.ax = p.x; S.joy.ay = p.y; S.joy.size0 = L.size || 0.2; S.joy.px = p.x; S.joy.py = p.y; onLog('🕹️ 왼손 조이스틱 · 8방향 스냅 · 손을 움직여 이동, 펴면 정지'); }
+      let dx = p.x - S.joy.ax, dy = p.y - S.joy.ay;
+      // 연구 반영 ① 기준점 자동 재중심: 약하게 기울인 채 오래 있으면 기준점이 손쪽으로 스며들어
+      // 드리프트를 먹고, 화면 가장자리에서도 풀스틱 거리가 유지돼요(가장자리 보정).
+      const rawMag = Math.hypot(dx, dy);
+      if (rawMag < 0.09) { S.joy.ax += dx * 0.045; S.joy.ay += dy * 0.045; }
+      if (rawMag > 0.26) { const k = (rawMag - 0.26) / rawMag; S.joy.ax += dx * k; S.joy.ay += dy * k; }
+      dx = p.x - S.joy.ax; dy = p.y - S.joy.ay;
+      // ② 떨림 필터: 프레임 간 0.004 미만 흔들림은 무시(손 떨림이 방향을 바꾸지 않게)
+      if (Math.hypot(p.x - S.joy.px, p.y - S.joy.py) < 0.004 && rawMag > 0.05 && (S.joy.ldx || S.joy.ldy)) { dx = S.joy.ldx; dy = S.joy.ldy; } else { S.joy.ldx = dx; S.joy.ldy = dy; }
+      S.joy.px = p.x; S.joy.py = p.y;
+      // ③ 속도 곡선: 데드존 뒤 완만하게 시작해 끝에서 빨라지는 곡선(미세 조정+풀스틱 둘 다)
+      const softMag = (m) => m < 0.035 ? 0 : Math.pow(clamp((m - 0.035) / 0.185, 0, 1), 1.35);
+      let mag = softMag(Math.hypot(dx, dy));
+      // ④ 손 크기 전후진 보조: 카메라에 가까이(크게) = 전진, 멀리(작게) = 후진 살짝
+      const sizeRatio = (L.size || S.joy.size0) / Math.max(0.05, S.joy.size0);
+      const depth = clamp((sizeRatio - 1) * 1.6, -0.45, 0.45);
+      // ⑤ 8방향 스냅 + 각도 히스테리시스: 경계에서 방향이 파닥이지 않게 이전 방향을 붙잡아요.
+      // 완전 디지털이 되지 않게 스냅 방향 65% + 원래 각도 35% 블렌드.
+      const DIRS = ['→','↘','↓','↙','←','↖','↑','↗'];
+      let tx = 0, tz = 0;
+      if (mag > 0.02) {
+        const ang = Math.atan2(dy, dx);
+        let sector = Math.round(ang / (Math.PI / 4));
+        if (S.joy.sector !== -99 && S.joy.dir) {
+          const prevAng = S.joy.sector * Math.PI / 4;
+          let diff = Math.abs(ang - prevAng); if (diff > Math.PI) diff = Math.PI * 2 - diff;
+          if (diff < Math.PI / 8 + 0.14) sector = S.joy.sector;   // 경계+8° 히스테리시스
+        }
+        S.joy.sector = sector; S.joy.dir = DIRS[((sector % 8) + 8) % 8];
+        const sa = sector * Math.PI / 4;
+        tx = (Math.cos(sa) * 0.65 + Math.cos(ang) * 0.35) * mag;
+        tz = (Math.sin(sa) * 0.65 + Math.sin(ang) * 0.35) * mag;
+      } else { S.joy.dir = ''; }
+      tz = clamp(tz - depth * (mag < 0.1 ? 1 : 0.45), -1, 1);
+      S.joy.mag = Math.min(1, Math.hypot(tx, tz));
+      // ⑥ 가속·감속 곡선: 빨라질 땐 빠르게, 멈출 땐 부드럽게
+      const acc = Math.hypot(tx, tz) > Math.hypot(S.joy.x, S.joy.z) ? 0.55 : 0.34;
+      S.joy.x = lerp(S.joy.x, tx, acc);
+      S.joy.z = lerp(S.joy.z, tz, acc);
+      onMove({ x: S.joy.x, z: S.joy.z, vert: S.joy.vert, active: true, dir: S.joy.dir, mag: S.joy.mag });
       // 빠른 휘두름 = 대쉬(쿨다운 1.2초, 조이스틱 방향으로)
       if ((L.speed || 0) > 1.7 && t - S.joy.dashAt > 1200 && Math.hypot(S.joy.x, S.joy.z) > 0.5) {
         S.joy.dashAt = t; onDash({ x: S.joy.x, z: S.joy.z });
@@ -105,7 +137,7 @@ export function createNoTouch(opts = {}) {
     p[4] = { x: x + (o.thumbDx ?? -0.06), y: y + (o.thumbDy ?? 0.03), z: 0 };
     p[8] = { x: x + (o.indexDx ?? -0.03), y: y - 0.12, z: 0 };
     return { side, present: true, shape: o.shape || 'other', fingers: o.fingers ?? 2, ext: o.ext || [false, true, true, false, false],
-      pinch: o.pinch ?? 0.9, pinchOn: !!o.pinchOn, face: o.face ?? 1, sx: x, sy: y, svx: o.svx || 0, svy: o.svy || 0, speed: o.speed || 0, size: 0.2, p };
+      pinch: o.pinch ?? 0.9, pinchOn: !!o.pinchOn, face: o.face ?? 1, sx: x, sy: y, svx: o.svx || 0, svy: o.svy || 0, speed: o.speed || 0, size: o.size || 0.2, p };
   }
   const absent = (side) => ({ side, present: false, shape: 'none', fingers: 0, ext: [false, false, false, false, false], pinch: 9, face: 0, sx: 0.5, sy: 0.5, svx: 0, svy: 0, speed: 0, p: [] });
   function simulate(kind, value) {
@@ -138,7 +170,7 @@ export function createNoTouch(opts = {}) {
     const hp = (h) => h && h.present ? { x: +pred(h).x.toFixed(3), y: +pred(h).y.toFixed(3), shape: h.shape } : null;
     return {
       candidate: S.cand, progress: +S.progress.toFixed(2), label: S.cand ? NOTOUCH_LABEL[S.cand] : '',
-      joy: { active: S.joy.active, x: +S.joy.x.toFixed(2), z: +S.joy.z.toFixed(2), vert: S.joy.vert, ax: +S.joy.ax.toFixed(3), ay: +S.joy.ay.toFixed(3) },
+      joy: { active: S.joy.active, x: +S.joy.x.toFixed(2), z: +S.joy.z.toFixed(2), vert: S.joy.vert, ax: +S.joy.ax.toFixed(3), ay: +S.joy.ay.toFixed(3), dir: S.joy.dir, mag: +S.joy.mag.toFixed(2) },
       gather: S.gather, last: S.last, consumeRight: S.consumeRight,
       left: S.hands ? hp(S.hands.Left) : null, right: S.hands ? hp(S.hands.Right) : null,
     };
