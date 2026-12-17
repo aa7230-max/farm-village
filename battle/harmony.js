@@ -83,3 +83,7 @@ export const FX_SKINS = {
 const SKIN_BY_SKILL = { chain: 'chain', blackhole: 'vortex', sinkhole: 'vortex', voidgrip: 'vortex', runebeam: 'energy', barrier: 'barrier', shadow: 'shadow', frost: 'ice', fire: 'fire', firewave: 'fire', kon: 'fire', heal: 'heal' };
 export function skinForSkill(key) { return FX_SKINS[SKIN_BY_SKILL[key]] || null; }
 export function skinTone(key, fogHex = 0xcfe9f5) { const sk = skinForSkill(key); return sk ? paletteTone(sk.base, fogHex) : null; }
+/* 🎨 팔레트 4톤: 어둠→기본→밝음→강조. 스킨마다 같은 순서로 써서 맵과 한 그림처럼. */
+export function skinTones(key, fogHex = 0xcfe9f5) { const sk = skinForSkill(key); if (!sk) return null; return [blendHex(sk.base, 0x1a1030, 0.45), paletteTone(sk.base, fogHex), paletteTone(sk.hi, fogHex), paletteTone(sk.accent, fogHex)]; }
+/* ✨ juicy 8단계 스키마: 모든 스킬 연출이 같은 순서를 따르게 하는 체크리스트 */
+export const JUICY_STAGES = ['예고', '차징', '발사 팝', '궤적', '착탄 섬광', '파편·링', '히트스톱·반동', '잔상·소멸'];

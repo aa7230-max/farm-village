@@ -450,6 +450,31 @@ export function buildArena(THREE, opts = {}) {
       boulderI.setMatrixAt(i, dummy.matrix); boulderI.setColorAt(i, bCols[i % 3]);
     }
     group.add(boulderI);
+    // 🗺️ 거대 지형 청크/LOD: 중거리 고원 청크 + 원거리 거대 능선 청크를 시드 고정 배치.
+    // 청크마다 인스턴스 1개씩만 더해 드로우콜 +2, lite는 절반. 하늘 비행(240m)에서 지평선이 넓어 보여요.
+    const seedRnd = (() => { let seed = 20261218; return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; })();
+    const plateauN = lite ? 12 : 24;
+    const plateauI = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1.25, 1, 7), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), plateauN);
+    const plateauCols = [0x6f9a55, 0x7fae62, 0x5d8a4c, 0x8aa48f].map((c) => new THREE.Color(c)); // 팔레트 4톤
+    for (let i = 0; i < plateauN; i++) {
+      const a = (i / plateauN) * TAU + seedRnd() * 0.18, r = 168 + seedRnd() * 58;
+      const w = 20 + seedRnd() * 26, h = 7 + seedRnd() * 13;
+      dummy.position.set(Math.cos(a) * r, h / 2 - 0.6, Math.sin(a) * r);
+      dummy.rotation.set(0, seedRnd() * TAU, 0); dummy.scale.set(w, h, w * (0.72 + seedRnd() * 0.4)); dummy.updateMatrix();
+      plateauI.setMatrixAt(i, dummy.matrix); plateauI.setColorAt(i, plateauCols[i % 4]);
+    }
+    group.add(plateauI);
+    const ridgeN = lite ? 18 : 36;
+    const ridgeI = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 6), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), ridgeN);
+    const ridgeCols = [0x65826f, 0x7d9a86, 0x8aa48f, 0x5a7268].map((c) => new THREE.Color(c));
+    for (let i = 0; i < ridgeN; i++) {
+      const a = (i / ridgeN) * TAU + seedRnd() * 0.12, r = 238 + seedRnd() * 92;
+      const w = 38 + seedRnd() * 44, h = 42 + seedRnd() * 52;
+      dummy.position.set(Math.cos(a) * r, h / 2 - 1.5, Math.sin(a) * r);
+      dummy.rotation.set(0, seedRnd() * TAU, 0); dummy.scale.set(w, h, w * (0.68 + seedRnd() * 0.45)); dummy.updateMatrix();
+      ridgeI.setMatrixAt(i, dummy.matrix); ridgeI.setColorAt(i, ridgeCols[i % 4]);
+    }
+    group.add(ridgeI);
   }
 
   /* ── 울타리: 걸을 수 있는 타원 경계 ── */

@@ -396,6 +396,7 @@ export function createVfx(THREE, scene, opts = {}) {
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2); spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.1 * scale, rnd(0.1, 0.9), Math.sin(a) * 1.1 * scale)), (skin ? [skin.base, skin.hi, skin.accent, 0xffffff] : [0xff5a1e, 0xffa02e, 0xffd23e, 0xffffff])[i % 4], { vx: Math.cos(a) * rnd(3.5, 6.5), vy: rnd(2.5, 5.5), vz: Math.sin(a) * rnd(3.5, 6.5), g: 4.5, life: rnd(0.5, 0.95), s: rnd(0.4, 0.75), bounce: true }); }
     for (let i = 0; i < (Q ? 10 : 5); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * scale, rnd(0.2, 1.4), rnd(-1, 1) * scale)), i % 2 ? (skin ? skin.base : 0xff7a1e) : (skin ? skin.hi : 0xffc23e), { vx: rnd(-0.8, 0.8), vy: rnd(2, 4), vz: rnd(-0.8, 0.8), g: -0.6, life: rnd(0.8, 1.4), s: rnd(0.3, 0.55), bounce: false });   // 솟구치는 불씨
     pixelFx(pos, color, mode, scale);
+    if (mode === 2) for (let i = 0; i < (Q ? 12 : 6); i++) { const a = i / 12 * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 2.4 * scale, 0.5 + i * 0.08, Math.sin(a) * 2.4 * scale)), skin ? skin.hi : 0xd6b8ff, { vx: -Math.sin(a) * 4 - Math.cos(a) * 2, vz: Math.cos(a) * 4 - Math.sin(a) * 2, vy: 1.2, g: 0, life: 0.55, s: 0.32, bounce: false }); } // 🌀 소용돌이 나선
     if (mode === 3) for (let i = -1; i <= 1; i++) meshFx(G.crescent, { color, opacity: 0.85 }, pos.clone().add(new THREE.Vector3(i * 0.9 * scale, 1.1, 0)), { scale: 0.55 * scale, grow: 0.5 * scale, dur: 0.42, spin: i * 2.2 });
   }
 
@@ -565,6 +566,8 @@ export function createVfx(THREE, scene, opts = {}) {
     ward.wire.material.color.setHex(color);
     if (ward.hexMat) ward.hexMat.color.setHex(color);
     ring(ward.m.position.clone(), color, 2.2, 0.4);
+    meshFx(G.thinRing, { color: 0xffffff, opacity: 0.75 }, ward.m.position.clone().setY(0.12), { flat: true, scale: 0.7, grow: 3.2, dur: 0.55 }); // 🛡️ 베리어 파동
+    meshFx(G.hex, { color, opacity: 0.5 }, ward.m.position.clone().add(new THREE.Vector3(0, 0.5, 0)), { scale: 1.1, grow: 1.8, dur: 0.5, spin: 2.4 });
     hexShatter(ward.m.position.clone().add(new THREE.Vector3(0, 0.4, 0)), color, 7);   // ⬡ 맞은 자리 육각 조각이 깨져 날아가요
   }
   /* ⬡ 육각 조각 풀: 동시 상한 안에서만, 끝나면 재사용 */
@@ -774,7 +777,7 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /** 낙뢰: 갈라지는 빛줄기(가지 포함) */
   function bolt(pos, color = 0xe8f4ff) {
-    const grp = new THREE.Group();
+    const grp = new THREE.Group(); const segs = [];
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
     const zig = (from, to, seg, w) => {
       let prev = from.clone();
@@ -787,14 +790,14 @@ export function createVfx(THREE, scene, opts = {}) {
         m.scale.set(w, len, w);
         m.position.copy(prev).add(p).multiplyScalar(0.5);
         m.lookAt(p); m.rotateX(Math.PI / 2);
-        grp.add(m);
+        m.visible = false; grp.add(m); segs.push(m); // ⚡ 번개 순차 점등
         if (Q && i === 3 && Math.random() < 0.8) zig(p, p.clone().add(new THREE.Vector3(rnd(-3, 3), -rnd(3, 6), rnd(-3, 3))), 3, w * 0.55);
         prev = p;
       }
     };
     zig(pos.clone().setY(pos.y + 22), pos, 7, 0.09);
     scene.add(grp);
-    fx.push({ kind: 'bolt', m: grp, mat, t: 0, dur: 0.28 });
+    fx.push({ kind: 'bolt', m: grp, mat, segs, t: 0, dur: 0.34 });
     flashLight(pos.clone().add(new THREE.Vector3(0, 2, 0)), color, 16, 26, 0.3);
     explosion(pos, color, 0.9);
     meshFx(G.thinRing, { color, opacity: 0.9 }, pos.clone().setY(0.1), { flat: true, scale: 0.5, grow: 4.5, dur: 0.35 });
@@ -2855,7 +2858,7 @@ export function createVfx(THREE, scene, opts = {}) {
         e.m.intensity = e.peak * (1 - k) * (1 - k);
         if (done) { e.m.intensity = 0; e.m.position.set(0, -50, 0); lights--; }
       } else if (e.kind === 'bolt') {
-        e.mat.opacity = 0.9 * (1 - k) * (1 - k);
+        e.mat.opacity = 0.9 * (1 - k) * (1 - k); if (e.segs) e.segs.forEach((m, i) => { m.visible = k >= i / Math.max(1, e.segs.length) * 0.55; });
         if (done) { scene.remove(e.m); e.mat.dispose(); }
       } else if (e.kind === 'cracks') {
         e.mat.opacity = 0.8 * (1 - Math.max(0, k - 0.5) * 2);
