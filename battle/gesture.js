@@ -1,3 +1,4 @@
+import { assignHandSides } from './notouch.js?v=2026.12.17.44';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
@@ -92,7 +93,7 @@ export function createHands(opts = {}) {
     hands: { Right: newHand('Right'), Left: newHand('Left') },
     wardOn: false, wardSide: '', wardOffAt: 0,
     gather: false, fly: false, flySrc: '', focus: false, focusSide: '',
-    handed: 0, detectMs: 0, disposed: false, busySince: 0, lowLight: 0, camW: 0, camH: 0,
+    handed: 0, track: { Left: null, Right: null }, crossed: false, detectMs: 0, disposed: false, busySince: 0, lowLight: 0, camW: 0, camH: 0,
     look: { on: false, side: '', refX: 0.5, refY: 0.5, baseYaw: 0, basePitch: 0, yaw: 0, pitch: 0, fresh: true, sentY: 9, sentP: 9 },
     face: { on: false, ready: false, bad: false, yaw: 0, pitch: 0, neutral: null, miss: 0, lastMsg: 0, lastImg: 0, busy: false },
   };
@@ -398,7 +399,7 @@ export function createHands(opts = {}) {
     }
   }
   function chargeInfo() {
-    for (const side of ['Right', 'Left']) {
+    for (const side of (S.ntOn ? ['Right'] : ['Right', 'Left'])) {
       const h = S.hands[side];
       if (!h.charging) continue;
       // 🎯 손을 차징 시작점에서 옮긴 정도(오른쪽 +, 화면 위 +) — 조준 마커가 이만큼 따라가요
@@ -470,23 +471,12 @@ export function createHands(opts = {}) {
   function onHands(list) {
     if (S.disposed || !S.on) return;
     const t = now();
-    const best = { Right: null, Left: null };
-    const valid = [];
-    for (const it of list) {
-      if (!it || !it.lm || it.lm.length !== 21) continue;
-      const side = it.side === 'Left' || it.side === 'Right' ? it.side : '';
-      if (!side) continue;
-      const v = { ...it, side, score: it.score || 1 };
-      valid.push(v);
-      if (!best[side] || v.score > best[side].score) best[side] = v;
-    }
-    if (valid.length === 2 && valid[0].side === valid[1].side) {
-      // 두 손이 같은 쪽으로 불리면: 화면 위치로 다시 나눠요(거울 좌표에서 오른쪽 = 오른손)
-      const cx = (v) => 1 - v.lm[9].x;
-      const [a, b] = cx(valid[0]) > cx(valid[1]) ? [valid[0], valid[1]] : [valid[1], valid[0]];
-      a.side = 'Right'; b.side = 'Left';
-      best.Right = a; best.Left = b;
-    }
+    const valid = list.filter((it) => it && it.lm && it.lm.length === 21 && (it.side === 'Left' || it.side === 'Right'));
+    // 🖐️ 좌우 분리: handedness 신뢰도+연속성으로 정체성 유지(교차해도 안 뒤집힘, 같은 라벨 2개도 분리)
+    const assigned = assignHandSides(valid, S.track, t);
+    const best = { Right: assigned.Right, Left: assigned.Left };
+    S.crossed = !!assigned.crossed;
+    for (const side of ['Right', 'Left']) if (best[side]) S.track[side] = { x: best[side].cx, y: best[side].cy, at: t };
     S.handed = valid.length;
     const raws = {};
     for (const side of ['Right', 'Left']) {
@@ -506,14 +496,14 @@ export function createHands(opts = {}) {
       }
       h.w = got.wlm && got.wlm.length === 63 ? got.wlm : null;   // 세계 좌표(3D) — 손가락 펴짐 확정용
       readHand(h, got.lm, t);
-      h.present = true; h.seenAt = t; h.score = got.score;
+      h.present = true; h.seenAt = t; h.score = got.score; h.sideConf = got.sideConf; h.uncertain = !!got.uncertain;
       // 손날은 회전해서 '옆면'이 보일 때만 — 그 외 비스듬한 손은 직전 모양을 그대로 지켜요
       raws[side] = (h.edge && !h.blade) ? h.raw : shapeOf(h);
     }
     // 🙌 노터치(연습장 전용): 양손 도형·왼손 조이스틱을 먼저 판정해 충돌하는 기존 동작을 쉬게 해요
     S.ntOn = !!(opts.noTouch && opts.noTouch.enabled && opts.noTouch.enabled());
     if (S.ntOn) {
-      const snap = (side) => { const h = S.hands[side]; return { side, present: h.present, shape: raws[side] || h.shape, fingers: h.fingers, ext: h.ext, pinch: h.pinch, pinchOn: h.pinchOn, face: h.face, sx: h.sx, sy: h.sy, svx: h.svx, svy: h.svy, speed: h.speed, size: h.size, p: h.p }; };
+      const snap = (side) => { const h = S.hands[side]; return { side, present: h.present, score: h.score, sideConf: h.sideConf, uncertain: !!h.uncertain, shape: raws[side] || h.shape, fingers: h.fingers, ext: h.ext, pinch: h.pinch, pinchOn: h.pinchOn, face: h.face, sx: h.sx, sy: h.sy, svx: h.svx, svy: h.svy, speed: h.speed, size: h.size, p: h.p }; };
       try { const r = opts.noTouch.update({ Left: snap('Left'), Right: snap('Right') }, t); S.ntConsumeRight = !!(r && r.consumeRight); }
       catch (e) { S.ntConsumeRight = false; }
     } else S.ntConsumeRight = false;
@@ -525,7 +515,7 @@ export function createHands(opts = {}) {
       if (raw !== h.raw) { h.raw = raw; h.rawAt = t; h.rawN = 0; }
       else {
         h.rawN = (h.rawN || 0) + 1;
-        if (raw !== h.shape && !(S.ntOn && (side === 'Left' || S.ntConsumeRight))) {
+        if (raw !== h.shape && !(S.ntOn && (side === 'Left' || S.ntConsumeRight || h.uncertain))) {   // 왼손=이동 전용, 오른손=기술 전용, 애매하면 발동 금지
           const dwell = raw === 'love' ? 90 : raw === 'fist' ? 45 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 100 : raw === 'two' ? 80 : raw === 'ok' ? 120 : raw === 'blade' ? 140 : 65;
           const need = raw === 'blade' || raw === 'ok' || raw === 'thumbup' || raw === 'love' ? 2 : 1;
           if (h.rawN >= need && t - h.rawAt > dwell) onShape(h, raw, t);
@@ -670,7 +660,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.17.43', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.17.44', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -913,18 +903,18 @@ export function createHands(opts = {}) {
     const seenN = (r.present ? 1 : 0) + (l.present ? 1 : 0);
     S.recog = seenN === 2 ? 'both' : seenN === 1 ? 'one' : 'lost';
     const recogTxt = seenN === 2 ? '🟢 양손 인식 중' : seenN === 1 ? '🟡 한 손만 보여요' : '🔴 손을 놓쳤어요 · 버튼·음성으로도 돼요';
-    card.innerHTML = `<b>✋ 손 조작 ${S.workerReady ? '' : '(본체)'} · ${recogTxt}</b><span>오른손 <em>${name(r)}</em> <small>${bar(r)}</small></span><span>왼손 <em>${name(l)}</em> <small>${bar(l)}</small></span>${S.face.on ? `<span>👁️ 얼굴 <em>${S.face.ready ? Math.round(S.face.yaw * 57) + '°' : '준비 중'}</em></span>` : ''}`;
+    card.innerHTML = `<b>✋ 손 조작 ${S.workerReady ? '' : '(본체)'} · ${recogTxt}</b><span>오른손·기술 <em>${r.uncertain ? '판정 애매' : name(r)}</em> <small>${bar(r)}</small></span><span>왼손·이동 <em>${l.uncertain ? '판정 애매' : name(l)}</em> <small>${bar(l)}</small></span>${S.face.on ? `<span>👁️ 얼굴 <em>${S.face.ready ? Math.round(S.face.yaw * 57) + '°' : '준비 중'}</em></span>` : ''}`;
     card.classList.toggle('on', S.on);
     const wrap = document.getElementById('mb-video-wrap');
     if (wrap) wrap.classList.toggle('low', S.on && S.lowLight > 0.35);
   }
   function state() {
     const r = S.hands.Right, l = S.hands.Left;
-    const hs = (h) => ({ present: h.present, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, zone: h.zone, phase: h.phase, speed: +(h.speed||0).toFixed(2), throwPow: +(h.throwPow||0).toFixed(2), pinchOn: !!h.pinchOn, drawLen: +(h.drawLen||0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
+    const hs = (h) => ({ present: h.present, score: +(h.score||0).toFixed(2), sideConf: +(h.sideConf||0).toFixed(2), uncertain: !!h.uncertain, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, zone: h.zone, phase: h.phase, speed: +(h.speed||0).toFixed(2), throwPow: +(h.throwPow||0).toFixed(2), pinchOn: !!h.pinchOn, drawLen: +(h.drawLen||0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'), recog: S.recog, inferSize: S.inferSize,
-      fly: S.fly, flySrc: S.flySrc, focus: S.focus, gather: S.gather, standalone: STANDALONE, lowLight: +(S.lowLight || 0).toFixed(2),
+      fly: S.fly, flySrc: S.flySrc, crossed: !!S.crossed, ntOn: !!S.ntOn, focus: S.focus, gather: S.gather, standalone: STANDALONE, lowLight: +(S.lowLight || 0).toFixed(2),
       camSize: [S.camW, S.camH],
       look: { on: S.look.on, side: S.look.side || '', yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },

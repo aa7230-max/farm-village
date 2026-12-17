@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.43';
-import { createVoice } from './voice.js?v=2026.12.17.43';
-import { createVfx } from './vfx.js?v=2026.12.17.43';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.43';
-import { createHands } from './gesture.js?v=2026.12.17.43';
-import { Sfx } from './audio.js?v=2026.12.17.43';
-import { createCompass } from './radar.js?v=2026.12.17.43';
-import { createAtmos } from './atmos.js?v=2026.12.17.43';
-import { createWeaveHands } from './weave.js?v=2026.12.17.43';
-import { createNoTouch } from './notouch.js?v=2026.12.17.43';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.43';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.43';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.43';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.44';
+import { createVoice } from './voice.js?v=2026.12.17.44';
+import { createVfx } from './vfx.js?v=2026.12.17.44';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.44';
+import { createHands } from './gesture.js?v=2026.12.17.44';
+import { Sfx } from './audio.js?v=2026.12.17.44';
+import { createCompass } from './radar.js?v=2026.12.17.44';
+import { createAtmos } from './atmos.js?v=2026.12.17.44';
+import { createWeaveHands } from './weave.js?v=2026.12.17.44';
+import { createNoTouch } from './notouch.js?v=2026.12.17.44';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.44';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.44';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.44';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2374,6 +2374,7 @@ function ensureVoice() {
   B.voice = createVoice({
     allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain', 'dash', 'slow'])],
     onSkill: voiceSkill,
+    onDuck: (v) => { try { Sfx.setMicDuck(v); } catch (e) {} },
     onError: (kind, msg) => { toast('🎙️ ' + msg, 2600); paintVoice(); },
     onState: () => paintVoice(),
   });
@@ -2387,7 +2388,7 @@ function paintVoice() {
   btn.classList.toggle('on', listening);
   btn.classList.toggle('err', !listening && (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error'));
   btn.innerHTML = '<i id="mb-mic-dot"></i>🎙️';
-  if (txt) txt.textContent = st.lastText ? `“${st.lastText}”${B.voiceMatch ? ' → ' + B.voiceMatch : ''}`
+  if (txt) txt.textContent = st.lastText ? `“${st.lastText}”${st.lastMatch ? ' → ' + st.lastMatch.label + (st.lastMatch.ambiguous ? ' ? 애매해요' : '') : (B.voiceMatch ? ' → ' + B.voiceMatch : '')}`
     : st.status === 'denied' ? '마이크 권한 꺼짐 — 설정 → 앱 → 팟 게임 → 권한 → 마이크 허용 후 다시 눌러요'
     : st.status === 'unsupported' ? '음성 인식 미지원 — 새 팟 게임 APK를 설치하거나 크롬에서 열어 주세요'
     : st.status === 'error' ? `인식 오류 (${st.lastError || '?'}) — 다시 눌러 보세요`

@@ -2,7 +2,7 @@
    상대는 귀 없는 오리지널 라인 캐릭터(표정 다르게), 거인·해골왕·마법사 정예도 실루엣으로 구분.
    플레이어 뮤즈 캐릭터(linechar.js)는 건드리지 않아요.
    🎨 맵 조화: 먹색에 맵 안개·바닥색을 섞고(setEnv), 그림자는 부드럽게, 등장은 안개에서 서서히. */
-import { inkTone, paperTone, softShadow, blendHex } from './harmony.js?v=2026.12.17.43';
+import { inkTone, paperTone, softShadow, blendHex } from './harmony.js?v=2026.12.17.44';
 export function createLineFoe(THREE, kind = 'rival', color = 0xff5d5d, s = 1) {
   const g = new THREE.Group(); g.name = 'line-foe-' + kind;
   const inner = new THREE.Group(); g.add(inner);

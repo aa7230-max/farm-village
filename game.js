@@ -397,7 +397,7 @@ const KICKS = [[0, 4], [0, 2, 4, 6], [0, 3, 4, 6], [0, 4, 6]];
 const MUS = { cur: null, track: null, gain: null, timer: null, swap: null, next: 0, step: 0, noise: null, last: null, set: 0, pat: null, oct: 0, padOn: true, kicks: [0, 4], hatAll: false };
 const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
 function calmLevel(){try{var v=localStorage.getItem('mb-calm');return['quiet','normal','flashy'].includes(v)?v:'normal';}catch(e){return'normal';}}
-function musVol() { return settings.bgm / 100 * .22 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8); }
+function musVol() { return settings.bgm / 100 * .22 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8) * (window.__potMicDuck ? .3 : 1); } // 🎙️ 음성 중 BGM 덕킹
 function musGain() {
   const a = audio(); if (!a) return null;
   if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.gain.value = 0; MUS.gain.connect(a.destination); }
@@ -3410,7 +3410,7 @@ function paintAdvVoice() {
   const on = !!(advVoice && advVoice.on);
   b.style.background = on ? 'rgba(210,58,74,.85)' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? 'rgba(160,84,30,.85)' : '';
   const sm = b.querySelector('small');
-  if (sm) sm.textContent = on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
+  if (sm) sm.textContent = on && st.lastMatch ? st.lastMatch.label : on ? '듣는 중' : st.status === 'requesting' ? '권한…' : (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error') ? '재시도' : '음성';
 }
 
 /* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
@@ -3764,7 +3764,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.43');
+      const mod = await import('./battle/voice.js?v=2026.12.17.44');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3773,6 +3773,7 @@ async function toggleAdvVoice() {
           if (key === 'barrier') { castAdvTen('barrier'); return; }
           castAdvTen(key);   // 앞에 상대 없어도 바라보는 쪽으로 발동
         },
+        onDuck: (v) => { window.__potMicDuck = !!v; },
         onError: (kind, msg) => { toast('🎙️ ' + msg); paintAdvVoice(); },
         onState: () => paintAdvVoice(),
       });
@@ -3968,7 +3969,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.43');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.44');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5891,7 +5892,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.43';
+const APP_VERSION = '2026.12.17.44';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
