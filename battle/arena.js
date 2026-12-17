@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.17.52';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.17.53';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -300,6 +300,14 @@ export function buildArena(THREE, opts = {}) {
     group.add(band);
   }
   // 투기장 가장자리 돌 고리
+  { // v53 넓은 하늘·격자 대지 재해석: 마을 광장 위에 옅은 마법 격자 1개 드로우콜
+    const pts = [], R = ARENA_R + 18, step = 6;
+    for (let x = -R; x <= R; x += step) pts.push(x, 0.028, -R, x, 0.028, R);
+    for (let z = -R; z <= R; z += step) pts.push(-R, 0.028, z, R, 0.028, z);
+    const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const grid = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.13, depthWrite: false }));
+    group.add(grid);
+  }
   const rim = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 0.5, ARENA_R + 1.1, 72), new THREE.MeshLambertMaterial({ color: 0x9a9080 }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03;
   group.add(rim);
@@ -1185,8 +1193,12 @@ export function buildArena(THREE, opts = {}) {
     rim.rotation.x = -Math.PI / 2;
     const lip = new THREE.Mesh(craterRim, new THREE.MeshBasicMaterial({ map: T0('scorch'), color: 0x0a0705, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
     lip.rotation.x = -Math.PI / 2;
-    decalGroup.add(m, rim, lip);
-    return { m, rim, lip, t: 0, seed: rnd(0, 6.28) };
+    const crackPts = [];
+    for (let i = 0; i < 9; i++) { const ang = i / 9 * Math.PI * 2, len = 1.5 + (i % 3) * 0.45; crackPts.push(0, 0, 0, Math.cos(ang) * len, 0, Math.sin(ang) * len); }
+    const crackGeo = new THREE.BufferGeometry(); crackGeo.setAttribute('position', new THREE.Float32BufferAttribute(crackPts, 3));
+    const crack = new THREE.LineSegments(crackGeo, new THREE.LineBasicMaterial({ color: 0x241a12, transparent: true, opacity: 0.75, depthWrite: false }));
+    decalGroup.add(m, rim, lip, crack);
+    return { m, rim, lip, crack, t: 0, seed: rnd(0, 6.28) };
   }
   function newScorch() {
     const m = new THREE.Mesh(craterGeo, new THREE.MeshBasicMaterial({ map: T0('scorch'), transparent: true, opacity: 0.9, depthWrite: false }));
@@ -1204,8 +1216,8 @@ export function buildArena(THREE, opts = {}) {
     }
     const s = r0 * rnd(0.82, 1.16);
     c.t = 0;
-    c.m.visible = c.rim.visible = c.lip.visible = true;
-    c.m.position.set(x, 0.036, z); c.rim.position.set(x, 0.05, z); c.lip.position.set(x, 0.033, z);
+    c.m.visible = c.rim.visible = c.lip.visible = true; if (c.crack) c.crack.visible = true;
+    c.m.position.set(x, 0.036, z); c.rim.position.set(x, 0.05, z); c.lip.position.set(x, 0.033, z); if (c.crack) { c.crack.position.set(x, 0.062, z); c.crack.scale.setScalar(s); c.crack.rotation.y = c.seed; }
     c.m.scale.setScalar(s); c.rim.scale.setScalar(s * 1.14); c.lip.scale.setScalar(s * 0.74);
     c.m.rotation.z = c.rim.rotation.z = c.lip.rotation.z = c.seed;
     c.m.material.opacity = 0.8 + 0.2 * clamp(power, 0, 1);
@@ -1345,7 +1357,7 @@ export function buildArena(THREE, opts = {}) {
 
   function reset() {
     restoreTrees();
-    for (const c of craters) { c.m.visible = c.rim.visible = c.lip.visible = false; c.t = 99; }
+    for (const c of craters) { c.m.visible = c.rim.visible = c.lip.visible = false; if (c.crack) c.crack.visible = false; c.t = 99; }
     for (const c of scorches) { c.m.visible = false; c.t = 99; }
     for (let i = 0; i < debrisMax; i++) { debrisPool[i].on = false; _bm.makeScale(0, 0, 0); debrisMesh.setMatrixAt(i, _bm); }
     debrisMesh.instanceMatrix.needsUpdate = true;

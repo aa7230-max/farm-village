@@ -466,6 +466,7 @@ export function createVfx(THREE, scene, opts = {}) {
           { vx: rnd(-0.6, 0.6), vy: rnd(1.2, 2.6), vz: rnd(-0.6, 0.6), g: -0.4, life: rnd(0.9, 1.6), s: rnd(0.18, 0.34), bounce: false, shrink: 0.3 });
       }
     }
+    if (calm !== 'quiet') for (let i = 0; i < (Q ? 5 : 3); i++) { const a = rnd(0, TAU); spark(pos.clone().add(new THREE.Vector3(Math.cos(a)*0.4*power, 0.5, Math.sin(a)*0.4*power)), i % 2 ? 0xffffff : color, { vx: Math.cos(a)*rnd(4,8)*power, vy: rnd(5,9)*power, vz: Math.sin(a)*rnd(4,8)*power, g: 3, life: rnd(0.3,0.55), s: rnd(0.8,1.4)*power, a: 0.38, bounce: false, shrink: -0.4 }); } // 빛줄기, 노출 캡
     groundCrack(pos, power);
     debrisChunks(pos, color, power);   // 🧱 폭발 파편: 풀링·동시 상한
     onShake(0.35 + 0.45 * power);

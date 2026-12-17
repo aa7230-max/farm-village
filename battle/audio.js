@@ -117,7 +117,9 @@ export const Sfx = {
     else if (name === 'slash') { noise(0.22, 0.22, 5200, 'highpass'); tone(2400, 700, 0.2, 0.1, 'sawtooth'); setTimeout(() => { noise(0.22, 0.22, 4600, 'highpass'); tone(2100, 600, 0.2, 0.1, 'sawtooth'); }, 380); }
     else if (name === 'kon') { tone(160, 60, 1.1, 0.22, 'sawtooth'); tone(240, 90, 1.0, 0.14, 'square'); noise(1.0, 0.16, 900); }
   },
-  boom(pan = 0) { if(!gate('boom',2,140))return; panNext = pan; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); tone(60, 32, 0.55, 0.12, 'sine'); noise(0.12, 0.08, 5200, 'highpass'); panNext = 0; },   // ⑥ 레이어링: 서브+본체+공기층
+  boom(pan = 0) { if(!gate('boom',2,140))return; panNext = pan; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); tone(60, 32, 0.55, 0.12, 'sine'); tone(392, 392, 0.5, calm === 'quiet' ? 0.02 : 0.045, 'triangle'); tone(587, 587, 0.45, calm === 'quiet' ? 0.015 : 0.035, 'triangle'); noise(0.12, 0.08, 5200, 'highpass'); panNext = 0; },
+  clash() { if(!gate('clash',3,180))return; tone(880, 1320, 0.28, 0.12, 'triangle'); tone(1320, 1760, 0.24, 0.08, 'sine'); noise(0.3, 0.18, 900); tone(70, 34, 0.5, 0.14, 'sine'); },
+  bgm(on = true) { if (!on) { if (Sfx._bgmT) clearInterval(Sfx._bgmT); Sfx._bgmT = null; return; } if (Sfx._bgmT || muted) return; const chords = [[220,330,440],[196,294,392],[262,392,523],[175,262,349]]; let ci = 0; const play = () => { if (muted || calm === 'quiet') return; chords[ci++ % chords.length].forEach((f) => tone(f, f, 3.8, 0.028, 'triangle', 0)); tone(chords[(ci - 1) % chords.length][0] / 2, chords[(ci - 1) % chords.length][0] / 2, 3.8, 0.035, 'sine', 0); }; play(); Sfx._bgmT = setInterval(play, 4000); },   // ⑥ 레이어링: 서브+본체+공기층
   crash(pan = 0) { if(!gate('crash',3,200))return; panNext = pan; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); tone(48, 28, 0.9, 0.13, 'sine'); panNext = 0; },
   ward(on) { tone(on ? 660 : 330, on ? 990 : 220, 0.22, 0.1, 'triangle'); },
   /* ✨ 저스트 패링 — 쨍! 하는 쇳소리 */
@@ -132,7 +134,7 @@ export const Sfx = {
   },
   /* ⚡ 기 모으기 시작 — 낮게 차오르는 웅 */
   gather() { if(!gate('gather',1,500))return; tone(180, 420, 0.5, 0.05, 'sine'); },
-  start() { [660, 880].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.2, 0.09, 'triangle'), i * 130)); },
+  start() { [660, 880].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.2, 0.09, 'triangle'), i * 130)); Sfx.bgm(true); },
   win() { if(!gate('win',3,800))return; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, 0.22, 0.12, 'triangle'), i * 130)); },
   lose() { if(!gate('lose',3,800))return; [440, 349, 262].forEach((f, i) => setTimeout(() => tone(f, f * 0.9, 0.3, 0.13, 'sine'), i * 170)); },
 };
