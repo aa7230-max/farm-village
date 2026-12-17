@@ -1,11 +1,14 @@
 /* ✏️ 팟게임 라인 적 — 도형 덩어리 대신 만화책 선 표현. 텍스처·모델 0, 공유 도형만.
    상대는 귀 없는 오리지널 라인 캐릭터(표정 다르게), 거인·해골왕·마법사 정예도 실루엣으로 구분.
-   플레이어 뮤즈 캐릭터(linechar.js)는 건드리지 않아요. */
+   플레이어 뮤즈 캐릭터(linechar.js)는 건드리지 않아요.
+   🎨 맵 조화: 먹색에 맵 안개·바닥색을 섞고(setEnv), 그림자는 부드럽게, 등장은 안개에서 서서히. */
+import { inkTone, paperTone, softShadow, blendHex } from './harmony.js?v=2026.12.17.40';
 export function createLineFoe(THREE, kind = 'rival', color = 0xff5d5d, s = 1) {
   const g = new THREE.Group(); g.name = 'line-foe-' + kind;
   const inner = new THREE.Group(); g.add(inner);
-  const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, ...(o || {}) });
-  const ink = mat(0x17110d), white = mat(0xffffff), col = mat(color), dark = mat(0x2a1420), bone = mat(0xf2ead8), red = mat(0xff2a2a);
+  const mats = [];
+  const mat = (c, o) => { const m = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true, ...(o || {}) }); m.userData.base = c; m.userData.baseOp = m.opacity; mats.push(m); return m; };
+  const ink = mat(inkTone()), white = mat(paperTone()), col = mat(color), dark = mat(blendHex(0x2a1420, 0xcfe9f5, 0.08)), bone = mat(paperTone()), red = mat(0xff2a2a);
   const seg = (x1, y1, x2, y2, r = 0.045, m = ink, z = 0.02, part) => {
     const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 0.01;
     const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), m);
@@ -26,13 +29,7 @@ export function createLineFoe(THREE, kind = 'rival', color = 0xff5d5d, s = 1) {
     const q = new THREE.Mesh(new THREE.RingGeometry(r * 0.88, r, 28), m);
     q.position.set(x, y, z); if (part) q.userData.part = part; inner.add(q); return q;
   };
-  // 해칭 그림자 — 빗금 선으로 만화책 그림자
-  const hatch = new THREE.Group(); hatch.rotation.x = -Math.PI / 2; hatch.position.y = 0.03; g.add(hatch);
-  const hatchMat = mat(0x17110d, { transparent: true, opacity: 0.4, depthWrite: false });
-  for (let i = -3; i <= 3; i++) {
-    const h = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.1 - Math.abs(i) * 0.14), hatchMat);
-    h.position.set(i * 0.16, 0, 0); h.rotation.z = 0.6; hatch.add(h);
-  }
+  const shadow = softShadow(THREE, 1); g.add(shadow);   // 🎨 바닥색 섞인 부드러운 접지 그림자+옅은 해칭
   const face = (cx, cy, r, angry = true) => {   // 귀 없음, 표정만 다르게
     disc(cx, cy, r, white, 0.01, 1, 'head'); ring(cx, cy, r, ink, 0.02, 'head');
     for (const sx of [-1, 1]) {
@@ -93,15 +90,27 @@ export function createLineFoe(THREE, kind = 'rival', color = 0xff5d5d, s = 1) {
     }
     runes = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.7, 36),
       new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }));
+    runes.material.userData.base = 0xffd34d; runes.material.userData.baseOp = 0.65; mats.push(runes.material);
     runes.rotation.x = -Math.PI / 2; runes.position.y = 0.06; g.add(runes);
   }
   g.scale.setScalar(s);
   g.userData.foeParts = { sun, orb, runes };
   g.userData.lineHit = 0;
+  g.userData.appear = 0;   // 🎨 등장: 땅·안개에서 서서히 드러남 (팝인 방지)
+  g.userData.setEnv = (fogHex, groundHex) => {
+    ink.color.setHex(inkTone(fogHex, groundHex));
+    white.color.setHex(paperTone(fogHex)); bone.color.setHex(paperTone(fogHex));
+    dark.color.setHex(blendHex(0x2a1420, fogHex, 0.14));
+    shadow.userData.setTone(fogHex, groundHex);
+  };
   // 피격 시 선이 찢어지듯 흔들림 + 평소 숨쉬기(적은 거칠게)
   g.userData.tick = (t, hit) => {
     if (hit) g.userData.lineHit = 1;
     const h = g.userData.lineHit = Math.max(0, g.userData.lineHit - 0.045);
+    const ap = g.userData.appear = Math.min(1, g.userData.appear + 0.05);
+    const ae = 1 - Math.pow(1 - ap, 3);
+    inner.position.y = -0.55 * (1 - ae);
+    if (ap < 1) for (const m of mats) m.opacity = (m.userData.baseOp ?? 1) * (0.45 + 0.55 * ae);
     inner.rotation.z = Math.sin(t * 42) * 0.09 * h;
     inner.position.x = Math.sin(t * 55) * 0.05 * h;
     inner.scale.set(1 + Math.sin(t * 2.2) * 0.015 + h * 0.06, 1 + Math.sin(t * 2.2 + 1) * 0.02 - h * 0.05, 1);

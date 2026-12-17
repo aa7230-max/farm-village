@@ -32,6 +32,15 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
     const q = new THREE.Mesh(new THREE.ShapeGeometry(sh), m.side === THREE.DoubleSide ? m : m.clone()); q.material.side = THREE.DoubleSide; q.position.z = z; return add(q, part);   // 뒤에서 봐도 코트·망토가 보여요
   };
+  /* 🦵 카툰 관절: 어깨·팔꿈치·손목 / 엉덩이·무릎·발목 그룹으로 나눠 늘어나고 줄어들며 움직여요.
+     모습(모자·모노클·지팡이·갈색 코트)은 그대로, 애니메이션만 손그림 카툰처럼. */
+  const limbSeg = (parent, x2, y2, r, m = ink, z = 0.02) => {
+    const len = Math.hypot(x2, y2) || 0.01;
+    const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.85, len, 6), m);
+    q.position.set(x2 / 2, y2 / 2, z); q.rotation.z = Math.atan2(y2, x2) - Math.PI / 2;
+    parent.add(q); return q;
+  };
+  const joint = (parent, x, y, z = 0.02) => { const j = new THREE.Group(); j.position.set(x, y, z); parent.add(j); return j; };
   let acc = {}; try { acc = JSON.parse(localStorage.getItem('farm-line-acc') || '{}') || {}; } catch (e) { }
   const auraCol = { fire: 0xff7a2a, ice: 0x7fd8ff, void: 0x9a5cff }[acc.aura];
   const sway = [];   // 늦게 따라오는 장식: [mesh, 기본 rotation.z, 진폭, 위상]
@@ -49,23 +58,42 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
       mat(0x3d2412, { transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }), -0.16, 'cape');
     seg(-0.44, 0.36, 0, 0.3, 0.025, gold, -0.15); seg(0, 0.3, 0.44, 0.36, 0.025, gold, -0.15);
   }
-  // 다리·신발: 코트 아래 졸라맨 다리 + 검은 구두 (2.5D 그림자 층 포함)
-  seg(-0.13, 0.5, -0.2, 0.13, 0.045, ink, -0.025); seg(0.13, 0.5, 0.22, 0.13, 0.045, ink, -0.025);
-  disc(-0.24, 0.08, 0.13, ink, 0.01, null, 0.4); disc(0.26, 0.08, 0.13, ink, 0.01, null, 0.4);
+  // 다리: 엉덩이→무릎→발목 관절 + 검은 구두 (걸음마다 탄성으로 늘었다 줄어요)
+  const legs = [];
+  for (const sx of [-1, 1]) {
+    const hip = joint(inner, sx * 0.13, 0.5, -0.01);
+    limbSeg(hip, sx * 0.05, -0.2, 0.045, ink, 0);
+    const knee = joint(hip, sx * 0.05, -0.2, 0);
+    limbSeg(knee, sx * 0.04, -0.19, 0.04, ink, 0);
+    const ankle = joint(knee, sx * 0.04, -0.19, 0.01);
+    const shoe = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), ink);
+    shoe.position.set(sx * 0.03, -0.03, 0.01); shoe.scale.y = 0.4; ankle.add(shoe);
+    legs.push({ hip, knee, ankle, sx });
+  }
   // 갈색 코트: 첨부 그림처럼 단순한 사다리꼴 + 검은 나비넥타이. 뒤 그림자 층으로 2.5D 깊이
   shape([[-0.24, 1.24], [0.3, 1.24], [0.38, 0.42], [-0.34, 0.42]], mat(0x2c1a0e,{transparent:true,opacity:.35,side:THREE.DoubleSide}), -0.045);
   const coat = shape([[-0.27, 1.26], [0.27, 1.26], [0.34, 0.44], [0.1, 0.5], [0, 0.43], [-0.1, 0.5], [-0.34, 0.44]], brown, 0);
   seg(-0.27, 1.26, -0.34, 0.44, 0.025, ink, 0.018); seg(0.27, 1.26, 0.34, 0.44, 0.025, ink, 0.018);
   shape([[-0.13, 1.2], [-0.02, 1.15], [-0.13, 1.09]], ink, 0.025); shape([[0.13, 1.2], [0.02, 1.15], [0.13, 1.09]], ink, 0.025); disc(0, 1.145, 0.032, ink, 0.03);
-  // 팔: 검은 졸라맨 팔 + 흰 손(손가락 선 3개) — 첨부 뮤즈 그대로
-  seg(-0.26, 1.14, -0.54, 0.82, 0.038, ink, 0.02, 'back'); seg(0.26, 1.14, 0.56, 0.92, 0.038, ink, 0.02, 'weapon');
-  disc(-0.56, 0.8, 0.085, ink, 0.03, 'back'); disc(-0.56, 0.8, 0.07, skin, 0.04, 'back');
-  disc(0.58, 0.94, 0.085, ink, 0.03, 'weapon'); disc(0.58, 0.94, 0.07, skin, 0.04, 'weapon');
-  for (const [hx,hy,part] of [[-0.56,0.8,'back'],[0.58,0.94,'weapon']]) for (let i=-1;i<=1;i++) seg(hx+i*0.035,hy-0.01,hx+i*0.05,hy-0.085,0.012,ink,0.05,part);
-  // 🦯 지팡이: 왼손에서 바닥까지, 금 손잡이 + 굽은 머리 (항상 남아요)
-  seg(-0.56, 0.82, -0.68, 0.07, 0.028, ink, 0.035, 'back');
+  // 팔: 어깨→팔꿈치→손목 관절, 흰 손(손가락 선 3개). 왼손엔 지팡이가 붙어 함께 흔들려요
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const sh = joint(inner, sx * 0.26, 1.14, 0.02);
+    limbSeg(sh, sx * 0.16, -0.17, 0.038);
+    const el = joint(sh, sx * 0.16, -0.17, 0);
+    limbSeg(el, sx * 0.14, -0.16, 0.034);
+    const wr = joint(el, sx * 0.14, -0.16, 0.01);
+    const handOut = new THREE.Mesh(new THREE.CircleGeometry(0.085, 20), ink); wr.add(handOut);
+    const handIn = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), skin); handIn.position.z = 0.012; wr.add(handIn);
+    for (let i = -1; i <= 1; i++) limbSeg(wr, i * 0.05, -0.09, 0.012, ink, 0.02).position.x += i * 0.02;
+    arms.push({ sh, el, wr, sx });
+  }
+  // 🦯 지팡이: 왼손 손목에 붙어 바닥까지, 금 손잡이 굽은 머리 (항상 남아요, 팔 따라 늦게 흔들림)
+  const cane = new THREE.Group(); cane.position.set(-0.02, 0, 0.015); arms[0].wr.add(cane);
+  limbSeg(cane, -0.1, -0.74, 0.028, ink, 0);
   const caneTop = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.024, 6, 14, Math.PI * 1.15), ink);
-  caneTop.position.set(-0.62, 0.84, 0.04); caneTop.rotation.z = 2.5; add(caneTop, 'back'); sway.push([caneTop, 2.5, 0.06, 1.2]);
+  caneTop.position.set(-0.05, 0.03, 0.01); caneTop.rotation.z = 2.5; cane.add(caneTop);
+  sway.push([cane, 0, 0.05, 1.2]);
   
   // 머리: 흰 둥근 얼굴 + 검은 윤곽 + 점 눈 하나 (첨부 뮤즈). 뒤 그림자로 2.5D
   disc(0.035, 1.475, 0.3, mat(0x2c1a0e,{transparent:true,opacity:.28,side:THREE.DoubleSide}), -0.035, 'head');
@@ -132,16 +160,83 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
      몸통은 2초 주기로 부풀고 살짝 들썩, 모자·모노클·망토·보석은 위상을 늦춰 따라와요.
      rigParts가 부위를 피벗으로 감싸도 inner 기준 움직임은 그대로예요. */
   const ph = Math.random() * 6.28;
+  /* 🎬 카툰 신체 이동: 실제 이동 속도·가속·수직 속도를 읽어
+     anticipation(출발 전 웅크림) → stretch(대쉬·점프 늘어남) → squash(착지 눌림),
+     팔·다리는 follow-through 스프링으로 늦게 따라오고 늦게 멈춰요. AI 뻣뻣함 없이 손그림 느낌. */
+  const anim = { t: 0, px: null, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, sp: 0, phase: 0, squash: 0, land: 0, crouch: 0,
+    armSwing: [0, 0], armVel: [0, 0], legSwing: [0, 0], legVel: [0, 0], lean: 0, leanVel: 0 };
+  const _wp = new THREE.Vector3();
+  const spring = (cur, vel, target, stiff, damp, dt) => {
+    vel += ((target - cur) * stiff - vel * damp) * dt;
+    return [cur + vel * dt, vel];
+  };
   const breatheTick = () => {
-    const t = performance.now() * 0.001 + ph;
-    const br = Math.sin(t * Math.PI);                 // 2초 숨 주기
+    const now = performance.now() * 0.001;
+    const dt = Math.min(0.05, Math.max(0.001, now - (anim.t || now))); anim.t = now;
+    const t = now + ph;
+    g.getWorldPosition(_wp);
+    if (anim.px === null) { anim.px = _wp.x; anim.py = _wp.y; anim.pz = _wp.z; }
+    const ivx = (_wp.x - anim.px) / dt, ivy = (_wp.y - anim.py) / dt, ivz = (_wp.z - anim.pz) / dt;
+    anim.px = _wp.x; anim.py = _wp.y; anim.pz = _wp.z;
+    const tele = Math.hypot(ivx, ivz) > 60;   // 순간이동·리스폰은 무시
+    if (!tele) {
+      anim.vx += (ivx - anim.vx) * Math.min(1, dt * 10);
+      anim.vz += (ivz - anim.vz) * Math.min(1, dt * 10);
+      const prevVy = anim.vy;
+      anim.vy += (ivy - anim.vy) * Math.min(1, dt * 12);
+      if (prevVy < -2.2 && anim.vy > -0.6) anim.land = 1;        // 착지 순간
+      if (anim.vy > 2.4 && prevVy <= 2.4) anim.crouch = 1;       // 점프 직후 늘어남 준비
+    }
+    const sp = anim.sp = Math.hypot(anim.vx, anim.vz);
+    const moveK = Math.min(1, sp / 5);                            // 걷기 강도
+    const dashK = Math.min(1, Math.max(0, (sp - 8) / 10));        // 대쉬 강도
+    anim.phase += dt * (2 + sp * 1.55) * (sp > 0.35 ? 1 : 0);
+    anim.land = Math.max(0, anim.land - dt * 3.4);
+    anim.crouch = Math.max(0, anim.crouch - dt * 2.6);
+    const landSq = Math.sin(anim.land * Math.PI);                // 착지 눌림 곡선
+    const airStretch = Math.max(-0.10, Math.min(0.16, anim.vy * 0.022));
+    // 숨쉬기·들썩임 (유지) + 카툰 squash-and-stretch
+    const br = Math.sin(t * Math.PI);
     const bob = Math.sin(t * Math.PI * 2) * 0.5 + br * 0.5;
-    inner.position.y = 0.028 + bob * 0.028;           // 들썩: 발은 고리에 붙고 몸만 통통
-    inner.scale.set(1 - br * 0.012, 1 + br * 0.02, 1);
-    inner.rotation.z = Math.sin(t * 1.7) * 0.018;     // 살랑이는 체중 이동
-    coat.scale.x = 1 + br * 0.045;                    // 가슴이 부푸는 숨
-    if (cape) cape.rotation.x = Math.sin(t * 2.1 - 0.7) * 0.05;
-    for (const [o, base, amp, lag] of sway) o.rotation.z = base + Math.sin(t * 2.3 - lag) * amp;
+    const walkBob = Math.abs(Math.sin(anim.phase)) * 0.055 * moveK;
+    inner.position.y = 0.028 + bob * 0.028 * (1 - moveK * 0.6) + walkBob - landSq * 0.05;
+    const sy = 1 + br * 0.02 + airStretch + dashK * 0.07 - landSq * 0.17 + Math.sin(anim.phase * 2) * 0.028 * moveK;
+    const sx = 1 - br * 0.012 - airStretch * 0.65 - dashK * 0.045 + landSq * 0.15;
+    inner.scale.set(sx, sy, 1);
+    // 기울기: 이동 방향으로 몸이 길어지듯 기울고, 멈추면 스프링으로 늦게 돌아와요
+    const leanTarget = dashK * 0.22 + moveK * 0.07;
+    [anim.lean, anim.leanVel] = spring(anim.lean, anim.leanVel, leanTarget, 55, 9, dt);
+    inner.rotation.x = anim.lean;
+    inner.rotation.z = Math.sin(t * 1.7) * 0.018 + Math.sin(anim.phase) * 0.045 * moveK;
+    coat.scale.x = 1 + br * 0.045 + landSq * 0.08;
+    if (cape) cape.rotation.x = Math.sin(t * 2.1 - 0.7) * 0.05 + dashK * 0.5 + moveK * 0.16;
+    for (const [o, base, amp, lag] of sway) o.rotation.z = base + Math.sin(t * 2.3 - lag) * amp - anim.leanVel * 0.04;
+    // 팔: 다리와 반대로 스윙, 팔꿈치·손목은 한 박자 늦게, 스윙 끝에서 팔이 살짝 늘어나요
+    for (let i = 0; i < 2; i++) {
+      const A = arms[i], dir = i === 0 ? 1 : -1;
+      const idleSway = Math.sin(t * 1.9 + i * 2.4) * 0.07;
+      const target = Math.sin(anim.phase + (i ? Math.PI : 0)) * (0.25 + moveK * 0.75) * moveK
+        + idleSway * (1 - moveK) - dashK * 0.55 * dir + airStretch * 2.2 * dir;
+      [anim.armSwing[i], anim.armVel[i]] = spring(anim.armSwing[i], anim.armVel[i], target, 68, 8.5, dt);
+      const sw = anim.armSwing[i];
+      A.sh.rotation.x = sw;
+      A.sh.rotation.z = A.sx * (0.10 + Math.abs(sw) * 0.10 + dashK * 0.18);
+      A.el.rotation.x = -0.18 - Math.max(0, -sw) * 0.55 - moveK * 0.22 + Math.sin(t * 2.2 + i * 3) * 0.05;
+      A.el.scale.y = 1 + Math.abs(anim.armVel[i]) * 0.045;         // 팔 늘어남
+      A.wr.rotation.x = Math.sin(t * 2.6 + i * 2.1) * 0.14 - anim.armVel[i] * 0.16;   // 손목 늦은 흔들림
+      A.wr.rotation.z = A.sx * Math.sin(t * 1.8 + i) * 0.08;
+    }
+    // 다리: 무릎 굽힘·발목 탄성, 보폭 끝에서 다리가 늘어나고 착지 때 눌려요
+    for (let i = 0; i < 2; i++) {
+      const L = legs[i];
+      const target = Math.sin(anim.phase + (i ? 0 : Math.PI)) * moveK;
+      [anim.legSwing[i], anim.legVel[i]] = spring(anim.legSwing[i], anim.legVel[i], target, 85, 10, dt);
+      const sw = anim.legSwing[i];
+      L.hip.rotation.x = sw * 0.85 - dashK * 0.3;
+      L.knee.rotation.x = Math.max(0, -Math.cos(anim.phase + (i ? 0 : Math.PI))) * (0.25 + moveK * 0.85) + landSq * 0.55;
+      L.hip.scale.y = 1 + Math.abs(sw) * 0.13 * moveK - landSq * 0.12;   // 다리 늘어남/눌림
+      L.ankle.rotation.x = -sw * 0.5 + Math.sin(anim.phase * 2 + i * Math.PI) * 0.18 * moveK - landSq * 0.3;
+    }
   };
   ring.onBeforeRender = breatheTick; coat.onBeforeRender = breatheTick;   // 그룹이 아닌 메시에 붙여야 렌더 때 불려요(시간 기반이라 중복 호출돼도 같아요)
   g.scale.setScalar(s);

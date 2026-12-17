@@ -1,12 +1,13 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.39';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.39';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.39';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.39';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.39';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.39';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.40';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.40';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.40';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.40';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.40';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.40';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.40';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -134,6 +135,16 @@ function buildTown() {
   });
   townMeshes.chimney = chimney; townMeshes.banner = banner;
   scene.add(chimney, banner);
+  // 🎨 맵 조화: 건물 모서리 먹선(병합 1번)+바닥 접지 그림자(인스턴스 1번)로 라인과 같은 세계로
+  const edgeLines = mergedBoxEdges(THREE, spots.map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, ry: b.rot })), inkTone(0xd98d63, 0x6f9a52), 0.20);
+  scene.add(edgeLines); townMeshes.edgeLines = edgeLines;
+  const baseShadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: blendHex(0x3a2c1c, 0x6f9a52, 0.4), transparent: true, opacity: 0.22, depthWrite: false }), spots.length);
+  spots.forEach((b, i) => {
+    e.set(-Math.PI / 2, 0, -b.rot); q.setFromEuler(e);
+    p.set(b.x + 1.6, 0.045, b.z + 1.2); s.set(b.w * 1.25, b.d * 1.25, 1); m.compose(p, q, s); baseShadow.setMatrixAt(i, m);
+  });
+  scene.add(baseShadow); townMeshes.baseShadow = baseShadow;
 
   // 중앙 종탑 = 지켜야 할 마을 중심
   const tower = new THREE.Group();
@@ -200,6 +211,15 @@ function buildTown() {
     p.set(x, 6.5 * s.y, z); m.compose(p, q, s); leaf.setMatrixAt(i, m);
   }
   scene.add(trunk, leaf); townMeshes.trunk=trunk; townMeshes.leaf=leaf;
+  // 🎨 나무 접지 그림자 (인스턴스 1번)
+  const treeShadow = new THREE.InstancedMesh(new THREE.CircleGeometry(3.4, 16),
+    new THREE.MeshBasicMaterial({ color: blendHex(0x2e4423, 0xd98d63, 0.15), transparent: true, opacity: 0.26, depthWrite: false }), 90);
+  { let ti = 0; const _m = new THREE.Matrix4(), _p = V3(), _q = new THREE.Quaternion(), _s = V3();
+    trunk.getMatrixAt && 0;
+    for (let i = 0; i < 90; i++) { trunk.getMatrixAt(i, _m); _m.decompose(_p, _q, _s);
+      const e2 = new THREE.Euler(-Math.PI / 2, 0, 0); _q.setFromEuler(e2);
+      _m.compose(V3(_p.x + 1.2, 0.04, _p.z + 0.9), _q, V3(1, 0.62, 1)); treeShadow.setMatrixAt(ti++, _m); } }
+  scene.add(treeShadow); townMeshes.treeShadow = treeShadow;
 }
 buildTown();
 
@@ -500,13 +520,15 @@ function buildTitan(scale = 1, kind = 0) {
   if (variant === 'long') { torso.scale.set(.72, 1.22, .6); head.scale.setScalar(.78); limbs.arms.forEach(a => a.scale.set(.8, 1.3, .8)); }
   else if (variant === 'crawl') { torso.rotation.x = .85; torso.position.y = H * .56; head.position.set(0, H * .72, 2.2 * scale); limbs.arms.forEach(a => { a.rotation.x = -.7; a.scale.set(1, 1.25, 1); }); }
   else if (variant === 'bighead') { head.scale.setScalar(1.45); torso.scale.set(.85, .9, .65); }
-  const inkM = flat(0x17110d);
+  const inkM = flat(inkTone(scene.fog.color.getHex(), 0x6f9a52));   // 🎨 거인 해칭도 맵 안개색 먹색으로
   for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {   // 볼 해칭 선
     const h = new THREE.Mesh(new THREE.BoxGeometry(.55 * scale, .07 * scale, .05 * scale), inkM);
     h.position.set(side * 1.25 * scale, (-.15 - i * .22) * scale, 1.55 * scale); h.rotation.z = side * -.5; head.add(h);
   }
   const hatch = new THREE.Group(); hatch.rotation.x = -Math.PI / 2; hatch.position.y = .06; root.add(hatch);
-  const hatchM = new THREE.MeshBasicMaterial({ color: 0x17110d, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide });
+  const hatchM = new THREE.MeshBasicMaterial({ color: blendHex(0x3a2c1c, 0x6f9a52, 0.45), transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide });
+  const softDisc = new THREE.Mesh(new THREE.CircleGeometry(4.6 * scale, 24), new THREE.MeshBasicMaterial({ color: blendHex(0x3a2c1c, 0x6f9a52, 0.45), transparent: true, opacity: .18, depthWrite: false }));
+  softDisc.scale.y = .62; hatch.add(softDisc);   // 🎨 부드러운 접지 타원
   for (let i = -4; i <= 4; i++) {
     const h = new THREE.Mesh(new THREE.PlaneGeometry(.22 * scale, (7 - Math.abs(i) * .8) * scale), hatchM);
     h.position.set(i * .85 * scale, 0, 0); h.rotation.z = .6; hatch.add(h);
@@ -1427,6 +1449,9 @@ function showStory(title, body, ms = 3200) {
 function applyStageTheme(stage) {
   const th = STAGES[stage - 1]; if (!th) return;
   scene.background.setHex(th.sky); scene.fog.color.setHex(th.fog);
+  if (townMeshes.edgeLines) townMeshes.edgeLines.material.color.setHex(inkTone(th.fog, th.ground));   // 🎨 스테이지 팔레트 먹선
+  if (townMeshes.baseShadow) townMeshes.baseShadow.material.color.setHex(blendHex(0x3a2c1c, th.ground, 0.4));
+  if (townMeshes.treeShadow) townMeshes.treeShadow.material.color.setHex(blendHex(0x2e4423, th.fog, 0.15));
   hemi.intensity = th.hemiI; sun.intensity = th.sunI; sun.color.setHex(th.sun);
   const set = (mesh, hex) => { if (mesh && mesh.material && mesh.material.color) mesh.material.color.setHex(hex); };
   set(townMeshes.ground, th.ground); set(townMeshes.plaza, th.plaza);
@@ -1493,9 +1518,10 @@ function spawnTitan() {
   titans.push({
     mesh, pos, hp, maxHp: hp, stage, idx,
     speed: 2.1 + stage * 0.38 + rand(0, .5), phase: rand(0, 9), attackAt: 0, smashAt: 0, dead: false, deathAt: 0,
-    hitCount: 0, aggro: false, roarAt: 0, mode: 'walk', climbB: null, stunUntil: 0,
+    hitCount: 0, aggro: false, roarAt: 0, mode: 'walk', climbB: null, stunUntil: 0, bornAt: performance.now(),   // 🎨 안개·땅에서 서서히 솟아 등장
   });
   S.spawnedTotal++;
+  burst(pos.clone().add(V3(0, 2, 0)), 0xd8c8ae, 16, 7, 1.1, 1.8);   // 🎨 등장 흙먼지
   const dirName = ['동쪽 벽', '남쪽 성문', '서쪽 벽', '북쪽 벽'][side];
   toast(`👹 ${dirName}에서 거인 등장! 남은 거인 ${S.totalTitans - S.kills}/12`, 2200); mangaWord('두둥 !', true); S.spawnWarnUntil = performance.now() + 2600;
 }
@@ -1600,7 +1626,8 @@ function updateTitans(dt, now) {
     }
     t.phase += dt * (2.2 + t.speed * .35);
     t.mesh.root.position.copy(t.pos);
-    t.mesh.root.position.y = t.pos.y + (t.mode === 'climb' ? 0 : Math.abs(Math.sin(t.phase)) * .55 * t.mesh.scale);
+    const riseK = Math.min(1, (now - (t.bornAt || 0)) / 2200), riseE = 1 - Math.pow(1 - riseK, 3);
+    t.mesh.root.position.y = t.pos.y + (t.mode === 'climb' ? 0 : Math.abs(Math.sin(t.phase)) * .55 * t.mesh.scale) - (1 - riseE) * t.mesh.height * .38;   // 🎨 솟아오르는 등장
     t.mesh.root.rotation.x = t.mode === 'climb' ? .38 : 0;
     t.mesh.root.rotation.y = Math.atan2(dir.x, dir.z);
     t.mesh.limbs.legs[0].rotation.x = Math.sin(t.phase) * .55;

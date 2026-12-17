@@ -1,0 +1,55 @@
+/* 🎨 맵 조화 — 라인아트 적·이펙트가 맵 위에 뜬금없이 얹히지 않게
+   순수 검정 대신 맵 안개·바닥 색을 섞은 짙은 갈색 먹색을 쓰고,
+   그림자는 바닥 색과 섞어 부드럽게, 건물 모서리엔 같은 먹선 외곽을 살짝 넣어요.
+   새 라이트·텍스처·모델 0, 인스턴스/병합 지오메트리만. */
+export function blendHex(a, b, t) {
+  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+  const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+  const r = Math.round(ar + (br - ar) * t), g = Math.round(ag + (bg - ag) * t), bl = Math.round(ab + (bb - ab) * t);
+  return (r << 16) | (g << 8) | bl;
+}
+/* 맵 시간대 안개색을 먹색에 섞은 라인 색 — 노을이면 따뜻하게, 밤이면 푸르게 녹아요 */
+export function inkTone(fogHex = 0xcfe9f5, groundHex = 0x6b8f4a) {
+  return blendHex(blendHex(0x2b1d12, fogHex, 0.12), groundHex, 0.06);
+}
+export function paperTone(fogHex = 0xcfe9f5) { return blendHex(0xf6efdd, fogHex, 0.12); }
+/* 부드러운 접지 그림자: 바닥색 섞은 타원 + 옅은 해칭 (딱딱한 검은 빗금 대신) */
+export function softShadow(THREE, scale = 1, fogHex = 0xcfe9f5, groundHex = 0x6b8f4a) {
+  const g = new THREE.Group(); g.rotation.x = -Math.PI / 2; g.position.y = 0.035;
+  const tone = blendHex(blendHex(0x241a10, groundHex, 0.45), fogHex, 0.15);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.85 * scale, 24),
+    new THREE.MeshBasicMaterial({ color: tone, transparent: true, opacity: 0.20, depthWrite: false }));
+  disc.scale.y = 0.62; g.add(disc);
+  const hatchMat = new THREE.MeshBasicMaterial({ color: tone, transparent: true, opacity: 0.20, depthWrite: false, side: THREE.DoubleSide });
+  for (let i = -3; i <= 3; i++) {
+    const h = new THREE.Mesh(new THREE.PlaneGeometry(0.045 * scale, (1.05 - Math.abs(i) * 0.13) * scale), hatchMat);
+    h.position.set(i * 0.15 * scale, 0, 0.01); h.rotation.z = 0.6; g.add(h);
+  }
+  g.userData.setTone = (fog, ground) => {
+    const t2 = blendHex(blendHex(0x241a10, ground, 0.45), fog, 0.15);
+    disc.material.color.setHex(t2); hatchMat.color.setHex(t2);
+  };
+  return g;
+}
+/* 여러 상자의 모서리를 하나의 LineSegments로 병합 — 건물 외곽 먹선, 그리기 호출 1번 */
+export function mergedBoxEdges(THREE, boxes, color = 0x2b1d12, opacity = 0.20) {
+  const pts = [];
+  const E = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+  for (const b of boxes) {
+    const hw = b.w / 2, hd = b.d / 2, h = b.h, ry = b.ry || 0;
+    const cos = Math.cos(ry), sin = Math.sin(ry);
+    const corner = [];
+    for (const [sx, sy, sz] of [[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]]) {
+      const lx = sx * hw, lz = sz * hd;
+      corner.push([b.x + lx * cos + lz * sin, sy * h, b.z - lx * sin + lz * cos]);
+    }
+    for (const [i, j] of [[4,5],[5,6],[6,7],[7,4]]) pts.push(...corner[i], ...corner[j]);   // 지붕선만
+    for (let i = 0; i < 4; i++) { const c = corner[i + 4]; pts.push(c[0], c[1], c[2], c[0], c[1] - Math.min(1.2, h * 0.18), c[2]); }   // 모서리 짧은 먹선
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const lines = new THREE.LineSegments(geo,
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  lines.renderOrder = 2;
+  return lines;
+}

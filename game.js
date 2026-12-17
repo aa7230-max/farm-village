@@ -1273,9 +1273,10 @@ function makeEnemyAura(kind, boss, scale) {
   const ring = new THREE.Mesh(enemyRingGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: boss ? .72 : .34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .045; ring.scale.setScalar(scale * .62); world.add(ring);
   // ✏️ 해칭 그림자 — 적 발밑 빗금 선(만화책 그림자), 공유 도형·재질 1개
-  if (!makeEnemyAura._hatchGeo) { makeEnemyAura._hatchGeo = new THREE.PlaneGeometry(.07, 1); makeEnemyAura._hatchMat = new THREE.MeshBasicMaterial({ color: 0x17110d, transparent: true, opacity: .4, depthWrite: false, side: THREE.DoubleSide }); }
+  if (!makeEnemyAura._hatchGeo) { makeEnemyAura._hatchGeo = new THREE.PlaneGeometry(.07, 1); makeEnemyAura._hatchMat = new THREE.MeshBasicMaterial({ color: 0x3d4a2e, transparent: true, opacity: .22, depthWrite: false, side: THREE.DoubleSide }); makeEnemyAura._discGeo = new THREE.CircleGeometry(.85, 20); makeEnemyAura._discMat = new THREE.MeshBasicMaterial({ color: 0x3d4a2e, transparent: true, opacity: .18, depthWrite: false }); }
   const hatch = new THREE.Group();
   for (let i = -3; i <= 3; i++) { const h = new THREE.Mesh(makeEnemyAura._hatchGeo, makeEnemyAura._hatchMat); h.position.set(i * .18, 0, 0); h.rotation.z = .6; h.scale.y = 1.15 - Math.abs(i) * .15; hatch.add(h); }
+  const _disc = new THREE.Mesh(makeEnemyAura._discGeo, makeEnemyAura._discMat); _disc.scale.y = .62; hatch.add(_disc);   // 🎨 부드러운 접지 타원
   hatch.rotation.x = -Math.PI / 2; hatch.position.y = .03; hatch.scale.setScalar(scale * .62);
   ring.add ? null : null; hatch.userData.followRing = ring; world.add(hatch); ring.userData.hatch = hatch;
   return ring;
@@ -3700,7 +3701,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.39');
+      const mod = await import('./battle/voice.js?v=2026.12.17.40');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3904,7 +3905,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.39');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.40');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4399,6 +4400,7 @@ function updateCycle(dt) {
   skyDusk.opacity = clamp((1 - nf) * (1 - dayW) + ek * .6 * (1 - nf), 0, 1);
   skyNight.opacity = clamp(nf + ek * .5 * (1 - nf), 0, 1);
   scene.fog.color.copy(snowOn ? SNOW_FOG : DAY_FOG).lerp(NIGHT_FOG, nf).lerp(ECLIPSE_FOG, ek * .8);
+  if (makeEnemyAura._hatchMat) { const _fc = scene.fog.color; const _mix = (a, b) => a + (b - a) * .18; const _tone = new THREE.Color(_mix(.24, _fc.r), _mix(.29, _fc.g), _mix(.18, _fc.b)); makeEnemyAura._hatchMat.color.copy(_tone); makeEnemyAura._discMat.color.copy(_tone); }   // 🎨 그림자 톤이 낮·밤 안개에 녹아요
   const fk = 1 - Math.pow(.05, Math.max(dt, .0001));
   scene.fog.near = lerp(scene.fog.near, weather === 'fog' ? 8 : 52, fk);
   scene.fog.far = lerp(scene.fog.far, weather === 'fog' ? 62 : 152, fk);   // 🏔️ 지평선까지 보이게 (안개로 깊이감)
@@ -5808,7 +5810,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.39';
+const APP_VERSION = '2026.12.17.40';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

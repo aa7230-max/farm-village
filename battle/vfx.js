@@ -95,6 +95,13 @@ function getDiskTex(THREE) {
 }
 
 export function createVfx(THREE, scene, opts = {}) {
+  /* 🎨 맵 조화: 잉크는 순수 검정 대신 맵 안개색을 섞은 먹색으로 */
+  const inkCol = () => {
+    const f = scene.fog ? scene.fog.color : null;
+    if (!f) return 0x2b1d12;
+    const mix = (a, b, t) => Math.round(a + (b - a) * t);
+    return (mix(0x2b, f.r * 255, 0.22) << 16) | (mix(0x1d, f.g * 255, 0.22) << 8) | mix(0x12, f.b * 255, 0.22);
+  };
   const glow = getGlow(THREE);
   const onShake = opts.onShake || (() => { });
   let Q = opts.quality ?? 1;
@@ -439,7 +446,25 @@ export function createVfx(THREE, scene, opts = {}) {
           { vx: rnd(-0.6, 0.6), vy: rnd(1.2, 2.6), vz: rnd(-0.6, 0.6), g: -0.4, life: rnd(0.9, 1.6), s: rnd(0.18, 0.34), bounce: false, shrink: 0.3 });
       }
     }
+    groundCrack(pos, power);
     onShake(0.35 + 0.45 * power);
+  }
+  /* 🎨 착탄이 바닥과 연결되게: 먹색 균열 선 + 흙먼지 링 (맵 위에 뜬 이펙트 방지) */
+  function groundCrack(pos, power = 1) {
+    const base = pos.clone().setY(0.04);
+    inkGroup(base, 0.9, (g, bas) => {
+      const m = bas(inkCol(), 0.55);
+      const n = inkN(7);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + rnd(-0.3, 0.3), len = (1.6 + rnd(0, 1.6)) * power;
+        const segm = new THREE.Mesh(G.box, m);
+        segm.scale.set(len, 0.02, 0.09);
+        segm.position.set(Math.cos(a) * len / 2, 0, Math.sin(a) * len / 2);
+        segm.rotation.y = -a; g.add(segm);
+      }
+      const dust = new THREE.Mesh(G.thinRing, bas(0x8a7a68, 0.35));
+      dust.rotation.x = -Math.PI / 2; dust.scale.setScalar(1.8 * power); g.add(dust);
+    });
   }
 
   /* ── 결계 ── */
@@ -910,12 +935,12 @@ export function createVfx(THREE, scene, opts = {}) {
     fx.push(e); return e;
   }
   // 집중선·속도선: 중심에서 뻗는 얇은 검은 선
-  function focusLines(pos, color = 0x17110d, R = 4, dur = 0.45) {
+  function focusLines(pos, color = null, R = 4, dur = 0.45) { color = color ?? inkCol();
     return inkGroup(pos, dur, (g, bas) => {
       const n = inkN(18);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU + rnd(-0.08, 0.08), len = R * rnd(0.5, 1);
-        const line = new THREE.Mesh(G.box, bas(i % 4 === 0 ? color : 0x17110d, 0.85));
+        const line = new THREE.Mesh(G.box, bas(i % 4 === 0 ? color : inkCol(), 0.78));
         line.scale.set(len, 0.035, 0.02);
         line.position.set(Math.cos(a) * (R * 0.55 + len / 2), Math.sin(a) * (R * 0.55 + len / 2), 0);
         line.rotation.z = a; g.add(line);
@@ -926,14 +951,14 @@ export function createVfx(THREE, scene, opts = {}) {
   function cutFrame(pos, R = 5, dur = 0.5) {
     if (calm === 'quiet') return null;
     return inkGroup(pos, dur, (g, bas) => {
-      const m = bas(0x17110d, 0.95);
+      const m = bas(inkCol(), 0.88);
       for (const [x, y, w, h] of [[0, R, R * 2.2, 0.14], [0, -R, R * 2.2, 0.14], [-R * 1.1, 0, 0.14, R * 2.1], [R * 1.1, 0, 0.14, R * 2.1]]) {
         const bar = new THREE.Mesh(G.box, m); bar.scale.set(w, h, 0.02); bar.position.set(x, y, 0); g.add(bar);
       }
     });
   }
   // 잉크 붓 획: 굵게 시작해 가늘어지는 먹 궤적 + 먹 번짐 방울
-  function inkStroke(pos, dir, len = 5, color = 0x17110d) {
+  function inkStroke(pos, dir, len = 5, color = null) { color = color ?? inkCol();
     const e = inkGroup(pos, 0.55, (g, bas) => {
       const n = inkN(7);
       for (let i = 0; i < n; i++) {
@@ -945,7 +970,7 @@ export function createVfx(THREE, scene, opts = {}) {
       }
     });
     if (e) e.m.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2;
-    for (let i = 0; i < inkN(6); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.4, 1), rnd(-1.6, 1.6))), 0x17110d, { normal: true, g: 2, life: rnd(0.4, 0.8), s: rnd(0.25, 0.6), a: 0.75, bounce: false, shrink: -0.6 });
+    for (let i = 0; i < inkN(6); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(-0.4, 1), rnd(-1.6, 1.6))), inkCol(), { normal: true, g: 2, life: rnd(0.4, 0.8), s: rnd(0.25, 0.6), a: 0.75, bounce: false, shrink: -0.6 });
     return e;
   }
 
@@ -993,7 +1018,7 @@ export function createVfx(THREE, scene, opts = {}) {
     chRing.position.set(o.from.x, 0.07, o.from.z); chRing2.position.copy(chRing.position);
     chRing.scale.setScalar(0.9 + lv * 1.1 + Math.sin(chT * 10) * 0.05); chRing.rotation.z += dt * (2 + lv * 6);
     chRing.material.opacity = 0.55 + lv * 0.45;   // ✏️ 차징할수록 선이 굵고 진하게 (링 스케일+불투명도)
-    if (lv > 0.55 && Math.random() < dt * (calm === 'quiet' ? 3 : 7)) spark(hand.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.5, 0.9), rnd(-0.9, 0.9))), 0x17110d, { normal: true, g: 0, life: 0.32, s: 0.16 + lv * 0.3, a: 0.8, bounce: false, shrink: 0.2 }); // 떨리는 먹선
+    if (lv > 0.55 && Math.random() < dt * (calm === 'quiet' ? 3 : 7)) spark(hand.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.5, 0.9), rnd(-0.9, 0.9))), inkCol(), { normal: true, g: 0, life: 0.32, s: 0.16 + lv * 0.3, a: 0.8, bounce: false, shrink: 0.2 }); // 떨리는 먹선
     chRing2.scale.setScalar(0.8 + lv * 1.0); chRing2.rotation.z -= dt * (1.5 + lv * 4);
     chRing2.material.opacity = 0.12 + lv * 0.25;
     // 빛이 손 쪽으로 모여요
