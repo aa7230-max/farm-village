@@ -53,7 +53,12 @@ export function openStory(startBoss){
       <span style="font-weight:900">${un?`${ch.skillN}번 ${ch.skillKr}`:`🔒 ${ch.skillN}번 ???`}<br><small style="opacity:.75">${un?'해금 완료 · 전 모드 사용 가능':'보스를 깨야만 얻을 수 있어요'}</small></span></div>
       ${ch.n===1?`<button data-boss="1" style="margin-top:9px;width:100%;padding:10px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);font-weight:900;cursor:pointer;font-family:inherit">📖 이야기 듣고 보스전</button>`:`<div style="font-size:11.5px;opacity:.7;margin-top:8px">다음 업데이트에서 열려요</div>`}
     </div>`;
-  }).join('');
+  }).join('') + (()=>{ const fin=s.cleared.includes(4); return `<div style="border:2px solid ${fin?'#ffd34d':'rgba(255,255,255,.25)'};border-radius:16px;padding:12px;background:rgba(255,255,255,.07);text-align:left">
+      <b>최종 해금</b> <span style="float:right">${fin?'▶ 해금 가능':'🔒 잠김'}</span>
+      <div style="font-size:12.5px;opacity:.88;margin:5px 0">4장 차원의 손을 깨고 14번 시간 정지를 얻으면 열려요</div>
+      <div style="display:flex;gap:9px;align-items:center"><span style="font-size:30px;filter:grayscale(1) brightness(.25)">🪐</span>
+      <span style="font-weight:900">🔒 21번 ???<br><small style="opacity:.75">행성을 파괴할 만큼 거대한 마법진을 하늘에 그리는 최종기 · 고고도에서 미리보기만 볼 수 있어요</small></span></div>
+    </div>`; })();
   w.innerHTML=`<div style="width:min(760px,96vw);max-height:92dvh;overflow:auto;color:#fff6dc;background:linear-gradient(165deg,#241850,#120c30);border:3px solid #8f74ff;border-radius:22px;padding:16px">
     <h2 style="margin:0;text-align:center">📖 팟의 벽</h2>
     <p style="text-align:center;opacity:.88;margin:6px 0 12px">차원이 깨지며 넘어온 보스를 깨야만 새 기술을 얻을 수 있어요.</p>

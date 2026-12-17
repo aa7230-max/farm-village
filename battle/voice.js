@@ -28,8 +28,11 @@ export const VOICE_ALIASES = {
   firewave: ['화염 파도', '불 파도', '화염 물결'],
   terra: ['지형 가르기', '땅 가르기', '지형', '홍해'],
   shadow: ['그림자 이동', '그림자이동', '그림자', '순간이동'],
+  rise: ['하늘 끝까지', '올라가', '상승', '높이 날아', '날아올라'],
+  dive: ['급강하', '내려가', '하강', '떨어져'],
+  land: ['착륙해', '착륙'], 
 };
-export const VOICE_LABEL = { barrier:'0번 완전 결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 룬 빔', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우' };
+export const VOICE_LABEL = { barrier:'0번 완전 결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 룬 빔', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우', rise:'상승', dive:'급강하', land:'착륙' };
 const norm = (s) => {
   let t = String(s || '').normalize('NFKC').replace(/[\s.,!?~·…"'“”‘’()[\]]/g, '').toLowerCase();
   t = t.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 65248));
