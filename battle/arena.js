@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.61';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.62';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -438,6 +438,11 @@ export function buildArena(THREE, opts = {}) {
     riverGeo.setIndex(riverIdx); riverGeo.computeVertexNormals();
     const river = new THREE.Mesh(riverGeo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.88 }));
     group.add(river); disposables.push(riverGeo, river.material);
+    // v62 연못: 들어갈 수 있는 물 (수면 1메시 + 모래 테두리)
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(11, 28), new THREE.MeshLambertMaterial({ color: 0x3d9fd8, transparent: true, opacity: 0.82 }));
+    pond.rotation.x = -Math.PI / 2; pond.position.set(-38, 0.07, 0); group.add(pond); disposables.push(pond.geometry, pond.material);
+    const pondRim = new THREE.Mesh(new THREE.RingGeometry(10.6, 12.2, 28), new THREE.MeshLambertMaterial({ color: 0xd8c49a }));
+    pondRim.rotation.x = -Math.PI / 2; pondRim.position.set(-38, 0.05, 0); group.add(pondRim); disposables.push(pondRim.geometry, pondRim.material);
     // 바위 무리: 강가·언덕 아래 큰 바위 인스턴스 (기존 작은 바위와 별개, 상한 고정)
     const boulderN = lite ? 18 : 34;
     const boulderI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), boulderN);
