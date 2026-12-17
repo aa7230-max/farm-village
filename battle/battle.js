@@ -6,16 +6,17 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.33';
-import { createVoice } from './voice.js?v=2026.12.17.33';
-import { createVfx } from './vfx.js?v=2026.12.17.33';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.33';
-import { createHands } from './gesture.js?v=2026.12.17.33';
-import { Sfx } from './audio.js?v=2026.12.17.33';
-import { createCompass } from './radar.js?v=2026.12.17.33';
-import { createAtmos } from './atmos.js?v=2026.12.17.33';
-import { createWeaveHands } from './weave.js?v=2026.12.17.33';
-import { createNoTouch } from './notouch.js?v=2026.12.17.33';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.34';
+import { createVoice } from './voice.js?v=2026.12.17.34';
+import { createVfx } from './vfx.js?v=2026.12.17.34';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.34';
+import { createHands } from './gesture.js?v=2026.12.17.34';
+import { Sfx } from './audio.js?v=2026.12.17.34';
+import { createCompass } from './radar.js?v=2026.12.17.34';
+import { createAtmos } from './atmos.js?v=2026.12.17.34';
+import { createWeaveHands } from './weave.js?v=2026.12.17.34';
+import { createNoTouch } from './notouch.js?v=2026.12.17.34';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.34';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2572,11 +2573,11 @@ export async function open(opts = {}) {
   const heroProto = loadHeroModel();
   const color = PLAYER_COL[B.colorIdx % PLAYER_COL.length];
   const mkHero = () => (heroProto ? (THREE.SkeletonUtils ? THREE.SkeletonUtils.clone(heroProto) : heroProto.clone(true)) : fallbackHero(color));
-  B.hero = mkHero();
+  B.lineMode = charStyle() === 'line';   // ✏️ 라인 졸라맨: 모델 대신 선 캐릭터, 이펙트는 vfx가 더 화려하게
+  B.hero = B.lineMode ? createLineHero(THREE, color, B.cls) : mkHero();
   B.player = mkUnit(B.hero, 0, SPAWN_Z, CFG.playerHp, B.cls);
-  tintHero(B.hero, color, color, 0.5);
-  addGear(B.hero, B.cls, color, false);
-  B.skin = buildSkinOverlay(); B.hero.add(B.skin);
+  if (!B.lineMode) { tintHero(B.hero, color, color, 0.5); addGear(B.hero, B.cls, color, false); }
+  B.skin = buildSkinOverlay(); if (!B.lineMode) B.hero.add(B.skin);
   B.scene.add(B.hero);
 
   B.bot = mkHero();
@@ -6075,7 +6076,7 @@ export function isOpen() { return B.open; }
 /* 테스트·안내용 상태 */
 export function debugState() {
   return {
-    open: B.open, ready: B.ready, over: B.over, result: B.result, hasPlayer: !!B.player, hasArena: !!B.arena, practice: !!B.practice, voidCd: +(B.voidCd || 0).toFixed(2), konCd: +(B.konCd || 0).toFixed(2), sinkCd: +(B.sinkCd || 0).toFixed(2), slashCd: +(B.slashCd || 0).toFixed(2), skin: skinOn(), voice: B.voice ? B.voice.state() : null, ideas: 0,
+    open: B.open, ready: B.ready, over: B.over, result: B.result, hasPlayer: !!B.player, hasArena: !!B.arena, practice: !!B.practice, voidCd: +(B.voidCd || 0).toFixed(2), konCd: +(B.konCd || 0).toFixed(2), sinkCd: +(B.sinkCd || 0).toFixed(2), slashCd: +(B.slashCd || 0).toFixed(2), skin: skinOn(), lineMode: !!B.lineMode, charStyle: charStyle(), voice: B.voice ? B.voice.state() : null, ideas: 0,
     hp: { player: Math.round(B.player?.hp ?? 0), enemy: Math.round(B.enemy?.hp ?? 0) },
     pos: B.player ? { x: +B.player.pos.x.toFixed(2), z: +B.player.pos.z.toFixed(2) } : null,
     enemyPos: B.enemy ? { x: +B.enemy.pos.x.toFixed(2), z: +B.enemy.pos.z.toFixed(2) } : null,

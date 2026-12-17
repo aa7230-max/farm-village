@@ -1056,9 +1056,14 @@ function makePlayer() {
   if (player) scene.remove(player);
   player = new THREE.Group();
   playerModel = new THREE.Group();
-  const body = (creatureProto && THREE.SkeletonUtils) ? THREE.SkeletonUtils.clone(creatureProto) : fallbackChar();
-  playerModel.add(body);
-  playerModel.add(gear(profile.cls));
+  const lineMode = (() => { try { return localStorage.getItem('farm-char-style') !== 'sward'; } catch (e) { return false; } })();
+  if (lineMode && window.FarmLine) {
+    playerModel.add(window.FarmLine.createLineHero(THREE, PAL_COL[(profile.color | 0) % PAL_COL.length], profile.cls, 0.82));
+  } else {
+    const body = (creatureProto && THREE.SkeletonUtils) ? THREE.SkeletonUtils.clone(creatureProto) : fallbackChar();
+    playerModel.add(body);
+    playerModel.add(gear(profile.cls));
+  }
   if (profile.cls === 'archer' && antlersProto) { const an = antlersProto.clone(); an.position.set(0, 1.3, 0); an.userData.part = 'top'; playerModel.add(an); }
   playerRig = rigParts(playerModel);   // 모자·무기·장식을 피벗으로 쪼개 늦게 따라오게 해요
   player.add(playerModel);
@@ -3687,7 +3692,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.33');
+      const mod = await import('./battle/voice.js?v=2026.12.17.34');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3891,7 +3896,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.33');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.34');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5795,7 +5800,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.33';
+const APP_VERSION = '2026.12.17.34';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

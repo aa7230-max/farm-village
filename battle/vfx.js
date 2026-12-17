@@ -100,7 +100,8 @@ export function createVfx(THREE, scene, opts = {}) {
   let Q = opts.quality ?? 1;
   /* 🤫 조용한 조절(화면 효과 밀도): quiet 입자·섬광·메시 이펙트 상한을 낮춰 시끄럽지 않게 */
   let calm = 'normal'; try { const v = localStorage.getItem('mb-calm'); if (['quiet','normal','flashy'].includes(v)) calm = v; } catch (e) {}
-  const calmMul = () => calm === 'quiet' ? 0.45 : calm === 'flashy' ? 1.25 : 1;
+  let lineMode = false; try { lineMode = localStorage.getItem('farm-char-style') !== 'sward'; } catch (e) {}
+  const calmMul = () => (calm === 'quiet' ? 0.45 : calm === 'flashy' ? 1.25 : 1) * (lineMode ? 1.55 : 1);   // ✏️ 라인 모드: 캐릭터가 가벼운 만큼 입자·섬광을 더 화려하게(상한은 calmMul로 함께 관리)
   const Q0 = Q; let frameEma = 16, qCool = 0;   // 프레임이 느려지면 자동으로 품질을 낮춰요               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
   const owned = [];                         // dispose 대상(공유 기하·재질)
