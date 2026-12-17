@@ -3692,7 +3692,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.34');
+      const mod = await import('./battle/voice.js?v=2026.12.17.35');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3896,7 +3896,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.34');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.35');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5800,7 +5800,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.34';
+const APP_VERSION = '2026.12.17.35';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
