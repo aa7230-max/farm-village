@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.52';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.52';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.52';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.52';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.52';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.52';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.52';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.52';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.52';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.17.52';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.53';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.53';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.53';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.53';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.53';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.53';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.53';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.53';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.53';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.17.53';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -1045,7 +1045,7 @@ function speedLines(on = true) {
 function escapeGrab(kind) {
   if (!S.grabbed) return false;
   const t = S.grabbed.t; S.grabbed = null; t.stunUntil = performance.now() + 2400; t.mode = 'walk';
-  const away = S.pos.clone().sub(t.pos).setY(0).normalize(); S.vel.copy(away).multiplyScalar(46); S.vel.y = 22;
+  const away = S.pos.clone().sub(t.pos).setY(0).normalize(); S.vel.copy(away).multiplyScalar(32); S.vel.y = 16;
   S.slowUntil = 0; document.body.classList.remove('slowmo');
   toast(kind === 'slash' ? '🗡️ 손가락을 베어 빠져나왔어요! 거인이 움찔해요' : '💨 대쉬로 손아귀에서 빠져나왔어요!', 2200);
   burst(S.pos.clone(), 0xffd34d, 26, 10, .7, 1.5); vibrate([40,30,60]); return true;
@@ -1056,7 +1056,7 @@ function dash() {
   if (!S.playing || S.over) return;
   cancelRail(true); S.flyTarget = null;
   const f = aimDir(); // 보는 방향으로 먼 거리 대시(하늘 쪽도 가능)
-  S.vel.copy(f).multiplyScalar(74); S.vel.y += 4; S.dashUntil = performance.now() + 950;
+  S.vel.copy(f).multiplyScalar(42); S.vel.y += 3; S.dashUntil = performance.now() + 700;
   S.cameraKick = Math.max(S.cameraKick, .8);
   speedLines(true); mangaWord('푸슝 !');
   burst(S.pos.clone().add(V3(0, 1, 0)), 0xffffff, 26, 9, .55, 1.5);
@@ -1845,11 +1845,11 @@ function updatePlayer(dt) {
   if (S.wire) {
     const to = S.wire.clone().sub(S.pos.clone().add(V3(0, 1.2, 0)));
     const dist = to.length();
-    if (dist > 4) S.vel.addScaledVector(to.normalize(), 58 * dt);
+    if (dist > 4) S.vel.addScaledVector(to.normalize(), 38 * dt);
     // 와이어를 감아 당기는 느낌 + 옆으로 스윙
     S.vel.addScaledVector(right, ix * 18 * dt);
     if (S.flyTarget) {
-      const desired = to.clone().normalize().multiplyScalar(clamp(dist * 1.15, 24, 54));
+      const desired = to.clone().normalize().multiplyScalar(clamp(dist * 0.85, 16, 34));
       S.vel.lerp(desired, 1 - Math.pow(.0005, dt));   // 선택 건물로 확실히 끌려가요
       S.gas = 100; // 가스 무한
       if (dist < 7 || performance.now() - S.flyTarget.startedAt > 7000) {
@@ -1865,14 +1865,14 @@ function updatePlayer(dt) {
   const gasOn = (S.gasHeld || S.handGas); // 가스 안 떨어짐
   if (gasOn) {
     S.gas = 100;
-    const boost = f.clone().multiplyScalar(34); boost.y = 25;
+    const boost = f.clone().multiplyScalar(24); boost.y = 17;
     if (S.wire) boost.add(S.wire.clone().sub(S.pos).normalize().multiplyScalar(18));
     S.vel.addScaledVector(boost, dt);
     if (Math.random() < .75) burst(S.pos.clone().add(V3(rand(-.4, .4), .7, rand(-.4, .4))), 0xffffff, 2, 2.5, .42, 1.5);
   }
   if (!S.flyTarget && !(S.rail && S.rail.phase === 'ride')) S.vel.y -= 27 * dt;
   if (!S.flyTarget) S.vel.multiplyScalar(Math.pow(performance.now() < (S.dashUntil || 0) ? .62 : airborne ? .24 : .015, dt)); // 대시 중엔 마찰을 줄여 먼 거리까지
-  const maxSpeed = S.flyTarget ? 62 : S.wire || gasOn ? 58 : 82; // 대시 먼 거리 유지
+  const maxSpeed = S.flyTarget ? 36 : S.wire || gasOn ? 40 : 46; // v53 조종 가능한 최고속도
   if (S.vel.length() > maxSpeed) S.vel.setLength(maxSpeed);
   const prevPos = S.pos.clone();
   S.pos.addScaledVector(S.vel, dt);
