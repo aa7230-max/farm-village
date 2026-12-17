@@ -1236,7 +1236,7 @@ function dropGems(x, z, n) {
 // 화면 흔들림 · 히트스톱
 function hitFx(strength) { if (window.PotPolish && window.PotPolish.access.shakeOff) strength = 0; shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'쿠와아 !':'쾅 !', strength>=1.15?1:.6); }
 let hitStopCd = 0;
-function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); }   // 연속 스킬에도 시야 안 멈추게
+function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); if (sec >= 0.05 && window.PotImpact) PotImpact.impactFrame(sec >= 0.08 ? 1 : 0.7); }   // ⚡ 임팩트 프레임 전 모드 공통   // 연속 스킬에도 시야 안 멈추게
 
 /* ================= 몬스터 · 보스 ================= */
 function pickKind() {
@@ -3087,8 +3087,10 @@ function advProjectile(sk, tx, tz, dmg, delay, spread) {
   const chLv2 = clamp(sk.charge || 0, 0, 1); grp.scale.setScalar(1 + .85 * chLv2 * chLv2);
   const dist = from.distanceTo(to), dur = clamp(dist / (30 * (1 + .35 * chLv2)), .18, .9);
   const dir = to.clone().sub(from).normalize();
+  const _side = new THREE.Vector3(-dir.z, 0, dir.x), _amp = (sk.key === 'frost' ? 1.4 : sk.kind === 'volley' ? .6 : 1.8) * clamp(dist / 22, .35, 1.2) * (Math.random() < .5 ? -1 : 1);
   tweenTo(0, 1, dur, v => {
-    grp.position.lerpVectors(from, to, v); grp.position.y += Math.sin(v * Math.PI) * .55;
+    grp.position.lerpVectors(from, to, v); grp.position.y += Math.sin(v * Math.PI) * .9;
+    grp.position.addScaledVector(_side, _amp * Math.sin(v * Math.PI));   // 🌈 곡선 투사체 전 모드 공통
     grp.lookAt(grp.position.clone().add(dir));
     const p = grp.position;
     if (fl) { // 불꽃 일렁임 + 불티·연기 꼬리
@@ -3849,7 +3851,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.49');
+      const mod = await import('./battle/voice.js?v=2026.12.17.50');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4050,7 +4052,7 @@ function advDash() {
   if (advChg) cancelAdvCharge();   // 대쉬하면 차징 취소
   if (!running || mode !== 'FIELD' || modalOpen) return;
   const d = camFwd(), L = Math.hypot(d.x, d.z) || 1;
-  vx += d.x / L * 16; vz += d.z / L * 16; dashT = .45;   // 대쉬 더 멀리 + 잔상·FOV if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
+  vx += d.x / L * 16; vz += d.z / L * 16; dashT = .45; if (window.PotImpact) PotImpact.speedLinesFx(0.9, 420);   // 대쉬 더 멀리 + 잔상·FOV if (advFly) jv = 0; castPoseT = .3; vib('dash'); puff(px, pz, 10, 0xbfe6ff); glowAt(px, 1, pz, 2.6, 0x7fd0ff, .3); toast('💨 대시!');
 }
 function advZap() {
   if (!running || mode !== 'FIELD' || modalOpen) return;
@@ -4091,7 +4093,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.49');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.50');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5769,7 +5771,7 @@ function tick(now) {
     else { const d = gh - py; py += Math.sign(d) * Math.min(Math.abs(d), (d > 0 ? 7 : 14) * dt); }   // 계단은 부드럽게 올라가요
   }
   if (sniper) { const pc = perchKey && G.b[perchKey] ? perchKey.split(',').map(Number) : null; if (!pc) { sniper = false; perchKey = null; py = 0; toast('건물이 사라져서 지상으로 내려왔어요.'); } else { px = clamp(px, pc[0] - 1.3, pc[0] + 1.3); pz = clamp(pz, pc[1] - 1.3, pc[1] + 1.3); } }
-  if (advFly && running && mode === 'FIELD' && !sniper) { const targetY = groundAt(px, pz) + 4.4; py += (targetY - py) * Math.min(1, dt * 5.5); jv = 0; vx *= 1 + dt * .35; vz *= 1 + dt * .35; if (Math.random() < dt * 14) puff(px, pz, 1, 0xd8f4ff); }   // 🤟 비행: 중력 없이 높이·속도 유지
+  if (advFly && running && mode === 'FIELD' && !sniper) { const targetY = groundAt(px, pz) + 4.4; py += (targetY - py) * Math.min(1, dt * 5.5); jv = 0; vx *= 1 + dt * .35; vz *= 1 + dt * .35; if (Math.random() < dt * 14) puff(px, pz, 1, 0xd8f4ff); if (window.PotImpact && Math.hypot(vx, vz) > 7 && Math.random() < dt * 6) PotImpact.speedLinesFx(0.65, 380); }   // 🤟 비행: 중력 없이 높이·속도 유지 + 속도선
   updateSniperAim(dt);
   if (advBlock) { const bl = advBlock; bl.t += dt; const fade = Math.max(0, 1 - bl.t / bl.dur);
     px = clamp(px + bl.vx * fade * dt, -LIM, LIM); pz = clamp(pz + bl.vz * fade * dt, -LIM, LIM);
@@ -6021,7 +6023,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.49';
+const APP_VERSION = '2026.12.17.50';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

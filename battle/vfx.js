@@ -467,7 +467,25 @@ export function createVfx(THREE, scene, opts = {}) {
       }
     }
     groundCrack(pos, power);
+    debrisChunks(pos, color, power);   // 🧱 폭발 파편: 풀링·동시 상한
     onShake(0.35 + 0.45 * power);
+  }
+  /* 🧱 폭발 파편 풀: 블록 조각이 튀어 굴러요. 동시 상한(조용히/품질 연동) 안에서 재사용. */
+  const chunkPool = []; let chunkLive = 0;
+  function debrisChunks(pos, color = 0xb8a892, power = 1) {
+    const cap = Math.round((Q >= 2 ? 30 : Q ? 20 : 10) * (calm === 'quiet' ? 0.5 : calm === 'flashy' ? 1.15 : 1));
+    const n = Math.min(Math.round((Q ? 9 : 5) * power), Math.max(0, cap - chunkLive));
+    for (let i = 0; i < n; i++) {
+      let m = chunkPool.pop();
+      if (!m) { m = new THREE.Mesh(G.box, chunkMat); scene.add(m); }
+      m.visible = true;
+      const sc = rnd(0.14, 0.42) * (0.7 + power * 0.5);
+      m.position.copy(pos).add(new THREE.Vector3(rnd(-0.5, 0.5), rnd(0.1, 0.7), rnd(-0.5, 0.5)));
+      m.scale.set(sc, sc * 0.7, sc); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+      const a = rnd(0, TAU), sp = rnd(2.5, 7) * power;
+      fx.push({ kind: 'chunk', m, pooled: true, v: new THREE.Vector3(Math.cos(a) * sp, rnd(3.5, 8) * power, Math.sin(a) * sp), t: 0, dur: rnd(0.8, 1.3), s: sc });
+      chunkLive++;
+    }
   }
   /* 🎨 착탄이 바닥과 연결되게: 먹색 균열 선 + 흙먼지 링 (맵 위에 뜬 이펙트 방지) */
   function groundCrack(pos, power = 1) {
@@ -499,9 +517,21 @@ export function createVfx(THREE, scene, opts = {}) {
       new THREE.MeshBasicMaterial({ color: 0xa8ecff, wireframe: true, transparent: true, opacity: 0.2, depthWrite: false }),
     );
     m.add(wire);
+    // ⬡ 육각 결계: 구 표면에 육각 패널을 붙여 막이 보이게 (공유 기하, 패널 14개 상한)
+    const hexMat = new THREE.MeshBasicMaterial({ color: 0x9fe4ff, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+    const hexes = new THREE.Group();
+    for (let i = 0; i < 14; i++) {
+      const y = 1 - (i / 13) * 2, rr = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.39996;
+      const panel = new THREE.Mesh(G.hex, hexMat);
+      panel.position.set(Math.cos(th) * rr * radius * 1.02, y * radius * 1.02, Math.sin(th) * rr * radius * 1.02);
+      panel.scale.setScalar(radius * 0.42);
+      panel.lookAt(panel.position.clone().multiplyScalar(2));
+      hexes.add(panel);
+    }
+    m.add(hexes);
     m.visible = false;
     scene.add(m);
-    ward = { m, wire, on: 0, hit: 0, radius };
+    ward = { m, wire, hexes, hexMat, on: 0, hit: 0, radius };
     return ward;
   }
   function setWard(on) { if (ward) ward.target = on ? 1 : 0; }
@@ -509,7 +539,24 @@ export function createVfx(THREE, scene, opts = {}) {
     if (!ward) return;
     ward.hit = 1;
     ward.wire.material.color.setHex(color);
+    if (ward.hexMat) ward.hexMat.color.setHex(color);
     ring(ward.m.position.clone(), color, 2.2, 0.4);
+    hexShatter(ward.m.position.clone().add(new THREE.Vector3(0, 0.4, 0)), color, 7);   // ⬡ 맞은 자리 육각 조각이 깨져 날아가요
+  }
+  /* ⬡ 육각 조각 풀: 동시 상한 안에서만, 끝나면 재사용 */
+  const hexPool = []; let hexLive = 0;
+  function hexShatter(pos, color = 0x9fe4ff, n = 10) {
+    const cap = Q >= 2 ? 26 : Q ? 18 : 10;
+    for (let i = 0; i < n && hexLive < cap; i++) {
+      let m = hexPool.pop();
+      if (!m) { m = new THREE.Mesh(G.hex, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })); scene.add(m); }
+      m.visible = true; m.material.color.setHex(i % 3 ? color : 0xffffff); m.material.opacity = 0.85 * fxAlpha() + 0.15;
+      m.position.copy(pos).add(new THREE.Vector3(rnd(-0.7, 0.7), rnd(-0.5, 0.8), rnd(-0.7, 0.7)));
+      m.scale.setScalar(rnd(0.16, 0.4)); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+      const a = rnd(0, TAU);
+      fx.push({ kind: 'hexshard', m, vx: Math.cos(a) * rnd(2, 6), vy: rnd(1, 5), vz: Math.sin(a) * rnd(2, 6), spin: rnd(-9, 9), t: 0, dur: rnd(0.45, 0.8) });
+      hexLive++;
+    }
   }
 
   /* ══════════════ 탄 계열 ══════════════ */
@@ -593,18 +640,31 @@ export function createVfx(THREE, scene, opts = {}) {
     scene.add(core);
     const v = new THREE.Vector3(), dir = new THREE.Vector3();
     const L = { core, dead: false, t: 0, to: target, speed: o.speed || skill.speed || 30, last: from.clone() };
+    // 🌈 곡선 투사체: 직선이 아니라 옆으로 휘고 살짝 솟았다가 목표에 수렴해요 (충돌 판정은 곡선 위치 그대로)
+    const _from = from.clone(), _total = Math.max(1, from.distanceTo(target));
+    const _fwd = target.clone().sub(from).normalize();
+    const _side = new THREE.Vector3(-_fwd.z, 0, _fwd.x).normalize();
+    const _curveAmp = o.curve !== undefined ? o.curve : (style === 'arrow' ? 0.7 : style === 'pierce' ? 0.35 : style === 'frost' ? 1.5 : 1.9) * clamp(_total / 22, 0.35, 1.25) * (Math.random() < 0.5 ? -1 : 1);
+    const _arcH = (style === 'fire' || style === 'orb') ? clamp(_total * 0.045, 0.3, 1.6) : 0.35;
+    let _travel = 0;
     L.update = (dt) => {
       if (L.dead) return false;
       L.t += dt;
       dir.copy(L.to).sub(core.position);
       const d = dir.length();
       if (d < 0.7) { L.dead = true; onArrive(core.position.clone()); return false; }
-      dir.normalize();
+      _travel = Math.min(_total, _travel + L.speed * dt);
+      const prog = _travel / _total;
+      const bend = Math.sin(Math.min(1, prog) * Math.PI);   // 중간에서 가장 휘고 착탄에서 0으로 수렴
+      const base = _from.clone().lerp(L.to, prog);
+      const next = base.addScaledVector(_side, _curveAmp * bend);
+      next.y += _arcH * bend;
+      if (prog >= 1) next.copy(L.to);
+      dir.copy(next).sub(core.position);
+      if (dir.lengthSq() < 0.0001) dir.copy(_fwd); else dir.normalize();
       core.lookAt(core.position.clone().add(dir));
-      v.copy(dir).multiplyScalar(L.speed * dt);
-      if (v.length() > d) v.setLength(d);
       L.last.copy(core.position);
-      core.position.add(v);
+      core.position.copy(next);
       if (o.onStep && o.onStep(core.position, dir, dt, L.last) === false) { L.dead = true; onArrive(core.position.clone()); return false; }
       // 꼬리: 풀 입자
       const tailN = Q ? 2 : 1;
@@ -618,7 +678,7 @@ export function createVfx(THREE, scene, opts = {}) {
         const cols = [0xfff0a0, 0xffb648, 0xff7a24, 0xff4a14];
         for (let i = 0; i < tailN + 2; i++) {
           spark(back.clone().add(new THREE.Vector3(rnd(-0.18, 0.18), rnd(-0.18, 0.18), rnd(-0.18, 0.18)).multiplyScalar(sz * 2)), cols[(Math.random() * 4) | 0],
-            { vx: -dir.x * rnd(2, 5) + rnd(-0.8, 0.8), vy: rnd(0.6, 2.4), vz: -dir.z * rnd(2, 5) + rnd(-0.8, 0.8), g: -3.5, life: rnd(0.2, 0.38), s: sz * rnd(1.1, 2.1), a: 0.85, bounce: false, shrink: 0.85 });
+            { vx: -dir.x * rnd(2, 5) + rnd(-0.8, 0.8), vy: rnd(0.6, 2.4), vz: -dir.z * rnd(2, 5) + rnd(-0.8, 0.8), g: -3.5, life: rnd(0.38, 0.62), s: sz * rnd(1.1, 2.1), a: 0.85, bounce: false, shrink: 0.85 });
         }
         if (Math.random() < 0.6) spark(core.position, 0xffd27a, { vx: rnd(-2.5, 2.5), vy: rnd(1, 3.5), vz: rnd(-2.5, 2.5), g: 3, life: rnd(0.5, 0.8), s: rnd(0.12, 0.22), a: 1, bounce: false, shrink: 0.2 });
         if (Q && Math.random() < 0.4) spark(back, 0x3e342e, { normal: true, vx: rnd(-0.4, 0.4), vy: rnd(0.6, 1.4), vz: rnd(-0.4, 0.4), g: -0.6, life: rnd(0.6, 0.9), s: sz * rnd(1.2, 1.8), a: 0.32, bounce: false, shrink: -1.3 });
@@ -631,8 +691,8 @@ export function createVfx(THREE, scene, opts = {}) {
         }
       } else
       for (let i = 0; i < tailN; i++) {
-        if (style === 'orb') spark(core.position, skill.glow, { life: 0.28, s: skill.size * rnd(1.4, 2.4), g: -1.5, a: 0.75, bounce: false });
-        else if (style === 'pierce') spark(core.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3))), skill.glow, { life: 0.4, s: rnd(0.4, 0.9), g: 0, a: 0.8, bounce: false });
+        if (style === 'orb') spark(core.position, skill.glow, { life: 0.55, s: skill.size * rnd(1.4, 2.4), g: -1.5, a: 0.75, bounce: false });
+        else if (style === 'pierce') spark(core.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3))), skill.glow, { life: 0.65, s: rnd(0.4, 0.9), g: 0, a: 0.8, bounce: false });
         else if (Math.random() < 0.6) spark(core.position, skill.glow, { life: 0.18, s: 0.35, g: 0, a: 0.7, bounce: false });
       }
       if (L.t > 3.4) { L.dead = true; return false; }
@@ -2753,7 +2813,7 @@ export function createVfx(THREE, scene, opts = {}) {
         if (e.m.position.y < 0.12) { e.m.position.y = 0.12; e.v.y *= -0.3; e.v.x *= 0.6; e.v.z *= 0.6; }
         const sc = e.s * Math.max(0.01, 1 - Math.max(0, k - 0.6) / 0.4);
         e.m.scale.set(sc, sc * 0.7, sc);
-        if (done) scene.remove(e.m);
+        if (done) { if (e.pooled) { e.m.visible = false; chunkPool.push(e.m); chunkLive--; } else scene.remove(e.m); }
       } else if (e.kind === 'spikes') {
         const grow = Math.min(1, e.t / 0.12);
         const out = e.t > e.dur - 0.25 ? (e.dur - e.t) / 0.25 : 1;
@@ -2822,6 +2882,12 @@ export function createVfx(THREE, scene, opts = {}) {
         e.m.scale.setScalar(1 + k * 0.35);
         if (e.spin) e.m.rotation.z += e.spin * dt;
         if (done) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); }
+      } else if (e.kind === 'hexshard') {
+        e.vy -= 9 * dt;
+        e.m.position.x += e.vx * dt; e.m.position.y += e.vy * dt; e.m.position.z += e.vz * dt;
+        e.m.rotation.x += e.spin * dt; e.m.rotation.z += e.spin * 0.7 * dt;
+        e.m.material.opacity = 0.85 * (1 - k);
+        if (done) { e.m.visible = false; hexPool.push(e.m); hexLive--; }
       } else if (e.kind === 'delay') {
         if (done) { try { e.fire(); } catch (err) { } }
       }
@@ -2836,6 +2902,7 @@ export function createVfx(THREE, scene, opts = {}) {
         ward.m.scale.setScalar(1 + 0.05 * Math.sin(performance.now() / 260) + ward.hit * 0.08);
         ward.wire.rotation.y += dt * 0.6;
         ward.wire.material.opacity = 0.18 * ward.on + 0.4 * ward.hit;
+        if (ward.hexes) { ward.hexes.rotation.y -= dt * 0.35; ward.hexMat.opacity = (0.1 * ward.on + 0.42 * ward.hit) * fxAlpha() + 0.04 * ward.on; }
       }
       ward.hit = Math.max(0, ward.hit - dt * 3.2);
     }
@@ -2847,6 +2914,8 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.m) scene.remove(e.m);
       if (e.kind === 'light') { e.m.intensity = 0; lights--; }
       if (e.kind === 'pixel') { e.m.visible = false; pixelPool.push(e.m); pixelLive--; continue; }
+      if (e.kind === 'hexshard') { e.m.visible = false; hexPool.push(e.m); hexLive--; continue; }
+      if (e.kind === 'chunk' && e.pooled) { e.m.visible = false; chunkPool.push(e.m); chunkLive--; continue; }
       if (e.kind === 'mesh') e.m.material.dispose();
       if (e.kind === 'ink') (e.mats || []).forEach((m) => m.dispose());
       if (e.kind === 'flame' || e.kind === 'voidgrip' || e.kind === 'konfox' || e.kind === 'sinkhole' || e.kind === 'bigslash' || e.kind === 'aptdrop' || e.kind === 'tidal' || e.kind === 'domainult' || e.kind === 'domainarcher' || e.kind === 'domainwarrior' || e.kind === 'runebeam' || e.kind === 'firewave' || e.kind === 'terrasplit') (e.mats || []).forEach((m) => m.dispose());
@@ -2873,7 +2942,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
+    explosion, castRing, cleanFx, hexShatter, debrisChunks, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; }, setCalm(v) { if (['quiet','normal','flashy'].includes(v)) calm = v; }, get calm() { return calm; }, fxState() { return { calm, live: live.length, fx: fx.length, lights }; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },
