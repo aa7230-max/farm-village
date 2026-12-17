@@ -3202,7 +3202,8 @@ function advCleanFx(x, z, col, big) {
   const haloRings = [];
   for (let i = 0; i < 3; i++) { const hr = new THREE.Mesh(new THREE.TorusGeometry((big ? 3.2 : 2) - i * .55, .05, 6, 44), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd27a : col, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); halo.add(hr); haloRings.push(hr); }
   tweenTo(0, 1, .7, v => { haloRings.forEach((hr, i) => { hr.rotation.z = v * (i % 2 ? -3.2 : 2.4); hr.material.opacity = .9 * (1 - v); hr.scale.setScalar(.55 + v * .75); }); }, 'out', 0, () => { scene.remove(halo); haloRings.forEach(hr => { hr.geometry.dispose(); hr.material.dispose(); }); });
-  for (let i = 0; i < (perfTier >= 2 ? 5 : 10); i++) { const a = i / 10 * 6.283; glowAt(x + Math.cos(a) * R * .55, 1 + (i % 3) * .5, z + Math.sin(a) * R * .55, .8, warm ? 0xffc86a : col, .3); }   // 10 불씨 흡입
+  for (let i = 0; i < (perfTier >= 2 ? 8 : 16); i++) { const a = i / 16 * 6.283; glowAt(x + Math.cos(a) * R * .55, 1 + (i % 3) * .5, z + Math.sin(a) * R * .55, warm ? 1.6 : .8, warm ? [0xff5a1e,0xffa02e,0xffd23e][i%3] : col, .45); }   // 🔥 불티/불씨 흡입 크게
+  if (warm) puff(px, pz, 26, 0xff7a1e);   // 시전자 쪽 불티
   tweenTo(0, 1, .001, () => {}, 'out', .16, () => glowAt(x, 1.4, z, big ? 7 : 4.5, warm ? 0xffffff : col, .35));
   for (let i = 0; i < (perfTier >= 2 ? 4 : 8); i++) { const a = i / 8 * 6.283, sh = new THREE.Mesh(new THREE.ConeGeometry(.16, 1.1, 3), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : col, transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending })); sh.position.set(x, .5, z); sh.rotation.z = Math.PI / 2; sh.rotation.y = -a; scene.add(sh);   // 7 착탄 깨짐
     tweenTo(0, 1, .5, v => { sh.position.set(x + Math.cos(a) * v * R * .8, .5 + v * 1.6 - v * v * 1.2, z + Math.sin(a) * v * R * .8); sh.rotation.x = v * 7; sh.material.opacity = .95 * (1 - v); }, 'out', .12, () => { scene.remove(sh); sh.geometry.dispose(); sh.material.dispose(); }); }
@@ -3248,15 +3249,13 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.16');
+      const mod = await import('./battle/voice.js?v=2026.12.17.17');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash'])],
         onSkill: (key, text) => {
           if (key === 'dash') { advDash(); return; }
           if (key === 'barrier') { castAdvTen('barrier'); return; }
-          const t = aimTarget(34) || (advFocus ? nearestMon(30) : null);
-          if (!t) { toast('🎯 정면에 상대가 없어요 — 상대를 바라보고 외쳐 보세요'); vib('skill'); return; }
-          castAdvTen(key);
+          castAdvTen(key);   // 앞에 상대 없어도 바라보는 쪽으로 발동
         },
         onError: (kind, msg) => { toast('🎙️ ' + msg); paintAdvVoice(); },
         onState: () => paintAdvVoice(),
@@ -3441,7 +3440,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.16');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.17');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5331,7 +5330,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.16';
+const APP_VERSION = '2026.12.17.17';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
