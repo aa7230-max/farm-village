@@ -7,10 +7,10 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.17.42';
-import { createWeaveHands } from './weave.js?v=2026.12.17.42';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.42';
-import { startPolish, setPolishToast } from './polish.js?v=2026.12.17.42';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.17.43';
+import { createWeaveHands } from './weave.js?v=2026.12.17.43';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.43';
+import { startPolish, setPolishToast } from './polish.js?v=2026.12.17.43';
 startPolish();
 window.FarmWeave = { createWeaveHands };
 window.FarmLine = { createLineHero, charStyle };   // ✏️ 모험(game.js) 라인 캐릭터 공유   // 🧶 모험(game.js) 1인칭 귀여운 손 빚기 공유
