@@ -1,0 +1,73 @@
+/* 📖 스토리 모드 "팟의 벽" — 챕터 보스를 깨야만 신규 스킬 해금 */
+export const STORY_KEY = 'pot-story-v1';
+export const CHAPTERS = [
+  { n:1, town:'노을마을', boss:'그림자 기사', skill:'shadow', skillN:18, skillKr:'그림자 이동', em:'🌑',
+    lines:[['촌장','차원이 깨졌어요. 벽 너머 그림자가 마을로 들어오고 있어요.'],['뮤즈','걱정 마세요. 수인과 음성으로 기술을 쓰면 돼요.'],['주민','그림자 기사가 종탑 아래에 있어요! 뒤를 조심하세요!']],
+    clear:'노을마을을 지켰다. 그림자가 뮤즈의 발밑으로 스며든다.' },
+  { n:2, town:'강마을', boss:'붉은 여우', skill:'mirror', skillN:15, skillKr:'거울 복제', em:'🪞',
+    lines:[['주민','강물에 비친 여우가 둘로 보여요…']], clear:'강마을의 거울이 맑아졌다.' },
+  { n:3, town:'황혼도시', boss:'해골왕', skill:'chain', skillN:17, skillKr:'번개 사슬', em:'⚡',
+    lines:[['촌장','해골왕의 번개가 도시를 묶고 있어요.']], clear:'황혼도시의 사슬이 끊어졌다.' },
+  { n:4, town:'별빛 최종벽', boss:'차원의 손', skill:'timestop', skillN:14, skillKr:'시간 정지', em:'⏳',
+    lines:[['뮤즈','마지막 벽. 시간을 붙잡아야 해요.']], clear:'벽 밖 세상이 열렸다.' },
+];
+export function loadStory(){ try{ const v=JSON.parse(localStorage.getItem(STORY_KEY)||'{}'); return {cleared:v.cleared||[], unlocked:v.unlocked||[], grades:v.grades||{}}; }catch(e){ return {cleared:[],unlocked:[],grades:{}}; } }
+export function saveStory(s){ try{ localStorage.setItem(STORY_KEY, JSON.stringify(s)); }catch(e){} return s; }
+export function storyUnlocked(key){ return loadStory().unlocked.includes(key); }
+export function clearChapter(n, hpPct=50){
+  const s=loadStory(), ch=CHAPTERS.find(c=>c.n===n); if(!ch) return s;
+  if(!s.cleared.includes(n)) s.cleared.push(n);
+  const first=!s.unlocked.includes(ch.skill);
+  if(first) s.unlocked.push(ch.skill);
+  const grade=hpPct>=75?'S':hpPct>=50?'A':hpPct>=25?'B':'C';
+  const rank={S:4,A:3,B:2,C:1}; if(!s.grades[n]||rank[grade]>rank[s.grades[n]]) s.grades[n]=grade;
+  saveStory(s);
+  showUnlock(ch, grade, first);
+  return s;
+}
+function showUnlock(ch, grade, first){
+  document.getElementById('potUnlock')?.remove();
+  const w=document.createElement('div'); w.id='potUnlock';
+  w.style.cssText='position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;background:rgba(5,3,18,.78);padding:14px;font-family:inherit';
+  w.innerHTML=`<div style="width:min(430px,94vw);text-align:center;color:#fff6dc;background:linear-gradient(165deg,#17102e,#05030f);border:3px solid #ffd34d;border-radius:22px;padding:22px 18px;box-shadow:0 0 44px rgba(255,211,77,.45)">
+    <div style="font-size:13px;letter-spacing:.35em;opacity:.8">CHAPTER ${ch.n} CLEAR · ${grade}등급</div>
+    <div style="font-size:64px;margin:8px 0;filter:drop-shadow(0 0 18px #8a5cff)">${ch.em}</div>
+    <h2 style="margin:0;font-size:27px">${first?'새 기술 획득!':'다시 클리어!'}</h2>
+    <p style="font-weight:900;font-size:19px;margin:8px 0">${ch.skillN}번 ${ch.skillKr}</p>
+    <p style="opacity:.88;line-height:1.5">${ch.clear}<br>음성 “${ch.skillN}번” 또는 “${ch.skillKr}”로 전 모드에서 쓸 수 있어요.</p>
+    <button id="potUnlockOk" style="padding:12px 26px;border-radius:999px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);font-weight:900;font-size:16px;cursor:pointer;font-family:inherit">좋아!</button></div>`;
+  document.body.appendChild(w);
+  w.querySelector('#potUnlockOk').onclick=()=>w.remove();
+}
+export function openStory(startBoss){
+  document.getElementById('potStory')?.remove();
+  const s=loadStory();
+  const w=document.createElement('div'); w.id='potStory';
+  w.style.cssText='position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;background:rgba(10,6,28,.72);padding:10px;font-family:inherit';
+  const cards=CHAPTERS.map(ch=>{
+    const openCh=ch.n===1||s.cleared.includes(ch.n-1), done=s.cleared.includes(ch.n), un=s.unlocked.includes(ch.skill);
+    return `<div style="border:2px solid ${done?'#ffd34d':'rgba(255,255,255,.25)'};border-radius:16px;padding:12px;background:rgba(255,255,255,.07);text-align:left">
+      <b>${ch.n}장 ${ch.town}</b> <span style="float:right">${done?'✅ '+s.grades[ch.n]+'등급':openCh?'▶ 도전 가능':'🔒 잠김'}</span>
+      <div style="font-size:12.5px;opacity:.88;margin:5px 0">보스: ${ch.boss}</div>
+      <div style="display:flex;gap:9px;align-items:center"><span style="font-size:30px;${un?'':'filter:grayscale(1) brightness(.25)'}">${ch.em}</span>
+      <span style="font-weight:900">${un?`${ch.skillN}번 ${ch.skillKr}`:`🔒 ${ch.skillN}번 ???`}<br><small style="opacity:.75">${un?'해금 완료 · 전 모드 사용 가능':'보스를 깨야만 얻을 수 있어요'}</small></span></div>
+      ${ch.n===1?`<button data-boss="1" style="margin-top:9px;width:100%;padding:10px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);font-weight:900;cursor:pointer;font-family:inherit">📖 이야기 듣고 보스전</button>`:`<div style="font-size:11.5px;opacity:.7;margin-top:8px">다음 업데이트에서 열려요</div>`}
+    </div>`;
+  }).join('');
+  w.innerHTML=`<div style="width:min(760px,96vw);max-height:92dvh;overflow:auto;color:#fff6dc;background:linear-gradient(165deg,#241850,#120c30);border:3px solid #8f74ff;border-radius:22px;padding:16px">
+    <h2 style="margin:0;text-align:center">📖 팟의 벽</h2>
+    <p style="text-align:center;opacity:.88;margin:6px 0 12px">차원이 깨지며 넘어온 보스를 깨야만 새 기술을 얻을 수 있어요.</p>
+    <div id="potStoryLines" style="display:none;background:rgba(0,0,0,.35);border-radius:14px;padding:12px;margin-bottom:12px;line-height:1.65"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">${cards}</div>
+    <button id="potStoryClose" style="display:block;margin:14px auto 0;padding:10px 24px;border-radius:999px;border:2px solid rgba(255,255,255,.4);background:transparent;color:#fff6dc;font-weight:900;cursor:pointer;font-family:inherit">닫기</button></div>`;
+  document.body.appendChild(w);
+  w.querySelector('#potStoryClose').onclick=()=>w.remove();
+  w.querySelector('[data-boss]')?.addEventListener('click',()=>{
+    const box=w.querySelector('#potStoryLines'); box.style.display='block';
+    box.innerHTML=CHAPTERS[0].lines.map(([who,line])=>`<div><b>${who}</b> “${line}”</div>`).join('')+
+      `<div style="margin-top:8px;opacity:.9">튜토리얼: 왼손 방향 · 오른손 수인 · 음성 번호. 보스 그림자 기사를 쓰러뜨리세요!</div>
+       <button id="potBossGo" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ff5a6a,#ffd34d);font-weight:900;font-size:16px;cursor:pointer;font-family:inherit">⚔️ 그림자 기사 보스전 시작</button>`;
+    box.querySelector('#potBossGo').onclick=()=>{ w.remove(); startBoss && startBoss(1); };
+  });
+}
+window.PotStory={loadStory,storyUnlocked,clearChapter,openStory,CHAPTERS};

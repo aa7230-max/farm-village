@@ -2969,6 +2969,7 @@ function renderAdvSkills() {
   mkAdv('🔮','11 룬빔','11번 룬 빔',()=>castAdvTen('runebeam'));
   mkAdv('🔥','12 화염파도','12번 화염 파도',()=>castAdvTen('firewave'));
   mkAdv('⛰️','13 지형','13번 지형 가르기',()=>castAdvTen('terra'));
+  mkAdv('🌑','18 그림자','18번 그림자 이동 (스토리 1장 해금)',()=>castAdvTen('shadow'));
   const gb=mkAdv('⚡','기 모으기','누르고 있으면 기 모으기 (영역전개는 4칸)',()=>{},'advGatherBtn');
   let gPid=null; const gOn=e=>{e.preventDefault();e.stopPropagation();gPid=e.pointerId;advGatherBtn=true;gb.classList.add('loaded');try{gb.setPointerCapture(e.pointerId);}catch(_){}};
   const gOff=e=>{if(e&&gPid!==null&&e.pointerId!==gPid)return;gPid=null;advGatherBtn=false;gb.classList.toggle('loaded',advGathering());};   // 다른 손가락 떼도 기 모으기 유지 (멀티터치 동시 사용)
@@ -3479,10 +3480,22 @@ function paintAdvVoice() {
 }
 
 /* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
-const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
+const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra','shadow'];
 let advKiCells = 2, advDomainUsed = 0, advKiCombo = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
 const advTenCd = {};
 /* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
+function castAdvShadow(){
+  if(!G||!running||window.__MB_ON) return false;
+  const now=performance.now(); if((advTenCd.shadow||0)>now){toast('🌑 그림자 이동 · 쿨타임 중');return false;} advTenCd.shadow=now+5000;
+  const tp=advTargetPoint({range:26},0), ox=px, oz=pz;
+  const dx=tp.x-ox, dz=tp.z-oz, L=Math.hypot(dx,dz)||1;
+  for(let i=0;i<5;i++){ const x=ox+dx*i/4, z=oz+dz*i/4; advCleanFx(x,z,i%2?0x8a5cff:0x1a1030,true); puff(x,z,16,i%2?0xb98cff:0x2a1a4a); glowAt(x,1.1,z,4.5,0x8a5cff,.55); }
+  px=clamp(tp.x+dx/L*2.2,-LIM,LIM); pz=clamp(tp.z+dz/L*2.2,-LIM,LIM); rotY=Math.atan2(tp.x-px,tp.z-pz);
+  toast('🌑 18번 그림자 이동!'); sfx('skill'); vib('ult'); screenFlash('#8a5cff',.32,.3); shockwave(tp.x,tp.z,7);
+  if(window.mangaSfx)mangaSfx('스윽… 서걱!');
+  setTimeout(()=>{ advDamageAt(tp.x,tp.z,4.2,54*skillDmgMul(),{kb:2.0}); puff(tp.x,tp.z,36,0xb98cff); glowAt(tp.x,1.4,tp.z,7,0x8a5cff,.8); },160);
+  return true;
+}
 function castAdvBarrier() {
   if (!G || !running || window.__MB_ON) return false;
   const now = performance.now();
@@ -3761,7 +3774,7 @@ function advCleanFx(x, z, col, big) {
   arc.position.set(x, 1.2, z); scene.add(arc);
   tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
-const ADV_KI_COST = { barrier:1, voidgrip:2, kon:3.6, sinkhole:2.2, bigslash:2.2, aptdrop:2.4, tidal:2.4, runebeam:2.2, firewave:2.2, terra:2.4 };   // 1:1 기 소모/25
+const ADV_KI_COST = { barrier:1, voidgrip:2, kon:3.6, sinkhole:2.2, bigslash:2.2, aptdrop:2.4, tidal:2.4, runebeam:2.2, firewave:2.2, terra:2.4, shadow:1.32 };   // 1:1 기 소모/25
 /* ⚡ 풀충전 연속 3회(모험): 기 4칸을 다 모으면 비싼 스킬도 3번 이어 쓸 수 있어요. */
 function armAdvKiCombo(showToast = true) {
   if (advKiCells < 3.999 || advKiCombo > 0) return false;
@@ -3793,7 +3806,7 @@ function advMotion() {   // 🎭 라인 히어로 모션 신호 찾기
   for (const c of playerModel.children) if (c.userData && c.userData.motion) return c.userData.motion;
   return null;
 }
-function castAdvTen(key) {
+function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getItem('pot-story-v1')||'{}').unlocked||[]).includes('shadow'))){ toast('🔒 18번 그림자 이동 — 스토리 1장 보스를 깨야만 얻을 수 있어요'); return false; }
   const _now = performance.now();
   if (_now - (_advCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
   _advCastGuard[key] = _now;
@@ -3806,6 +3819,7 @@ function castAdvTen(key) {
   }
   { const w = advWeaveHands(); if (w) w.burst(key); }   // 🧶 파도=잎 소용돌이 · 지형=바위 들어올리기 손짓
   { const _m = advMotion(); if (_m) { _m.castKey = key; _m.castAt = performance.now() * .001; } }
+  if (key === 'shadow') return castAdvShadow();
   if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
@@ -3835,7 +3849,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.47');
+      const mod = await import('./battle/voice.js?v=2026.12.17.48');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4077,7 +4091,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.47');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.48');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -6001,7 +6015,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.47';
+const APP_VERSION = '2026.12.17.48';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

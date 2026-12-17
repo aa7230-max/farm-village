@@ -27,8 +27,9 @@ export const VOICE_ALIASES = {
   runebeam: ['룬 빔', '룬빔', '에너지 빔', '룬'],
   firewave: ['화염 파도', '불 파도', '화염 물결'],
   terra: ['지형 가르기', '땅 가르기', '지형', '홍해'],
+  shadow: ['그림자 이동', '그림자이동', '그림자', '순간이동'],
 };
-export const VOICE_LABEL = { barrier:'0번 완전 결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 룬 빔', firewave:'12번 화염 파도', terra:'13번 지형 가르기', domain:'영역전개', dash:'대쉬', slow:'슬로우' };
+export const VOICE_LABEL = { barrier:'0번 완전 결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 룬 빔', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우' };
 const norm = (s) => {
   let t = String(s || '').normalize('NFKC').replace(/[\s.,!?~·…"'“”‘’()[\]]/g, '').toLowerCase();
   t = t.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 65248));
@@ -36,14 +37,15 @@ const norm = (s) => {
   return t;
 };
 const TEN_KEYS = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
+const NUM_KEY = {18:'shadow'};
 /* 한국어 숫자: 한자음·고유어·붙여 말하기 + 자주 나는 오인식 변형.
    단독 한 글자(일/이/사/오…)는 문장 전체가 그 말일 때만 높은 점수, '번'이 붙으면 확정 점수. */
 const NUM_FORMS = [
-  [13,['십삼','열셋','13']],[12,['십이','열둘','12']],[11,['십일','열하나','11']],[10,['십','열','10']],
+  [18,['십팔','열여덟','18']],[13,['십삼','열셋','13']],[12,['십이','열둘','12']],[11,['십일','열하나','11']],[10,['십','열','10']],
   [9,['아홉','구']],[8,['여덟','팔']],[7,['일곱','칠']],[6,['여섯','육','륙']],[5,['다섯','오']],
   [4,['넷','네','사']],[3,['셋','세','삼','상']],[2,['둘','두','이']],[1,['하나','한','일']],[0,['영','공','빵','0']],
 ];
-const NUM_MISHEAR = { '십삼번':13,'시삼번':13,'십싼번':13,'십이번':12,'시이번':12,'십일번':11,'시일번':11,'십번':10,'열번':10,'구번':9,'아홉번':9,'팔번':8,'여덟번':8,'칠번':7,'일곱번':7,'육번':6,'여섯번':6,'오번':5,'다섯번':5,'사번':4,'넷번':4,'삼번':3,'상번':3,'셋번':3,'이번':2,'둘번':2,'일번':1,'하나번':1,'영번':0,'공번':0 };
+const NUM_MISHEAR = { '십팔번':18,'시팔번':18,'열여덟번':18,'십삼번':13,'시삼번':13,'십싼번':13,'십이번':12,'시이번':12,'십일번':11,'시일번':11,'십번':10,'열번':10,'구번':9,'아홉번':9,'팔번':8,'여덟번':8,'칠번':7,'일곱번':7,'육번':6,'여섯번':6,'오번':5,'다섯번':5,'사번':4,'넷번':4,'삼번':3,'상번':3,'셋번':3,'이번':2,'둘번':2,'일번':1,'하나번':1,'영번':0,'공번':0 };
 function editDist(a,b){ const m=a.length,n=b.length; if(Math.abs(m-n)>2)return 9; const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]); for(let j=0;j<=n;j++)d[0][j]=j;
   for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[m][n]; }
 /** 한 후보 문장의 명령 점수 목록 — 정확 일치 > 번호+번 > 포함 > 유사 발음 순 */
@@ -52,13 +54,13 @@ export function scoreVoiceText(text, allowedKeys = null) {
   const out = new Map();
   const add = (key, score, why) => { if (allowedKeys && !allowedKeys.includes(key)) return;
     const prev = out.get(key); if (!prev || score > prev.score) out.set(key, { key, score, why, label: VOICE_LABEL[key] || key }); };
-  const keyOfNum = (n) => n === 0 ? 'barrier' : TEN_KEYS[n - 1];
+  const keyOfNum = (n) => n === 0 ? 'barrier' : (NUM_KEY[n] || TEN_KEYS[n - 1]);
   // 오인식 통째 사전 (예: 상번→3번, 시삼번→13번)
   for (const [form, n] of Object.entries(NUM_MISHEAR)) if (t === form || t.startsWith(form)) add(keyOfNum(n), 105, '번호 오인식 보정');
   // 숫자+번/뻔/본/펀 (붙여 말하기 포함)
-  const bun = t.match(/(13|12|11|10|[0-9]|십삼|열셋|십이|열둘|십일|열하나|십|열|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|륙|오|사|삼|상|이|일|영|공)(?:번|뻔|본|펀|번이|번째)/);
+  const bun = t.match(/(18|13|12|11|10|[0-9]|십팔|열여덟|십삼|열셋|십이|열둘|십일|열하나|십|열|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|륙|오|사|삼|상|이|일|영|공)(?:번|뻔|본|펀|번이|번째)/);
   if (bun) { const form = NUM_FORMS.find(([,fs]) => fs.includes(bun[1])); const n = /^\d+$/.test(bun[1]) ? +bun[1] : (bun[1]==='상' ? 3 : form && form[0]);
-    if (n != null && n >= 0 && n <= 13) add(keyOfNum(n), 100, '번호+번'); }
+    if (n != null && n >= 0 && (n <= 13 || n === 18)) add(keyOfNum(n), 100, '번호+번'); }
   // 숫자만 말한 경우: 전체가 숫자일 때만 (부분 인식 조기 발동용, 단독 한 글자는 조금 낮게)
   for (const [n, forms] of NUM_FORMS) for (const f of forms) {
     if (t === f) add(keyOfNum(n), f.length >= 2 || /^\d+$/.test(f) ? 90 : 84, '숫자만');

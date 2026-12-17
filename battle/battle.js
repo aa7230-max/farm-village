@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.47';
-import { createVoice } from './voice.js?v=2026.12.17.47';
-import { createVfx } from './vfx.js?v=2026.12.17.47';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.47';
-import { createHands } from './gesture.js?v=2026.12.17.47';
-import { Sfx } from './audio.js?v=2026.12.17.47';
-import { createCompass } from './radar.js?v=2026.12.17.47';
-import { createAtmos } from './atmos.js?v=2026.12.17.47';
-import { createWeaveHands } from './weave.js?v=2026.12.17.47';
-import { createNoTouch } from './notouch.js?v=2026.12.17.47';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.47';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.47';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.47';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked } from './skills.js?v=2026.12.17.48';
+import { createVoice } from './voice.js?v=2026.12.17.48';
+import { createVfx } from './vfx.js?v=2026.12.17.48';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.48';
+import { createHands } from './gesture.js?v=2026.12.17.48';
+import { Sfx } from './audio.js?v=2026.12.17.48';
+import { createCompass } from './radar.js?v=2026.12.17.48';
+import { createAtmos } from './atmos.js?v=2026.12.17.48';
+import { createWeaveHands } from './weave.js?v=2026.12.17.48';
+import { createNoTouch } from './notouch.js?v=2026.12.17.48';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.48';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.48';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.48';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -789,7 +789,7 @@ function ensureDom() {
         <button id="mb-void" title="공허의 움켜쥠 (5키 · 음성 “움켜쥐어”)">🌑 5 움켜쥠</button>
         <button id="mb-kon" title="콘 — 차원 여우 궁극기 (6키 · 음성 “콘”)">🦊 6 콘</button>
         <button id="mb-sink" title="싱크홀 (7키 · 음성 “싱크홀”)">🕳️ 7 싱크홀</button>
-        <button id="mb-slash" title="베기 — 건물 4조각 (8번)">🗡️ 8 베기</button><button id="mb-apt" title="아파트 낙하 (9번)">🏢 9 아파트</button><button id="mb-tidal" title="차원 파도 (10번)">🌊 10 파도</button><button id="mb-rune" title="룬 빔 (11번)">🔮 11 룬 빔</button><button id="mb-firewave" title="화염 파도 (12번)">🔥 12 화염 파도</button><button id="mb-terra" title="지형 가르기 (13번)">🌍 13 지형</button>
+        <button id="mb-slash" title="베기 — 건물 4조각 (8번)">🗡️ 8 베기</button><button id="mb-apt" title="아파트 낙하 (9번)">🏢 9 아파트</button><button id="mb-tidal" title="차원 파도 (10번)">🌊 10 파도</button><button id="mb-rune" title="룬 빔 (11번)">🔮 11 룬 빔</button><button id="mb-firewave" title="화염 파도 (12번)">🔥 12 화염 파도</button><button id="mb-terra" title="지형 가르기 (13번)">🌍 13 지형</button><button id="mb-shadow" title="그림자 이동 (18번 · 스토리 1장 해금, 연습 미리보기)">🌑 18 그림자</button>
       </div>
       <div class="prow">
         <button id="mb-skin" title="보라 트윈테일·흰 드레스 스킨 켜기/끄기">👧 스킨</button>
@@ -2045,6 +2045,25 @@ function castSinkhole(src = 'button') {
 }
 
 /** 🗡️ 베기 — 거대한 궤적 두 번이 건물을 4조각으로 가르고, 맞은 적은 멀리 날아가요 (연습장·1:1 공용) */
+function castShadow(src='button'){
+  if(!B.ready||B.over||!B.player.alive) return false;
+  const now=performance.now();
+  if(!B.practice && (B.tenCdUntil.shadow||0)>now){toast('🌑 그림자 이동 · 쿨타임 중',900);return false;}
+  if(!B.practice && !canPaySkillKi(SHADOW.ki)){toast(`⚡ 기가 모자라요 · 그림자 이동은 ${SHADOW.ki} 필요`,1100);kiWarn();return false;}
+  if(!B.practice){paySkillKi(SHADOW.ki);B.tenCdUntil.shadow=now+SHADOW.cd*1000;}
+  const from=B.player.pos.clone(), tgt=currentTarget();
+  const tp=tgt&&tgt.pos?tgt.pos.clone().setY(0):from.clone().add(V(Math.sin(B.player.face||0),0,Math.cos(B.player.face||0)).multiplyScalar(9));
+  const back=tp.clone().sub(from).setY(0); if(back.lengthSq()<.01)back.set(0,0,1); back.normalize();
+  const dest=tp.clone().addScaledVector(back,2.2); dest.y=0;
+  // 🌑 녹아 사라지기: 먹선 잔상 5겹 + 보라 링 + 검은 입자
+  for(let i=0;i<5;i++){ const p=from.clone().lerp(dest,i/4); B.vfx.ring(p.clone().setY(.12),i%2?0x8a5cff:0x1a1030,2.6-i*.25,.55); B.vfx.burst(p.clone().add(V(0,1.1,0)),i%2?0xb98cff:0x2a1a4a,14,1); }
+  B.vfx.cleanFx(from.clone().setY(0),0x8a5cff,3,1.7); B.vfx.cleanFx(dest.clone(),0x8a5cff,3,1.9);
+  B.player.pos.copy(dest); if(B.player.last)B.player.last.copy(dest); B.player.face=Math.atan2(tp.x-dest.x,tp.z-dest.z); B.player.castT=.55;
+  if(window.mangaSfx)mangaSfx('스윽… 서걱!'); toast('🌑 18번 그림자 이동!',1200); buzz(HAPTIC.heavy); shake(.7);
+  Sfx.skill&&Sfx.skill('slash');
+  later(.16,()=>{ B.vfx.bigSlash(tp.clone().add(V(0,1.2,0)),3.6,{yaw:B.player.face,onCut:(st)=>{if(st===2)impact(tp.clone().setY(1),SHADOW,1.05,'player',1.15);}}); });
+  return true;
+}
 function castBigSlash(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (!B.practice && B.slashCd > 0.02) { toast(`🗡️ 베기 · ${B.slashCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
@@ -2198,12 +2217,12 @@ B.tenCdUntil = {};
 function openBook() {
   const m = el('mb-book'); if (!m) return; m.classList.remove('hidden');
   const grid = el('mb-book-grid');
-  grid.innerHTML = TEN_SKILLS.map((sk) => `<button type="button" class="mb-book-item" data-ten="${sk.key}"><span class="no">${sk.n}번</span> <b>${sk.em} ${sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${sk.desc}</p></button>`).join('');
+  grid.innerHTML = TEN_SKILLS.map((sk) => { const locked=sk.key==='shadow'&&!storyUnlocked('shadow'); return `<button type="button" class="mb-book-item" data-ten="${sk.key}" style="${locked?'filter:grayscale(1) brightness(.55)':''}"><span class="no">${sk.n}번</span> <b>${locked?'🔒 ???':sk.em+' '+sk.kr}</b> <span class="cd">쿨 ${sk.cd}초</span><p>${locked?'스토리 1장 보스를 깨야만 얻을 수 있어요 (연습 미리보기 가능)':sk.desc}</p></button>`; }).join('');
   grid.querySelectorAll('[data-ten]').forEach((b) => b.addEventListener('click', () => { el('mb-book').classList.add('hidden'); castTenSkill(b.dataset.ten, 'book'); }));
 }
-const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
+const CLEAN_MODE = { shadow: 3, barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
 const _tenCastGuard = {};
-function castTenSkill(key, from = 'ten', chargeLv = null) { polishRecord('skills', 1); if (key === 'domain') polishRecord('domains', 1);
+function castTenSkill(key, from = 'ten', chargeLv = null) { if(key==='shadow' && !B.practice && !storyUnlocked('shadow')){ toast('🔒 18번 그림자 이동 — 스토리 1장 보스를 깨야만 얻을 수 있어요',1800); return false; } polishRecord('skills', 1); if (key === 'domain') polishRecord('domains', 1);
   if (B.hero && B.hero.userData.motion) { B.hero.userData.motion.castKey = key; B.hero.userData.motion.castAt = performance.now() * 0.001; }   // 🎭 스킬별 시전 자세
   if (!B.open || !B.ready || B.over || B.paused) return false;
   const _now = performance.now();
@@ -2215,7 +2234,7 @@ function castTenSkill(key, from = 'ten', chargeLv = null) { polishRecord('skills
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
-  const _tenFn = { barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
+  const _tenFn = { shadow: castShadow, barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
   if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
     const ok = _tenFn ? _tenFn(from) : castExtra(key, from);
     if (ok && netOn()) netTenEvent(key, cp);   // 🌐 번호·영역전개·결계·음성 스킬 전부 상대 화면에 전송·재생
@@ -2416,6 +2435,7 @@ function wirePractice() {
   el('mb-rune')?.addEventListener('click', () => castExtra('runebeam', 'button'));
   el('mb-firewave')?.addEventListener('click', () => castExtra('firewave', 'button'));
   el('mb-terra')?.addEventListener('click', () => castExtra('terra', 'button'));
+  el('mb-shadow')?.addEventListener('click', () => castTenSkill('shadow', 'button'));
   el('mb-domain-ult')?.addEventListener('click', () => castDomainUlt('button'));
   el('mb-skin')?.addEventListener('click', toggleSkin);
   el('mb-reset-bld')?.addEventListener('click', resetPracticeBuildings);
@@ -2462,7 +2482,7 @@ export async function open(opts = {}) {
   // 손 조작 자동 시작 상태를 매 판 새로 (이전 판의 '껐음·건너뜀'을 끌고 오지 않게)
   B.handAutoDone = false; B.handSkip = false; B.camNote = null; B.camQuiet = false;
   if (B.handRetryFn) { try { el('mb').removeEventListener('pointerdown', B.handRetryFn, true); } catch (e) { } B.handRetryFn = null; B.handRetry = false; }
-  B.practice = !!opts.practice; B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
+  B.practice = !!opts.practice; B.story = opts.story||0; B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
   B.voidCd = 0; B.konCd = 0; B.sinkCd = 0; B.slashCd = 0;
   B.cls = ['mage', 'archer', 'warrior'].includes(opts.cls) ? opts.cls : 'mage';
   B.net = opts.net && opts.net.match ? { ...opts.net, fallback: false, ch: null, started: false, rxAt: 0, sendT: 0, hiT: 0, tgt: null, sent: {} } : null;
@@ -5131,7 +5151,7 @@ function netRecv(m) {
 /* ══════════════════════ 승패 ══════════════════════ */
 function checkEnd() {
   if (B.over || B.practice) return;   // 🎯 연습장은 승패 없음
-  if (!B.enemy.alive) return netOn() ? finish('win', `${foeName()}를 쓰러뜨렸어요`) : nextStage(`${foeName()} 격파!`);
+  if (!B.enemy.alive) { if(B.story){ const hp=Math.round(B.player.hp/B.player.max*100); finish('win','그림자 기사 격파!'); setTimeout(()=>window.PotStory&&window.PotStory.clearChapter(B.story,hp),1100); return; } return netOn() ? finish('win', `${foeName()}를 쓰러뜨렸어요`) : nextStage(`${foeName()} 격파!`); }
   if (!B.player.alive) return finish('lose', `${B.stage||1}단계에서 쓰러졌어요`);
   if (!aliveBuildings('enemy').length) return netOn() ? finish('win', `적 진영 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 모두 부쉈어요`) : nextStage('적 진영 전부 파괴!');
   if (!aliveBuildings('player').length) return finish('lose', '내 진영이 모두 무너졌어요');
