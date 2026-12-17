@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.59';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.59';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.59';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.59';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.59';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.59';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.59';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.59';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.59';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.59';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.60';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.60';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.60';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.60';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.60';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.60';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.60';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.60';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.60';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.60';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -404,8 +404,9 @@ if (charStyle() === 'line') {   // ✏️ 라인 졸라맨 + 쌍칼 유지, 망�
   }, 60);
 })();
 
-/* 와이어 두 줄 */
-const wireGeo = new THREE.BufferGeometry().setFromPoints([V3(), V3(), V3(), V3()]);
+/* 와이어 두 줄 — 직선이 아니라 장력에 따라 처지고 흔들리는 곡선(각 9구간) */
+const WIRE_SEG = 9;
+const wireGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: WIRE_SEG * 4 }, () => V3()));
 const wireLine = new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x2b2b2b, transparent: true, opacity: .9 }));
 wireLine.frustumCulled = false; wireLine.visible = false; scene.add(wireLine);
 const anchorMark = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), flat(0xffdd55));
@@ -492,32 +493,35 @@ function buildTitan(scale = 1, kind = 0) {
     new THREE.MeshBasicMaterial({ color: 0x59d977, transparent: true, opacity: .96, depthTest: false }));
   hpFill.position.z = .03; hpFill.renderOrder = 41; hpBar.add(hpFill);
 
-  const limbs = { arms: [], legs: [] };
+  const limbs = { arms: [], legs: [], elbows: [], knees: [] };
   for (const side of [-1, 1]) {
     const arm = new THREE.Group(); arm.position.set(side * 3.0 * scale, H * .79, 0); root.add(arm);
     const upper = capsuleMesh(.78 * scale, 5.6 * scale, skin);
     upper.position.y = -3.1 * scale; upper.castShadow = !isPad; arm.add(upper);
+    const elbow = new THREE.Group(); elbow.position.y = -6.0 * scale; arm.add(elbow); limbs.elbows.push(elbow);
     const hand = new THREE.Mesh(new THREE.SphereGeometry(1.05 * scale, 10, 8), skin);
-    hand.position.y = -6.4 * scale; hand.scale.set(1, 1.25, 1); arm.add(hand);
+    hand.position.y = -.4 * scale; hand.scale.set(1, 1.25, 1); elbow.add(hand);
     for (let f = 0; f < 4; f++) { const claw = new THREE.Mesh(new THREE.ConeGeometry(.17 * scale, 1.85 * scale, 6), mat(0xe8dcc4, .6));
-      claw.position.set((-0.55 + f * .37) * scale, -8.05 * scale, .25 * scale); claw.rotation.x = Math.PI; arm.add(claw); }
+      claw.position.set((-0.55 + f * .37) * scale, -2.05 * scale, .25 * scale); claw.rotation.x = Math.PI; elbow.add(claw); }
     arm.rotation.z = side * .16; limbs.arms.push(arm);
 
     const leg = new THREE.Group(); leg.position.set(side * 1.35 * scale, H * .48, 0); root.add(leg);
     const thigh = capsuleMesh(.92 * scale, 4.7 * scale, skin);
     thigh.position.y = -3.4 * scale; thigh.castShadow = !isPad; leg.add(thigh);
+    const knee = new THREE.Group(); knee.position.y = -6.6 * scale; leg.add(knee); limbs.knees.push(knee);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(1.5 * scale, .65 * scale, 2.7 * scale), skin);
-    foot.position.set(0, -7.1 * scale, .65 * scale); leg.add(foot);
+    foot.position.set(0, -.5 * scale, .65 * scale); knee.add(foot);
     limbs.legs.push(leg);
   }
   if (kind % 4 === 3) { // 네 팔 거인: 작은 팔 한 쌍이 더 달려요
     for (const side of [-1, 1]) {
       const arm2 = new THREE.Group(); arm2.position.set(side * 2.7 * scale, H * .66, -.6 * scale); root.add(arm2);
       const upper2 = capsuleMesh(.55 * scale, 4.0 * scale, skin); upper2.position.y = -2.3 * scale; arm2.add(upper2);
+      const elbow2 = new THREE.Group(); elbow2.position.y = -4.4 * scale; arm2.add(elbow2); limbs.elbows.push(elbow2);
       const hand2 = new THREE.Mesh(new THREE.SphereGeometry(.8 * scale, 10, 8), skin);
-      hand2.position.y = -4.8 * scale; arm2.add(hand2);
+      hand2.position.y = -.4 * scale; elbow2.add(hand2);
       for (let f = 0; f < 3; f++) { const claw2 = new THREE.Mesh(new THREE.ConeGeometry(.13 * scale, 1.3 * scale, 6), mat(0xe8dcc4, .6));
-        claw2.position.set((-0.35 + f * .35) * scale, -5.8 * scale, .2 * scale); claw2.rotation.x = Math.PI; arm2.add(claw2); }
+        claw2.position.set((-0.35 + f * .35) * scale, -1.4 * scale, .2 * scale); claw2.rotation.x = Math.PI; elbow2.add(claw2); }
       arm2.rotation.z = side * .5; limbs.arms.push(arm2);
     }
   }
@@ -547,7 +551,7 @@ function buildTitan(scale = 1, kind = 0) {
 const S = {
   playing: false, over: false, wave: 1, stage: 1, kills: 0, spawnedTotal: 0, totalTitans: 12, grabbed: null, eaten: false, village: 1000, villageMax: 1000,
   hp: 100, gas: 100, blade: 100, pos: V3(0, 2, 58), vel: V3(), yaw: Math.PI, pitch: .18,
-  wire: null, gasHeld: false, handGas: false, slashAt: 0, hurtAt: 0, spawnLeft: 0, spawnAt: 0,
+  wire: null, wireLen: 0, wireTension: 0, wirePhase: 0, lean: 0, squash: 0, squashV: 0, prevVel: V3(), gasHeld: false, handGas: false, slashAt: 0, hurtAt: 0, spawnLeft: 0, spawnAt: 0,
   joy: { x: 0, y: 0 }, keys: {}, camYaw: Math.PI, camPitch: .18, shake: 0, last: performance.now(),
   ki: 75, kiCombo: 0, domainUsed: 0, barrierUntil: 0, skillCd: {}, gatherHeld: false, gatherHand: false, cameraKick: 0,
   tapMode: 'fly', linkA: null, flyTarget: null, rail: null, slowUntil: 0, slowCdUntil: 0, lockTitan: null, camZoom: 1, fp: false,
@@ -911,7 +915,7 @@ function findAnchor() {
 function toggleWire() {
   if (!S.playing || S.over) return;
   if (S.wire) { S.wire = null; wireLine.visible = anchorMark.visible = false; $('wireBtn').classList.remove('held'); return; }
-  S.wire = findAnchor();
+  S.wire = findAnchor(); S.wireLen = Math.max(9, S.wire.distanceTo(S.pos) * .94); S.wireTension = 0;
   wireLine.visible = anchorMark.visible = true;
   anchorMark.position.copy(S.wire);
   $('wireBtn').classList.add('held');
@@ -942,7 +946,7 @@ function flyToBuilding(b, afterRail = false) {
   if (!b || b.destroyed) { toast('무너진 건물로는 날아갈 수 없어요'); return; }
   const anchor = buildingAnchor(b);
   S.flyTarget = { building: b, anchor, afterRail, startedAt: performance.now() };
-  S.wire = anchor.clone(); wireLine.visible = anchorMark.visible = true; anchorMark.position.copy(anchor);
+  S.wire = anchor.clone(); S.wireLen = Math.max(9, anchor.distanceTo(S.pos) * .96); wireLine.visible = anchorMark.visible = true; anchorMark.position.copy(anchor);
   selectMark.position.copy(anchor); selectMark.visible = true;
   const dir = anchor.clone().sub(S.pos); const dist = dir.length();
   S.vel.addScaledVector(dir.normalize(), clamp(dist * .55, 18, 42)); S.vel.y += 7;
@@ -1593,6 +1597,8 @@ function spawnTitan() {
     mesh, pos, hp, maxHp: hp, stage, idx,
     speed: 2.85 + stage * 0.46 + rand(0, .55), phase: rand(0, 9), attackAt: 0, smashAt: 0, dead: false, deathAt: 0,
     hitCount: 0, aggro: false, roarAt: 0, mode: 'walk', climbB: null, stunUntil: 0, bornAt: performance.now(),   // 🎨 안개·땅에서 서서히 솟아 등장
+    vel: V3(), yaw: Math.atan2(-pos.x, -pos.z), yawVel: 0, gait: rand(0, 9), seed: rand(0, 100), state: 'stalk', stateAt: 0,
+    nextJump: performance.now() + rand(2600, 6200), vy: 0, jumpY: 0, squash: 0, squashV: 0, headYaw: 0, headPitch: 0, prevSpeed: 0,
   });
   S.spawnedTotal++;
   burst(pos.clone().add(V3(0, 2, 0)), 0xd8c8ae, 16, 7, 1.1, 1.8);   // 🎨 등장 흙먼지
@@ -1625,6 +1631,25 @@ function grabPlayer(t, now) {
   toast('✋ 잡혔어요!! 대쉬나 베기로 빠져나오세요 — 안 그러면 잡아먹혀요!', 2400);
   mangaWord('꽉 !', true); S.shake = Math.max(S.shake, .8); vibrate([70, 40, 90]);
 }
+function angleDelta(a, b) { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+function titanSteer(t, dir, targetSpeed, dt, now, accel = 1.15) {
+  // 기계처럼 방향을 꺾지 않아요: 속도 벡터가 서서히 돌고, 개체마다 다른 흔들림(호흡·망설임)이 섞여요.
+  const side = V3(-dir.z, 0, dir.x);
+  const wander = Math.sin(now * .00037 + t.seed) * .16 + Math.sin(now * .00113 + t.seed * 2.7) * .07;
+  const desired = dir.clone().multiplyScalar(targetSpeed).addScaledVector(side, wander * targetSpeed);
+  for (const o of titans) { if (o !== t && !o.dead) { const d = t.pos.distanceTo(o.pos); if (d > .1 && d < 17 * t.mesh.scale) desired.addScaledVector(t.pos.clone().sub(o.pos).setY(0).normalize(), (17 * t.mesh.scale - d) * .55); } }
+  const k = 1 - Math.exp(-dt * accel);
+  t.vel.lerp(desired, k);
+  t.pos.addScaledVector(t.vel, dt);
+  const sp = Math.hypot(t.vel.x, t.vel.z);
+  if (sp > .35) {
+    const wantYaw = Math.atan2(t.vel.x, t.vel.z);
+    const turn = clamp(angleDelta(wantYaw, t.yaw), -dt * (t.state === 'jump' ? .55 : 1.05), dt * (t.state === 'jump' ? .55 : 1.05));
+    t.yawVel = t.yawVel * .82 + (turn / Math.max(dt, .001)) * .18;
+    t.yaw += turn;
+  } else t.yawVel *= .9;
+  return sp;
+}
 function updateTitans(dt, now) {
   if (S.grabbed) {
     const gt = S.grabbed.t;
@@ -1655,35 +1680,71 @@ function updateTitans(dt, now) {
     const seesPlayer = S.playing && playerDist < 155;
     if (seesPlayer && !t.aggro) { t.aggro = true; if (now - t.roarAt > 6000) { t.roarAt = now; toast('👹 거인이 당신을 봤어요! 덤벼듭니다!', 1500); vibrate(45); } }
     if (playerDist > 195) t.aggro = false;
-    let dir;
+    let dir = S.pos.clone().sub(t.pos).setY(0);
+    if (dir.lengthSq() < .01) dir.set(Math.sin(t.yaw), 0, Math.cos(t.yaw)); else dir.normalize();
     const pB = playerBuilding();
     const stunned = now < (t.stunUntil || 0);
-    if (stunned) { dir = S.pos.clone().sub(t.pos).setY(0).normalize(); }
-    else if (t.mode === 'grab') { dir = S.pos.clone().sub(t.pos).setY(0).normalize(); }
-    else if (t.aggro && pB && S.pos.y > t.mesh.height * .72) {
+    let moveSpeed = 0;
+    if (stunned || t.mode === 'grab') {
+      t.vel.multiplyScalar(Math.pow(.08, dt)); t.pos.addScaledVector(t.vel, dt);
+    } else if (t.state === 'crouch') {
+      // 덤벼들기 전 웅크림(예고 동작): 속도를 죽이고 몸을 눌러 힘을 모아요.
+      t.mode = 'walk'; moveSpeed = titanSteer(t, dir, 0, dt, now, 3.2);
+      if (now - t.stateAt > 430) {
+        t.state = 'jump'; t.stateAt = now;
+        const flight = clamp(playerDist / 30, .72, 1.25);
+        const aim = S.pos.clone().addScaledVector(S.vel, flight * .72);
+        const jumpDir = aim.sub(t.pos).setY(0); const jd = Math.max(1, jumpDir.length()); jumpDir.normalize();
+        t.vel.copy(jumpDir).multiplyScalar(clamp(jd / flight, 16, 29));
+        t.vy = 12.5 + t.stage * 1.1 + clamp(playerDist * .045, 0, 3.5); t.jumpY = Math.max(t.jumpY, .01);
+        t.squashV += 2.6; burst(t.pos.clone().add(V3(0, .5, 0)), 0xd8c8ae, 14, 7, .7, 1.6);
+        mangaWord('쿵 !', false); vibrate(35);
+      }
+    } else if (t.state === 'jump') {
+      t.mode = 'walk';
+      t.vy -= 27 * dt; t.jumpY += t.vy * dt;
+      t.pos.addScaledVector(t.vel, dt);
+      const wantYaw = Math.atan2(t.vel.x, t.vel.z);
+      t.yaw += clamp(angleDelta(wantYaw, t.yaw), -dt * .6, dt * .6);
+      moveSpeed = Math.hypot(t.vel.x, t.vel.z);
+      if (t.jumpY <= 0 && t.vy < 0) {
+        t.jumpY = 0; t.vy = 0; t.state = 'stalk'; t.stateAt = now; t.nextJump = now + rand(4200, 7800);
+        t.squashV -= 3.4; t.vel.multiplyScalar(.42);
+        burst(t.pos.clone().add(V3(0, .6, 0)), 0xd8c8ae, 24, 9, .9, 2);
+        if (playerDist < 55) S.shake = Math.max(S.shake, .75);
+        mangaWord('쿠와앙 !', true); vibrate([45, 25, 60]);
+        damageBuildings(t.pos.clone(), .1, 1, '거인 착지');
+        if (playerDist < 10.5 * t.mesh.scale && S.pos.y < t.mesh.height * .85) grabPlayer(t, now);
+      }
+    } else if (t.aggro && pB && S.pos.y > t.mesh.height * .72) {
       // 지붕 위 플레이어: 건물 벽을 기어 올라와 잡아먹으려 해요
       const toB = V3(pB.x - t.pos.x, 0, pB.z - t.pos.z); const bd = toB.length();
       dir = toB.normalize();
       const wallDist = Math.max(pB.w, pB.d) / 2 + 4.5 * t.mesh.scale;
-      if (bd > wallDist) { t.mode = 'walk'; t.pos.addScaledVector(dir, t.speed * 1.7 * dt); if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 9); }
+      if (bd > wallDist) { t.mode = 'walk'; moveSpeed = titanSteer(t, dir, t.speed * 2.15, dt, now, 1.25); if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 9); }
       else {
-        t.mode = 'climb'; t.climbB = pB;
-        t.pos.y += dt * Math.max(7, pB.top * .16) * (0.85 + t.stage * .12);           // 단계가 높을수록 빨리 기어올라요
+        t.mode = 'climb'; t.climbB = pB; t.vel.multiplyScalar(Math.pow(.02, dt));
+        const climbPulse = .78 + Math.max(0, Math.sin(t.gait * 1.7)) * .5;   // 한 팔씩 번갈아 당기는 맥동
+        t.pos.y += dt * Math.max(7, pB.top * .16) * (0.85 + t.stage * .12) * climbPulse;
         if (Math.random() < dt * 2.2) burst(t.pos.clone().add(V3(rand(-3,3), t.mesh.height * .55, rand(-3,3))), 0xd8c8ae, 7, 5, .7, 1.4);
         if (t.pos.y + t.mesh.height * .88 >= S.pos.y && playerDist < 17 * t.mesh.scale) grabPlayer(t, now);
       }
     } else if (t.aggro) {
       t.mode = 'walk'; if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 11);
-      dir = S.pos.clone().sub(t.pos).setY(0).normalize();
-      const lunge = playerDist < 34 ? 2.85 : 2.05;
-      if (playerDist > 8.5 * t.mesh.scale) t.pos.addScaledVector(dir, t.speed * lunge * dt);
-      t.mesh.head.lookAt(S.pos.clone().add(V3(0, 1.5, 0)));
+      // 거리마다 다른 리듬: 멀면 성큼성큼, 가까우면 달리고, 중간 거리에서는 웅크렸다 점프해 덤벼들어요.
+      if (playerDist > 23 && playerDist < 62 && S.pos.y < t.mesh.height * 1.25 && now >= t.nextJump) {
+        t.state = 'crouch'; t.stateAt = now; toast('👹 거인이 웅크렸어요 — 점프해 덤벼듭니다!', 1300); vibrate(40);
+      }
+      const burstRun = .82 + Math.max(0, Math.sin(now * .00045 + t.seed * 3.1)) * .48;   // 계속 같은 속도가 아니라 몰아 달렸다 숨 고르기
+      const target = playerDist > 8.5 * t.mesh.scale ? t.speed * (playerDist < 36 ? 3.05 : 2.25) * burstRun : 0;
+      moveSpeed = titanSteer(t, dir, target, dt, now, playerDist < 36 ? 1.7 : 1.15);
       if (playerDist < 7.2 * t.mesh.scale && S.pos.y < t.mesh.height * .8 && now - t.attackAt > 2600) { t.attackAt = now; grabPlayer(t, now); }
     } else {
       t.mode = 'walk'; if (t.pos.y > 0) t.pos.y = Math.max(0, t.pos.y - dt * 11);
-      dir = toCenter.normalize();
-      if (dist > 25) t.pos.addScaledVector(dir, t.speed * dt);
+      dir = toCenter.clone().normalize();
+      moveSpeed = titanSteer(t, dir, dist > 25 ? t.speed * (.85 + Math.sin(now * .0003 + t.seed) * .18) : 0, dt, now, .8);
     }
+    t.moveSpeed = moveSpeed;
     // 건물 부수기: 길목 건물을 두 번 때리면 붕괴(1타 균열·기울어짐, 2타 무너짐)
     if (!stunned && t.mode === 'walk' && now - t.smashAt > 1450) {
       for (const b of buildings) {
@@ -1698,21 +1759,65 @@ function updateTitans(dt, now) {
         }
       }
     }
-    t.phase += dt * (2.2 + t.speed * .35);
+    // 걸음은 실제 속도에 맞춰요: 빨리 달릴수록 보폭·팔 흔들림·몸통 기울기가 커지고, 멈추면 서서히 가라앉아요.
+    const spd = t.moveSpeed || 0;
+    const stride = clamp(spd / 13, 0, 1.25);
+    t.gait += dt * (1.6 + spd * .62) * (t.state === 'jump' ? .35 : 1);
+    t.phase = t.gait;
+    // squash 스프링: 웅크림·착지·점프에서 눌렸다 튀는 탄성
+    const squashTarget = t.state === 'crouch' ? -.55 : t.state === 'jump' ? .38 : 0;
+    t.squashV += ((squashTarget - t.squash) * 42 - t.squashV * 7.5) * dt;
+    t.squash = clamp(t.squash + t.squashV * dt, -.8, .8);
+    const accelLean = clamp((spd - (t.prevSpeed || 0)) / Math.max(dt, .001) * .006, -.16, .22); t.prevSpeed = spd;
     t.mesh.root.position.copy(t.pos);
     const riseK = Math.min(1, (now - (t.bornAt || 0)) / 2200), riseE = 1 - Math.pow(1 - riseK, 3);
-    t.mesh.root.position.y = t.pos.y + (t.mode === 'climb' ? 0 : Math.abs(Math.sin(t.phase)) * .55 * t.mesh.scale) - (1 - riseE) * t.mesh.height * .38;   // 🎨 솟아오르는 등장
-    t.mesh.root.rotation.x = t.mode === 'climb' ? .38 : 0;
-    t.mesh.root.rotation.y = Math.atan2(dir.x, dir.z);
-    t.mesh.limbs.legs[0].rotation.x = Math.sin(t.phase) * .55;
-    t.mesh.limbs.legs[1].rotation.x = -Math.sin(t.phase) * .55;
-    t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = (ai % 2 ? 1 : -1) * Math.sin(t.phase + ai * 1.3) * .46; });
-    t.mesh.head.rotation.z = Math.sin(t.phase * .55) * .08 + Math.sin(now * .09) * .14 * Math.max(0, 1 - (now - (t.lineHitAt || 0)) / 420);
-    t.mesh.root.rotation.z = Math.sin(now * .11) * .035 * Math.max(0, 1 - (now - (t.lineHitAt || 0)) / 420);
+    const bob = t.mode === 'climb' || t.state === 'jump' ? 0 : Math.abs(Math.sin(t.gait)) * (.28 + stride * .75) * t.mesh.scale;
+    t.mesh.root.position.y = t.pos.y + t.jumpY + bob - (1 - riseE) * t.mesh.height * .38;
+    t.mesh.root.scale.set(1 - t.squash * .10, 1 + t.squash * .14, 1 - t.squash * .10);
+    t.mesh.root.rotation.y = t.yaw;
+    t.mesh.root.rotation.x = t.mode === 'climb' ? .38 : t.state === 'crouch' ? .34 : t.state === 'jump' ? clamp(-t.vy * .018, -.28, .34) : clamp(stride * .17 + accelLean, -.08, .42);
+    t.mesh.root.rotation.z = Math.sin(t.gait) * .045 * (0.4 + stride) + clamp(-t.yawVel * .12, -.22, .22);   // 방향 틀 때 몸이 기울어요
+    // 다리: 허벅지→무릎 체인. 무릎은 다리가 앞으로 나갈 때만 굽어 자연스러운 보행이 돼요.
+    t.mesh.limbs.legs.forEach((leg, li) => {
+      const ph = t.gait + li * Math.PI;
+      leg.rotation.x = t.state === 'jump' ? (li ? -.75 : .55) : t.state === 'crouch' ? -.55 : Math.sin(ph) * (.28 + stride * .62);
+      const knee = t.mesh.limbs.knees[li];
+      if (knee) knee.rotation.x = t.state === 'jump' ? .85 : t.state === 'crouch' ? .95 : Math.max(0, -Math.cos(ph)) * (.25 + stride * .85);
+    });
+    // 팔: 다리와 반대 위상 + 팔꿈치 지연(follow-through)
+    t.mesh.limbs.arms.forEach((arm, ai) => {
+      const side = ai % 2 ? 1 : -1;
+      arm.rotation.x = -Math.sin(t.gait + (ai % 2) * Math.PI) * (.22 + stride * .58) + (t.aggro ? -.55 : 0);
+      arm.rotation.z = side * (.16 + Math.sin(t.gait * .5 + ai) * .07 + stride * .08);
+      const elbow = t.mesh.limbs.elbows[ai];
+      if (elbow) elbow.rotation.x = -.28 - Math.max(0, Math.sin(t.gait + (ai % 2) * Math.PI - .7)) * (.35 + stride * .55);
+    });
+    // 머리: 몸보다 늦게 따라오는 시선(플레이어를 노려보되 기계처럼 고정되지 않아요)
+    const wantHeadYaw = clamp(angleDelta(Math.atan2(S.pos.x - t.pos.x, S.pos.z - t.pos.z), t.yaw), -.65, .65);
+    const wantHeadPitch = clamp(Math.atan2((S.pos.y + 1) - (t.pos.y + t.jumpY + t.mesh.height * .9), Math.max(8, playerDist)), -.35, .45);
+    t.headYaw += (wantHeadYaw - t.headYaw) * Math.min(1, dt * 3.2);
+    t.headPitch += (wantHeadPitch - t.headPitch) * Math.min(1, dt * 2.6);
+    t.mesh.head.rotation.y = t.headYaw;
+    t.mesh.head.rotation.x = -t.headPitch + Math.sin(t.gait * 2) * .035 * stride;
+    t.mesh.head.rotation.z = Math.sin(t.gait * .55) * .07 + Math.sin(now * .09) * .14 * Math.max(0, 1 - (now - (t.lineHitAt || 0)) / 420);
     t.mesh.napeRing.scale.setScalar(1 + Math.sin(now * .008) * .12);
-    if (t.mode === 'climb') { t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.9 + (ai % 2 ? 1 : -1) * Math.sin(t.phase * 1.7) * .85; }); t.mesh.limbs.legs.forEach((leg, li) => { leg.rotation.x = (li ? 1 : -1) * Math.sin(t.phase * 1.7) * .9; }); }
-    else if (now - (t.smashAnimAt || 0) < 520) t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = ai === 0 ? -2.6 + (now - t.smashAnimAt) / 520 * 2.4 : .4; });
-    else if (t.aggro) t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.35 + (ai % 2 ? -1 : 1) * Math.sin(now * .006 + ai) * .38; });
+    if (t.mode === 'climb') {
+      t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.9 + (ai % 2 ? 1 : -1) * Math.sin(t.gait * 1.7) * .85; const e = t.mesh.limbs.elbows[ai]; if (e) e.rotation.x = -.7 + Math.max(0, Math.sin(t.gait * 1.7 + ai * Math.PI)) * .8; });
+      t.mesh.limbs.legs.forEach((leg, li) => { leg.rotation.x = (li ? 1 : -1) * Math.sin(t.gait * 1.7) * .9; const k = t.mesh.limbs.knees[li]; if (k) k.rotation.x = .8 + Math.max(0, Math.cos(t.gait * 1.7 + li * Math.PI)) * .7; });
+    } else if (t.state === 'crouch') {
+      t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = .85 + Math.sin(now * .02 + ai) * .08; const e = t.mesh.limbs.elbows[ai]; if (e) e.rotation.x = -.9; });
+    } else if (t.state === 'jump') {
+      // 공중에서 두 팔을 뻗어 잡으려 해요
+      t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.55 + Math.sin(now * .012 + ai * 2) * .22; arm.rotation.z = (ai % 2 ? 1 : -1) * .34; const e = t.mesh.limbs.elbows[ai]; if (e) e.rotation.x = -.35; });
+    } else if (now - (t.smashAnimAt || 0) < 520) {
+      const k = (now - t.smashAnimAt) / 520;
+      t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = ai === 0 ? -2.6 + k * k * 2.7 : .4; const e = t.mesh.limbs.elbows[ai]; if (e) e.rotation.x = ai === 0 ? -.9 + k * .9 : -.3; });
+    } else if (t.mode === 'grab' || (t.aggro && playerDist < 24)) {
+      t.mesh.limbs.arms.forEach((arm, ai) => { arm.rotation.x = -2.2 + (ai % 2 ? -1 : 1) * Math.sin(now * .007 + ai) * .42; const e = t.mesh.limbs.elbows[ai]; if (e) e.rotation.x = -.55 + Math.sin(now * .009 + ai * 2) * .3; });
+    }
+    // 발 디딜 때 먼지(보폭에 맞춰)
+    if (t.mode !== 'climb' && t.state !== 'jump' && spd > 4 && Math.sin(t.gait) > .96 && Math.random() < .8)
+      burst(t.pos.clone().add(V3(rand(-2, 2), .35, rand(-2, 2))), 0xd8c8ae, 4, 4.5, .55, 1.5);
 
     if (t.mesh.hpBar.visible) {
       if (now > (t.hpBarUntil || 0)) t.mesh.hpBar.visible = false;
@@ -1722,7 +1827,7 @@ function updateTitans(dt, now) {
     const breathe = Math.sin(now * .0022 + t.phase * 2);
     t.mesh.torso.scale.x = 1 + breathe * .035;
     t.mesh.jaw.position.y = (-1.25 + Math.max(0, Math.sin(now * .0035 + t.phase)) * .22) * t.mesh.scale;
-    t.mesh.root.rotation.z = Math.sin(t.phase) * .022;
+    t.mesh.root.rotation.z += Math.sin(t.gait) * .012;
     if (t.phys) { t.phys.t += dt; const k = Math.sin(clamp(t.phys.t / t.phys.dur, 0, 1) * Math.PI);
       t.mesh.root.rotation.z += Math.sin(t.phys.t * 9) * .09 * k * t.phys.kp;   // 비틀거림
       t.mesh.root.rotation.x += (t.mode === 'climb' ? 0 : -.14 * k * t.phys.kp);
@@ -1845,11 +1950,30 @@ function updatePlayer(dt) {
   S.vel.addScaledVector(move, (airborne ? 20 : 42) * dt * (gathering ? .25 : 1));
 
   if (S.wire) {
-    const to = S.wire.clone().sub(S.pos.clone().add(V3(0, 1.2, 0)));
-    const dist = to.length();
-    if (dist > 4) S.vel.addScaledVector(to.normalize(), 38 * dt);
-    // 와이어를 감아 당기는 느낌 + 옆으로 스윙
-    S.vel.addScaledVector(right, ix * 18 * dt);
+    const hip = S.pos.clone().add(V3(0, 1.2, 0));
+    const to = S.wire.clone().sub(hip);
+    const dist = Math.max(.001, to.length());
+    const radial = to.clone().divideScalar(dist);           // 앵커 방향
+    if (!S.flyTarget) {
+      // 🪢 진자 물리: 와이어는 늘어나면 당기고(탄성), 접선 방향 속도는 그대로 남아 흔들려요.
+      // 줄 길이보다 멀어지면 스프링+감쇠, 안쪽이면 느슨해져 처지는 느낌.
+      S.wireLen = Math.max(7, (S.wireLen || dist) - dt * ((S.gasHeld || S.handGas) ? 7.5 : 1.15));   // 가스면 감아 올리고, 아니면 천천히
+      const stretch = dist - S.wireLen;
+      S.wireTension = clamp(stretch / 9, -1, 1.6);
+      const radialVel = S.vel.dot(radial);
+      if (stretch > 0) {
+        S.vel.addScaledVector(radial, (stretch * 7.2 - radialVel * 1.65) * dt * 3.4);   // 탄성 복원 + 감쇠
+        if (radialVel < -2) S.vel.addScaledVector(radial, -radialVel * Math.min(1, dt * 5.5) * .82);  // 바깥으로 튕기는 성분만 흡수 → 진자
+      } else {
+        S.vel.addScaledVector(radial, stretch * 1.1 * dt);   // 느슨할 때는 약하게만
+      }
+      // 옆 입력은 접선 방향으로만 밀어 스윙을 키워요(줄을 거슬러 당기지 않음)
+      const tangent = right.clone().addScaledVector(radial, -right.dot(radial));
+      if (tangent.lengthSq() > .01) S.vel.addScaledVector(tangent.normalize(), ix * 21 * dt);
+      const fwdTangent = f.clone().addScaledVector(radial, -f.dot(radial));
+      if (fwdTangent.lengthSq() > .01) S.vel.addScaledVector(fwdTangent.normalize(), iz * 9 * dt);
+      S.wirePhase += dt * (2.2 + Math.abs(S.wireTension) * 5);
+    } else if (dist > 4) S.vel.addScaledVector(radial, 38 * dt);
     if (S.flyTarget) {
       const desired = to.clone().normalize().multiplyScalar(clamp(dist * 0.85, 16, 34));
       S.vel.lerp(desired, 1 - Math.pow(.0005, dt));   // 선택 건물로 확실히 끌려가요
@@ -1902,8 +2026,17 @@ function updatePlayer(dt) {
     playerMesh.line.userData.handFollow = f && f.on ? { on: true, x: f.x, y: f.y, prepared: !!sealPrep } : null;
     playerMesh.line.userData.sealLev = sealPrep ? 1 : 0;
     if (playerMesh.line.userData.motion) playerMesh.line.userData.motion.chargeLv = titanChg ? clamp((performance.now() - titanChg.t0) / 1200, 0, 1) : 0; }
-  playerMesh.body.rotation.x = clamp(speed * .012, 0, .55) * (airborne ? 1 : .35) + Math.sin(tNow * 2.3) * .02;
-  playerMesh.body.rotation.z = clamp(-ix * .28, -.4, .4) + Math.sin(tNow * 1.7) * .025;
+  // 유연한 몸: 가속·선회·와이어 장력에 늦게 따라오는 기울기(뱅킹)와 탄성 squash
+  const accel = S.vel.clone().sub(S.prevVel || S.vel).divideScalar(Math.max(dt, .001)); S.prevVel = S.vel.clone();
+  const latAccel = accel.dot(right), fwdAccel = accel.dot(f);
+  const leanTarget = clamp(-ix * .24 - latAccel * .011 + (S.wire ? clamp(-S.vel.dot(right) * .016, -.5, .5) : 0), -.72, .72);
+  S.lean = (S.lean || 0) + (leanTarget - (S.lean || 0)) * Math.min(1, dt * 5.2);
+  const squashTarget = airborne ? clamp(S.vel.y * .010, -.16, .22) : clamp(-fwdAccel * .004, -.1, .12);
+  S.squashV = (S.squashV || 0) + ((squashTarget - (S.squash || 0)) * 55 - (S.squashV || 0) * 8.5) * dt;
+  S.squash = clamp((S.squash || 0) + S.squashV * dt, -.28, .34);
+  playerMesh.body.scale.set(1 - S.squash * .45, 1 + S.squash, 1 - S.squash * .45);
+  playerMesh.body.rotation.x = clamp(speed * .012, 0, .55) * (airborne ? 1 : .35) + Math.sin(tNow * 2.3) * .02 + clamp(fwdAccel * .006, -.22, .3) + (S.wire ? clamp(S.wireTension || 0, 0, 1) * .18 : 0);
+  playerMesh.body.rotation.z = S.lean + Math.sin(tNow * 1.7) * .025;
   playerMesh.blades.forEach((arm, i) => {
     if (performance.now() - S.slashAt < 220) return; // 베기 모션 유지
     const swing = airborne ? Math.sin(tNow * 2.6 + i * Math.PI) * .38 - .5
@@ -1911,10 +2044,12 @@ function updatePlayer(dt) {
     arm.rotation.x += (swing - arm.rotation.x) * Math.min(1, dt * 10);
   });
   const run = performance.now() * .012;
-  playerMesh.legs[0].rotation.x = airborne ? .55 : Math.sin(run) * clamp(speed / 12, 0, 1);
-  playerMesh.legs[1].rotation.x = airborne ? -.35 : -Math.sin(run) * clamp(speed / 12, 0, 1);
-  playerMesh.cape.rotation.x = .28 + clamp(speed * .018, 0, .85) + Math.sin(tNow * 7.3) * .09;
-  playerMesh.cape.rotation.z = Math.sin(tNow * 5.1) * .12;
+  // 다리·망토는 몸보다 한 박자 늦게 흔들려요(follow-through)
+  const legLag = Math.min(1, dt * 7.5);
+  playerMesh.legs[0].rotation.x += ((airborne ? .55 + Math.sin(tNow * 2.4) * .22 : Math.sin(run) * clamp(speed / 12, 0, 1)) - playerMesh.legs[0].rotation.x) * legLag;
+  playerMesh.legs[1].rotation.x += ((airborne ? -.35 + Math.cos(tNow * 2.1) * .22 : -Math.sin(run) * clamp(speed / 12, 0, 1)) - playerMesh.legs[1].rotation.x) * legLag;
+  playerMesh.cape.rotation.x += ((.28 + clamp(speed * .018, 0, .85) + Math.sin(tNow * 7.3) * .09 + clamp(-S.vel.y * .02, -.25, .45)) - playerMesh.cape.rotation.x) * Math.min(1, dt * 4.6);
+  playerMesh.cape.rotation.z += ((Math.sin(tNow * 5.1) * .12 - S.lean * .55) - playerMesh.cape.rotation.z) * Math.min(1, dt * 4.2);
   { // 🥊 피격·막기·반동 진행과 카툰 자세
     if (S.block) { const bl = S.block; bl.t += dt; const fade = Math.max(0, 1 - bl.t / bl.dur);
       S.pos.x += bl.vx * fade * dt; S.pos.z += bl.vz * fade * dt;
@@ -1943,11 +2078,26 @@ function updatePlayer(dt) {
   if (speed > 46) speedLines(true);
 
   if (S.wire) {
+    // 곡선 와이어: 느슨하면 처지고(sag), 팽팽하면 곧게 + 미세 진동. 두 줄이 서로 다른 위상으로 흔들려요.
     const a = wireGeo.attributes.position.array;
-    const hipL = S.pos.clone().add(V3(-.45, 1.05, 0)), hipR = S.pos.clone().add(V3(.45, 1.05, 0));
-    a.set([hipL.x, hipL.y, hipL.z, S.wire.x, S.wire.y, S.wire.z, hipR.x, hipR.y, hipR.z, S.wire.x, S.wire.y, S.wire.z]);
+    const slack = clamp(1 - Math.max(0, S.wireTension || 0), .08, 1);
+    const sideVec = V3(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
+    let ptr = 0;
+    for (let w = 0; w < 2; w++) {
+      const hip = S.pos.clone().addScaledVector(sideVec, w ? .45 : -.45).add(V3(0, 1.05, 0));
+      const mid = hip.clone().lerp(S.wire, .5);
+      mid.y -= slack * clamp(hip.distanceTo(S.wire) * .11, .4, 5.2);
+      mid.addScaledVector(sideVec, Math.sin(S.wirePhase * 2.1 + w * 2.4) * slack * 1.15);
+      mid.x += Math.sin(S.wirePhase * 3.7 + w) * slack * .35;
+      let prev = hip;
+      for (let i = 1; i <= WIRE_SEG; i++) {
+        const t = i / WIRE_SEG;
+        const pt = hip.clone().multiplyScalar((1 - t) * (1 - t)).addScaledVector(mid, 2 * (1 - t) * t).addScaledVector(S.wire, t * t);
+        a.set([prev.x, prev.y, prev.z, pt.x, pt.y, pt.z], ptr); ptr += 6; prev = pt;
+      }
+    }
     wireGeo.attributes.position.needsUpdate = true;
-    anchorMark.scale.setScalar(1 + Math.sin(performance.now() * .012) * .25);
+    anchorMark.scale.setScalar(1 + Math.sin(performance.now() * .012) * .25 + Math.max(0, S.wireTension || 0) * .3);
   }
 
   if (performance.now() < S.barrierUntil && Math.random() < .7) burst(S.pos.clone().add(V3(rand(-1.6, 1.6), rand(.4, 3), rand(-1.6, 1.6))), 0x57b6ff, 2, 2, .45, 1.3);
