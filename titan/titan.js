@@ -1,15 +1,15 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.47';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.47';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.47';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.47';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.47';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.47';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.47';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.47';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.47';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.48';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.48';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.48';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.48';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.48';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.48';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.48';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.48';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.48';
 startPolish();
 
 const $ = (id) => document.getElementById(id);
@@ -732,6 +732,9 @@ function buildSkillAsset(sk, col) {
     for (let i = 0; i < 2; i++) { const ring = core(new THREE.TorusGeometry(2.8 + i * .7, .2, 7, 36), i ? 0xffd27a : 0x8a5cff, .92); ring.rotation.x = i * .8; }
   } else if (sk.key === 'firewave') {
     for (let i = 0; i < 5; i++) { const f = core(new THREE.ConeGeometry(1.05, 5.2, 8), i % 2 ? 0xffd27a : 0xff5a2a, .9); f.rotation.x = Math.PI / 2; f.position.set((i - 2) * 1.05, Math.sin(i) * .55, 0); }
+  } else if (sk.key === 'shadow') {
+    core(new THREE.SphereGeometry(1.9,16,12),0x1a1030,.96);
+    for(let i=0;i<3;i++){ const arc=core(new THREE.TorusGeometry(2.6+i*.6,.28,7,30,Math.PI*1.25),i===1?0xffffff:0x8a5cff); arc.rotation.z=i*1.05; }
   } else if (sk.key === 'terra') {
     for (let i = 0; i < 6; i++) { const rock = core(new THREE.TetrahedronGeometry(rand(1, 1.9)), i % 2 ? 0x8a6a3a : 0xffa04a, .96); rock.position.set(rand(-1.8, 1.8), rand(-1.4, 1.4), rand(-1.2, 1.2)); rock.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3)); }
   } else {
@@ -1124,8 +1127,8 @@ function killTitan(t) {
 }
 
 /* ---------- 원래 스킬 동기화: battle/skills.js 정의를 그대로 사용 ---------- */
-const SKILL_KI = { barrier: 25, fire: 20, frost: 35, meteor: 50, blackhole: 80, voidgrip: 50, kon: 90, sinkhole: 55, bigslash: 55, aptdrop: 60, tidal: 60, runebeam: 55, firewave: 55, terra: 60 };
-const SKILL_COL = { barrier: 0x57b6ff, fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff2a3a, sinkhole: 0xb06bff, bigslash: 0xff3333, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0x8a5cff, firewave: 0xff5a2a, terra: 0xffa04a, domain: 0xff2a4a };
+const SKILL_KI = { barrier: 25, fire: 20, frost: 35, meteor: 50, blackhole: 80, voidgrip: 50, kon: 90, sinkhole: 55, bigslash: 55, aptdrop: 60, tidal: 60, runebeam: 55, firewave: 55, terra: 60, shadow: 33 };
+const SKILL_COL = { barrier: 0x57b6ff, fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff2a3a, sinkhole: 0xb06bff, bigslash: 0xff3333, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0x8a5cff, firewave: 0xff5a2a, terra: 0xffa04a, shadow: 0x8a5cff, domain: 0xff2a4a };
 const skillButtons = new Map();
 /* 🔥❄️ 차징 (거인방어) — battle/skills.js chargeScale 공통. 꾹 누르면 구체 성장, 떼면 발사. */
 let titanChg = null;
@@ -1350,7 +1353,7 @@ function playerRecoil(strength) {
   S.phys = S.phys && S.phys.t < S.phys.dur ? S.phys : { tier: 1, t: 0, dur: .55, dx: -f.x, dz: -f.z, down: 0, recoil: true };
   if (titanCalm() !== 'quiet') { burst(S.pos.clone().add(V3(0, .25, 0)), 0xe8dcc4, Math.round(5 + 8 * k), 6, .55, 1.4); vfx.ring(S.pos.clone().setY(Math.max(.1, S.pos.y)), 0xe8dcc4, 4 + 4 * k, .45); }
 }
-function castSkill(n, chargeLv = null, aimPoint = null) { polishRecord('skills', 1); if (n === 0) polishRecord('blocks', 1);
+function castSkill(n, chargeLv = null, aimPoint = null) { if(n===18 && !((JSON.parse(localStorage.getItem('pot-story-v1')||'{}').unlocked||[]).includes('shadow'))){ toast('🔒 18번 그림자 이동 — 스토리 1장 보스를 깨야만 얻을 수 있어요'); return false; } polishRecord('skills', 1); if (n === 0) polishRecord('blocks', 1);
   if (!S.playing || S.over) return false;
   const _now = performance.now();
   if (_now - (_titanCastGuard[n] || 0) < 750) return false;   // 버튼+음성+키 동시 입력도 한 번만
@@ -1429,6 +1432,13 @@ function castSkill(n, chargeLv = null, aimPoint = null) { polishRecord('skills',
   } else if (sk.key === 'firewave') {
     Sfx.cast && Sfx.cast('fire');
     vfx.fireWave(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
+  } else if (sk.key === 'shadow') {
+    Sfx.skill && Sfx.skill('slash');
+    const fromPos=S.pos.clone(), dest=point.clone(); dest.y=Math.max(groundHeight(dest),S.pos.y);
+    for(let i=0;i<5;i++){ const pp=fromPos.clone().lerp(dest,i/4); vfx.ring(pp.clone().setY(Math.max(.12,pp.y)),i%2?0x8a5cff:0x1a1030,3.2-i*.3,.55); vfx.burst(pp.clone().add(V3(0,1.2,0)),i%2?0xb98cff:0x2a1a4a,16,1.1); }
+    S.pos.copy(dest); if(S.vel)S.vel.set(0,0,0);
+    mangaWord('스윽… 서걱!',true);
+    setTimeout(()=>{ vfx.bigSlash(point.clone(),5,{yaw:Math.atan2(point.x-dest.x,point.z-dest.z),onCut:(st)=>{if(st===2)hit(point.clone());}}); },160);
   } else if (sk.key === 'terra') {
     Sfx.skill && Sfx.skill('portal');
     vfx.terraSplit(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
@@ -2044,7 +2054,7 @@ function voiceCommand(cands, isFinal = true) { // 후보 전부 점수화(공유
   const now = performance.now();
   if (hit.key === lastVoiceKey && now - lastVoiceAt < 1100) return true; // 부분→최종 중복 방지
   lastVoiceKey = hit.key; lastVoiceAt = now;
-  const NUM = { barrier:0, fire:1, frost:2, meteor:3, blackhole:4, voidgrip:5, kon:6, sinkhole:7, bigslash:8, aptdrop:9, tidal:10, runebeam:11, firewave:12, terra:13 };
+  const NUM = { shadow:18, barrier:0, fire:1, frost:2, meteor:3, blackhole:4, voidgrip:5, kon:6, sinkhole:7, bigslash:8, aptdrop:9, tidal:10, runebeam:11, firewave:12, terra:13, shadow:18 };
   if (hands && hands.confirmSealVoice && sealPrep && sealPrep.key === hit.key && hands.confirmSealVoice(hit.key)) return true;
   if (hit.key === 'slow') toggleSlow(true);
   else if (hit.key === 'domain') castDomain();

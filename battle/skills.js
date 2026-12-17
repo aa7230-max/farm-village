@@ -200,10 +200,14 @@ export const TEN_SKILLS = [
   { n:11, key:'runebeam', kr:'룬 빔', em:'🔮', cd:9, desc:'하늘 룬 원에서 에너지 빔이 내리꽂혀요' },
   { n:12, key:'firewave', kr:'화염 파도', em:'🔥', cd:10, desc:'화염 물결이 쓸고 지나가요' },
   { n:13, key:'terra', kr:'지형 가르기', em:'🌍', cd:12, desc:'땅이 여러 겹으로 갈라져 무너져요' },
+  { n:18, key:'shadow', kr:'그림자 이동', em:'🌑', cd:5, desc:'스토리 1장 보스 보상 — 그림자로 녹아 적 뒤에 나타나 베어요' },
 ];
 export const TEN_BY_KEY = Object.fromEntries(TEN_SKILLS.map((s) => [s.key, s]));
 
-Object.assign(SKILL_BY_KEY, { barrier: BARRIER, aptdrop: APT_DROP, tidal: TIDAL, runebeam: RUNE_BEAM, firewave: FIRE_WAVE, terra: TERRA, domain: DOMAIN_ULT });
+export const SHADOW = { key:'shadow', kr:'그림자 이동', krShort:'그림자', em:'🌑', kind:'shadow', dmg:54, splash:4.2, bld:1.2, cd:5, ki:33, speed:0, size:1.8, col:0x1a1030, glow:0x8a5cff, range:64, desc:'그림자로 녹아 적 뒤에 나타나 먹선 잔상과 함께 베어요 (18번 · 스토리 1장 해금)' };
+export const STORY_LOCKED = { shadow:18, mirror:15, chain:17, timestop:14 };
+export function storyUnlocked(key){ if(!(key in STORY_LOCKED)) return true; try{ return (JSON.parse(localStorage.getItem('pot-story-v1')||'{}').unlocked||[]).includes(key); }catch(e){ return false; } }
+Object.assign(SKILL_BY_KEY, { shadow: SHADOW, barrier: BARRIER, aptdrop: APT_DROP, tidal: TIDAL, runebeam: RUNE_BEAM, firewave: FIRE_WAVE, terra: TERRA, domain: DOMAIN_ULT });
 
 /* 🔥❄️ 차징 공통 규칙 (1번 불꽃·2번 얼음) — 모든 모드가 같은 배율표를 써요.
    짧게 탭하면 기존 빠른 약공격(level 0), 길게 누를수록 구체·위력·범위가 부드럽게 커져요.
