@@ -586,6 +586,41 @@ export function createVfx(THREE, scene, opts = {}) {
     }
   }
 
+  /* 🕰️ 시계 마법진 (릴스 DhBTRYky4_M 원리만): 금빛 링·눈금·바늘 회전 + 스파크 충격파.
+     슬로우/14번 시간 정지 연출 공용. 메시 몇 개만, 풀 상한 안에서 1개만 살아 있어요. */
+  let clockLive = null;
+  function clockCircle(pos, R = 4.2, dur = 3.6) {
+    if (clockLive) clockLive.t = clockLive.dur;
+    const g = new THREE.Group(); g.position.copy(pos).setY(Math.max(0.12, pos.y)); g.rotation.x = -Math.PI / 2;
+    const mats = [];
+    const mat = (c, op = 0.9) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const rings = [];
+    [[0xffe9a8, 1], [0xffd23e, 0.78], [0xffffff, 0.52]].forEach(([c, rr], i) => { const r = new THREE.Mesh(i % 2 ? G.torusB : G.torusA, mat(c)); r.scale.setScalar(R * rr); g.add(r); rings.push(r); });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; const tick = new THREE.Mesh(G.box, mat(i % 3 ? 0xffe9a8 : 0xffffff)); tick.scale.set(0.09, R * (i % 3 ? 0.12 : 0.2), 0.03); tick.position.set(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9, 0.02); tick.rotation.z = a + Math.PI / 2; g.add(tick); }
+    const hands = new THREE.Group();
+    const hour = new THREE.Mesh(G.box, mat(0xffffff)); hour.scale.set(0.12, R * 0.52, 0.04); hour.position.y = R * 0.24; hands.add(hour);
+    const minute = new THREE.Mesh(G.box, mat(0xffd23e)); minute.scale.set(0.08, R * 0.78, 0.04); minute.position.y = R * 0.36; const minutePivot = new THREE.Group(); minutePivot.add(minute); hands.add(minutePivot);
+    const center = new THREE.Mesh(G.hex, mat(0xffe9a8)); center.scale.setScalar(R * 0.16); hands.add(center);
+    g.add(hands); scene.add(g);
+    const e = { kind: 'clock', m: g, mats, rings, hands, minutePivot, t: 0, dur, R, pos: pos.clone() };
+    fx.push(e); clockLive = e;
+    ring(pos.clone().setY(0.14), 0xffd23e, R * 2.1, 0.7);
+    for (let i = 0; i < (Q ? 16 : 8); i++) { const a = i / 16 * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * R, 0.25, Math.sin(a) * R)), i % 2 ? 0xffe9a8 : 0xffffff, { vx: Math.cos(a) * 3.2, vz: Math.sin(a) * 3.2, vy: 1.4, g: 2, life: 0.55, s: 0.3, bounce: false }); }
+    flashLight(pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffd23e, 7, 18, 0.5); // 강한 점광원도 노출 캡 안
+    return e;
+  }
+  function stepClock(e, dt) {
+    const k = e.t / e.dur;
+    e.rings.forEach((r, i) => { r.rotation.z += dt * (i % 2 ? -1.6 : 1.1) * (1 - k * 0.55); });
+    e.hands.rotation.z -= dt * 0.55;               // 시침은 느리게
+    e.minutePivot.rotation.z -= dt * 4.2 * (1 - k * 0.7); // 분침은 빠르게 돌다 시간 왜곡처럼 느려져요
+    e.m.scale.setScalar(0.72 + Math.min(1, e.t / 0.35) * 0.28);
+    e.mats.forEach((m) => { m.opacity = 0.9 * Math.min(1, e.t / 0.25) * (1 - Math.max(0, k - 0.78) / 0.22); });
+    if (Q && Math.random() < dt * 22) { const a = rnd(0, TAU); spark(e.pos.clone().add(new THREE.Vector3(Math.cos(a) * e.R, 0.2, Math.sin(a) * e.R)), 0xffe9a8, { vy: rnd(1, 2.6), g: 1.5, life: 0.5, s: 0.22, bounce: false }); }
+    if (e.t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (clockLive === e) clockLive = null; return true; }
+    return false;
+  }
+
   /* ══════════════ 탄 계열 ══════════════ */
   /** 일반 유도 탄: 화염구·화살·관통 화살·블랙홀 씨앗 */
   function projectile(skill, from, target, onArrive, o = {}) {
@@ -2857,6 +2892,8 @@ export function createVfx(THREE, scene, opts = {}) {
       } else if (e.kind === 'light') {
         e.m.intensity = e.peak * (1 - k) * (1 - k);
         if (done) { e.m.intensity = 0; e.m.position.set(0, -50, 0); lights--; }
+      } else if (e.kind === 'clock') {
+        if (stepClock(e, dt)) done = true;
       } else if (e.kind === 'bolt') {
         e.mat.opacity = 0.9 * (1 - k) * (1 - k); if (e.segs) e.segs.forEach((m, i) => { m.visible = k >= i / Math.max(1, e.segs.length) * 0.55; });
         if (done) { scene.remove(e.m); e.mat.dispose(); }
@@ -2986,7 +3023,7 @@ export function createVfx(THREE, scene, opts = {}) {
       if (e.mat2) e.mat2.dispose();
     }
     fx.length = 0;
-    flamesLive.length = 0;
+    flamesLive.length = 0; clockLive = null;
     voidLive = null; konLive = null; sinkLive = null; slashLive = null; aptLive = null; tidalLive = null; domainLive = null; runeLive = null; fireWaveLive = null; terraLive = null;
     charge(0, null);
     lights = Math.max(0, lights);
@@ -3005,7 +3042,7 @@ export function createVfx(THREE, scene, opts = {}) {
   return {
     projectile, bolt, meteor, arrowRain, slashWave, whirl, slam, blackhole, zap, smoke,
     fireBurst, frostBurst, wardDeflect, dashTrail, charge,
-    explosion, castRing, cleanFx, hexShatter, debrisChunks, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
+    explosion, castRing, cleanFx, clockCircle, hexShatter, debrisChunks, focusLines, cutFrame, inkStroke, juicySwipe, pixelFx, debris, burst, ring, spark, flamePatch, makeWard, setWard, wardPulse, voidGrip, konFox, sinkhole, bigSlash, aptDrop, tidalWave, domainSkull, domainArcher, domainWarrior, runeBeam, fireWave, terraSplit, update, clear, dispose, warmup,
     setQuality(q) { Q = Math.max(0, Math.min(2, q | 0)); }, get quality() { return Q; }, setCalm(v) { if (['quiet','normal','flashy'].includes(v)) calm = v; }, get calm() { return calm; }, fxState() { return { calm, live: live.length, fx: fx.length, lights }; },
     stats: () => ({ fx: fx.length, sparks: live.length, lights }),
     get ward() { return ward; },

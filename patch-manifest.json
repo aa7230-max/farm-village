@@ -1,7 +1,7 @@
 {
   "version": "2026.12.18.55",
   "count": 47,
-  "total": 4384486,
+  "total": 4388801,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/cover/pot-game-cover.svg", "size": 180678, "sha256": "cf26d4111760f929ffce8406476afd58aeb1c5444f04090247e65c09cbe0d731"},
@@ -17,7 +17,7 @@
     {"path": "battle/arena.js", "size": 79752, "sha256": "61037e7e33b200d5aba0b7a4c702076705b2cff0e32df95fb6b0613e745ef25a"},
     {"path": "battle/atmos.js", "size": 11301, "sha256": "8ff665167350d468a701b216a96acc69580ec9eb088916974810390a457c9f62"},
     {"path": "battle/audio.js", "size": 10506, "sha256": "adef9947156a1508bc1ac42faf514576485468ff583b1ab254aa0d847b5de957"},
-    {"path": "battle/battle.js", "size": 424305, "sha256": "7523f05a014285f7b83ef0bb22de7e44ab5cc155e87b8b1b255e188f7bdc0c71"},
+    {"path": "battle/battle.js", "size": 425162, "sha256": "27a51aea88d738bc4724681c97a6c244c760cd607a922e98453286cdf6ae642a"},
     {"path": "battle/boot.js", "size": 23025, "sha256": "98c70462057c9400a1774c143a66238e4c852286a7b9ea5b1c9f227ebaedd684"},
     {"path": "battle/gesture.js", "size": 64891, "sha256": "197734e2b21f38ffdfe936945a53e9f36daa9085d6454978b5ea480173a6798a"},
     {"path": "battle/handworker.js", "size": 9866, "sha256": "005c4340d1ebe1c8b155d886d6d4b4295ed163448f54ccd544f4cb687665c1b2"},
@@ -32,7 +32,7 @@
     {"path": "battle/skills.js", "size": 15963, "sha256": "e27586a8d02e763b575060247c527073e1c1c91df58420d3d9b4b00ca326ed6a"},
     {"path": "battle/sky.js", "size": 13035, "sha256": "86647d60ebe40455d916b051fb9c9bb0fa25ac4e5fcf454b48a5a75b181cd129"},
     {"path": "battle/story.js", "size": 9268, "sha256": "aefc95a4ab91fc588c30e0e28cde7f90b6afc688951d2a8d928fa205bba2c353"},
-    {"path": "battle/vfx.js", "size": 202389, "sha256": "8a8c4862f9305799c39dda28092aeafc637da1872bd1b6ae23d74f651177022d"},
+    {"path": "battle/vfx.js", "size": 205802, "sha256": "000dff8a23fc85d8730731fc5ea2b6b532b741ab2179100ee6cb70fc94666ad9"},
     {"path": "battle/voice.js", "size": 20271, "sha256": "4930ef8338e475896bbab829fb4836a2be0c1935fe0d6f5f93ea0eff59c39de2"},
     {"path": "battle/weave.js", "size": 10051, "sha256": "4cbcd8862f467165e8c472616a46230cfd4992fa3981b710e67b005f311da0bc"},
     {"path": "game.js", "size": 527298, "sha256": "9e596009fa9990d0422ebdafa5ee09279c774aa414ed5ebecd0a80795174f730"},
@@ -50,6 +50,6 @@
     {"path": "vendor/fflate.min.js", "size": 30081, "sha256": "798b397d482f2ff743452362e880f1be4b683c43d7b2db3e8751f7412e7d5f4b"},
     {"path": "vendor/supabase.js", "size": 221417, "sha256": "8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"},
     {"path": "vendor/three.min.js", "size": 603445, "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2"},
-    {"path": "version.json", "size": 484, "sha256": "a7e482b190a7662fdfab144a304f8253ce6c84371bea84e31abf140c0a05b405"}
+    {"path": "version.json", "size": 529, "sha256": "9099535b4bef293fbe21d2875470e26dde821727b7e997f79e27a4c46e258afa"}
   ]
 }

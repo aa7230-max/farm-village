@@ -2181,6 +2181,8 @@ function toggleBattleSlow() {
   if (battleSlowOn()) { B.slowUntil = 0; toast('🐌 슬로우 해제', 900); paintSlowBtn(); return; }
   if (now < B.slowCdUntil) { toast('🐌 슬로우 충전 중…', 900); return; }
   B.slowUntil = now + 3600; B.slowCdUntil = now + 6000; paintSlowBtn();
+  if (B.player && B.vfx.clockCircle) B.vfx.clockCircle(B.player.pos.clone().setY(B.player.air), 4.4, 3.6); // 🕰️ 시계 마법진
+  if (window.mangaSfx) mangaSfx('째깍… 우우웅');
   const inc = incomingBig();
   toast(inc ? '🐌 슬로우! 지금 스킬로 날아오는 공격을 부수세요!' : '🐌 슬로우! 큰 공격이 오면 스킬로 부수세요', 2200);
   buzz(30);
@@ -2196,6 +2198,10 @@ function counterIncoming() {
   try { p.dispose && p.dispose(); } catch (e) {}
   safe('counterFx', () => { B.vfx.explosion(pos, 0x9fe8ff, 1.25); B.vfx.explosion(pos, 0xffdd88, .8); });
   dmgText(pos.clone().add(V(0, 1.2, 0)), '💥 스킬로 잘라냄!', '#9fe8ff', true); B.clashes = (B.clashes || 0) + 1;
+  // 🪨 중력 파편 반격: 잘라낸 파편을 잡아 적에게 던져요 (긴박한 카메라 킥 포함)
+  if (B.enemy && B.enemy.alive) { const rockSk = { key: 'debris', kr: '파편', dmg: 14, splash: 3.2, size: 1.25, speed: 34, range: 64, col: 0x8a7a68, glow: 0xffd23e, vis: 'orb' };
+    later(0.18, () => { if (!B.open || B.over || !B.enemy.alive) return; shake(0.55); B.fovKick = Math.max(B.fovKick || 0, 0.5);
+      fly('player', rockSk, pos.clone(), B.enemy.pos.clone().add(V(0, B.enemy.air + 1, 0)), (hp) => { B.vfx.explosion(hp, 0xffd23e, 1.05); blastAt(hp.clone().setY(0), rockSk, 0.8); }, { style: 'orb', speed: 34, hitR: 1.25, curve: 0.6 }); }); }
   B.slowUntil = Math.min(B.slowUntil, performance.now() + 700);
   buzz([35, 30, 70]); shake(.45);
   return true;
