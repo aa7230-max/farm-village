@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.17';
-import { createVoice } from './voice.js?v=2026.12.17.17';
-import { createVfx } from './vfx.js?v=2026.12.17.17';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.17';
-import { createHands } from './gesture.js?v=2026.12.17.17';
-import { Sfx } from './audio.js?v=2026.12.17.17';
-import { createCompass } from './radar.js?v=2026.12.17.17';
-import { createAtmos } from './atmos.js?v=2026.12.17.17';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.18';
+import { createVoice } from './voice.js?v=2026.12.17.18';
+import { createVfx } from './vfx.js?v=2026.12.17.18';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.18';
+import { createHands } from './gesture.js?v=2026.12.17.18';
+import { Sfx } from './audio.js?v=2026.12.17.18';
+import { createCompass } from './radar.js?v=2026.12.17.18';
+import { createAtmos } from './atmos.js?v=2026.12.17.18';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2119,10 +2119,6 @@ function castTenSkill(key, from = 'ten') {
   const ct = currentTarget();
   const cp = ct && ct.pos ? ct.pos.clone().setY(0) : B.player.pos.clone();
   const csk = SKILL_BY_KEY[key];
-  if (['fire', 'meteor', 'firewave', 'aptdrop'].includes(key)) {   // 🔥 시전자 쪽에서도 불티가 확 튀어요
-    B.vfx.burst(B.player.pos.clone().add(V(0, 1.2, 0)), 0xff7a1e, 22, 1.1);
-    B.vfx.burst(B.player.pos.clone().add(V(0, 1.2, 0)), 0xffd23e, 12, 0.8);
-  }
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xffffff, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1);
   const _tenFn = { barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
   if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
