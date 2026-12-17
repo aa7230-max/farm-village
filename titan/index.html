@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>팜게임 · 거인 방어</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.31">
+<title>팜게임 · 거인 진격</title>
+<link rel="stylesheet" href="styles.css?v=2026.12.17.32">
 <script src="../vendor/three.min.js"></script>
 <script src="../vendor/fflate.min.js"></script>
 <script src="../vendor/FBXLoader.js"></script>
@@ -41,6 +41,9 @@
 </header>
 
 <div id="targetHint">목덜미의 붉은 약점을 베세요</div>
+<div id="spawnWarn"></div>
+<div id="napeMark">🎯</div>
+<section id="storyCard"><div id="storyDots"></div><h2 id="storyTitle"></h2><p id="storyBody"></p></section>
 <div id="tapModes" role="group" aria-label="건물 터치 방식">
   <button id="tapFlyBtn" class="on">🏠 건물로 날기</button>
   <button id="tapLinkBtn">🪢 건물 잇기</button>
@@ -58,7 +61,7 @@
 
 <div id="joy"><div id="joyKnob"></div></div>
 
-<nav id="actions" aria-label="거인 방어 조작">
+<nav id="actions" aria-label="거인 진격 조작">
   <button id="voiceBtn" class="small">🎙️<span>음성</span></button>
   <button id="handBtn" class="small">✋<span>손</span></button>
   <button id="dashBtn">💨<span>대시</span></button>
@@ -71,9 +74,9 @@
 
 <section id="startPanel">
   <div class="panel">
-    <div class="eyebrow">석양 성벽 마을 · 스킨 버전</div>
-    <h1>🧱 거인 방어</h1>
-    <p>큰 건물 사이를 와이어와 가스로 날아다니며, 마을로 오는 거대한 거인의 <b>목덜미</b>를 베어 마을을 지키세요.</p>
+    <div class="eyebrow">스토리 스테이지 · 벽을 넘어 진격</div>
+    <h1>🧱 거인 진격</h1>
+    <p>마을을 지키면 성벽을 넘어 바깥 마을로 진격해요. 4개 마을·벽을 차례로 지키며, 점점 커지는 거인의 <b>목덜미</b>를 베세요.</p>
     <div class="how">
       <span>🕹️ 왼쪽 스틱 이동</span>
       <span>👆 화면 드래그 시점</span>
@@ -92,7 +95,9 @@
       <span>⚡ 기 풀충전 = 스킬 연속 3회 · 기 모으기 빠르게</span><span>🔍 상단 줌 · 👁 1인칭 버튼/P키 · 핀치 줌</span>
       <span>🏚️ 건물은 큰 공격 2번이면 붕괴</span>
     </div>
-    <button id="startBtn">▶ 방어 시작</button>
+    <div id="stageSelect" aria-label="스테이지 선택"></div>
+    <button id="startBtn">▶ 진격 시작</button>
+    <button id="freshBtn">↻ 처음부터</button>
     <button id="panelClose">홈으로</button>
     <small>원본 캐릭터·이미지는 쓰지 않고, 입체기동과 약점 공략의 원리만 팜게임식으로 재해석했어요.</small>
   </div>
@@ -102,11 +107,12 @@
   <div class="panel">
     <h1 id="endTitle">마을을 지켰어요</h1>
     <p id="endText"></p>
-    <button id="restartBtn">↻ 다시 방어</button>
+    <button id="restartBtn">↻ 다시 도전</button>
+    <button id="endFreshBtn">↻ 처음부터 진격</button>
     <button id="endClose">홈으로</button>
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.31"></script>
+<script type="module" src="titan.js?v=2026.12.17.32"></script>
 </body>
 </html>
