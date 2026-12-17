@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.17.53';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.17.54';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -403,6 +403,54 @@ export function buildArena(THREE, opts = {}) {
     capI.setMatrixAt(i, dummy.matrix);
   }
   group.add(mtnI, capI);
+
+  /* 🏔️ v54 절차 지형 (릴스 DeWntyXxGzh 원리만 — 무거운 에셋 대신 인스턴싱·LOD):
+     언덕(납작한 원뿔 인스턴스)·강(굽은 띠 1메시)·바위 무리(인스턴스)를 울타리 밖에만 깔아요.
+     드로우콜 +3, 텍스처·모델 0, lite는 개수 절반. 걸어 다니는 광장은 평평하게 유지. */
+  {
+    const hillN = lite ? 14 : 26;
+    const hillI = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 9), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), hillN);
+    const hillCols = [0x5d8a4c, 0x6f9a55, 0x527a42, 0x7fae62].map((c) => new THREE.Color(c));
+    for (let i = 0; i < hillN; i++) {
+      const a = (i / hillN) * TAU + rnd(-0.12, 0.12), r = rnd(112, 158);
+      const w = rnd(16, 34), h = rnd(4, 11);
+      dummy.position.set(Math.cos(a) * r, h / 2 - 0.4, Math.sin(a) * r);
+      dummy.rotation.set(0, rnd(0, TAU), 0); dummy.scale.set(w, h, w * rnd(0.7, 1)); dummy.updateMatrix();
+      hillI.setMatrixAt(i, dummy.matrix); hillI.setColorAt(i, hillCols[i % 4]);
+    }
+    group.add(hillI);
+    // 강: 울타리 밖을 굽어 도는 띠 — 정점 색 그라데이션 1메시, 애니메이션 없음(가볍게)
+    const riverPts = [], riverCol = [], seg = lite ? 36 : 60;
+    const cDeep = new THREE.Color(0x3a7ca8), cShallow = new THREE.Color(0x8fd0e8);
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * TAU * 0.82 + 2.2, r = 118 + Math.sin(a * 3.1) * 14;
+      const cx = Math.cos(a) * r, cz = Math.sin(a) * r, wdt = 5.5 + Math.sin(a * 5) * 1.6;
+      const nx = Math.cos(a), nz = Math.sin(a);
+      riverPts.push(cx - nx * wdt, 0.045, cz - nz * wdt, cx + nx * wdt, 0.045, cz + nz * wdt);
+      const cc = cDeep.clone().lerp(cShallow, 0.5 + 0.5 * Math.sin(a * 7));
+      riverCol.push(cc.r, cc.g, cc.b, cc.r, cc.g, cc.b);
+    }
+    const riverGeo = new THREE.BufferGeometry();
+    riverGeo.setAttribute('position', new THREE.Float32BufferAttribute(riverPts, 3));
+    riverGeo.setAttribute('color', new THREE.Float32BufferAttribute(riverCol, 3));
+    const riverIdx = [];
+    for (let i = 0; i < seg; i++) { const b = i * 2; riverIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    riverGeo.setIndex(riverIdx); riverGeo.computeVertexNormals();
+    const river = new THREE.Mesh(riverGeo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.88 }));
+    group.add(river); disposables.push(riverGeo, river.material);
+    // 바위 무리: 강가·언덕 아래 큰 바위 인스턴스 (기존 작은 바위와 별개, 상한 고정)
+    const boulderN = lite ? 18 : 34;
+    const boulderI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), boulderN);
+    const bCols = [0x8a8f96, 0x9aa0a6, 0x7c828a].map((c) => new THREE.Color(c));
+    for (let i = 0; i < boulderN; i++) {
+      const a = rnd(0, TAU), r = rnd(96, 150), sc = rnd(1.2, 3.4);
+      dummy.position.set(Math.cos(a) * r, sc * 0.32, Math.sin(a) * r);
+      dummy.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+      dummy.scale.set(sc, sc * rnd(0.55, 0.85), sc); dummy.updateMatrix();
+      boulderI.setMatrixAt(i, dummy.matrix); boulderI.setColorAt(i, bCols[i % 3]);
+    }
+    group.add(boulderI);
+  }
 
   /* ── 울타리: 걸을 수 있는 타원 경계 ── */
   const fenceN = lite ? 130 : 200;

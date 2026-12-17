@@ -8,6 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
+import { paletteTone, FX_PALETTE } from './harmony.js?v=2026.12.17.54';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -103,6 +104,8 @@ export function createVfx(THREE, scene, opts = {}) {
     return (mix(0x2b, f.r * 255, 0.22) << 16) | (mix(0x1d, f.g * 255, 0.22) << 8) | mix(0x12, f.b * 255, 0.22);
   };
   const glow = getGlow(THREE);
+  /* 🎨 팔레트 통일: 이펙트 색을 현재 맵 안개색에 맞춰 눌러요 (노을이면 따뜻하게, 밤이면 푸르게) */
+  const pal = (c) => paletteTone(c, scene.fog ? scene.fog.color.getHex() : 0xcfe9f5);
   const onShake = opts.onShake || (() => { });
   let Q = opts.quality ?? 1;
   /* 🤫 조용한 조절(화면 효과 밀도): quiet 입자·섬광·메시 이펙트 상한을 낮춰 시끄럽지 않게 */
@@ -216,7 +219,7 @@ export function createVfx(THREE, scene, opts = {}) {
     }
     p.m.visible = true;
     p.m.position.copy(pos);
-    p.m.material.color.setHex(color);
+    p.m.material.color.setHex(pal(color));
     p.m.material.blending = o.normal ? THREE.NormalBlending : THREE.AdditiveBlending;
     p.a0 = o.normal ? (o.a ?? 1) : Math.min(o.a ?? 0.8, 0.85) * fxAlpha();   // 🌑 노출 캡
     p.m.material.opacity = p.a0;
@@ -306,7 +309,7 @@ export function createVfx(THREE, scene, opts = {}) {
   }
 
   function ring(pos, color, maxR = 3, dur = 0.5) {
-    return meshFx(G.ring, { color, opacity: 0.9 }, pos.clone().setY(0.08), { flat: true, scale: 0.75, grow: maxR - 0.75, dur });
+    return meshFx(G.ring, { color: pal(color), opacity: 0.9 }, pos.clone().setY(0.08), { flat: true, scale: 0.75, grow: maxR - 0.75, dur });
   }
   function castRing(pos, color) {
     meshFx(G.thinRing, { color, opacity: 0.85 }, pos.clone().setY(0.06), { flat: true, scale: 0.9, grow: 2.2, dur: 0.55, spin: 3 });
@@ -333,7 +336,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const uA = fxAlpha() * (_stacked ? 0.35 : 1);   // 🌑 같은 자리 연속 시전은 밝기를 확 낮춰 과노출 방지
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA } },
+      uniforms: { uC: { value: new THREE.Color(pal(color)) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA } },
       vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uT; uniform float uM;
         uniform float uA; float ringAt(float r, float rad, float w){ return smoothstep(w, 0.0, abs(r - rad)); }
@@ -379,7 +382,7 @@ export function createVfx(THREE, scene, opts = {}) {
     fx.push({ kind: 'clean', m, mat, t: 0, dur: 0.65, s0: 2.6 * scale });
     meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.6 * scale, grow: 2.4 * scale, dur: 0.4 });
     // 6 세로 후광 마법진 — 같은 셰이더 평면을 세워 대상 뒤 후광처럼
-    const haloMat = mat.clone(); haloMat.uniforms = { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA * 0.8 } };
+    const haloMat = mat.clone(); haloMat.uniforms = { uC: { value: new THREE.Color(pal(color)) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA * 0.8 } };
     const halo = new THREE.Mesh(G.plane, haloMat); halo.position.copy(pos).setY(1.5 * scale); halo.scale.setScalar(1.9 * scale); scene.add(halo);
     fx.push({ kind: 'clean', m: halo, mat: haloMat, t: 0, dur: 0.7, s0: 1.9 * scale });
     // 10 불씨 흡입 → 7 착탄 깨짐 파편
@@ -530,9 +533,28 @@ export function createVfx(THREE, scene, opts = {}) {
       hexes.add(panel);
     }
     m.add(hexes);
+    /* 🛡️ v54 Arcane Shield 재해석 (릴스 Dg4L2Z4N7i7 원리만 — 에셋 복사 없음):
+       육각 패널 + 서로 반대로 도는 룬 고리 2겹(눈금 셰이더 재사용 없이 얇은 고리+룬 점 인스턴스 상한) */
+    const runeMat = new THREE.MeshBasicMaterial({ color: FX_PALETTE.rune, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+    const runes = new THREE.Group();
+    for (let ringI = 0; ringI < 2; ringI++) {
+      const rr = radius * (1.12 + ringI * 0.16);
+      const hoop = new THREE.Mesh(G.thinRing, runeMat);
+      hoop.scale.setScalar(rr); hoop.rotation.x = Math.PI / 2 + (ringI ? 0.5 : -0.35); hoop.rotation.y = ringI * 1.1;
+      runes.add(hoop);
+      const dots = ringI ? 12 : 18;
+      for (let i = 0; i < dots; i++) {
+        const a = (i / dots) * TAU;
+        const dot = new THREE.Mesh(i % 3 ? G.hex : G.shard, runeMat);
+        dot.position.set(Math.cos(a) * rr, Math.sin(a) * rr * 0.32, Math.sin(a) * rr * 0.9);
+        dot.scale.setScalar(radius * (i % 3 ? 0.07 : 0.05));
+        runes.add(dot);
+      }
+    }
+    m.add(runes);
     m.visible = false;
     scene.add(m);
-    ward = { m, wire, hexes, hexMat, on: 0, hit: 0, radius };
+    ward = { m, wire, hexes, hexMat, runes, runeMat, on: 0, hit: 0, radius };
     return ward;
   }
   function setWard(on) { if (ward) ward.target = on ? 1 : 0; }
@@ -630,6 +652,10 @@ export function createVfx(THREE, scene, opts = {}) {
       }
       core.add(orbit);
       core.userData.orbit = orbit;
+      /* ❄️ juicy ice 8단계 중 ①②: 발사 순간 결정 팝(스쿼시→스트레치) + 냉기 링 */
+      core.userData.frostPop = 0;
+      ring(from.clone(), FX_PALETTE.frost, skill.size * 2.2, 0.35);
+      for (let i = 0; i < (Q ? 6 : 3); i++) { const a = (i / 6) * TAU; spark(from.clone(), i % 2 ? 0xffffff : FX_PALETTE.frost, { vx: Math.cos(a) * 2.4, vy: rnd(0.5, 2), vz: Math.sin(a) * 2.4, g: 2, life: 0.4, s: 0.22, bounce: false }); }
     } else {
       const ball = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: skill.col }));
       ball.scale.setScalar(skill.size * 0.8);
@@ -685,6 +711,11 @@ export function createVfx(THREE, scene, opts = {}) {
         if (Q && Math.random() < 0.4) spark(back, 0x3e342e, { normal: true, vx: rnd(-0.4, 0.4), vy: rnd(0.6, 1.4), vz: rnd(-0.4, 0.4), g: -0.6, life: rnd(0.6, 0.9), s: sz * rnd(1.2, 1.8), a: 0.32, bounce: false, shrink: -1.3 });
       } else if (style === 'frost') {
         core.userData.orbit.rotation.z += dt * (9 + 7 * clamp(skill.charge || 0, 0, 1));
+        /* ❄️ ③ 비행 스트레치 맥동 + ④ 궤도 결정 잔상(픽셀 다이아, 풀 상한) */
+        core.userData.frostPop = Math.min(1, (core.userData.frostPop || 0) + dt * 5);
+        const fp = core.userData.frostPop, stretch = 1 + Math.sin(fp * Math.PI) * 0.35 + Math.sin(L.t * 22) * 0.05;
+        core.scale.set(2 - stretch > 0.72 ? 2 - stretch : 0.72, 2 - stretch > 0.72 ? 2 - stretch : 0.72, stretch);
+        if (Q && Math.random() < 0.5) pixelSprite(core.position.clone(), FX_PALETTE.frostHi, 1, skill.size * 1.5, 0.32, -dir.x * 1.5, 0.3, -dir.z * 1.5, 4);
         const back = core.position.clone().addScaledVector(dir, -skill.size * 1.2);
         for (let i = 0; i < tailN; i++) {
           spark(back.clone().add(new THREE.Vector3(rnd(-0.25, 0.25), rnd(-0.25, 0.25), rnd(-0.25, 0.25))), Math.random() < 0.5 ? 0xffffff : 0xbfeaff, { vx: rnd(-0.6, 0.6), vy: rnd(-0.2, 0.6), vz: rnd(-0.6, 0.6), g: 3.2, life: rnd(0.45, 0.75), s: rnd(0.1, 0.2), a: 1, bounce: false, shrink: 0.1 });
@@ -963,9 +994,14 @@ export function createVfx(THREE, scene, opts = {}) {
     onShake(0.4 + 0.45 * power);
   }
 
-  /** ❄️ 서리 폭발: 땅에서 얼음 가시가 솟았다가 산산이 부서져요 */
+  /** ❄️ 서리 폭발 juicy 8단계 (릴스 DetoueoNkIr/Deff1_AtlFi 원리만):
+      ⑤ 착탄 플래시·히트 링 ⑥ 가시 솟음(오버슈트) ⑦ 결정 번짐 물결 ⑧ 산산조각+냉기 잔류.
+      발사 팝·스트레치·잔상은 projectile frost 쪽 ①~④. 전부 풀·상한·노출 캡 안. */
   function frostBurst(pos, radius = 2.6) {
-    flashLight(pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x9fe4ff, 9, 16, 0.35);
+    flashLight(pos.clone().add(new THREE.Vector3(0, 1, 0)), pal(FX_PALETTE.arcane), 9, 16, 0.35);
+    meshFx(G.thinRing, { color: 0xffffff, opacity: 0.85 }, pos.clone().setY(0.14), { flat: true, scale: 0.4, grow: radius * 1.5, dur: 0.32, spin: 2 });
+    pixelSprite(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), FX_PALETTE.frostHi, 1, radius * 1.7, 0.45, 0, 0.8, 0, 3);
+    for (let i = 0; i < (Q ? 10 : 5); i++) { const a = rnd(0, TAU); spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * radius * 0.5, rnd(0.2, 1), Math.sin(a) * radius * 0.5)), i % 2 ? 0xffffff : FX_PALETTE.frost, { vx: Math.cos(a) * rnd(3, 6), vy: rnd(2.5, 5.5), vz: Math.sin(a) * rnd(3, 6), g: 7, life: rnd(0.4, 0.8), s: rnd(0.14, 0.3), bounce: true }); }
     const ground = pos.clone().setY(0.06);
     const frost = meshFx(G.circle, { color: 0x8fd4ff, opacity: 0.5, blending: THREE.NormalBlending }, ground, { flat: true, scale: radius * 0.4, grow: radius * 0.75, dur: 1.6 });
     frost.m.renderOrder = 1;
@@ -1013,7 +1049,8 @@ export function createVfx(THREE, scene, opts = {}) {
 
   /** 🛡️ 결계에 맞고 튕겨 나가는 순간: 육각 막이 번쩍이고 불꽃이 반사 방향으로 튀어요 */
   function wardDeflect(pos, out, color = 0xbfeaff) {
-    const hex = meshFx(G.hex, { color, opacity: 0.85 }, pos, { scale: 0.5, grow: 1.4, dur: 0.32 });
+    const hex = meshFx(G.hex, { color: pal(color), opacity: 0.85 }, pos, { scale: 0.5, grow: 1.4, dur: 0.32 });
+    const hex2 = meshFx(G.hex, { color: FX_PALETTE.rune, opacity: 0.6 }, pos, { scale: 0.32, grow: 1.9, dur: 0.42, spin: 3 }); hex2.m.lookAt(pos.clone().add(out));
     hex.m.lookAt(pos.clone().add(out));
     const rim = meshFx(G.thinRing, { color: 0xffffff, opacity: 0.9 }, pos, { scale: 0.4, grow: 1.8, dur: 0.28 });
     rim.m.lookAt(pos.clone().add(out));
@@ -2816,7 +2853,7 @@ export function createVfx(THREE, scene, opts = {}) {
         e.m.scale.set(sc, sc * 0.7, sc);
         if (done) { if (e.pooled) { e.m.visible = false; chunkPool.push(e.m); chunkLive--; } else scene.remove(e.m); }
       } else if (e.kind === 'spikes') {
-        const grow = Math.min(1, e.t / 0.12);
+        const grow = Math.min(1.18, (e.t / 0.12)) * (e.t > 0.2 ? 1 - Math.min(0.18, (e.t - 0.2) * 0.9) : 1);   // ❄️ ⑥ 오버슈트 후 가라앉음
         const out = e.t > e.dur - 0.25 ? (e.dur - e.t) / 0.25 : 1;
         for (const sp of e.spikes) sp.scale.set(sp.userData.full.x * Math.max(0.01, out), sp.userData.full.y * grow * Math.max(0.01, out), sp.userData.full.z * Math.max(0.01, out));
         for (const cr of (e.creep || [])) { const cg = clamp((e.t - 0.08 - cr.userData.delay) / 0.16, 0, 1); cr.scale.set(cr.userData.w * Math.max(0.01, out), Math.max(0.01, cr.userData.h * cg * out), cr.userData.w * Math.max(0.01, out)); }
@@ -2904,6 +2941,12 @@ export function createVfx(THREE, scene, opts = {}) {
         ward.wire.rotation.y += dt * 0.6;
         ward.wire.material.opacity = 0.18 * ward.on + 0.4 * ward.hit;
         if (ward.hexes) { ward.hexes.rotation.y -= dt * 0.35; ward.hexMat.opacity = (0.1 * ward.on + 0.42 * ward.hit) * fxAlpha() + 0.04 * ward.on; }
+        if (ward.runes) {   // 🛡️ 룬 고리 반대 회전 + 맞으면 확 밝아지며 파동
+          ward.runes.rotation.y += dt * (0.9 + ward.hit * 3.2);
+          ward.runes.rotation.x = Math.sin(performance.now() / 1400) * 0.22;
+          ward.runes.scale.setScalar(1 + ward.hit * 0.14);
+          ward.runeMat.opacity = (0.34 * ward.on + 0.55 * ward.hit) * fxAlpha();
+        }
       }
       ward.hit = Math.max(0, ward.hit - dt * 3.2);
     }

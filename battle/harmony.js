@@ -13,6 +13,19 @@ export function inkTone(fogHex = 0xcfe9f5, groundHex = 0x6b8f4a) {
   return blendHex(blendHex(0x2b1d12, fogHex, 0.12), groundHex, 0.06);
 }
 export function paperTone(fogHex = 0xcfe9f5) { return blendHex(0xf6efdd, fogHex, 0.12); }
+/* 🎨 v54 이펙트 팔레트 통일 (릴스 DhDCicdNvcp 원리만 — 에셋·라이선스 복사 없음):
+   속성색을 게임 팔레트(먹선·종이·노을 금빛)에 맞춰 살짝 눌러 맵과 한 그림처럼 보이게.
+   manifest 숫자·pivot·정수 확대 원리는 픽셀 이펙트(12×12 맵·NearestFilter)에 이미 반영. */
+export const FX_PALETTE = {
+  fire: 0xff7a24, fireHi: 0xffd23e, frost: 0x8fd8ff, frostHi: 0xe8fbff,
+  arcane: 0x9fe4ff, rune: 0xffe9a8, danger: 0xff3b30, ink: 0x2b1d12, paper: 0xf6efdd,
+};
+/* 속성색을 맵 안개색 쪽으로 14% 당기고 종이색을 6% 섞어 과포화를 눌러요.
+   위험 예고색(붉은색)은 회피 가독성 때문에 건드리지 않아요. */
+export function paletteTone(color, fogHex = 0xcfe9f5) {
+  if (color === FX_PALETTE.danger || color === 0xff2a2a || color === 0xff102e) return color;
+  return blendHex(blendHex(color, fogHex, 0.14), FX_PALETTE.paper, 0.06);
+}
 /* 부드러운 접지 그림자: 바닥색 섞은 타원 + 옅은 해칭 (딱딱한 검은 빗금 대신) */
 export function softShadow(THREE, scale = 1, fogHex = 0xcfe9f5, groundHex = 0x6b8f4a) {
   const g = new THREE.Group(); g.rotation.x = -Math.PI / 2; g.position.y = 0.035;
