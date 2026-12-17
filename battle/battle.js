@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked } from './skills.js?v=2026.12.17.48';
-import { createVoice } from './voice.js?v=2026.12.17.48';
-import { createVfx } from './vfx.js?v=2026.12.17.48';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.48';
-import { createHands } from './gesture.js?v=2026.12.17.48';
-import { Sfx } from './audio.js?v=2026.12.17.48';
-import { createCompass } from './radar.js?v=2026.12.17.48';
-import { createAtmos } from './atmos.js?v=2026.12.17.48';
-import { createWeaveHands } from './weave.js?v=2026.12.17.48';
-import { createNoTouch } from './notouch.js?v=2026.12.17.48';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.48';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.48';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.48';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked } from './skills.js?v=2026.12.17.49';
+import { createVoice } from './voice.js?v=2026.12.17.49';
+import { createVfx } from './vfx.js?v=2026.12.17.49';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.49';
+import { createHands } from './gesture.js?v=2026.12.17.49';
+import { Sfx } from './audio.js?v=2026.12.17.49';
+import { createCompass } from './radar.js?v=2026.12.17.49';
+import { createAtmos } from './atmos.js?v=2026.12.17.49';
+import { createWeaveHands } from './weave.js?v=2026.12.17.49';
+import { createNoTouch } from './notouch.js?v=2026.12.17.49';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.49';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.49';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.49';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2056,8 +2056,8 @@ function castShadow(src='button'){
   const back=tp.clone().sub(from).setY(0); if(back.lengthSq()<.01)back.set(0,0,1); back.normalize();
   const dest=tp.clone().addScaledVector(back,2.2); dest.y=0;
   // 🌑 녹아 사라지기: 먹선 잔상 5겹 + 보라 링 + 검은 입자
-  for(let i=0;i<5;i++){ const p=from.clone().lerp(dest,i/4); B.vfx.ring(p.clone().setY(.12),i%2?0x8a5cff:0x1a1030,2.6-i*.25,.55); B.vfx.burst(p.clone().add(V(0,1.1,0)),i%2?0xb98cff:0x2a1a4a,14,1); }
-  B.vfx.cleanFx(from.clone().setY(0),0x8a5cff,3,1.7); B.vfx.cleanFx(dest.clone(),0x8a5cff,3,1.9);
+  for(let i=0;i<5;i++){ const p=from.clone().lerp(dest,i/4); B.vfx.ring(p.clone().setY(.12),i%2?0x8a5cff:0x1a1030,2.6-i*.25,.55); B.vfx.burst(p.clone().add(V(0,1.1,0)),i%2?0xb98cff:0x2a1a4a,8,0.8); }
+  B.vfx.cleanFx(dest.clone(),0x8a5cff,3,1.15); dimPulse(650,0.5);   // 🌑 v49 과노출 수정: cleanFx 겹침 제거 + 어둠 펄스로 먹선 대비
   B.player.pos.copy(dest); if(B.player.last)B.player.last.copy(dest); B.player.face=Math.atan2(tp.x-dest.x,tp.z-dest.z); B.player.castT=.55;
   if(window.mangaSfx)mangaSfx('스윽… 서걱!'); toast('🌑 18번 그림자 이동!',1200); buzz(HAPTIC.heavy); shake(.7);
   Sfx.skill&&Sfx.skill('slash');
@@ -2363,7 +2363,7 @@ function castDomainUlt(from = 'button') {
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   toast('💀 영역전개!', 2000); window.mangaFx && mangaFx('영역전개',1); if(window.mangaLine)mangaLine('나: “'+({archer:'하늘이여, 쏟아져라!',warrior:'땅이여, 갈라져라!'}[B.cls]||'하늘이 조각나는 걸 봐라!')+'”'); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
   const redEl = el('mb-konred');
-  if (redEl) { redEl.style.opacity = '1'; clearTimeout(castDomainUlt._rt); castDomainUlt._rt = setTimeout(() => { redEl.style.opacity = '0'; }, 4200); }
+  if (redEl) { redEl.style.opacity = '0.72'; clearTimeout(castDomainUlt._rt); castDomainUlt._rt = setTimeout(() => { redEl.style.opacity = '0'; }, 4200); }   // 🌑 v49 노출 캡
   const cls = B.cls || 'mage';
   const onHit = (stage) => {
     const power = cls === 'archer' ? 0.38 : stage === 1 ? 1 : cls === 'warrior' ? 0.5 : 0.45;
@@ -2588,7 +2588,7 @@ export async function open(opts = {}) {
   B.renderer.setPixelRatio(B.dpr);
   B.renderer.outputEncoding = THREE.sRGBEncoding;
   B.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  B.renderer.toneMappingExposure = 1.02;
+  B.renderer.toneMappingExposure = 0.97;   // 🌑 v49 노출 캡(배경 밝기 상한)
   B.renderer.shadowMap.enabled = B.tier.shadow;
   B.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   resize();
@@ -4589,7 +4589,7 @@ function hitPlayer(dmg, quiet = false) {
     if (!quiet) dmgText(B.player.pos.clone().add(V(0, 2.0, 0)), `-${d}`, '#ff9a9a', true);
     if (!quiet) {
       Sfx.hurt();
-      const f = el('mb-flash'); if (f) { f.style.opacity = '0.85'; setTimeout(() => { f.style.opacity = '0'; }, 120); }
+      const f = el('mb-flash'); if (f) { f.style.opacity = '0.45'; setTimeout(() => { f.style.opacity = '0'; }, 120); }   // 🌑 v49 노출 캡
       shake(0.7);
     }
   }

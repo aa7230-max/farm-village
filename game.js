@@ -3849,7 +3849,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.48');
+      const mod = await import('./battle/voice.js?v=2026.12.17.49');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4091,7 +4091,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.48');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.49');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4327,6 +4327,12 @@ function strikeAt(x, z, dmg) {
 /* ================= 경험치 · 레벨업 · 유물 ================= */
 const FX_COLS = [0xffd84d, 0xff8ad8, 0x7de8ff, 0xb8ff7a, 0xffffff];
 function screenFlash(bg, alpha, dur) {
+  // 🌑 v49 노출 캡: 조용히/보통/화려하게 + 번쩍임 끄기에 연동해 화면 플래시 상한
+  try {
+    const calm = localStorage.getItem('mb-calm') || 'normal';
+    const noFlash = document.body.classList.contains('pot-noflash') || !!JSON.parse(localStorage.getItem('pot-access-v1') || '{}').flashOff;
+    alpha = Math.min(alpha, noFlash ? 0.08 : calm === 'quiet' ? 0.16 : calm === 'flashy' ? 0.42 : 0.28);
+  } catch (e) { alpha = Math.min(alpha, 0.28); }
   const f = document.createElement('div');
   f.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50;mix-blend-mode:screen;background:' + bg + ';opacity:' + alpha;
   document.body.appendChild(f);
@@ -6015,7 +6021,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.48';
+const APP_VERSION = '2026.12.17.49';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

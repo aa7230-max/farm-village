@@ -109,6 +109,19 @@ export function createVfx(THREE, scene, opts = {}) {
   let calm = 'normal'; try { const v = localStorage.getItem('mb-calm'); if (['quiet','normal','flashy'].includes(v)) calm = v; } catch (e) {}
   let lineMode = false; try { lineMode = localStorage.getItem('farm-char-style') !== 'sward'; } catch (e) {}
   const calmMul = () => (calm === 'quiet' ? 0.45 : calm === 'flashy' ? 1.25 : 1) * (lineMode ? 1.55 : 1);   // ✏️ 라인 모드: 캐릭터가 가벼운 만큼 입자·섬광을 더 화려하게(상한은 calmMul로 함께 관리)
+  /* 🌑 노출 캡(v49): 가산 블렌딩 이펙트가 겹치면 화면 전체가 하얗게 날아가 캐릭터·맵이 안 보여요.
+     밝기 배율을 조용히/보통/화려하게와 접근성 '번쩍임 끄기'에 연동해 모든 섬광·라이트·입자에 상한을 걸어요. */
+  let _flashOffCache = { t: 0, v: false };
+  const flashOff = () => {
+    const now = performance.now();
+    if (now - _flashOffCache.t < 1000) return _flashOffCache.v;
+    let v = false;
+    try { v = document.body.classList.contains('pot-noflash') || !!JSON.parse(localStorage.getItem('pot-access-v1') || '{}').flashOff; } catch (e) {}
+    _flashOffCache = { t: now, v };
+    return v;
+  };
+  const fxAlpha = () => (flashOff() ? 0.3 : calm === 'quiet' ? 0.5 : calm === 'flashy' ? 0.92 : 0.72);   // 가산 이펙트 알파 배율 상한
+  const lightCap = () => (flashOff() ? 2.2 : calm === 'quiet' ? 3.2 : calm === 'flashy' ? 7.5 : 5.2);   // 점광원 세기 상한
   const Q0 = Q; let frameEma = 16, qCool = 0;   // 프레임이 느려지면 자동으로 품질을 낮춰요               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
   const owned = [];                         // dispose 대상(공유 기하·재질)
@@ -156,9 +169,10 @@ export function createVfx(THREE, scene, opts = {}) {
     const l = lightPool.find((x) => x.intensity <= 0.001 && !fx.some((e) => e.kind === 'light' && e.m === x));
     if (!l) return;
     lights++;
-    l.color.setHex(color); l.distance = dist; l.intensity = peak;
+    const capped = Math.min(peak, lightCap());   // 🌑 노출 캡: 영역전개 14~15 같은 과한 세기도 상한 안에서
+    l.color.setHex(color); l.distance = Math.min(dist, 42); l.intensity = capped;
     l.position.copy(pos);
-    fx.push({ kind: 'light', m: l, t: 0, dur, peak });
+    fx.push({ kind: 'light', m: l, t: 0, dur, peak: capped });
   }
   /* 첫 스킬 셰이더 컴파일 히치 방지: 대표 재질을 장면에 잠깐 넣고 미리 컴파일 */
   let warmed = false;
@@ -204,8 +218,8 @@ export function createVfx(THREE, scene, opts = {}) {
     p.m.position.copy(pos);
     p.m.material.color.setHex(color);
     p.m.material.blending = o.normal ? THREE.NormalBlending : THREE.AdditiveBlending;
-    p.m.material.opacity = o.a ?? 1;
-    p.a0 = o.a ?? 1;
+    p.a0 = o.normal ? (o.a ?? 1) : Math.min(o.a ?? 0.8, 0.85) * fxAlpha();   // 🌑 노출 캡
+    p.m.material.opacity = p.a0;
     p.s0 = o.s ?? 0.6;
     p.m.scale.setScalar(p.s0);
     p.v.set(o.vx || 0, o.vy || 0, o.vz || 0);
@@ -251,12 +265,13 @@ export function createVfx(THREE, scene, opts = {}) {
   /* ── 일반 메시 이펙트 (공유 기하 + 이펙트마다 재질 하나) ── */
   function meshFx(geo, matOpts, pos, o = {}) {
     if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts)));
+    const cappedOp = Math.min(matOpts.opacity ?? 0.9, 0.8) * fxAlpha();   // 🌑 노출 캡
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts, { opacity: cappedOp })));
     m.position.copy(pos);
     if (o.flat) m.rotation.x = -Math.PI / 2;
     if (o.scale) m.scale.setScalar(o.scale);
     scene.add(m);
-    const e = { kind: 'mesh', m, t: 0, dur: o.dur || 0.5, a0: matOpts.opacity ?? 0.9, grow: o.grow || 0, s0: o.scale || 1, spin: o.spin || 0, tick: o.tick || null };
+    const e = { kind: 'mesh', m, t: 0, dur: o.dur || 0.5, a0: cappedOp, grow: o.grow || 0, s0: o.scale || 1, spin: o.spin || 0, tick: o.tick || null };
     fx.push(e);
     return e;
   }
@@ -309,14 +324,19 @@ export function createVfx(THREE, scene, opts = {}) {
   }
   /* ✨ 깔끔한 실루엣 연출 — 셰이더 링 + 그라데이션 스프라이트 + 얇은 궤적 + 소수 입자.
      무거운 모델·텍스처 없이 강한 대비만으로 스킬마다 다르게 보여요. mode: 0링 1육각 2소용돌이 3발톱 4돔 5번개 */
+  let _lastClean = { t: -1e9, x: 0, z: 0 };
   function cleanFx(pos, color, mode = 0, scale = 1) {
     if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return;
+    const _nowC = performance.now();
+    const _stacked = _nowC - _lastClean.t < 180 && Math.hypot(pos.x - _lastClean.x, pos.z - _lastClean.z) < 9;
+    _lastClean = { t: _nowC, x: pos.x, z: pos.z };
+    const uA = fxAlpha() * (_stacked ? 0.35 : 1);   // 🌑 같은 자리 연속 시전은 밝기를 확 낮춰 과노출 방지
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode } },
+      uniforms: { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA } },
       vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uT; uniform float uM;
-        float ringAt(float r, float rad, float w){ return smoothstep(w, 0.0, abs(r - rad)); }
+        uniform float uA; float ringAt(float r, float rad, float w){ return smoothstep(w, 0.0, abs(r - rad)); }
         void main(){ float r = length(vP); float a = atan(vP.y, vP.x);
           float spin = a + uT * 2.6; float spin2 = a - uT * 1.7;
           // 다겹 마법진: 바깥·중간·안쪽 고리 + 룬 눈금 + 육각 궤적 (평면 1장 셰이더)
@@ -344,7 +364,7 @@ export function createVfx(THREE, scene, opts = {}) {
           else if (uM > 4.5) pat = step(0.55, abs(sin(a * 4.0 + r * 6.0)));
           float glow = smoothstep(1.0, 0.0, r) * 0.18;
           float gold = ticks + ticks2 + hex * 0.8 + arc1 + arc2 * 0.8;
-          float alpha = ((outer + mid + inner) * pat * 0.9 + core + gold * 0.85 + spokes * 0.35 + rays * 0.55 + halo + glow) * (1.0 - uT);
+          float alpha = min(((outer + mid + inner) * pat * 0.9 + core + gold * 0.85 + spokes * 0.35 + rays * 0.55 + halo + glow) * (1.0 - uT), 0.6) * uA;   // 🌑 노출 캡
           if (alpha < 0.01) discard;
           vec3 col = mix(uC, vec3(1.0, 0.84, 0.45), clamp(gold, 0.0, 1.0) * 0.75);
           if (uC.r > 0.7 && uC.g < 0.75 && uC.b < 0.45) col = mix(mix(vec3(1.0), vec3(1.0,0.8,0.25), smoothstep(0.0,0.45,uT)), vec3(0.85,0.16,0.05), smoothstep(0.45,1.0,uT));   // 8 불꽃 식음
@@ -359,7 +379,7 @@ export function createVfx(THREE, scene, opts = {}) {
     fx.push({ kind: 'clean', m, mat, t: 0, dur: 0.65, s0: 2.6 * scale });
     meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.6 * scale, grow: 2.4 * scale, dur: 0.4 });
     // 6 세로 후광 마법진 — 같은 셰이더 평면을 세워 대상 뒤 후광처럼
-    const haloMat = mat.clone(); haloMat.uniforms = { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode } };
+    const haloMat = mat.clone(); haloMat.uniforms = { uC: { value: new THREE.Color(color) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA * 0.8 } };
     const halo = new THREE.Mesh(G.plane, haloMat); halo.position.copy(pos).setY(1.5 * scale); halo.scale.setScalar(1.9 * scale); scene.add(halo);
     fx.push({ kind: 'clean', m: halo, mat: haloMat, t: 0, dur: 0.7, s0: 1.9 * scale });
     // 10 불씨 흡입 → 7 착탄 깨짐 파편
@@ -367,8 +387,8 @@ export function createVfx(THREE, scene, opts = {}) {
     for (let i = 0; i < (Q ? 6 : 3); i++) { const a = (i / 6) * TAU; meshFx(G.crescent, { color: i % 2 ? 0xffffff : color, opacity: 0.9 }, pos.clone().add(new THREE.Vector3(Math.cos(a) * scale, 0.7, Math.sin(a) * scale)), { scale: 0.35 * scale, grow: 0.4 * scale, dur: 0.45, spin: 6 }); }
     // 9 아지랑이 왜곡 링 (보통 품질 이상만 — 패드 가볍게)
     if (Q >= 1) meshFx(G.thinRing, { color: 0xffffff, opacity: 0.22 }, pos.clone().setY(0.5), { flat: true, scale: 1.1 * scale, grow: 0.8 * scale, dur: 0.8, spin: 1.2 });
-    spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 3.2 * scale, a: 0.55, bounce: false, shrink: -0.4 });
-    const n = Q >= 2 ? 30 : Q ? 22 : 12;   // 🔥 불 튀기기 — 크고 많이, 주황·금·흰 불티가 확 튀어요
+    spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 2.0 * scale, a: 0.34, bounce: false, shrink: -0.4 });   // 🌑 코어 축소
+    const n = Math.round((Q >= 2 ? 30 : Q ? 22 : 12) * (calm === 'quiet' ? 0.5 : calm === 'flashy' ? 1 : 0.8));   // 🔥 불 튀기기 — 크고 많이, 주황·금·흰 불티가 확 튀어요
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2); spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.1 * scale, rnd(0.1, 0.9), Math.sin(a) * 1.1 * scale)), [0xff5a1e, 0xffa02e, 0xffd23e, 0xffffff][i % 4], { vx: Math.cos(a) * rnd(3.5, 6.5), vy: rnd(2.5, 5.5), vz: Math.sin(a) * rnd(3.5, 6.5), g: 4.5, life: rnd(0.5, 0.95), s: rnd(0.4, 0.75), bounce: true }); }
     for (let i = 0; i < (Q ? 10 : 5); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * scale, rnd(0.2, 1.4), rnd(-1, 1) * scale)), i % 2 ? 0xff7a1e : 0xffc23e, { vx: rnd(-0.8, 0.8), vy: rnd(2, 4), vz: rnd(-0.8, 0.8), g: -0.6, life: rnd(0.8, 1.4), s: rnd(0.3, 0.55), bounce: false });   // 솟구치는 불씨
     pixelFx(pos, color, mode, scale);
@@ -407,15 +427,15 @@ export function createVfx(THREE, scene, opts = {}) {
     let sp = pixelPool.pop();
     if (!sp) { sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(sp); }
     sp.material.map = pixelTex[kind % pixelTex.length];
-    sp.material.color.set(color); sp.material.opacity = 0.95; sp.material.rotation = rnd(-0.4, 0.4);
+    sp.material.color.set(color); sp.material.opacity = 0.72 * fxAlpha(); sp.material.rotation = rnd(-0.4, 0.4);   // 🌑 노출 캡
     sp.position.copy(pos); sp.visible = true; pixelLive++;
-    fx.push({ kind: 'pixel', m: sp, t: 0, dur, s0: scale, vx, vy, vz, spin: spin || 0, a0: 0.95 });
+    fx.push({ kind: 'pixel', m: sp, t: 0, dur, s0: scale, vx, vy, vz, spin: spin || 0, a0: 0.72 * fxAlpha() });
   }
   function pixelFx(pos, color, mode = 0, scale = 1) {
     const kind = [0, 1, 2, 3, 4, 5][mode] ?? 0;
     const c = pos.clone(); c.y += 1.1 * scale;
-    pixelSprite(c, 0xffffff, kind, 3.2 * scale, 0.6, 0, 0.6, 0, mode === 2 ? 7 : 1.5);
-    pixelSprite(c, mode === 3 ? 0xff102e : color, kind, 4.6 * scale, 0.75, 0, 0.4, 0, mode === 2 ? -5 : -1);
+    pixelSprite(c, 0xffffff, kind, 2.1 * scale, 0.6, 0, 0.6, 0, mode === 2 ? 7 : 1.5);   // 🌑 흰 코어 축소
+    pixelSprite(c, mode === 3 ? 0xff102e : color, kind, 3.0 * scale, 0.75, 0, 0.4, 0, mode === 2 ? -5 : -1);
     const n = Q ? 6 : 3;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
@@ -434,13 +454,13 @@ export function createVfx(THREE, scene, opts = {}) {
     ring(pos, 0xffffff, 2.2 + 2.6 * power, 0.45);   // 이중 충격파
     if (Q >= 1) {   // ✨ 보통 품질부터: 하얀 충격파 + 빛기둥 (풀·동시 상한 안에서만)
       meshFx(G.thinRing, { color: 0xffffff, opacity: 0.75 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 3.6 * power, dur: 0.36 });
-      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.34, s: 3.8 * power, a: 0.65, bounce: false, shrink: -0.3 });
+      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.34, s: 2.4 * power, a: 0.4, bounce: false, shrink: -0.3 });   // 🌑 노출 캡
     }
     if (Q >= 2) {
       // ✨ 고화질: 하얀 충격파 고리 + 솟구치는 빛기둥 + 천천히 떠오르는 불씨
       meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 4.2 * power, dur: 0.38 });
-      spark(pos.clone().setY(pos.y + 1.1), 0xffffff, { g: 0, life: 0.22, s: 3.4 * power, bounce: false, shrink: -0.6 });
-      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.42, s: 4.6 * power, a: 0.7, bounce: false, shrink: -0.3 });
+      spark(pos.clone().setY(pos.y + 1.1), 0xffffff, { g: 0, life: 0.22, s: 2.2 * power, a: 0.45, bounce: false, shrink: -0.6 });
+      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.42, s: 2.8 * power, a: 0.42, bounce: false, shrink: -0.3 });
       for (let i = 0; i < Math.round(8 * power); i++) {
         spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * power, rnd(0.2, 1.2), rnd(-1, 1) * power)), color,
           { vx: rnd(-0.6, 0.6), vy: rnd(1.2, 2.6), vz: rnd(-0.6, 0.6), g: -0.4, life: rnd(0.9, 1.6), s: rnd(0.18, 0.34), bounce: false, shrink: 0.3 });
