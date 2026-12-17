@@ -1381,7 +1381,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const mats = [];
     const bas = (c, op = 0.95, add = true) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
     const lam = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); mats.push(m); return m; };
-    const galaxyMat = () => { const m = new THREE.MeshBasicMaterial({ map: getDiskTex(THREE), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const galaxyMat = () => { const m = new THREE.MeshBasicMaterial({ map: getDiskTex(THREE), color: 0x7a3a1a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
     const skyY = R * 3.1;
     const hole = new THREE.Mesh(G.circle, bas(0x07030f, 0.98, false));
     hole.rotation.x = -Math.PI / 2; hole.position.y = 0.06; hole.scale.setScalar(R); g.add(hole);
@@ -1391,7 +1391,7 @@ export function createVfx(THREE, scene, opts = {}) {
     mats.push(shaft.geometry); shaft.position.y = -R * 0.5; g.add(shaft);
     const rings = [];
     for (let i = 0; i < 3; i++) {
-      const r = new THREE.Mesh(G.thinRing, bas(i % 2 ? 0xb06bff : 0x7fe8ff, 0.9 - i * 0.18));
+      const r = new THREE.Mesh(G.thinRing, bas([0xff6a1a, 0xff2a1a, 0xffb03a][i], 0.95 - i * 0.15));   // 🔥 불타는 림 다층 링
       r.rotation.x = -Math.PI / 2; r.position.y = 0.16 + i * 0.07; r.scale.setScalar(R * (1 - i * 0.24));
       g.add(r); rings.push(r);
     }
@@ -1400,7 +1400,7 @@ export function createVfx(THREE, scene, opts = {}) {
     for (let i = 0; i < rimN; i++) {
       const a = (i / rimN) * TAU;
       for (const [yy, rr, ss] of [[0.18, R * 1.02, 1], [skyY, R * 0.82, 0.8]]) {
-        const tooth = new THREE.Mesh(G.shard, bas(i % 2 ? 0xffffff : 0x8fd8ff, 0.92));
+        const tooth = new THREE.Mesh(G.shard, bas(i % 3 === 0 ? 0xffe9b0 : i % 2 ? 0xff7a24 : 0xff3a1a, 0.95));   // 찢어진 불꽃 테두리
         tooth.scale.set(R * 0.07 * ss, R * 0.19 * ss, R * 0.04 * ss);
         tooth.position.set(Math.cos(a) * rr, yy, Math.sin(a) * rr);
         tooth.rotation.set(0, -a, (i % 2 ? 0.5 : -0.5));
@@ -1414,13 +1414,28 @@ export function createVfx(THREE, scene, opts = {}) {
     const skyGalaxy = new THREE.Mesh(G.circle, galaxyMat());
     skyGalaxy.rotation.x = Math.PI / 2; skyGalaxy.position.y = -0.08; skyGalaxy.scale.setScalar(R * 0.84); sky.add(skyGalaxy);
     for (let i = 0; i < 2; i++) {
-      const r = new THREE.Mesh(G.thinRing, bas(i ? 0xb06bff : 0xffffff, 0.9 - i * 0.2));
+      const r = new THREE.Mesh(G.thinRing, bas(i ? 0xff3a1a : 0xffb03a, 0.95 - i * 0.15));
       r.rotation.x = Math.PI / 2; r.position.y = -0.12 - i * 0.08; r.scale.setScalar(R * (0.86 - i * 0.2));
       sky.add(r); rings.push(r);
     }
+    // 🔥 반대 회전 룬 링 이중 — 바닥은 시계, 하늘은 반시계로 돌아 깊이감이 생겨요(공유 도형)
+    const runeRings = [];
+    for (const [yy, rr, flip] of [[0.24, R * 1.14, 1], [skyY - 0.2, R * 0.94, -1]]) {
+      const rrG = new THREE.Group(); rrG.position.y = yy; g.add(rrG);
+      const n = Q ? 16 : 10;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        const rune = new THREE.Mesh(G.box, bas(i % 2 ? 0xffb03a : 0xff5a1a, 0.9));
+        rune.scale.set(R * 0.045, 0.05, R * (i % 3 ? 0.1 : 0.17));
+        rune.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr);
+        rune.rotation.y = -a + Math.PI / 2;
+        rrG.add(rune);
+      }
+      runeRings.push({ g: rrG, flip });
+    }
     const arms = new THREE.Group(); g.add(arms);
     for (let i = 0; i < 4; i++) {
-      const arm = new THREE.Mesh(G.box, bas(i % 2 ? 0x9b6bff : 0x3a7bff, 0.7));
+      const arm = new THREE.Mesh(G.box, bas(i % 2 ? 0x8a1a08 : 0xff6a1a, 0.75));   // 어둠 속 불꽃 팔
       arm.scale.set(R * 0.85, 0.09, R * 0.16);
       const a = (i / 4) * TAU;
       arm.position.set(Math.cos(a) * R * 0.55, 0.2, Math.sin(a) * R * 0.55);
@@ -1443,16 +1458,18 @@ export function createVfx(THREE, scene, opts = {}) {
     }
     // 잔해·별이 두 포털 사이를 계속 루프해요 (메시 재사용, 입자 추가 없음)
     const loopers = [];
-    for (let i = 0; i < (Q ? 9 : 5); i++) {
-      const star = new THREE.Mesh(G.shard, bas(i % 3 ? 0xbfd9ff : 0xffffff, 0.95));
+    for (let i = 0; i < (Q ? 14 : 8); i++) {
+      const star = new THREE.Mesh(G.shard, bas(i % 3 === 0 ? 0xffe9b0 : i % 3 === 1 ? 0xff7a24 : 0xff3a1a, 0.95));   // 불티·별 루프 밀도감
       star.scale.setScalar(R * (i % 3 ? 0.055 : 0.085));
       g.add(star);
-      loopers.push({ m: star, a: rnd(0, TAU), ph: i / 9, sp: rnd(0.32, 0.48) });
+      const trail = new THREE.Mesh(G.box, bas(0xff6a1a, 0.5));   // 낙하 궤적 트레일(공유 도형, 풀 상한 안)
+      trail.scale.set(R * 0.03, R * 0.34, R * 0.03); g.add(trail);
+      loopers.push({ m: star, trail, a: rnd(0, TAU), ph: i / 14, sp: rnd(0.32, 0.48) });
     }
     scene.add(g);
-    const e = { kind: 'sinkhole', m: g, mats, hole, galaxy, sky, skyGalaxy, skyY, shaft, rings, arms, rocks, loopers, t: 0, dur: 6.1, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null, onHit: o.onHit || null, dropPos: o.dropPos ? o.dropPos.clone().setY(0) : pos.clone().setY(0) };
+    const e = { kind: 'sinkhole', m: g, mats, hole, galaxy, sky, skyGalaxy, skyY, shaft, rings, runeRings, arms, rocks, loopers, t: 0, dur: 6.1, R, pos: pos.clone().setY(0), stage: 0, onSwallow: o.onSwallow || null, onDrop: o.onDrop || null, onHit: o.onHit || null, dropPos: o.dropPos ? o.dropPos.clone().setY(0) : pos.clone().setY(0) };
     fx.push(e); sinkLive = e;
-    flashLight(pos.clone().add(new THREE.Vector3(0, 2, 0)), 0x9b6bff, 8, 26, 0.8);
+    flashLight(pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xff6a1a, 8, 26, 0.8);
     return e;
   }
   const SINK_EVENTS = [[0.62, 'swallow', 1], [1.72, 'drop', 1], [2.42, 'swallow', 2], [3.52, 'drop', 2], [4.22, 'swallow', 3], [5.32, 'drop', 3]];
@@ -1470,6 +1487,7 @@ export function createVfx(THREE, scene, opts = {}) {
     e.sky.rotation.y += dt * 0.9 * loopBoost;
     e.rings.forEach((r, i) => { r.rotation.z += dt * (i % 2 ? -3.2 : 2.5) * loopBoost; });
     e.shaft.rotation.y += dt * 1.8;
+    for (const rr of e.runeRings || []) rr.g.rotation.y += dt * 1.7 * rr.flip * loopBoost;   // 반대 회전 룬 링
     for (const rk of e.rocks) {
       rk.a += dt * rk.sp * 1.5 * loopBoost;
       rk.r -= dt * R * 0.3;
@@ -1484,28 +1502,31 @@ export function createVfx(THREE, scene, opts = {}) {
       lp.a += dt * (2 + loopBoost);
       lp.m.position.set(Math.cos(lp.a) * rr, Math.max(0.25, y), Math.sin(lp.a) * rr);
       lp.m.rotation.x += dt * 5; lp.m.rotation.y += dt * 4;
+      if (lp.trail) { lp.trail.position.copy(lp.m.position); lp.trail.position.y += (k < 0.5 ? -1 : 1) * R * 0.2; lp.trail.material.opacity = 0.28 + 0.3 * Math.sin(k * Math.PI); }
     }
     while (e.stage < SINK_EVENTS.length && t >= SINK_EVENTS[e.stage][0]) {
       const [, kind, loop] = SINK_EVENTS[e.stage]; e.stage++;
       if (kind === 'swallow') {
         if (e.onSwallow) e.onSwallow(loop);
         onShake(0.9 + loop * 0.25);
-        flashLight(e.pos.clone().add(new THREE.Vector3(0, 2, 0)), 0x7a5cff, 7 + loop * 2, 26, 0.5);
+        flashLight(e.pos.clone().add(new THREE.Vector3(0, 2, 0)), 0xff5a1a, 7 + loop * 2, 26, 0.5);
+        burst(e.pos.clone().setY(0.6), 0xff7a24, 12, 2.2);   // 삼킬 때 불티 흡입
       } else {
         const at = loop >= 3 ? e.dropPos : e.pos;
-        explosion(at.clone().setY(0.7), 0x8a6bff, 1.7 + loop * 0.5);
-        burst(at.clone().setY(0.5), loop >= 3 ? 0x8a7a66 : 0xbfd9ff, loop >= 3 ? 30 : 14, 2 + loop * 0.5);
-        ring(at.clone(), 0x7fe8ff, R * (1.6 + loop * 0.4), 0.8);
-        flashLight(at.clone().add(new THREE.Vector3(0, 3, 0)), 0x9b6bff, 9 + loop * 3, 36, 0.6);
+        explosion(at.clone().setY(0.7), 0xff6a1a, 1.7 + loop * 0.5);
+        burst(at.clone().setY(0.5), loop >= 3 ? 0x8a7a66 : 0xffb03a, loop >= 3 ? 30 : 16, 2 + loop * 0.5);
+        ring(at.clone(), 0xff7a24, R * (1.6 + loop * 0.4), 0.8);   // 착지 충격파 이중 링
+        ring(at.clone(), 0xffe9b0, R * (1.05 + loop * 0.3), 0.55);
+        flashLight(at.clone().add(new THREE.Vector3(0, 3, 0)), 0xff7a24, 9 + loop * 3, 36, 0.6);
         if (e.onDrop) e.onDrop(loop);
         else if (loop >= 3 && e.onHit) e.onHit(loop);   // 온라인 재생도 마지막 낙하에 판정
         onShake(1.1 + loop * 0.45);
       }
     }
-    if (Q && t > 0.3 && t < 5.5 && Math.random() < dt * 20) {   // 흡입 빛 (풀 상한 안, 쾌적 우선)
+    if (Q && t > 0.3 && t < 5.5 && Math.random() < dt * 27) {   // 불티 밀도감(풀 상한 안)   // 흡입 빛 (풀 상한 안, 쾌적 우선)
       const a = rnd(0, TAU), r = rnd(R * 0.7, R * 1.25);
       spark(e.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, rnd(0.15, 1.4), Math.sin(a) * r)),
-        Math.random() < 0.5 ? 0xb06bff : 0x7fe8ff, { life: rnd(0.5, 0.9), s: rnd(0.16, 0.42), a: 0.85, bounce: false, attract: e.pos.clone().setY(0.25) });
+        Math.random() < 0.55 ? 0xff7a24 : Math.random() < 0.8 ? 0xffb03a : 0xff3a1a, { life: rnd(0.5, 0.9), s: rnd(0.16, 0.42), a: 0.9, bounce: false, attract: e.pos.clone().setY(0.25) });
     }
     if (t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); if (sinkLive === e) sinkLive = null; return true; }
     return false;
@@ -1521,22 +1542,26 @@ export function createVfx(THREE, scene, opts = {}) {
     const g = new THREE.Group(); g.position.copy(pos);
     const mats = [];
     const bas = (c, op = 0.95, add = true) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
-    const galaxyMat = (op) => { const m = new THREE.MeshBasicMaterial({ map: getDiskTex(THREE), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
+    const galaxyMat = (op) => { const m = new THREE.MeshBasicMaterial({ map: getDiskTex(THREE), color: 0x6a3a22, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
     const cuts = [];
     for (let c = 0; c < 6; c++) {   // X자 2연(균열 상세) + 변형 4연(가볍게)
       const cut = new THREE.Group();
       const main = c < 2;
-      const glow = new THREE.Mesh(G.box, bas(0x4a3fd8, 0.26));
+      const glow = new THREE.Mesh(G.box, bas(0x3a0d04, 0.5));   // 검은 후광(어둠 레이어)
       glow.scale.set(R * 3.7, R * 0.5, 0.03); cut.add(glow);   // 보라 후광
+      const dark = new THREE.Mesh(G.circle, bas(0x050208, 0.96, false));
+      dark.scale.set(R * 1.95, R * 0.36, 1); dark.position.z = -0.015; cut.add(dark);   // 검은 중심 이중 레이어
       const galaxy = new THREE.Mesh(G.circle, galaxyMat(0.72));
-      galaxy.scale.set(R * 1.85, R * 0.3, 1); cut.add(galaxy);   // 길쭉한 은하 균열
+      galaxy.scale.set(R * 1.85, R * 0.3, 1); cut.add(galaxy);   // 길쭉한 어두운 은하 균열
+      const rim = new THREE.Mesh(G.box, bas(0xff6a1a, 0.85));
+      rim.scale.set(R * (main ? 3.55 : 3.05), R * 0.16, 0.02); rim.position.z = -0.01; cut.add(rim);   // 불타는 가장자리
       const core = new THREE.Mesh(G.box, bas(0xffffff, 0.98));
       core.scale.set(R * (main ? 3.5 : 3.0), R * (main ? 0.07 : 0.045), 0.05); cut.add(core);   // 흰 코어
       if (main) {
         // 톱니 흰 외곽선 — 위아래로 번갈아 솟은 빛 조각
         const teeth = Q ? 9 : 6;
         for (let i = 0; i < teeth; i++) {
-          const tooth = new THREE.Mesh(G.shard, bas(i % 2 ? 0xffffff : 0x9fd8ff, 0.95));
+          const tooth = new THREE.Mesh(G.shard, bas(i % 3 === 0 ? 0xffe9b0 : i % 2 ? 0xff7a24 : 0xff3a1a, 0.95));
           const x = (i / (teeth - 1) - 0.5) * R * 3.3;
           tooth.scale.set(R * 0.07, R * (0.22 + (i % 3) * 0.09), 0.04);
           tooth.position.set(x, (i % 2 ? 1 : -1) * R * 0.3, 0.02);
@@ -1545,13 +1570,13 @@ export function createVfx(THREE, scene, opts = {}) {
         }
         // 모션 라인 — 균열과 평행하게 흐르는 얇은 빛줄기
         for (let i = 0; i < 3; i++) {
-          const line = new THREE.Mesh(G.box, bas(i % 2 ? 0x7fe8ff : 0xb98cff, 0.75));
+          const line = new THREE.Mesh(G.box, bas(i % 2 ? 0xffb03a : 0xff5a1a, 0.8));
           line.scale.set(R * (1.7 + i * 0.6), R * 0.035, 0.03);
           line.position.set((i - 1) * R * 0.7, (i - 1) * R * 0.52, -0.02);
           cut.add(line);
         }
       }
-      const arc = new THREE.Mesh(G.blade, bas(c ? 0xb98cff : 0x7fe8ff, 0.42));
+      const arc = new THREE.Mesh(G.blade, bas(c ? 0xff5a1a : 0xffb03a, 0.45));
       arc.scale.setScalar(R * 0.34); arc.rotation.z = c ? 2.4 : 0.4; cut.add(arc);
       cut.rotation.z = [0.72, -0.72, 0.18, -1.25, 1.35, -0.3][c];
       cut.rotation.y = (o.yaw || 0) + (c ? 0.35 : -0.1);
@@ -1564,22 +1589,22 @@ export function createVfx(THREE, scene, opts = {}) {
     vortex.scale.setScalar(R * 0.85); vortex.position.y = R * 0.55; vortex.rotation.y = o.yaw || 0; g.add(vortex);
     const starShards = [];
     for (let i = 0; i < (Q ? 7 : 4); i++) {
-      const st = new THREE.Mesh(G.shard, bas(i % 2 ? 0xffffff : 0x9fd8ff, 0.95));
+      const st = new THREE.Mesh(G.shard, bas(i % 2 ? 0xffe9b0 : 0xff7a24, 0.95));
       st.scale.setScalar(R * 0.09);
       g.add(st);
       starShards.push({ m: st, a: rnd(0, TAU), r: rnd(R * 0.7, R * 1.5), sp: rnd(2.2, 3.6) });
     }
     // 갈라진 틈 빛 — 균열색 십자선
-    const seamV = new THREE.Mesh(G.box, bas(0x9fd8ff, 1, false)); seamV.scale.set(0.3, R * 3.4, 0.08); seamV.visible = false; g.add(seamV);
-    const seamH = new THREE.Mesh(G.box, bas(0xb98cff, 1, false)); seamH.scale.set(R * 3.8, 0.3, 0.08); seamH.visible = false; g.add(seamH);
+    const seamV = new THREE.Mesh(G.box, bas(0xff7a24, 1, false)); seamV.scale.set(0.3, R * 3.4, 0.08); seamV.visible = false; g.add(seamV);
+    const seamH = new THREE.Mesh(G.box, bas(0xff3a1a, 1, false)); seamH.scale.set(R * 3.8, 0.3, 0.08); seamH.visible = false; g.add(seamH);
     const magic = new THREE.Group(); magic.position.y = R * 0.55; magic.rotation.y = o.yaw || 0; g.add(magic);
     const magicRings = [];
-    [[0x9fd8ff, 1.05], [0xb98cff, 0.82], [0xffffff, 0.58]].forEach(([c, rr], i) => {
+    [[0xff7a24, 1.05], [0xff3a1a, 0.82], [0xffb03a, 0.58]].forEach(([c, rr], i) => {
       const mr = new THREE.Mesh(i % 2 ? G.torusB : G.torusA, bas(c, 0.45));
       mr.scale.setScalar(R * rr * 0.62); magic.add(mr); magicRings.push(mr);
     });
     for (let i = 0; i < 12; i++) {
-      const a = i / 12 * TAU, rune = new THREE.Mesh(G.box, bas(i % 2 ? 0xb98cff : 0x9fd8ff, 0.85));
+      const a = i / 12 * TAU, rune = new THREE.Mesh(G.box, bas(i % 2 ? 0xff5a1a : 0xffb03a, 0.85));
       rune.scale.set(R * 0.035, R * 0.13, 0.04);
       rune.position.set(Math.cos(a) * R * 0.85, Math.sin(a) * R * 0.85, 0); rune.rotation.z = a + Math.PI / 2;
       magic.add(rune);
@@ -1587,7 +1612,7 @@ export function createVfx(THREE, scene, opts = {}) {
     scene.add(g);
     const e = { kind: 'bigslash', m: g, mats, cuts, seamV, seamH, magic, magicRings, vortex, starShards, t: 0, dur: 2.1, R, pos: pos.clone(), stage: 0, onCut: o.onCut || null, onHit: o.onHit || null };
     fx.push(e); slashLive = e;
-    flashLight(pos.clone().add(new THREE.Vector3(0, R * 0.6, 0)), 0x8a7bff, 10, 34, 0.7);
+    flashLight(pos.clone().add(new THREE.Vector3(0, R * 0.6, 0)), 0xff7a24, 10, 34, 0.7);
     return e;
   }
   function stepBigSlash(e, dt) {
@@ -1607,7 +1632,7 @@ export function createVfx(THREE, scene, opts = {}) {
       cut.children.forEach((ch) => { if (ch.material) { if (ch.userData.o0 === undefined) ch.userData.o0 = ch.material.opacity; ch.material.opacity = ch.userData.o0 * (1 - Math.max(0, (t - a - 0.55) / 0.5) * 0.85); } });
       if (Q && c < 2 && Math.random() < dt * 22) {   // 별 스파크가 중심으로 빨려 들어가요 (풀 상한 안)
         spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 1.1, rnd(0, R * 1.2), rnd(-1.5, 1.5))),
-          Math.random() < 0.45 ? 0xffffff : Math.random() < 0.7 ? 0x7fe8ff : 0xb98cff,
+          Math.random() < 0.4 ? 0xffe9b0 : Math.random() < 0.75 ? 0xff7a24 : 0xff3a1a,
           { life: rnd(0.4, 0.8), s: rnd(0.22, 0.5), bounce: false, attract: center });
       }
     });
@@ -1623,11 +1648,12 @@ export function createVfx(THREE, scene, opts = {}) {
     if (t >= 0.3 && e.stage < 1) { e.stage = 1; e.seamV.visible = true; if (e.onCut) e.onCut(1); onShake(1.2); }
     if (t >= 0.68 && e.stage < 2) {
       e.stage = 2; e.seamH.visible = true;
-      explosion(center, 0x9fd8ff, 1.7);
-      burst(center, 0xffffff, 20, 2.2);
-      ring(e.pos.clone(), 0x7fe8ff, R * 1.8, 0.7);
-      pixelFx(e.pos.clone().setY(R * 0.4), 0x8a7bff, 3, 1.5);
-      flashLight(center, 0x8a7bff, 8, 30, 0.4);
+      explosion(center, 0xff7a24, 1.7);
+      burst(center, 0xffb03a, 22, 2.2);
+      ring(e.pos.clone(), 0xff7a24, R * 1.8, 0.7);
+      ring(e.pos.clone(), 0xffe9b0, R * 1.15, 0.5);   // 닫힐 때 섬광 이중 링
+      pixelFx(e.pos.clone().setY(R * 0.4), 0xff6a1a, 3, 1.5);
+      flashLight(center, 0xff7a24, 9, 30, 0.4);
       if (e.onCut) e.onCut(2);
       else if (e.onHit) e.onHit(2);   // 온라인 재생 판정
       onShake(1.8);

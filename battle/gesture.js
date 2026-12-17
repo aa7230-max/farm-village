@@ -380,6 +380,8 @@ export function createHands(opts = {}) {
   function flyState(t) {
     let love = null;
     for (const side of ['Right', 'Left']) {
+      if (S.ntOn && side === 'Left') continue;   // 🙌 연습장 노터치: 왼손은 조이스틱 전담
+      if (S.ntOn && S.ntConsumeRight) continue;  // 양손 도형 후보 중엔 오른손 대시·비행도 쉬어요
       const h = S.hands[side];
       if (h.present && h.shape === 'love') { love = h; break; }
       if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 900 && !h.dashFired) {   // 손가락 5개 장전이 먼저, 오래 펴면 대시
@@ -486,6 +488,7 @@ export function createHands(opts = {}) {
       best.Right = a; best.Left = b;
     }
     S.handed = valid.length;
+    const raws = {};
     for (const side of ['Right', 'Left']) {
       const h = S.hands[side];
       const got = best[side];
@@ -505,12 +508,24 @@ export function createHands(opts = {}) {
       readHand(h, got.lm, t);
       h.present = true; h.seenAt = t; h.score = got.score;
       // 손날은 회전해서 '옆면'이 보일 때만 — 그 외 비스듬한 손은 직전 모양을 그대로 지켜요
-      const raw = (h.edge && !h.blade) ? h.raw : shapeOf(h);
+      raws[side] = (h.edge && !h.blade) ? h.raw : shapeOf(h);
+    }
+    // 🙌 노터치(연습장 전용): 양손 도형·왼손 조이스틱을 먼저 판정해 충돌하는 기존 동작을 쉬게 해요
+    S.ntOn = !!(opts.noTouch && opts.noTouch.enabled && opts.noTouch.enabled());
+    if (S.ntOn) {
+      const snap = (side) => { const h = S.hands[side]; return { side, present: h.present, shape: raws[side] || h.shape, fingers: h.fingers, ext: h.ext, pinch: h.pinch, pinchOn: h.pinchOn, face: h.face, sx: h.sx, sy: h.sy, svx: h.svx, svy: h.svy, speed: h.speed, size: h.size, p: h.p }; };
+      try { const r = opts.noTouch.update({ Left: snap('Left'), Right: snap('Right') }, t); S.ntConsumeRight = !!(r && r.consumeRight); }
+      catch (e) { S.ntConsumeRight = false; }
+    } else S.ntConsumeRight = false;
+    for (const side of ['Right', 'Left']) {
+      const h = S.hands[side];
+      if (!best[side]) continue;
+      const raw = raws[side];
       // 한 프레임만 튀는 오인식을 줄여요: 같은 모양이 연속으로 확인돼야 바뀝니다(다수결·확인)
       if (raw !== h.raw) { h.raw = raw; h.rawAt = t; h.rawN = 0; }
       else {
         h.rawN = (h.rawN || 0) + 1;
-        if (raw !== h.shape) {
+        if (raw !== h.shape && !(S.ntOn && (side === 'Left' || S.ntConsumeRight))) {
           const dwell = raw === 'love' ? 90 : raw === 'fist' ? 45 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 100 : raw === 'two' ? 80 : raw === 'ok' ? 120 : raw === 'blade' ? 140 : 65;
           const need = raw === 'blade' || raw === 'ok' || raw === 'thumbup' || raw === 'love' ? 2 : 1;
           if (h.rawN >= need && t - h.rawAt > dwell) onShape(h, raw, t);
@@ -655,7 +670,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.17.29', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.17.30', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -773,7 +788,7 @@ export function createHands(opts = {}) {
     if (S.workerReady) {
       if (S.inferBusy) return;
       S.inferBusy = true; S.busySince = t;
-      grab(v, 384)
+      grab(v, 320)   // 추론 입력 축소(320px급) — 쾌적 우선, 손가락 판정은 세계좌표 신호가 보완
         .then((bmp) => { if (!S.worker) { S.inferBusy = false; bmp && bmp.close && bmp.close(); return; } S.worker.postMessage({ t: 'img', bmp, ts: t }, [bmp]); })
         .catch(() => { S.inferBusy = false; });
       return;
@@ -822,6 +837,8 @@ export function createHands(opts = {}) {
     S.face.on = false; S.face.ready = false;
     for (const side of ['Right', 'Left']) { const h = S.hands[side]; h.warm = false; h.shape = 'none'; h.raw = 'none'; h.rawN = 0; h.charging = false; h.loaded = -1; h.present = false; h.basic = null; h.w = null; }
     setGather(false);
+    try { opts.noTouch && opts.noTouch.reset && opts.noTouch.reset(); } catch (e) { }
+    S.ntOn = false; S.ntConsumeRight = false;
     setFocus(false, null);
     S.look.on = false; S.look.side = ''; S.look.yaw = 0; S.look.pitch = 0; S.look.fresh = true;
     setWard(false);
@@ -906,7 +923,7 @@ export function createHands(opts = {}) {
       camSize: [S.camW, S.camH],
       look: { on: S.look.on, side: S.look.side || '', yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },
-      right: hs(r), left: hs(l),
+      right: hs(r), left: hs(l), notouch: (opts.noTouch && opts.noTouch.state) ? opts.noTouch.state() : null,
     };
   }
 
