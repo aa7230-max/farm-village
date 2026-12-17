@@ -2855,21 +2855,37 @@ function advChargeGauge() {
     document.body.appendChild(el); }
   return el;
 }
-function beginAdvCharge(slot, src, pid) {
+function beginAdvCharge(slot, src, pid, ev) {
   const sk = advSkills()[slot]; if (!sk || !advIsChargeKey(sk.key)) return false;
   if (!G || !running || mode !== 'FIELD' || modalOpen || buildMode || window.__MB_ON) return false;
   if (performance.now() < advStunUntil || advCd[slot] > 0) return false;
-  advChg = { slot, src, pid, t0: performance.now(), key: sk.key }; advChgLv = 0;
+  advChg = { slot, src, pid, t0: performance.now(), key: sk.key, x0: ev ? ev.clientX : 0, y0: ev ? ev.clientY : 0, dx: 0, dy: 0, aimOn: false }; advChgLv = 0;
   advChargeOrb(); advChargeGauge().style.display = 'block';
   return true;
 }
-function cancelAdvCharge() { advChg = null; advChgLv = 0; if (advChgOrb) advChgOrb.g.visible = false; const el = $('advChargeGauge'); if (el) el.style.display = 'none'; }
+let advAimMark = null;
+function advChargeAim() {
+  if (!advChg || !advChg.aimOn) return null;
+  const sk = advSkills()[advChg.slot], tp = advTargetPoint(sk, 0);
+  const d = camFwd(), L = Math.hypot(d.x, d.z) || 1, fx = d.x / L, fz = d.z / L;
+  const rx = -fz, rz = fx;   // 화면 오른쪽
+  const baseDist = Math.hypot(tp.x - px, tp.z - pz) || sk.range * .55;
+  const lat = clamp(advChg.dx / 118, -1.4, 1.4) * (5 + baseDist * .42);
+  const fwdOff = clamp(-advChg.dy / 118, -1.4, 1.4) * sk.range * .8;   // 위로 밀면 멀리, 아래로 당기면 가까이
+  let x = tp.x + rx * lat + fx * fwdOff, z = tp.z + rz * lat + fz * fwdOff;
+  const dd = Math.hypot(x - px, z - pz), maxD = Math.max(10, sk.range);
+  if (dd > maxD) { x = px + (x - px) / dd * maxD; z = pz + (z - pz) / dd * maxD; }
+  if (dd < 3 && dd > .01) { x = px + (x - px) / dd * 3; z = pz + (z - pz) / dd * 3; }
+  return { x: clamp(x, -LIM, LIM), z: clamp(z, -LIM, LIM), dist: Math.round(Math.hypot(x - px, z - pz)) };
+}
+function cancelAdvCharge() { advChg = null; advChgLv = 0; if (advChgOrb) advChgOrb.g.visible = false; if (advAimMark) advAimMark.visible = false; const el = $('advChargeGauge'); if (el) el.style.display = 'none'; }
 function releaseAdvCharge(src, cancel) {
   const c = advChg; if (!c || c.src !== src) return false;
   const held = (performance.now() - c.t0) / 1000, lv = clamp(held / 1.2, 0, 1);
+  const aim = (!cancel && c.aimOn) ? advChargeAim() : null;
   cancelAdvCharge();
   if (cancel) return true;
-  return castAdvSkill(c.slot, held < .2 ? .6 : .35 + lv * .65, 0, held < .2 ? 0 : lv);
+  return castAdvSkill(c.slot, held < .2 ? .6 : .35 + lv * .65, 0, held < .2 ? 0 : lv, aim);
 }
 function stepAdvCharge(dt) {
   if (!advChg) return;
@@ -2897,7 +2913,14 @@ function stepAdvCharge(dt) {
     else { sh.scale.set(R * .2, R * (.55 + .9 * e), R * .2); sh.rotation.set(0, 0, a - Math.PI / 2); } });
   if (Math.random() < .75) { const a = rnd(0, 6.28); glowAt(o.g.position.x + Math.cos(a) * 1.6, o.g.position.y + rnd(-.8, .8), o.g.position.z + Math.sin(a) * 1.6, .55, fire ? 0xffb648 : 0xbfeaff, .5); }   // 입자 흡입 느낌
   const el = advChargeGauge(), sc = advChargeScale(lv);
-  el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'} · 떼면 발사`;
+  const aim = advChargeAim();
+  if (aim) {
+    if (!advAimMark) { advAimMark = new THREE.Mesh(new THREE.RingGeometry(.8, 1.05, 36), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); advAimMark.rotation.x = -Math.PI / 2; scene.add(advAimMark); }
+    advAimMark.visible = true; advAimMark.position.set(aim.x, .09, aim.z);
+    advAimMark.material.color.setHex(fire ? 0xffb648 : 0x9fe4ff);
+    const s = 1 + .12 * Math.sin(performance.now() / 140); advAimMark.scale.setScalar(s);
+  } else if (advAimMark) advAimMark.visible = false;
+  el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'}${aim ? ' · 🎯' + aim.dist + 'm' : ' · 드래그 조준'} · 떼면 발사`;
   el.querySelector('i').style.transform = `scaleX(${lv.toFixed(3)})`;
 }
 function renderAdvSkills() {
@@ -2908,9 +2931,10 @@ function renderAdvSkills() {
     b.title = `${i + 1}번 ${sk.kr} (숫자키 ${i + 1} · 손가락 ${i + 1}개 · 음성 “${sk.kr}”)`;
     b.innerHTML = `<span class="cd"></span><b>${sk.em}</b><small>${sk.kr}</small>`;
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation();
-      if (advIsChargeKey(sk.key) && beginAdvCharge(i, 'button', e.pointerId)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} }
+      if (advIsChargeKey(sk.key) && beginAdvCharge(i, 'button', e.pointerId, e)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} }
       else castAdvSkill(i, .85, 0); });
-    b.addEventListener('pointerup', e => { if (advChg && advChg.src === 'button' && advChg.pid === e.pointerId) releaseAdvCharge('button'); });
+    b.addEventListener('pointermove', e => { if (advChg && advChg.src === 'button' && advChg.pid === e.pointerId) { advChg.dx = e.clientX - advChg.x0; advChg.dy = e.clientY - advChg.y0; if (Math.hypot(advChg.dx, advChg.dy) > 10) advChg.aimOn = true; } });
+    b.addEventListener('pointerup', e => { if (advChg && advChg.src === 'button' && advChg.pid === e.pointerId) { advChg.dx = e.clientX - advChg.x0; advChg.dy = e.clientY - advChg.y0; releaseAdvCharge('button'); } });
     b.addEventListener('pointercancel', e => { if (advChg && advChg.src === 'button' && advChg.pid === e.pointerId) releaseAdvCharge('button', true); });
     box.appendChild(b);
   });
@@ -3740,7 +3764,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.42');
+      const mod = await import('./battle/voice.js?v=2026.12.17.43');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3760,7 +3784,7 @@ async function toggleAdvVoice() {
   else if (advVoice.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐');
   paintAdvVoice();
 }
-function castAdvSkill(slot, power, depth, chargeLv) {
+function castAdvSkill(slot, power, depth, chargeLv, aimOverride) {
   const _now = performance.now();
   if (_now - (_advCastGuard['slot' + slot] || 0) < 550) return false;
   _advCastGuard['slot' + slot] = _now;
@@ -3774,7 +3798,7 @@ function castAdvSkill(slot, power, depth, chargeLv) {
   advCd[slot] = sk.cd * (advGathering() ? .72 : 1); advLoaded = -1;
   const dmg = sk.dmg * power * (chSc ? chSc.dmg : 1) * skillDmgMul() * (1 + .08 * (G.skillLv || 0));
   const d = camFwd(); if (Math.hypot(d.x, d.z) > .05) rotY = Math.atan2(d.x, d.z);
-  const tp = advTargetPoint(sk, depth);
+  const tp = aimOverride ? { x: aimOverride.x, z: aimOverride.z, mon: null } : advTargetPoint(sk, depth);   // 🎯 드래그 조준 착탄 지점
   advCastPose(sk); advRecoil((sk.dmg / 62) * power + (chSc ? chSc.level * .55 : 0)); { const w = advWeaveHands(); if (w) w.burst(sk.key); } toast(`${sk.em} ${sk.kr}${chSc && chSc.stage >= 3 ? ' 풀차징!' : chSc && chSc.stage ? ' ' + chSc.stage + '단!' : ''}`);
   if (sk.kind === 'projectile') advProjectile(sk, tp.x, tp.z, dmg, 0, 0);
   else if (sk.kind === 'volley') for (let i = 0; i < 3; i++) advProjectile(sk, tp.x, tp.z, dmg, i * .13, (i - 1) * .55);
@@ -3944,7 +3968,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.42');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.43');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5867,7 +5891,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.42';
+const APP_VERSION = '2026.12.17.43';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

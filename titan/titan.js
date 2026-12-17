@@ -1,14 +1,14 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.42';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.42';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.42';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.42';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.42';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.42';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.42';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.42';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.43';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.43';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.43';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.43';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.43';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.43';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.43';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.43';
 startPolish();
 
 const $ = (id) => document.getElementById(id);
@@ -1136,33 +1136,55 @@ function titanChargeGauge() {
     document.body.appendChild(el); }
   return el;
 }
-function beginTitanCharge(n, src, pid) {
+function beginTitanCharge(n, src, pid, ev) {
   const sk = TEN_SKILLS.find((x) => x.n === n);
   if (!sk || !isChargeKey(sk.key) || !S.playing || S.over) return false;
   if ((S.skillCd[sk.key] || 0) > performance.now()) { toast(`${sk.n}번 ${sk.kr} · 쿨타임 중`); return false; }
   if (!canPaySkillKi(SKILL_KI[sk.key] ?? 50)) { toast(`기가 부족해요 · ${sk.kr}`); return false; }
-  titanChg = { n, src, pid, t0: performance.now(), key: sk.key };
+  titanChg = { n, src, pid, t0: performance.now(), key: sk.key, x0: ev ? ev.clientX : 0, y0: ev ? ev.clientY : 0, dx: 0, dy: 0, aimOn: false };
   titanChargeGauge().style.display = 'block';
   return true;
 }
-function cancelTitanCharge() { titanChg = null; const el = $('titanChargeGauge'); if (el) el.style.display = 'none'; vfx.charge(0, null); }
+let titanAimMark = null;
+function titanChargeAim() {
+  if (!titanChg || !titanChg.aimOn) return null;
+  const { point } = skillTargetPoint();
+  const f = facing(), rx = -f.z, rz = f.x;   // 화면 오른쪽
+  const baseDist = Math.hypot(point.x - S.pos.x, point.z - S.pos.z) || 42;
+  const lat = clamp(titanChg.dx / 118, -1.4, 1.4) * (6 + baseDist * .42);
+  const fwdOff = clamp(-titanChg.dy / 118, -1.4, 1.4) * 55;   // 위로 밀면 멀리, 아래로 당기면 가까이
+  let x = point.x + rx * lat + f.x * fwdOff, z = point.z + rz * lat + f.z * fwdOff;
+  const dd = Math.hypot(x - S.pos.x, z - S.pos.z);
+  if (dd > 95) { x = S.pos.x + (x - S.pos.x) / dd * 95; z = S.pos.z + (z - S.pos.z) / dd * 95; }
+  const p = V3(x, Math.max(1, point.y), z);
+  return { point: p, dist: Math.round(Math.hypot(x - S.pos.x, z - S.pos.z)) };
+}
+function cancelTitanCharge() { titanChg = null; const el = $('titanChargeGauge'); if (el) el.style.display = 'none'; if (titanAimMark) titanAimMark.visible = false; vfx.charge(0, null); }
 function releaseTitanCharge(src, cancel) {
   const c = titanChg; if (!c || c.src !== src) return false;
   const held = (performance.now() - c.t0) / 1000, lv = clamp(held / 1.2, 0, 1);
+  const aim = (!cancel && c.aimOn) ? titanChargeAim() : null;
   cancelTitanCharge();
   if (cancel) return true;
-  return castSkill(c.n, held < .2 ? 0 : lv);
+  return castSkill(c.n, held < .2 ? 0 : lv, aim ? aim.point : null);
 }
 function stepTitanCharge(dt) {
   if (!titanChg) return;
   if (!S.playing || S.over) { cancelTitanCharge(); return; }
   const sk = TEN_SKILLS.find((x) => x.n === titanChg.n);
   const lv = clamp((performance.now() - titanChg.t0) / 1200, 0, 1), sc = chargeScale(lv);
-  const { point } = skillTargetPoint();
+  const aim = titanChargeAim();
+  const { point } = aim ? { point: aim.point } : skillTargetPoint();
+  if (aim) {
+    if (!titanAimMark) { titanAimMark = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.1, 36), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); titanAimMark.rotation.x = -Math.PI / 2; scene.add(titanAimMark); }
+    titanAimMark.visible = true; titanAimMark.position.set(point.x, Math.max(.12, groundHeight(point) + .12), point.z);
+    titanAimMark.material.color.setHex(SKILL_COL[titanChg.key]);
+    titanAimMark.scale.setScalar(1 + .12 * Math.sin(performance.now() / 140));
+  } else if (titanAimMark) titanAimMark.visible = false;
   vfx.charge(dt, { on: true, key: titanChg.key, fp: S.fp ? 1 : 0, from: S.pos.clone(), to: point, level: lv,
     col: SKILL_COL[titanChg.key], radius: Math.max(3, (SKILL_BY_KEY[titanChg.key].splash || 3) * sc.splash) });
   const el = titanChargeGauge();
-  el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'} · 떼면 발사`;
+  el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'}${aim ? ' · 🎯' + aim.dist + 'm' : ' · 드래그 조준'} · 떼면 발사`;
   el.querySelector('i').style.transform = `scaleX(${lv.toFixed(3)})`;
 }
 function buildSkillDock() {
@@ -1172,8 +1194,9 @@ function buildSkillDock() {
     b.innerHTML = `${sk.em}<small>${sk.n} ${sk.krShort || sk.kr}</small>`;
     b.title = `${sk.n}번 ${sk.kr} · 기 ${SKILL_KI[sk.key]} · 쿨 ${sk.cd}초`;
     if (isChargeKey(sk.key)) {
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (beginTitanCharge(sk.n, 'button', e.pointerId)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} } });
-      b.addEventListener('pointerup', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) releaseTitanCharge('button'); });
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (beginTitanCharge(sk.n, 'button', e.pointerId, e)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} } });
+      b.addEventListener('pointermove', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) { titanChg.dx = e.clientX - titanChg.x0; titanChg.dy = e.clientY - titanChg.y0; if (Math.hypot(titanChg.dx, titanChg.dy) > 10) titanChg.aimOn = true; } });
+      b.addEventListener('pointerup', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) { titanChg.dx = e.clientX - titanChg.x0; titanChg.dy = e.clientY - titanChg.y0; releaseTitanCharge('button'); } });
       b.addEventListener('pointercancel', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) releaseTitanCharge('button', true); });
     } else b.addEventListener('click', () => castSkill(sk.n));
     dock.appendChild(b); skillButtons.set(sk.key, b);
@@ -1326,7 +1349,7 @@ function playerRecoil(strength) {
   S.phys = S.phys && S.phys.t < S.phys.dur ? S.phys : { tier: 1, t: 0, dur: .55, dx: -f.x, dz: -f.z, down: 0, recoil: true };
   if (titanCalm() !== 'quiet') { burst(S.pos.clone().add(V3(0, .25, 0)), 0xe8dcc4, Math.round(5 + 8 * k), 6, .55, 1.4); vfx.ring(S.pos.clone().setY(Math.max(.1, S.pos.y)), 0xe8dcc4, 4 + 4 * k, .45); }
 }
-function castSkill(n, chargeLv = null) { polishRecord('skills', 1); if (n === 0) polishRecord('blocks', 1);
+function castSkill(n, chargeLv = null, aimPoint = null) { polishRecord('skills', 1); if (n === 0) polishRecord('blocks', 1);
   if (!S.playing || S.over) return false;
   const _now = performance.now();
   if (_now - (_titanCastGuard[n] || 0) < 750) return false;   // 버튼+음성+키 동시 입력도 한 번만
@@ -1344,7 +1367,7 @@ function castSkill(n, chargeLv = null) { polishRecord('skills', 1); if (n === 0)
   // 마법대결 cleanFx 마법진 + castRing 그대로
   const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3 };
   toast(`${sk.em} ${sk.n}번 ${sk.kr}${isChargeKey(sk.key) && chargeLv >= .999 ? ' 풀차징!' : ''}`, 1200); vibrate(35);
-  const { titan, point } = skillTargetPoint();
+  const _tgt = skillTargetPoint(); const titan = _tgt.titan; const point = aimPoint ? aimPoint.clone() : _tgt.point;   // 🎯 드래그 조준 착탄 지점
   const ground = point.clone(); ground.y = Math.max(0, groundHeight(point));
   vfx.cleanFx(ground, col, CLEAN_MODE[sk.key] ?? 0, ['kon','aptdrop','tidal','runebeam','firewave','terra'].includes(sk.key) ? 2.6 : ['voidgrip','bigslash'].includes(sk.key) ? 2.1 : 1.6);
   vfx.castRing(S.pos.clone().setY(Math.max(.06, S.pos.y)), col);

@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.42';
-import { createVoice } from './voice.js?v=2026.12.17.42';
-import { createVfx } from './vfx.js?v=2026.12.17.42';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.42';
-import { createHands } from './gesture.js?v=2026.12.17.42';
-import { Sfx } from './audio.js?v=2026.12.17.42';
-import { createCompass } from './radar.js?v=2026.12.17.42';
-import { createAtmos } from './atmos.js?v=2026.12.17.42';
-import { createWeaveHands } from './weave.js?v=2026.12.17.42';
-import { createNoTouch } from './notouch.js?v=2026.12.17.42';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.42';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.42';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.42';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.43';
+import { createVoice } from './voice.js?v=2026.12.17.43';
+import { createVfx } from './vfx.js?v=2026.12.17.43';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.43';
+import { createHands } from './gesture.js?v=2026.12.17.43';
+import { Sfx } from './audio.js?v=2026.12.17.43';
+import { createCompass } from './radar.js?v=2026.12.17.43';
+import { createAtmos } from './atmos.js?v=2026.12.17.43';
+import { createWeaveHands } from './weave.js?v=2026.12.17.43';
+import { createNoTouch } from './notouch.js?v=2026.12.17.43';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.43';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.43';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.43';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1277,22 +1277,28 @@ function ensureDom() {
     const p = B.pull;
     skillHold.pid = null;
     closePalette();
-    if (B.chg && B.chg.src === 'button' && !(p && p.on)) {
+    if (p && e.pointerId === p.pid && p.on) {
+      // 🎯 드래그 조준 → 마커 자리로 발사. 차징 중이었으면 차징 위력 그대로 그 자리에!
+      if (e.type !== 'pointercancel') {
+        p.x = e.clientX; p.y = e.clientY; p.dx = p.x - p.x0; p.dy = p.y - p.y0;
+        const pl = pullAimInfo();
+        const aim = pl ? pl.pos.clone() : null;
+        const charging = !!(B.chg && B.chg.src === 'button');
+        endPullVisual();
+        hideAim();
+        if (charging) releaseCharge('button', false, aim);
+        else if (aim) cast(p.slot, 0.85, 'button', null, aim);
+        return;
+      }
+      if (B.chg && B.chg.src === 'button') releaseCharge('button', true);
+      endPullVisual(); hideAim(); return;
+    }
+    if (B.chg && B.chg.src === 'button') {
       endPullVisual(); hideAim();
       releaseCharge('button', e.type === 'pointercancel');   // 떼면 차징한 만큼 발사 (톡=약공격)
       return;
     }
     if (p && e.pointerId === p.pid) {
-      // 🎯 당겼다 → 잰 사거리·방향 그대로 발사 (마커가 가리키는 자리)
-      if (p.on && e.type !== 'pointercancel') {
-        p.x = e.clientX; p.y = e.clientY; p.dx = p.x - p.x0; p.dy = p.y - p.y0;
-        const pl = pullAimInfo();
-        const aim = pl ? pl.pos.clone() : null;
-        endPullVisual();
-        hideAim();
-        if (aim) cast(p.slot, 0.85, 'button', null, aim);
-        return;
-      }
       endPullVisual();
       hideAim();
       if (e.type === 'pointercancel') return;
@@ -3384,12 +3390,15 @@ function pullAimInfo() {
   const sk = p.mode === 'basic'
     ? { range: BASIC.range, splash: BASIC.splash, col: 0xbfe9ff, glow: 0x7fd0ff, kr: '전격' }
     : (B.skills[slot] || {});
-  const len = clamp(Math.hypot(p.dx, p.dy * 0.85) / PULL.max, 0, 1);
+  const len = clamp(Math.hypot(p.dx, p.dy) / PULL.max, 0, 1);
   const fwd = V(Math.sin(B.camYaw), 0, Math.cos(B.camYaw));
-  const right = V(fwd.z, 0, -fwd.x);            // 화면 오른쪽 (당긴 방향 그대로 조준)
+  const right = V(-fwd.z, 0, fwd.x);            // 화면 오른쪽 (오른쪽으로 끌면 오른쪽으로 조준)
   const maxR = Math.max(10, sk.range || 22);
-  const dist = clamp(maxR * (PULL.min + (1 - PULL.min) * Math.pow(len, 0.85)), 3, maxR);
-  const lat = clamp((p.dx / PULL.max) * (4 + dist * PULL.lat), -15, 15);
+  // 🎯 자연스러운 드래그 조준: 위로 밀면 멀리, 아래로 당기면 가까이, 좌우는 방향.
+  //    시작 거리는 지금 겨눈 자리(초점/기본 거리)에서 출발해 손가락만큼만 움직여요.
+  const baseDist = clamp(p.baseDist || maxR * 0.5, 3, maxR);
+  const dist = clamp(baseDist + (-p.dy / PULL.max) * maxR * 0.8, 3, maxR);
+  const lat = clamp((p.dx / PULL.max) * (5 + dist * 0.42), -18, 18);
   const from = B.player.pos.clone();
   const pos = from.clone().addScaledVector(fwd, dist).addScaledVector(right, lat);
   pos.x = clamp(pos.x, -WALK_RX * 0.97, WALK_RX * 0.97);
@@ -3401,8 +3410,16 @@ function pullAimInfo() {
 function beginPull(e, btn, slot, mode) {
   if (!e || e.pointerId === undefined) return;
   const box = btn.getBoundingClientRect();
+  let baseDist = 0;
+  try {
+    const sk0 = (mode === 'basic') ? { range: BASIC.range } : (B.skills[clamp(slot | 0, 0, B.skills.length - 1)] || {});
+    const tgt0 = B.player ? currentTarget() : null;
+    baseDist = (tgt0 && tgt0.pos && B.player)
+      ? clamp(tgt0.pos.clone().setY(0).distanceTo(B.player.pos), 3, Math.max(10, sk0.range || 22))
+      : manualDist(sk0, 0);
+  } catch (err) { baseDist = 0; }
   B.pull = {
-    on: false, pid: e.pointerId, slot, mode: mode || 'skill',
+    on: false, pid: e.pointerId, slot, mode: mode || 'skill', baseDist,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, dx: 0, dy: 0,
     cx: box.left + box.width / 2, cy: box.top + box.height / 2,
   };
@@ -3424,14 +3441,14 @@ function movePull(e) {
   if (!p.on) {
     if (Math.hypot(p.dx, p.dy) < PULL.dead) return false;
     p.on = true;
-    if (B.chg && B.chg.src === 'button') releaseCharge('button', true);   // 당기면 차징 취소·조준 전환
+    // 🔥❄️ 차징 중 드래그해도 차징은 계속돼요 — 드래그는 방향·거리 조준만 바꿔요
     clearTimeout(skillHold.timer);
     const b = el(p.mode === 'basic' ? 'mb-basic' : 'mb-skill');
     if (b) b.classList.add('arming');
     buzz(HAPTIC.tap);
     if (!B.pullHinted) {
       B.pullHinted = true;
-      toast('🎯 당겨서 사거리 조준 — 떼면 그 자리로 발사해요', 1600);
+      toast('🎯 위로 밀면 멀리 · 아래로 당기면 가까이 · 좌우는 방향 — 떼면 발사!', 1800);
     }
   }
   paintPullInd();
@@ -3480,7 +3497,7 @@ function paintPullHud(on, pl) {
   const txt = `${Math.round(pl.dist)}m${side}`;
   if (txt !== pullHudTxt) { const sp = box.querySelector('span'); if (sp) sp.textContent = txt; pullHudTxt = txt; }
   const sm = box.querySelector('small');
-  const hint = B.pull ? '당겨서 사거리 · 떼면 발사' : '손 거리 = 사거리';
+  const hint = B.pull ? '↑멀리 ↓가까이 ←→방향 · 떼면 발사' : '손 거리 = 사거리';
   if (sm && sm.textContent !== hint) sm.textContent = hint;
   if (!pullHudOn) { box.classList.add('on'); pullHudOn = true; }
   // 거리 표시는 '조작부 바로 위'에 고정 — 버튼이 제자리에 있으니 숫자도 흔들리지 않아요
@@ -3541,7 +3558,7 @@ function updateAim(dt) {
         const tk = m.ticks[i], f = (i + 1) / (m.ticks.length + 0.3);
         tk.visible = dist * f > 2.2;
         if (!tk.visible) continue;
-        tk.position.set(from.x + dx * f, 0.05, from.z + dz * f);
+        tk.position.set(from.x + dx * f, 0.05 + Math.sin(f * Math.PI) * Math.min(4.5, dist * 0.16), from.z + dz * f);   // 🎯 포물선 궤적 점
         tk.scale.setScalar(0.3 + 0.16 * (i === m.ticks.length - 1 ? 1 : 0));
         tk.material.color.setHex(col); tk.material.opacity = 0.3;
       }
@@ -3634,14 +3651,15 @@ function beginCharge(slot, src, pid) {
   B.chgFull = false;
   markArmed(slot);
 }
-function releaseCharge(src, cancel = false) {
+function releaseCharge(src, cancel = false, aimAt = null) {
   const c = B.chg;
   if (!c || c.src !== src) return;
   B.chg = null;
   if (cancel) return;
   const held = (performance.now() - c.t0) / 1000;
   const lv = clamp(held / 1.2, 0, 1);
-  cast(c.slot, held < 0.2 ? 0.6 : 0.35 + lv * 0.65, src, 0, null, held < 0.2 ? 0 : lv);
+  // 🎯 차징 중 드래그로 정한 착탄 지점이 있으면 그 방향·거리로 발사해요
+  cast(c.slot, held < 0.2 ? 0.6 : 0.35 + lv * 0.65, src, 0, aimAt, held < 0.2 ? 0 : lv);
 }
 function chargeState() {
   // 손 차징(카메라 켜짐) 또는 시험용 손 시뮬레이션 — 둘 다 조준 마커가 따라가요
