@@ -1,4 +1,4 @@
 {
-  "version": "2026.12.17.37",
-  "note": "저장소·주소 pot-game으로 변경, 앱 아이콘 표지 뮤즈로 교체, 초대·핫패치·APK 주소 새 주소 반영"
+  "version": "2026.12.17.38",
+  "note": "링크 미리보기 og:image·favicon·apple-touch-icon 새 표지 뮤즈로 교체, 캐시 버스팅"
 }
