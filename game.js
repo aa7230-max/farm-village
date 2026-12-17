@@ -396,7 +396,8 @@ const MOODS = {
 const KICKS = [[0, 4], [0, 2, 4, 6], [0, 3, 4, 6], [0, 4, 6]];
 const MUS = { cur: null, track: null, gain: null, timer: null, swap: null, next: 0, step: 0, noise: null, last: null, set: 0, pat: null, oct: 0, padOn: true, kicks: [0, 4], hatAll: false };
 const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
-function musVol() { return settings.bgm / 100 * .22; }
+function calmLevel(){try{var v=localStorage.getItem('mb-calm');return['quiet','normal','flashy'].includes(v)?v:'normal';}catch(e){return'normal';}}
+function musVol() { return settings.bgm / 100 * .22 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8); }
 function musGain() {
   const a = audio(); if (!a) return null;
   if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.gain.value = 0; MUS.gain.connect(a.destination); }
@@ -470,15 +471,20 @@ function audio() {
   if (AC && AC.state === 'suspended' && !window.__farmPaused) AC.resume();
   return AC;
 }
+let toneVoices=0; const toneLast={};
 function tone(freq, dur, type, vol, slide, delay) {
   if (!settings.sfx) return;
+  const calm=calmLevel(), cap=calm==='quiet'?4:calm==='flashy'?14:8;
+  const key=Math.round(freq/40)+':'+(type||'sine'), now=performance.now();
+  if(toneVoices>=cap)return; if(now-(toneLast[key]||0)<(calm==='quiet'?170:90))return; toneLast[key]=now;
+  toneVoices++; setTimeout(()=>toneVoices--,dur*1000+80);
   const a = audio(); if (!a) return;
   const t0 = a.currentTime + (delay || 0);
   const o = a.createOscillator(), g = a.createGain();
   o.type = type || 'sine';
   o.frequency.setValueAtTime(freq, t0);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t0 + dur);
-  g.gain.setValueAtTime(vol * (settings.sfxVol / 100), t0);
+  g.gain.setValueAtTime(vol * (settings.sfxVol / 100) * (calm==='quiet'?.55:calm==='flashy'?1:.85) / (1+Math.max(0,toneVoices-2)*.25), t0);
   g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
   o.connect(g).connect(a.destination);
   o.start(t0); o.stop(t0 + dur + .03);
@@ -1223,7 +1229,7 @@ function dropGems(x, z, n) {
   }
 }
 // 화면 흔들림 · 히트스톱
-function hitFx(strength) { shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'콰앙!!':'쾅!', strength>=1.15?1:.6); }
+function hitFx(strength) { shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'쿠와아 !':'쾅 !', strength>=1.15?1:.6); }
 let hitStopCd = 0;
 function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); }   // 연속 스킬에도 시야 안 멈추게
 
@@ -1468,7 +1474,7 @@ function startBossTheme(m) {   // 등장: 일식 + 땅에서 솟기 + 이름표
   m.themeBoss = true; m.rise = 0; m.fireCd = 2.6; m.enraged = false; m.phase = 1; if (m.aura) m.aura.material.color.setHex(0xff5a1a);
   eclipseTarget = 1;
   bossNameplate('🌑 잿빛 해골왕', '“누가 내 잠을 깨웠느냐.”');
-  screenFlash('#1a0b2e', .5, 1.1); hitFx(.55); sfx('boss'); vib('boss');
+  screenFlash('#1a0b2e', .5, 1.1); hitFx(.55); if(window.mangaSfx)mangaSfx('두둥 !',true); sfx('boss'); vib('boss');
   const x = m.obj.position.x, z = m.obj.position.z;
   puff(x, z, 26, 0x6b5a48); puff(x, z, 14, 0xff8a3d); glowAt(x, 1.4, z, 9, 0xff6a1a, .8); shockwave(x, z, 4.5);
 }
@@ -3681,7 +3687,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.32');
+      const mod = await import('./battle/voice.js?v=2026.12.17.33');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3885,7 +3891,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.32');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.33');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5789,7 +5795,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.32';
+const APP_VERSION = '2026.12.17.33';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

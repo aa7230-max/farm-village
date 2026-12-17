@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팜게임 · 거인 진격</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.32">
+<link rel="stylesheet" href="styles.css?v=2026.12.17.33">
 <script src="../vendor/three.min.js"></script>
 <script src="../vendor/fflate.min.js"></script>
 <script src="../vendor/FBXLoader.js"></script>
@@ -36,6 +36,7 @@
     <button id="zoomInBtn" title="카메라 가까이">🔍+</button>
     <button id="zoomOutBtn" title="카메라 멀리">🔍−</button>
     <button id="fpBtn" title="1인칭/3인칭 (P)">👁 3인칭</button>
+    <button id="mangaBtn" title="만화 의성어 글자 켜기/끄기">📖 의성어 켬</button>
   </div>
   <button id="closeBtn" aria-label="닫기">✕</button>
 </header>
@@ -113,6 +114,7 @@
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.32"></script>
+<script type="module" src="titan.js?v=2026.12.17.33"></script>
+<script>(function(){var b=document.getElementById('mangaBtn');function on(){try{return localStorage.getItem('farm-manga')!=='off';}catch(e){return true;}}function paint(){if(b)b.textContent=on()?'📖 의성어 켬':'📖 의성어 끔';}paint();if(b)b.addEventListener('click',function(){try{localStorage.setItem('farm-manga',on()?'off':'on');}catch(e){}paint();});})();</script>
 </body>
 </html>

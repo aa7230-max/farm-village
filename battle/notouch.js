@@ -19,11 +19,11 @@ const HOLD = { triangle: 450, circle: 450, cross: 350, clap: 200, spread: 90 };
 
 export function createNoTouch(opts = {}) {
   const onMove = opts.onMove || (() => {}), onShape = opts.onShape || (() => {});
-  const onGather = opts.onGather || (() => {}), onDash = opts.onDash || (() => {}), onLog = opts.onLog || (() => {});
+  const onGather = opts.onGather || (() => {}), onDash = opts.onDash || (() => {}), onLog = opts.onLog || (() => {}), onAir = opts.onAir || (() => {});
   const S = {
     joy: { active: false, ax: 0, ay: 0, x: 0, z: 0, vert: 0, dashAt: 0, sector: -1, dir: '', mag: 0, size0: 0, px: 0, py: 0, ldx: 0, ldy: 0 },
     cand: '', candAt: 0, progress: 0, fired: '', firedAt: 0, absentAt: 0, gather: false,
-    prevDist: 0, prevDistAt: 0, closeAt: 0, last: null, hands: null, consumeRight: false,
+    prevDist: 0, prevDistAt: 0, closeAt: 0, last: null, hands: null, consumeRight: false, lastSeenAt: 0, lost: false, air: { x: .5, y: .5, pinch: false, downAt: 0, drag: false, clicks: 0 },
   };
   // 속도 예측 보간: 추론이 20~30fps여도 35ms 앞을 내다봐 손이 덜 늦게 느껴져요
   const pred = (h) => ({ x: clamp(h.sx + (h.svx || 0) * 0.035, 0, 1), y: clamp(h.sy + (h.svy || 0) * 0.035, 0, 1) });
@@ -60,6 +60,22 @@ export function createNoTouch(opts = {}) {
   function update(hands, t = performance.now()) {
     const L = hands.Left, R = hands.Right;
     S.hands = hands;
+    /* 손을 잠깐 놓쳐도 게임이 멈추지 않게: 0.6초는 마지막 이동을 부드럽게 줄이며 유지 */
+    if (L.present || R.present) { S.lastSeenAt = t; S.lost = false; }
+    else if (S.lastSeenAt && t - S.lastSeenAt < 600) {
+      S.lost = true;
+      if (S.joy.active) { S.joy.x *= 0.82; S.joy.z *= 0.82; S.joy.mag *= 0.82; onMove({ x: S.joy.x, z: S.joy.z, vert: 0, active: true, dir: S.joy.dir, mag: S.joy.mag, held: true }); }
+      return { consumeRight: false, candidate: '', progress: 0, lost: true };
+    } else S.lost = !!(S.lastSeenAt);
+    /* 👆 에어 터치: 오른손 검지끝 커서 + 핀치 클릭/드래그 (연습장 UI용, 콜백은 받는 쪽에서 제한) */
+    if (R.present && R.p && R.p[8]) {
+      const tipPt = tip(R, 8);
+      S.air.x = clamp(tipPt.x, 0, 1); S.air.y = clamp(tipPt.y, 0, 1);
+      const pinching = !!R.pinchOn || (R.pinch ?? 9) < 0.34;
+      if (pinching && !S.air.pinch) { S.air.pinch = true; S.air.downAt = t; S.air.drag = false; onAir({ kind: 'down', x: S.air.x, y: S.air.y }); }
+      else if (pinching && S.air.pinch) { if (t - S.air.downAt > 260) S.air.drag = true; onAir({ kind: 'move', x: S.air.x, y: S.air.y, drag: S.air.drag }); }
+      else if (!pinching && S.air.pinch) { S.air.pinch = false; if (!S.air.drag) S.air.clicks++; onAir({ kind: S.air.drag ? 'dragend' : 'click', x: S.air.x, y: S.air.y }); }
+    }
     const cand = shapeOf(L, R, t);
     S.prevDist = (L.present && R.present) ? dist(pred(L), pred(R)) : 0;
     S.prevDistAt = t;
@@ -158,6 +174,12 @@ export function createNoTouch(opts = {}) {
     else if (kind === 'clap') run(
       synth('Left', 0.47, 0.5, { shape: 'palm', fingers: 4, face: 1 }),
       synth('Right', 0.53, 0.5, { shape: 'palm', fingers: 4, face: -1 }), value === false ? 50 : 400);
+    else if (kind === 'airclick') {
+      const v = value || { x: 0.5, y: 0.5 };
+      run(absent('Left'), synth('Right', v.x, v.y + 0.12, { pinch: 0.15, pinchOn: true, indexDx: 0 }), 80);
+      run(absent('Left'), synth('Right', v.x, v.y + 0.12, { pinch: 0.9, indexDx: 0 }), 80);
+    }
+    else if (kind === 'lost') { t = (S.simT || t) + 50; run(absent('Left'), absent('Right'), value || 200); }
     else if (kind === 'clap-off') run(absent('Left'), absent('Right'), 100);
     else if (kind === 'spread') {
       run(synth('Left', 0.42, 0.5, { shape: 'palm', fingers: 4 }), synth('Right', 0.58, 0.5, { shape: 'palm', fingers: 4 }), 100);
@@ -171,7 +193,7 @@ export function createNoTouch(opts = {}) {
     return {
       candidate: S.cand, progress: +S.progress.toFixed(2), label: S.cand ? NOTOUCH_LABEL[S.cand] : '',
       joy: { active: S.joy.active, x: +S.joy.x.toFixed(2), z: +S.joy.z.toFixed(2), vert: S.joy.vert, ax: +S.joy.ax.toFixed(3), ay: +S.joy.ay.toFixed(3), dir: S.joy.dir, mag: +S.joy.mag.toFixed(2) },
-      gather: S.gather, last: S.last, consumeRight: S.consumeRight,
+      gather: S.gather, last: S.last, consumeRight: S.consumeRight, lost: S.lost, air: { x: +S.air.x.toFixed(3), y: +S.air.y.toFixed(3), pinch: S.air.pinch, clicks: S.air.clicks },
       left: S.hands ? hp(S.hands.Left) : null, right: S.hands ? hp(S.hands.Right) : null,
     };
   }

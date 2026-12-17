@@ -11,6 +11,14 @@ const SOUND_KEY = 'mb-sound';
 let muted = false;
 try { muted = localStorage.getItem(SOUND_KEY) === '0'; } catch (e) { }
 
+/* 🤫 조용한 조절: quiet(조용히)/normal(보통)/flashy(화려하게) — 전 모드 공통, localStorage 저장.
+   동시 소리 상한 + 우선순위(중요한 소리는 상한을 넘어도 재생) + 반복 쿨다운 + 자동 덕킹. */
+const CALM_KEY='mb-calm';
+const CALM={quiet:{cap:4,vol:0.55,cd:1.8,label:'🤫 조용히'},normal:{cap:8,vol:0.85,cd:1,label:'🔉 보통'},flashy:{cap:14,vol:1,cd:0.55,label:'🎆 화려하게'}};
+let calm='normal'; try{const v=localStorage.getItem(CALM_KEY); if(CALM[v])calm=v;}catch(e){}
+const lastPlay={};
+function gate(key,prio=1,cdMs=90){const now=performance.now();const cd=cdMs*CALM[calm].cd;
+  if(key&&now-(lastPlay[key]||0)<cd&&prio<3)return false; if(key)lastPlay[key]=now; return true;}
 let ctx = null;
 let suspendedByPause = false;
 let master = null;
@@ -25,14 +33,15 @@ function ac() {
 function out(c) {
   if (!master) {
     master = c.createGain();
-    master.gain.value = muted ? 0 : 1;
+    master.gain.value = muted ? 0 : CALM[calm].vol;
     master.connect(c.destination);
   }
   return master;
 }
-function tone(f1, f2, dur, vol = 0.14, type = 'sine') {
-  const c = ac(); if (!c || voices > 12) return;
-  voices++; setTimeout(() => voices--, dur * 1000 + 60);
+function duck(){ if(master&&ctx) master.gain.setTargetAtTime(muted?0:CALM[calm].vol/(1+Math.max(0,voices-2)*0.22),ctx.currentTime,0.03); }
+function tone(f1, f2, dur, vol = 0.14, type = 'sine', prio = 1) {
+  const c = ac(); if (!c || (voices >= CALM[calm].cap && prio < 3)) return;
+  voices++; duck(); setTimeout(() => { voices--; duck(); }, dur * 1000 + 60);
   const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f1, c.currentTime);
   o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), c.currentTime + dur);
@@ -41,9 +50,9 @@ function tone(f1, f2, dur, vol = 0.14, type = 'sine') {
   o.connect(g).connect(out(c)); o.start(); o.stop(c.currentTime + dur + 0.02);
 }
 const bufs = {};
-function noise(dur, vol = 0.16, freq = 900, type = 'lowpass', q = 1) {
-  const c = ac(); if (!c || voices > 12) return;
-  voices++; setTimeout(() => voices--, dur * 1000 + 60);
+function noise(dur, vol = 0.16, freq = 900, type = 'lowpass', q = 1, prio = 1) {
+  const c = ac(); if (!c || (voices >= CALM[calm].cap && prio < 3)) return;
+  voices++; duck(); setTimeout(() => { voices--; duck(); }, dur * 1000 + 60);
   const key = Math.round(dur * 100) + ':' + Math.round(freq);
   if (!bufs[key]) {
     const n = Math.max(1, Math.floor(c.sampleRate * dur));
@@ -70,10 +79,15 @@ export const Sfx = {
   setMuted(v) {
     muted = !!v;
     try { localStorage.setItem(SOUND_KEY, muted ? '0' : '1'); } catch (e) { }
-    if (master) master.gain.value = muted ? 0 : 1;
+    if (master) master.gain.value = muted ? 0 : CALM[calm].vol;
     return muted;
   },
   toggle() { return Sfx.setMuted(!muted); },
+  get calm() { return calm; },
+  calmLabel() { return CALM[calm].label; },
+  setCalm(v) { if (CALM[v]) { calm = v; try { localStorage.setItem(CALM_KEY, v); } catch (e) {} duck(); } return calm; },
+  cycleCalm() { const order = ['quiet', 'normal', 'flashy']; return Sfx.setCalm(order[(order.indexOf(calm) + 1) % 3]); },
+  state() { return { calm, voices, cap: CALM[calm].cap, vol: CALM[calm].vol, muted }; },
   unlock,
   suspend() { suspendedByPause = true; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); },
   resume() { suspendedByPause = false; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); },
@@ -81,7 +95,7 @@ export const Sfx = {
   ready() { return ctx ? ctx.state : 'none'; },
 
   /* 기술·전격·할퀴기 */
-  cast(k) {
+  cast(k) { if(!gate('cast:'+k,1,110))return;
     if (k === 'thunder' || k === 'zap') { noise(0.28, 0.2, 2600); tone(1200, 180, 0.3, 0.1, 'sawtooth'); }
     else if (k === 'meteor') { tone(140, 60, 0.5, 0.16, 'sawtooth'); noise(0.5, 0.1, 500); }
     else if (k === 'volley' || k === 'rain') { tone(900, 500, 0.08, 0.08, 'triangle'); noise(0.06, 0.08, 3000); }
@@ -93,19 +107,19 @@ export const Sfx = {
     else { noise(0.18, 0.12, 1400); tone(420, 160, 0.2, 0.1, 'sine'); }
   },
   /* 🎨 스킬별 합성음 — 외부 음원 없이 WebAudio만 */
-  skill(name) {
+  skill(name) { if(!gate('skill:'+name,2,160))return;
     if (name === 'portal') { tone(70, 220, 0.9, 0.16, 'sine'); tone(140, 420, 0.8, 0.07, 'triangle'); noise(0.7, 0.06, 300); }
     else if (name === 'grip') { for (let i = 0; i < 5; i++) setTimeout(() => { noise(0.09, 0.2, 500); tone(90, 45, 0.12, 0.16, 'square'); }, i * 110); }
     else if (name === 'sinkhole') { tone(600, 60, 1.4, 0.15, 'sine'); noise(1.3, 0.12, 700); setTimeout(() => { noise(0.4, 0.24, 420); tone(120, 40, 0.45, 0.2, 'sine'); }, 2000); }
     else if (name === 'slash') { noise(0.22, 0.22, 5200, 'highpass'); tone(2400, 700, 0.2, 0.1, 'sawtooth'); setTimeout(() => { noise(0.22, 0.22, 4600, 'highpass'); tone(2100, 600, 0.2, 0.1, 'sawtooth'); }, 380); }
     else if (name === 'kon') { tone(160, 60, 1.1, 0.22, 'sawtooth'); tone(240, 90, 1.0, 0.14, 'square'); noise(1.0, 0.16, 900); }
   },
-  boom() { noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); },
-  crash() { noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); },
+  boom() { if(!gate('boom',2,140))return; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); },
+  crash() { if(!gate('crash',3,200))return; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); },
   ward(on) { tone(on ? 660 : 330, on ? 990 : 220, 0.22, 0.1, 'triangle'); },
   /* ✨ 저스트 패링 — 쨍! 하는 쇳소리 */
-  parry() { tone(1760, 2400, 0.16, 0.13, 'triangle'); tone(2640, 3200, 0.1, 0.07, 'sine'); noise(0.12, 0.12, 5200, 'highpass'); },
-  hurt() { noise(0.16, 0.18, 400); tone(220, 90, 0.2, 0.1, 'square'); },
+  parry() { if(!gate('parry',3,150))return; tone(1760, 2400, 0.16, 0.13, 'triangle'); tone(2640, 3200, 0.1, 0.07, 'sine'); noise(0.12, 0.12, 5200, 'highpass'); },
+  hurt() { if(!gate('hurt',3,180))return; noise(0.16, 0.18, 400); tone(220, 90, 0.2, 0.1, 'square'); },
   /* 🏠 은신 진입/이탈 — 낮게 스윽 */
   hide(on) { noise(0.26, on ? 0.13 : 0.1, on ? 900 : 1500); tone(on ? 300 : 420, on ? 160 : 260, 0.24, 0.05, 'sine'); },
   /* 😮‍💨 탈진 — 숨을 몰아쉬는 두 번의 바람 */
@@ -114,8 +128,8 @@ export const Sfx = {
     setTimeout(() => { noise(0.3, 0.1, 620); tone(170, 110, 0.3, 0.03, 'sine'); }, 240);
   },
   /* ⚡ 기 모으기 시작 — 낮게 차오르는 웅 */
-  gather() { tone(180, 420, 0.5, 0.05, 'sine'); },
+  gather() { if(!gate('gather',1,500))return; tone(180, 420, 0.5, 0.05, 'sine'); },
   start() { [660, 880].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.2, 0.09, 'triangle'), i * 130)); },
-  win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, 0.22, 0.12, 'triangle'), i * 130)); },
-  lose() { [440, 349, 262].forEach((f, i) => setTimeout(() => tone(f, f * 0.9, 0.3, 0.13, 'sine'), i * 170)); },
+  win() { if(!gate('win',3,800))return; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, 0.22, 0.12, 'triangle'), i * 130)); },
+  lose() { if(!gate('lose',3,800))return; [440, 349, 262].forEach((f, i) => setTimeout(() => tone(f, f * 0.9, 0.3, 0.13, 'sine'), i * 170)); },
 };

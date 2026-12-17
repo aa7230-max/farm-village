@@ -677,7 +677,7 @@ body.has-upd #login .topbar{display:none}
     <input type="range" id="sfxVol" min="0" max="100" step="5" style="width:100%">
     <div class="row"><button class="btn" id="bSetSound">효과음 켬/끔</button><button class="btn" id="bSetVib">진동 켬/끔</button></div>
     <div class="row"><button class="btn" id="bSetQuality">🎨 품질: 자동</button></div>
-    <div class="row"><button class="btn" id="bSetManga">📖 만화 효과음·대사 켬</button></div>
+    <div class="row"><button class="btn" id="bSetManga">📖 만화 의성어 켬</button></div>
     <div class="row"><button class="btn" id="bSetAnim">🐢 애니메이션 0.5배속 끔</button></div>
     <div class="row"><button class="btn" id="bBtnEdit">🎮 공격·스킬 버튼 위치 조작</button><button class="btn" id="bBtnReset">↺ 버튼 기본 위치</button></div>
     <div class="row"><button class="btn leaf" id="bUpdate">🔄 업데이트 확인</button><button class="btn" id="bResetPatch" style="display:none">🧹 패치 되돌리기</button></div>
@@ -807,9 +807,9 @@ body.has-upd #login .topbar{display:none}
   <div id="load"><div class="spin"></div>🌿 마을을 준비하는 중…</div>
   <div id="err"></div>
 </div>
-<script src="game.js?v=2026.12.17.32"></script>
-<script type="module" src="battle/boot.js?v=2026.12.17.32"></script>
-<script src="pwa.js?v=2026.12.17.32"></script>
+<script src="game.js?v=2026.12.17.33"></script>
+<script type="module" src="battle/boot.js?v=2026.12.17.33"></script>
+<script src="pwa.js?v=2026.12.17.33"></script>
 <script>
 // 오프닝: 표지를 쓸어올리거나(좌우로 밀거나) 시작 버튼을 누르면 홈 화면이 나와요
 (function(){
@@ -866,7 +866,7 @@ body.has-upd #login .topbar{display:none}
   snap();
 })();
 </script>
-<script defer src="integrations.js?v=2026.12.17.32"></script>
+<script defer src="integrations.js?v=2026.12.17.33"></script>
 <script>
 (function(){var q=document.getElementById('qualitySel');
 if(q){try{q.value=localStorage.getItem('farm-quality')||'auto';}catch(e){}
@@ -878,17 +878,20 @@ c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.ch
 <style>
 #mangaFx{position:fixed;inset:0;z-index:65;pointer-events:none;opacity:0;overflow:hidden}
 #mangaFx .lines{position:absolute;inset:-25%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(0,0,0,.85) 0deg .7deg,transparent .7deg 4.5deg);-webkit-mask:radial-gradient(circle,transparent 0 26%,#000 62%);mask:radial-gradient(circle,transparent 0 26%,#000 62%)}
-#mangaFx .cut{position:absolute;left:-5%;right:-5%;top:38%;height:24%;background:rgba(0,0,0,.88);transform:rotate(-3deg) scaleX(0);transform-origin:left;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:1000;font-size:clamp(28px,7vw,64px);letter-spacing:.08em;text-shadow:3px 3px 0 #ff2a4a}
+#mangaFx .cut{position:absolute;left:-5%;right:-5%;top:38%;height:24%;background:rgba(0,0,0,.82);transform:rotate(-3deg) scaleX(0);transform-origin:left;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:300;font-size:clamp(26px,6vw,56px);letter-spacing:.22em;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}
 #mangaFx.on{opacity:1}
 #mangaFx.on .lines{animation:mangaLines .32s ease-out both}
 #mangaFx.on .cut{animation:mangaCut .42s cubic-bezier(.2,1.4,.3,1) both}
 @keyframes mangaLines{from{transform:scale(1.35) rotate(2deg);opacity:0}25%{opacity:1}to{transform:scale(.92);opacity:0}}
 @keyframes mangaCut{0%{transform:rotate(-3deg) scaleX(0)}35%{transform:rotate(-3deg) scaleX(1)}75%{transform:rotate(-3deg) scaleX(1);opacity:1}100%{transform:rotate(-3deg) scaleX(1);opacity:0}}
 body.manga-invert canvas{filter:invert(1) grayscale(1) contrast(1.35)}
-#mangaSfx{position:fixed;right:4vw;top:16vh;z-index:66;pointer-events:none;font-weight:1000;font-size:clamp(30px,8vw,72px);color:#fff;-webkit-text-stroke:2px #111;text-shadow:4px 4px 0 #ff2a4a,-2px -2px 0 #111;transform:rotate(-8deg) scale(.4);opacity:0}
+#mangaSfx{position:fixed;inset:0;z-index:66;pointer-events:none;overflow:hidden}
+.manga-word{position:absolute;font-weight:300;font-size:clamp(28px,7vw,60px);letter-spacing:.14em;color:#111;text-shadow:1.5px 0 0 #fff,-1.5px 0 0 #fff,0 1.5px 0 #fff,0 -1.5px 0 #fff,1px 1px 0 #fff,-1px -1px 0 #fff;opacity:0;white-space:nowrap}
+.manga-word.inv{color:#fff;text-shadow:1.5px 0 0 #111,-1.5px 0 0 #111,0 1.5px 0 #111,0 -1.5px 0 #111,1px 1px 0 #111,-1px -1px 0 #111}
+.manga-word.on{animation:mangaSfxPop .8s ease-out both}
 #mangaSfx.on{animation:mangaSfxPop .55s cubic-bezier(.2,1.6,.3,1) both}
-@keyframes mangaSfxPop{0%{transform:rotate(-14deg) scale(.3);opacity:0}30%{transform:rotate(-6deg) scale(1.15);opacity:1}70%{transform:rotate(-8deg) scale(1);opacity:1}100%{transform:rotate(-8deg) scale(1.05) translateY(-10px);opacity:0}}
-#mangaLine{position:fixed;left:50%;bottom:18vh;transform:translateX(-50%) rotate(-1deg);z-index:66;pointer-events:none;max-width:86vw;background:rgba(0,0,0,.82);color:#fff;font-weight:900;font-size:clamp(15px,3.6vw,24px);padding:8px 16px;border:2px solid #fff;border-radius:4px;box-shadow:4px 4px 0 #ff2a4a;opacity:0;text-align:center}
+@keyframes mangaSfxPop{0%{opacity:0;transform:rotate(var(--rot,-6deg)) scale(.82)}22%{opacity:1;transform:rotate(var(--rot,-6deg)) scale(1)}72%{opacity:1}100%{opacity:0;transform:rotate(var(--rot,-6deg)) scale(1.02) translateY(-14px)}}
+#mangaLine{position:fixed;left:50%;bottom:18vh;transform:translateX(-50%) rotate(-1deg);z-index:66;pointer-events:none;max-width:86vw;background:rgba(255,255,255,.92);color:#111;font-weight:400;font-size:clamp(14px,3.4vw,22px);letter-spacing:.04em;padding:7px 15px;border:1px solid #111;border-radius:2px;box-shadow:2px 2px 0 rgba(0,0,0,.55);opacity:0;text-align:center}
 #mangaLine.on{animation:mangaLinePop 1.5s ease both}
 @keyframes mangaLinePop{0%{opacity:0;transform:translateX(-50%) translateY(14px) rotate(-1deg)}12%,82%{opacity:1;transform:translateX(-50%) rotate(-1deg)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#mangaFx,#mangaSfx,#mangaLine{display:none}}
@@ -897,14 +900,18 @@ body.manga-invert canvas{filter:invert(1) grayscale(1) contrast(1.35)}
 <script>
 /* 📖 만화 임팩트 프레임 — 집중선·컷인·흑백 번쩍임. DOM 1개 재사용, 번쩍임은 0.8초에 1번만(광과민 배려) */
 (function(){var el=document.getElementById('mangaFx'),cut=el.querySelector('.cut'),sfxEl=document.getElementById('mangaSfx'),lineEl=document.getElementById('mangaLine'),last=0,lastInv=0,lastSfx=0,lastLine=0;
-function mangaOn(){try{return localStorage.getItem('farm-manga')!=='off';}catch(e){return true;}}
-window.mangaSfx=function(word){if(!mangaOn()||!word)return;var now=performance.now();if(now-lastSfx<380)return;lastSfx=now;sfxEl.textContent=word;sfxEl.classList.remove('on');void sfxEl.offsetWidth;sfxEl.classList.add('on');};
-window.mangaLine=function(text){if(!mangaOn()||!text)return;var now=performance.now();if(now-lastLine<2200)return;lastLine=now;lineEl.textContent=text;lineEl.classList.remove('on');void lineEl.offsetWidth;lineEl.classList.add('on');};
-var mb=document.getElementById('bSetManga');function paintMangaBtn(){if(mb)mb.textContent=mangaOn()?'📖 만화 효과음·대사 켬':'📖 만화 효과음·대사 끔';}
+function mangaOn(){try{return localStorage.getItem('farm-manga')!=='off';}catch(e){return true;}}function calmMul(){try{var v=localStorage.getItem('mb-calm');return v==='quiet'?2.6:v==='flashy'?0.6:1;}catch(e){return 1;}}
+var pool=[],poolIdx=0;for(var i=0;i<3;i++){var d=document.createElement('div');d.className='manga-word';sfxEl.appendChild(d);pool.push(d);}
+function calmCap(){try{var v=localStorage.getItem('mb-calm');return v==='quiet'?1:v==='flashy'?3:2;}catch(e){return 2;}}
+window.mangaSfx=function(word,big){if(!mangaOn()||!word)return;var now=performance.now();var quiet=calmMul()>2;if(quiet&&!big)return;if(now-lastSfx<(quiet?900:380)*calmMul())return;lastSfx=now;var live=pool.filter(function(e){return e.classList.contains('on');}).length;if(live>=calmCap())return;var elw=pool[poolIdx++%pool.length];elw.textContent=word;elw.classList.toggle('inv',Math.random()<.5);elw.style.left=(18+Math.random()*46)+'%';elw.style.top=(14+Math.random()*30)+'%';elw.style.setProperty('--rot',(-9+Math.random()*14)+'deg');elw.classList.remove('on');void elw.offsetWidth;elw.classList.add('on');setTimeout(function(){elw.classList.remove('on');},820);};
+window.mangaToggle=function(){try{localStorage.setItem('farm-manga',mangaOn()?'off':'on');}catch(e){}paintMangaBtn();return mangaOn();};
+window.mangaState=function(){return{on:mangaOn(),cap:calmCap(),live:pool.filter(function(e){return e.classList.contains('on');}).length};};
+window.mangaLine=function(text){if(!mangaOn()||calmMul()>2||!text)return;var now=performance.now();if(now-lastLine<2200*calmMul())return;lastLine=now;lineEl.textContent=text;lineEl.classList.remove('on');void lineEl.offsetWidth;lineEl.classList.add('on');};
+var mb=document.getElementById('bSetManga');function paintMangaBtn(){if(mb)mb.textContent=mangaOn()?'📖 만화 의성어 켬':'📖 만화 의성어 끔';}
 if(mb){paintMangaBtn();mb.addEventListener('click',function(){try{localStorage.setItem('farm-manga',mangaOn()?'off':'on');}catch(e){}paintMangaBtn();if(mangaOn())window.mangaSfx('콰앙!');});}
-window.mangaFx=function(text,strength){if(!mangaOn())return;var now=performance.now();if(now-last<450)return;last=now;
+window.mangaFx=function(text,strength){if(!mangaOn()||(calmMul()>2&&(strength||0)<1))return;var now=performance.now();if(now-last<450*calmMul())return;last=now;
 cut.textContent=text||'쾅!';el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
-if((strength||0)>=1&&now-lastInv>800){lastInv=now;document.body.classList.add('manga-invert');setTimeout(function(){document.body.classList.remove('manga-invert')},90);}
+if(calmMul()<2&&(strength||0)>=1&&now-lastInv>800*calmMul()){lastInv=now;document.body.classList.add('manga-invert');setTimeout(function(){document.body.classList.remove('manga-invert')},90);}
 setTimeout(function(){el.classList.remove('on')},460);};})();
 </script>
 </body>
