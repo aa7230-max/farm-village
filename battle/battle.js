@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.55';
-import { createVoice } from './voice.js?v=2026.12.18.55';
-import { createVfx } from './vfx.js?v=2026.12.18.55';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.55';
-import { createHands } from './gesture.js?v=2026.12.18.55';
-import { Sfx } from './audio.js?v=2026.12.18.55';
-import { createCompass } from './radar.js?v=2026.12.18.55';
-import { createAtmos } from './atmos.js?v=2026.12.18.55';
-import { createWeaveHands } from './weave.js?v=2026.12.18.55';
-import { createNoTouch } from './notouch.js?v=2026.12.18.55';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.55';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.55';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.55';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.55';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.55';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.56';
+import { createVoice } from './voice.js?v=2026.12.18.56';
+import { createVfx } from './vfx.js?v=2026.12.18.56';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.56';
+import { createHands } from './gesture.js?v=2026.12.18.56';
+import { Sfx } from './audio.js?v=2026.12.18.56';
+import { createCompass } from './radar.js?v=2026.12.18.56';
+import { createAtmos } from './atmos.js?v=2026.12.18.56';
+import { createWeaveHands } from './weave.js?v=2026.12.18.56';
+import { createNoTouch } from './notouch.js?v=2026.12.18.56';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.56';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.56';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.56';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.56';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.56';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -451,6 +451,8 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 /* 🎯 기술 연습장 바 — 두 줄 패널(1줄 직업·기술, 2줄 도구·음성). 나침반·목표줄과 겹치지 않게
    연습장에선 목표줄을 숨기고 나침반을 작게, HP 바도 얇게 줄여요. 버튼은 줄바꿈 없이 한 줄씩. */
 #mb.practice #mb-obj{display:none}
+#mb.sky #mb-obj{display:none}
+#mb.sky #mb-alt{display:block}
 #mb.practice #mb-top{padding:5px 8px}
 #mb.practice .mb-hpwrap{padding:4px 8px;border-radius:11px;max-width:300px}
 #mb.practice .mb-name{font-size:11px}
@@ -716,7 +718,7 @@ const B = {
   fpK: 0, handLook: null,
   // ✋ 왼쪽 위 통합 컨트롤 패널이 펼쳐져 있는지 (들어올 때는 항상 접힌 상태)
   panelOpen: false,
-  practice: false, noTouch: null, noTouchMove: { x: 0, z: 0, vert: 0, active: false }, noTouchGather: false, voice: null, voiceOn: false, voidCd: 0, konCd: 0, sinkCd: 0, slashCd: 0, skin: null,   // 🎯 기술 연습장 · 🎙️ 음성 공격 · 🌑 공허의 움켜쥠
+  practice: false, skyClash: false, noTouch: null, noTouchMove: { x: 0, z: 0, vert: 0, active: false }, noTouchGather: false, voice: null, voiceOn: false, voidCd: 0, konCd: 0, sinkCd: 0, slashCd: 0, skin: null,   // 🎯 기술 연습장 · 🎙️ 음성 공격 · 🌑 공허의 움켜쥠
 };
 
 // 0~5는 팟 게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
@@ -725,7 +727,7 @@ export const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xf
 const findHold = { at: 0, raf: 0, down: null, up: null };
 /* ✨ 통합 스킬 슬롯의 길게 누르기 상태 */
 const skillHold = { t0: 0, pid: null, open: false, timer: 0, hover: -1 };
-function foeName() { return netOn() ? (B.net.peerNick || '친구') : (B.practice?`AI ${CLASS_LABEL[B.enemyCls]}`:`${B.stage||1}단계 ${stageForm().name}`); }
+function foeName() { return netOn() ? (B.net.peerNick || '친구') : B.skyClash ? `하늘 격돌 ${CLASS_LABEL[B.enemyCls]}` : (B.practice?`AI ${CLASS_LABEL[B.enemyCls]}`:`${B.stage||1}단계 ${stageForm().name}`); }
 function foeIcon() { return netOn() ? '👥' : '🤖'; }
 function netOn() { return !!(B.net && !B.net.fallback); }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -2180,7 +2182,7 @@ function toggleBattleSlow() {
   const now = performance.now();
   if (battleSlowOn()) { B.slowUntil = 0; toast('🐌 슬로우 해제', 900); paintSlowBtn(); return; }
   if (now < B.slowCdUntil) { toast('🐌 슬로우 충전 중…', 900); return; }
-  B.slowUntil = now + 3600; B.slowCdUntil = now + 6000; paintSlowBtn();
+  B.slowUntil = now + 3600; B.slowCdUntil = now + (B.skyClash ? 4800 : 6000); paintSlowBtn();
   if (B.player && B.vfx.clockCircle) B.vfx.clockCircle(B.player.pos.clone().setY(B.player.air), 4.4, 3.6); // 🕰️ 시계 마법진
   if (window.mangaSfx) mangaSfx('째깍… 우우웅');
   const inc = incomingBig();
@@ -2555,7 +2557,7 @@ export async function open(opts = {}) {
   // 손 조작 자동 시작 상태를 매 판 새로 (이전 판의 '껐음·건너뜀'을 끌고 오지 않게)
   B.handAutoDone = false; B.handSkip = false; B.camNote = null; B.camQuiet = false;
   if (B.handRetryFn) { try { el('mb').removeEventListener('pointerdown', B.handRetryFn, true); } catch (e) { } B.handRetryFn = null; B.handRetry = false; }
-  B.practice = !!opts.practice; B.story = opts.story||0; B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
+  B.practice = !!opts.practice; B.skyClash = !!opts.sky; B.story = opts.story||0; B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
   B.voidCd = 0; B.konCd = 0; B.sinkCd = 0; B.slashCd = 0;
   B.cls = ['mage', 'archer', 'warrior'].includes(opts.cls) ? opts.cls : 'mage';
   B.net = opts.net && opts.net.match ? { ...opts.net, fallback: false, ch: null, started: false, rxAt: 0, sendT: 0, hiT: 0, tgt: null, sent: {} } : null;
@@ -2577,7 +2579,7 @@ export async function open(opts = {}) {
   window.__MB_ON = true;
   document.body.classList.add('mb-open');
   el('mb').classList.remove('hidden');
-  el('mb').classList.toggle('practice', B.practice);
+  el('mb').classList.toggle('practice', B.practice); el('mb').classList.toggle('sky', B.skyClash);
   el('mb-voicebar')?.classList.add('show');
   requestAnimationFrame(() => { layoutHud(); });
   wirePractice(); paintPractice(); paintVoice();
@@ -2770,7 +2772,7 @@ export async function open(opts = {}) {
   el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 손 기술은 🖐️ 가이드에 있어요</span>';
   el('mb-face').classList.add('hide');
   if (B.net) safe('net', netConnect);
-  toast(B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
+  toast(B.skyClash ? '☁️ 하늘 격돌 — 날아다니며 원거리로 주고받고, 🐌 슬로우로 기술을 잘라 되받아치세요! 같은 스킬 쿨타임 3~4초' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
   B.last = performance.now();
   loop(B.last);
   // 🖐️ 손 조작은 기본 켜짐 — 배틀이 자리 잡은 뒤 너무 이르지 않게(0.45초) 알아서 켜고,
@@ -2827,6 +2829,11 @@ function resetMatch() {
   if (B.arena && B.arena.setCut) B.arena.setCut(null);
   // 🏠 시작부터 숨어 있는 상태: 첫 프레임에 집 안 안내가 바로 뜨로록 미리 넣어 둡니다
   if (homeP && B.player) { B.player.inside = homeP; B.insideCam = true; if (B.arena && B.arena.setCut) B.arena.setCut(homeP); }
+  if (B.skyClash) { // ☁️ 하늘 격돌: 양쪽 다 하늘에서 시작, 원거리 교환·슬로우 되받아치기 전용 설계
+    B.player.pos.set(0, 0, 34); B.player.last.copy(B.player.pos); B.player.air = 58; B.player.flyMode = true; B.player.flying = true; B.player.inside = null;
+    B.enemy.pos.set(0, 0, -34); B.enemy.last.copy(B.enemy.pos); B.enemy.air = 64; B.enemy.flyMode = true; B.enemy.flying = true; B.enemy.nextCast = 2.4;
+    B.insideCam = false; if (B.arena && B.arena.setCut) B.arena.setCut(null);
+  }
   B.fpK = (B.fp || B.insideCam) ? 1 : 0;      // 시작부터 집 안(1인칭으로 봐요)이면 처음부터 1인칭으로
   if (B.enemy) { B.enemy.seen = true; B.enemy.aimErr = 0; B.enemy.searchT = 0; B.enemy.scan = 0; B.enemy.wander = null; B.enemy.foundIn = null; B.enemy.foundT = 0; B.enemy.peek = 0; B.enemy.hunt = null; }
   paintHide(); el('mb-basic')?.classList.remove('chg'); el('mb-find')?.classList.remove('on', 'hold');
@@ -3146,7 +3153,7 @@ function stepKi(dt) {
   const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather || B.noTouchGather);
   P.gather = !!g;
   const before = P.ki;
-  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive) * dt);   // v55 자연 회복 + 기 모으기
+  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive + (B.skyClash ? 3 : 0)) * dt);   // v55 자연 회복 + 기 모으기
   if (P.ki !== before) B.hudDirty = true;
   if (before < KI.max - 0.5 && P.ki >= KI.max - 0.5) armKiCombo(true);
   if (g && P.ki < KI.max) {
