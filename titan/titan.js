@@ -1,10 +1,10 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.24';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.24';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.24';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.24';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.26';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.26';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.26';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.26';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -715,11 +715,13 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
   if (e.code === 'KeyT' || e.code === 'KeyV' || e.code === 'ControlLeft') toggleSlow();
   if (e.code === 'Space') { S.gasHeld = true; e.preventDefault(); }
-  if (/^Digit[0-9]$/.test(e.code)) castSkill(Number(e.code.slice(5)));
+  if (/^Digit[0-9]$/.test(e.code)) { const n = Number(e.code.slice(5));
+    if ((n === 1 || n === 2) && beginTitanCharge(n, 'key', e.code)) return;
+    castSkill(n); }
   if (e.code === 'KeyR') castDomain();
   if (e.code === 'KeyC') S.gatherHeld = true;
 });
-addEventListener('keyup', (e) => { S.keys[e.code] = false; if (e.code === 'Space') S.gasHeld = false; if (e.code === 'KeyC') S.gatherHeld = false; });
+addEventListener('keyup', (e) => { S.keys[e.code] = false; if (e.code === 'Space') S.gasHeld = false; if (e.code === 'KeyC') S.gatherHeld = false; if (titanChg && titanChg.src === 'key' && titanChg.pid === e.code) releaseTitanCharge('key'); });
 
 function holdButton(id, down, up) {
   const el = $(id);
@@ -904,6 +906,7 @@ function nearestTitan(maxDist = 150) {
   return best;
 }
 function dash() {
+  if (titanChg) cancelTitanCharge();   // 대쉬하면 차징 취소
   if (!S.playing || S.over) return;
   cancelRail(true); S.flyTarget = null;
   const f = facing();
@@ -974,13 +977,56 @@ function killTitan(t) {
 const SKILL_KI = { barrier: 25, fire: 20, frost: 35, meteor: 50, blackhole: 80, voidgrip: 50, kon: 90, sinkhole: 55, bigslash: 55, aptdrop: 60, tidal: 60, runebeam: 55, firewave: 55, terra: 60 };
 const SKILL_COL = { barrier: 0x57b6ff, fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff2a3a, sinkhole: 0xb06bff, bigslash: 0xff3333, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0x8a5cff, firewave: 0xff5a2a, terra: 0xffa04a, domain: 0xff2a4a };
 const skillButtons = new Map();
+/* 🔥❄️ 차징 (거인방어) — battle/skills.js chargeScale 공통. 꾹 누르면 구체 성장, 떼면 발사. */
+let titanChg = null;
+function titanChargeGauge() {
+  let el = $('titanChargeGauge');
+  if (!el) { el = document.createElement('div'); el.id = 'titanChargeGauge';
+    el.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 104px);transform:translateX(-50%);z-index:65;min-width:200px;max-width:74vw;padding:6px 12px;border-radius:15px;background:rgba(18,24,40,.66);border:1.5px solid rgba(255,255,255,.45);color:#fff8ea;text-align:center;pointer-events:none;display:none;font-weight:900;font-size:13px';
+    el.innerHTML = '<b></b><div style="height:10px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:5px"><i style="display:block;height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,#ffd27a,#ff8a3a,#fff3b0)"></i></div>';
+    document.body.appendChild(el); }
+  return el;
+}
+function beginTitanCharge(n, src, pid) {
+  const sk = TEN_SKILLS.find((x) => x.n === n);
+  if (!sk || !isChargeKey(sk.key) || !S.playing || S.over) return false;
+  if ((S.skillCd[sk.key] || 0) > performance.now()) { toast(`${sk.n}번 ${sk.kr} · 쿨타임 중`); return false; }
+  if (!canPaySkillKi(SKILL_KI[sk.key] ?? 50)) { toast(`기가 부족해요 · ${sk.kr}`); return false; }
+  titanChg = { n, src, pid, t0: performance.now(), key: sk.key };
+  titanChargeGauge().style.display = 'block';
+  return true;
+}
+function cancelTitanCharge() { titanChg = null; const el = $('titanChargeGauge'); if (el) el.style.display = 'none'; vfx.charge(0, null); }
+function releaseTitanCharge(src, cancel) {
+  const c = titanChg; if (!c || c.src !== src) return false;
+  const held = (performance.now() - c.t0) / 1000, lv = clamp(held / 1.2, 0, 1);
+  cancelTitanCharge();
+  if (cancel) return true;
+  return castSkill(c.n, held < .2 ? 0 : lv);
+}
+function stepTitanCharge(dt) {
+  if (!titanChg) return;
+  if (!S.playing || S.over) { cancelTitanCharge(); return; }
+  const sk = TEN_SKILLS.find((x) => x.n === titanChg.n);
+  const lv = clamp((performance.now() - titanChg.t0) / 1200, 0, 1), sc = chargeScale(lv);
+  const { point } = skillTargetPoint();
+  vfx.charge(dt, { on: true, key: titanChg.key, from: S.pos.clone(), to: point, level: lv,
+    col: SKILL_COL[titanChg.key], radius: Math.max(3, (SKILL_BY_KEY[titanChg.key].splash || 3) * sc.splash) });
+  const el = titanChargeGauge();
+  el.querySelector('b').textContent = `${sk.em} ${sk.kr} ${sc.stage >= 3 ? '풀차징!' : sc.stage ? sc.stage + '단 ' : ''}${sc.stage >= 3 ? '' : Math.round(lv * 100) + '%'} · 떼면 발사`;
+  el.querySelector('i').style.transform = `scaleX(${lv.toFixed(3)})`;
+}
 function buildSkillDock() {
   const dock = $('skillDock');
   for (const sk of TEN_SKILLS) {
     const b = document.createElement('button');
     b.innerHTML = `${sk.em}<small>${sk.n} ${sk.krShort || sk.kr}</small>`;
     b.title = `${sk.n}번 ${sk.kr} · 기 ${SKILL_KI[sk.key]} · 쿨 ${sk.cd}초`;
-    b.addEventListener('click', () => castSkill(sk.n));
+    if (isChargeKey(sk.key)) {
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (beginTitanCharge(sk.n, 'button', e.pointerId)) { try { b.setPointerCapture(e.pointerId); } catch (_) {} } });
+      b.addEventListener('pointerup', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) releaseTitanCharge('button'); });
+      b.addEventListener('pointercancel', (e) => { if (titanChg && titanChg.src === 'button' && titanChg.pid === e.pointerId) releaseTitanCharge('button', true); });
+    } else b.addEventListener('click', () => castSkill(sk.n));
     dock.appendChild(b); skillButtons.set(sk.key, b);
   }
 }
@@ -1032,16 +1078,17 @@ function paySkillKi(cost) {
     if (S.kiCombo > 0) toast(`⚡ 풀충전 연속 스킬 ${S.kiCombo}회 남았어요`, 1100);
   } else S.ki -= cost;
 }
-function impactSkill(sk, point, col, titan) {
+function impactSkill(sk, point, col, titan, chargeLv = 0) {
   const def = SKILL_BY_KEY[sk.key] || {};
-  // 마법대결 착탄 연출 그대로
-  if (sk.key === 'fire') vfx.fireBurst(point, 1.6);
+  const chSc = isChargeKey(sk.key) ? chargeScale(chargeLv) : null;
+  const radius = Math.max(7, (def.splash || 5) * 1.55 * (chSc ? chSc.splash : 1));
+  // 마법대결 착탄 연출 그대로 (차징할수록 크게)
+  if (sk.key === 'fire') vfx.fireBurst(point, 1.6 * (chSc ? 0.75 + 0.85 * chSc.level : 1));
   else if (sk.key === 'frost') vfx.frostBurst(point, Math.max(6, radius * .8));
   else if (!['voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra','blackhole'].includes(sk.key)) {
     vfx.explosion(point, col, 1.5); vfx.burst(point, col, 30, 1.2); vfx.ring(point.clone().setY(Math.max(.12, point.y - 6)), col, radius * 1.2, .55);
   }
-  const radius = Math.max(7, (def.splash || 5) * 1.55);
-  const baseDmg = def.dmg || 30;
+  const baseDmg = (def.dmg || 30) * (chSc ? chSc.dmg : 1);
   if (['meteor', 'aptdrop', 'runebeam'].includes(sk.key)) {
     for (let i = 0; i < 5; i++) burst(point.clone().add(V3(rand(-2, 2), 14 - i * 3, rand(-2, 2))), col, 10, 5, .55, 1.5);
   } else if (['tidal', 'firewave', 'terra'].includes(sk.key)) {
@@ -1066,7 +1113,7 @@ function impactSkill(sk, point, col, titan) {
   }
 
   // 건물: 큰 공격 두 번이면 붕괴. 블랙홀은 파편까지 특이점으로 빨려 들어가요.
-  const buildingHits = baseDmg >= 42 ? 1 : baseDmg >= 35 ? .5 : 0;
+  const buildingHits = baseDmg >= 42 ? (chSc && chSc.level >= .85 ? 2 : 1) : baseDmg >= 35 ? .5 : 0;   // 풀차징은 건물 한 방 붕괴급
   damageBuildings(point, (def.splash || 5) * 1.35 + 4, buildingHits, `${sk.n}번 ${sk.kr}`,
     sk.key === 'blackhole' ? point.clone().add(V3(0, 7, 0)) : null);
 
@@ -1079,7 +1126,7 @@ function impactSkill(sk, point, col, titan) {
       const crit = nape.distanceTo(point) < 4.2 * t.mesh.scale || sk.key === 'bigslash';
       hurtTitan(t, baseDmg * (crit ? 1.45 : 1), crit ? nape : point, crit);
       if (sk.key === 'voidgrip') t.pos.lerp(point.clone().setY(0), .16);
-      if (sk.key === 'frost') t.speed = Math.max(.7, t.speed * .72);
+      if (sk.key === 'frost') t.speed = Math.max(.45, t.speed * (0.72 - 0.3 * (chSc ? chSc.level : 0)));   // 차징 얼음은 더 오래 느려져요
       hit++;
     }
   }
@@ -1089,7 +1136,7 @@ function impactSkill(sk, point, col, titan) {
   vibrate(sk.n >= 5 ? [35, 25, 60] : 30);
   updateHud();
 }
-function castSkill(n) {
+function castSkill(n, chargeLv = null) {
   if (!S.playing || S.over) return false;
   const _now = performance.now();
   if (_now - (_titanCastGuard[n] || 0) < 750) return false;   // 버튼+음성+키 동시 입력도 한 번만
@@ -1106,12 +1153,13 @@ function castSkill(n) {
   const from = S.pos.clone().add(V3(0, 2.2, 0)).addScaledVector(facing(), 3.4);
   // 마법대결 cleanFx 마법진 + castRing 그대로
   const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3 };
-  toast(`${sk.em} ${sk.n}번 ${sk.kr}!`, 1200); vibrate(35);
+  toast(`${sk.em} ${sk.n}번 ${sk.kr}${isChargeKey(sk.key) && chargeLv >= .999 ? ' 풀차징!' : ''}`, 1200); vibrate(35);
   const { titan, point } = skillTargetPoint();
   const ground = point.clone(); ground.y = Math.max(0, groundHeight(point));
   vfx.cleanFx(ground, col, CLEAN_MODE[sk.key] ?? 0, ['kon','aptdrop','tidal','runebeam','firewave','terra'].includes(sk.key) ? 2.6 : ['voidgrip','bigslash'].includes(sk.key) ? 2.1 : 1.6);
   vfx.castRing(S.pos.clone().setY(Math.max(.06, S.pos.y)), col);
-  const hit = (pt = point, power = 1) => impactSkill(sk, pt.clone ? pt.clone() : point.clone(), col, titan);
+  const cl = chargeLv === null ? (isChargeKey(sk.key) ? .3 : 0) : chargeLv;
+  const hit = (pt = point, power = 1) => impactSkill(sk, pt.clone ? pt.clone() : point.clone(), col, titan, cl);
   const R = Math.max(6, (def.splash || 6) * 1.15);
   if (sk.key === 'barrier') {
     S.barrierUntil = now + 3500;
@@ -1128,7 +1176,8 @@ function castSkill(n) {
   // ── 마법대결 스킬 연출 그대로 (battle/vfx.js) ──
   if (sk.key === 'fire' || sk.key === 'frost') {
     Sfx.cast && Sfx.cast(sk.key);
-    const scaled = { ...def, size: def.size * 2.6, speed: 72 };
+    const chSc2 = chargeScale(cl);
+    const scaled = { ...def, charge: cl, size: def.size * 2.6 * chSc2.size, speed: 72 * chSc2.speed, splash: def.splash * chSc2.splash };
     vfxShots.push(vfx.projectile(scaled, from, point.clone(), (pt) => hit(pt)));
   } else if (sk.key === 'meteor') {
     Sfx.cast && Sfx.cast('meteor');
@@ -1675,6 +1724,7 @@ function loop(nowMs) {
     updatePlayer(dt * (slow ? .72 : 1));       // 플레이어는 덜 느려져 조준 가능
     updateTitans(dt * (slow ? .26 : 1), nowMs); // 거인은 크게 느려짐
     updateSkillShots(dt * (slow ? .55 : 1));
+    stepTitanCharge(dt);
     vfx.update(dt * (slow ? .55 : 1));
     for (let i = vfxShots.length - 1; i >= 0; i--) if (!vfxShots[i].update(dt * (slow ? .55 : 1))) { vfxShots[i].dispose && vfxShots[i].dispose(); vfxShots.splice(i, 1); }
     updateFx(dt * (slow ? .55 : 1));
@@ -1694,5 +1744,5 @@ function loop(nowMs) {
 requestAnimationFrame(loop);
 
 /* 테스트/디버그용 작은 문 */
-window.TitanDebug = { MAP_SEED, S, camera, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
+window.TitanDebug = { MAP_SEED, S, camera, setFp, titanZoom, titans, buildings, skillShots, fxMeshes, resetGame, resetBuildings, damageBuildings, groundHeight, roofHeightAt, toggleWire, slash, dash, spawnTitan, voiceCommand, castSkill, beginTitanCharge, releaseTitanCharge, castDomain, tapBuilding, flyToBuilding, startRail, setTapMode, pickBuilding, toggleSlow, isSlow, nearestTitan, hurtTitan, WORLD };
 if (new URLSearchParams(location.search).has('autostart')) resetGame();
