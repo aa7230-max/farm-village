@@ -3692,7 +3692,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.36');
+      const mod = await import('./battle/voice.js?v=2026.12.17.37');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3896,7 +3896,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.36');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.37');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4852,7 +4852,7 @@ function ensureRoom() {
    ── 앱(APK)은 게임을 http://127.0.0.1:포트 로 띄워요. 그 주소를 그대로 복사하면 친구 폰에서는
       ERR_CONNECTION_REFUSED 로 안 열리기 때문에, 내부 주소(localhost·127.0.0.1·file:)일 때는
       항상 공개 주소(GitHub Pages)로 만들어 링크를 보냅니다. */
-const PUBLIC_SITE = 'https://aa7230-max.github.io/farm-village/';
+const PUBLIC_SITE = 'https://aa7230-max.github.io/pot-game/';
 // 📱 앱(APK)으로 켰는지 — 앱이면 웹 새로고침 대신 새 APK를 받아 덮어 설치해요
 const IS_APP = /[?&]src=apk\b/.test(location.search) || !!window.Capacitor || location.hostname === 'farmgame.local' || !!window.FarmNativeVoice || !!window.FarmAndroid;
 // 📱 앱 전용 다리(MainActivity 의 window.FarmAndroid) — 있으면 앱 안에서 바로 핫패치해요
@@ -5800,9 +5800,9 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.36';
-const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
-const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
+const APP_VERSION = '2026.12.17.37';
+const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
+const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
 let patchBusy = false; // 패치를 내려받는 중인지
 // 버전 비교 (2026.12.10.15 처럼 점으로 나뉜 숫자) — 서버가 '더 새'일 때만 안내해요
