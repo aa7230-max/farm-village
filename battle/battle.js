@@ -6,17 +6,17 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.35';
-import { createVoice } from './voice.js?v=2026.12.17.35';
-import { createVfx } from './vfx.js?v=2026.12.17.35';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.35';
-import { createHands } from './gesture.js?v=2026.12.17.35';
-import { Sfx } from './audio.js?v=2026.12.17.35';
-import { createCompass } from './radar.js?v=2026.12.17.35';
-import { createAtmos } from './atmos.js?v=2026.12.17.35';
-import { createWeaveHands } from './weave.js?v=2026.12.17.35';
-import { createNoTouch } from './notouch.js?v=2026.12.17.35';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.35';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.36';
+import { createVoice } from './voice.js?v=2026.12.17.36';
+import { createVfx } from './vfx.js?v=2026.12.17.36';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.36';
+import { createHands } from './gesture.js?v=2026.12.17.36';
+import { Sfx } from './audio.js?v=2026.12.17.36';
+import { createCompass } from './radar.js?v=2026.12.17.36';
+import { createAtmos } from './atmos.js?v=2026.12.17.36';
+import { createWeaveHands } from './weave.js?v=2026.12.17.36';
+import { createNoTouch } from './notouch.js?v=2026.12.17.36';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.36';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -696,7 +696,7 @@ const B = {
   practice: false, noTouch: null, noTouchMove: { x: 0, z: 0, vert: 0, active: false }, noTouchGather: false, voice: null, voiceOn: false, voidCd: 0, konCd: 0, sinkCd: 0, slashCd: 0, skin: null,   // 🎯 기술 연습장 · 🎙️ 음성 공격 · 🌑 공허의 움켜쥠
 };
 
-// 0~5는 팜게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
+// 0~5는 팟 게임 시작 화면 색과 같아요. 6~9는 밝은 바닥에서도 또렷한 진한 색
 export const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xff9f5a, 0x2f6fe0, 0xd23a4a, 0x22995a, 0x2a2f3d];
 // 👁 찾기 버튼의 길게 누르기 상태 (DOM 핸들러와 키보드가 같이 써요)
 const findHold = { at: 0, raf: 0, down: null, up: null };
@@ -2375,8 +2375,8 @@ function paintVoice() {
   btn.classList.toggle('err', !listening && (st.status === 'denied' || st.status === 'unsupported' || st.status === 'error'));
   btn.innerHTML = '<i id="mb-mic-dot"></i>🎙️';
   if (txt) txt.textContent = st.lastText ? `“${st.lastText}”${B.voiceMatch ? ' → ' + B.voiceMatch : ''}`
-    : st.status === 'denied' ? '마이크 권한 꺼짐 — 설정 → 앱 → 팜게임 → 권한 → 마이크 허용 후 다시 눌러요'
-    : st.status === 'unsupported' ? '음성 인식 미지원 — 새 팜게임 APK를 설치하거나 크롬에서 열어 주세요'
+    : st.status === 'denied' ? '마이크 권한 꺼짐 — 설정 → 앱 → 팟 게임 → 권한 → 마이크 허용 후 다시 눌러요'
+    : st.status === 'unsupported' ? '음성 인식 미지원 — 새 팟 게임 APK를 설치하거나 크롬에서 열어 주세요'
     : st.status === 'error' ? `인식 오류 (${st.lastError || '?'}) — 다시 눌러 보세요`
     : listening && st.reason === 'no-speech' ? '안 들려요 — 마이크 가까이서 짧게 “불꽃”처럼 말해 보세요'
     : listening && st.reason === 'network' ? '인식 서버 연결이 약해요 — 자동으로 다시 듣는 중'
@@ -3113,7 +3113,7 @@ function showCamHelp(kind, msg) {
       : and ? ['주소창 왼쪽 자물쇠(또는 ⋮ 메뉴 → 설정) 를 눌러요', '"권한" → 카메라 → "허용"', '이 화면에서 "다시 시도"를 눌러요']
         : ['주소창 왼쪽 자물쇠를 눌러요', '카메라를 "허용"으로 바꿔요', '새로고침 후 "다시 시도"를 눌러요'];
   } else if (kind === 'inapp') steps = ['카카오톡·인스타 안에서는 카메라가 막혀요', '오른쪽 위/아래 메뉴 → "다른 브라우저로 열기"', '크롬이나 사파리에서 다시 열어 주세요'];
-  else if (kind === 'insecure') steps = ['주소가 https:// 로 시작해야 카메라를 쓸 수 있어요', '팜게임 정식 주소로 다시 열어 주세요'];
+  else if (kind === 'insecure') steps = ['주소가 https:// 로 시작해야 카메라를 쓸 수 있어요', '팟 게임 정식 주소로 다시 열어 주세요'];
   else if (kind === 'busy') steps = ['화상 통화·카메라 앱을 닫아요', '"다시 시도"를 눌러요'];
   else if (kind === 'timeout') steps = ['카메라 허용 창에서 "허용"을 골라 주세요', '"다시 시도"를 눌러요'];
   else if (kind === 'model') steps = ['인터넷에 연결돼 있는지 확인해요', '"다시 시도"를 눌러요'];
@@ -4708,7 +4708,7 @@ function botThink(dt) {
 }
 
 /* ══════════════════════ 👥 온라인 1:1 ══════════════════════
-   · 팜게임 방(Supabase)과 같은 연결로, 배틀만의 채널 'mb:<경기 id>' 를 따로 열어요.
+   · 팟 게임 방(Supabase)과 같은 연결로, 배틀만의 채널 'mb:<경기 id>' 를 따로 열어요.
    · 상대 화면은 거울처럼 뒤집혀 있어요(z → -z). 그래서 보낼 때 z를 뒤집고, 건물 id의 _p/_e를 바꿔요.
    · 맞은 쪽이 정해요: 내 체력·내 건물·내 쪽 엄폐물은 내 화면이 정하고, 상대 것은 상대가 알려 줘요.
      그래서 내 화면에서 피했으면 정말 피한 거예요(늦게 와도 억울하지 않게).

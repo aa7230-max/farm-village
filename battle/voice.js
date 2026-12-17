@@ -63,10 +63,10 @@ export function matchVoiceSkill(text, allowedKeys = null) {
 const isWebView = () => /; wv\)|WebView/i.test(navigator.userAgent || '');
 function unsupportedMsg() {
   return isWebView()
-    ? '이 앱 버전은 음성 인식을 지원하지 않아요. 마이크 권한이 들어간 새 팜게임 APK를 설치해 주세요.'
+    ? '이 앱 버전은 음성 인식을 지원하지 않아요. 마이크 권한이 들어간 새 팟 게임 APK를 설치해 주세요.'
     : '이 브라우저는 음성 인식을 지원하지 않아요. 크롬에서 열거나 버튼으로 공격해 주세요.';
 }
-const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → 앱 → 팜게임 → 권한 → 마이크를 허용하고, 브라우저면 주소창 🔒 → 마이크 허용 후 다시 눌러 주세요.';
+const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → 앱 → 팟 게임 → 권한 → 마이크를 허용하고, 브라우저면 주소창 🔒 → 마이크 허용 후 다시 눌러 주세요.';
 
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

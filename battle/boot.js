@@ -1,15 +1,15 @@
 /* ⚔️ 1:1 마법 배틀 — 진입 다리 (팜월드 ↔ 배틀 모드)
    ────────────────────────────────────────────────────────────────────────
    · 시작 화면의 '⚔️ 1:1 마법 배틀' 버튼 → 준비 창(직업 · 캐릭터 색 · 혼자/친구와)을 먼저 보여 줘요.
-   · 친구와: 같은 팜게임 방(초대 코드)에 있는 친구에게 초대를 보내고, 수락하면 둘이 같은 경기로 들어가요.
+   · 친구와: 같은 팟 게임 방(초대 코드)에 있는 친구에게 초대를 보내고, 수락하면 둘이 같은 경기로 들어가요.
      방에 친구가 없으면 '방 만들고 초대하기'로 대기실을 열어 줘요.
    · 초대받은 쪽은 화면 위 카드에서 수락/거절. 아파트 대결 초대 카드에서도 '🔮 마법 배틀'을 고를 수 있어요.
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.17.35';
-import { createWeaveHands } from './weave.js?v=2026.12.17.35';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.35';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.17.36';
+import { createWeaveHands } from './weave.js?v=2026.12.17.36';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.36';
 window.FarmWeave = { createWeaveHands };
 window.FarmLine = { createLineHero, charStyle };   // ✏️ 모험(game.js) 라인 캐릭터 공유   // 🧶 모험(game.js) 1인칭 귀여운 손 빚기 공유
 
@@ -198,7 +198,7 @@ function showSetup(preferNet = false) {
 function closeSetup() { const w = $('mbSetup'); if (w) w.remove(); }
 function setupNote(t) { const n = $('mbsNote'); if (n) n.textContent = t; }
 
-/* ─────────────── 초대 주고받기 (팜게임 방 채널 · ev 'mb…') ─────────────── */
+/* ─────────────── 초대 주고받기 (팟 게임 방 채널 · ev 'mb…') ─────────────── */
 function sendInvite(peer, pref) {
   const F = net(); if (!F) return;
   const match = newMatch();

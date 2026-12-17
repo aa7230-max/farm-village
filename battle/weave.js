@@ -1,5 +1,5 @@
-/* 🧶 원소 위빙 1인칭 손 — 팜게임 캐릭터 특유의 귀여운 손으로 스킬을 빚어요.
-   현실적인 손이 아니라 둥글고 통통한 손바닥 + 짧은 손가락 + 분홍 패드 + 후드 로브 소매.
+/* 🧶 원소 위빙 1인칭 손 — 뮤즈 졸라맨 흰 손으로 스킬을 빚어요.
+   현실적인 손이 아니라 흰 손바닥 + 검은 윤곽 다섯 손가락 + 갈색 코트 소매.
    카메라에 붙는 뷰모델이라 1인칭에서만 보이고, 차징 중 양손이 원소를 감싸 빚다가
    놓으면 밀어내듯 발사해요. 기하·재질은 한 번만 만들어 공유해요(패드 가볍게). */
 
@@ -25,12 +25,12 @@ export function createWeaveHands(THREE, camera, scene) {
     color, emissive, transparent: true, opacity: 0, depthTest: false, depthWrite: false,
   });
   const M = {
-    skin: mat(0xffc79a, 0x2a1608),        // 캐릭터 피부색(머리와 같은 톤)
-    skinShade: mat(0xf2bd93, 0x241106),
-    pad: mat(0xff8fab, 0x33101a),         // 분홍 손바닥·손가락 패드 — 귀여움 포인트
-    robe: mat(0x2e2148, 0x07040f),        // 후드 로브 소매
-    robeIn: mat(0x4a3670, 0x0d0718),
-    trim: mat(0xffd34d, 0x332200),        // 소매 금테
+    skin: mat(0xffffff, 0x222222),        // 뮤즈 흰 손
+    skinShade: mat(0xf4f4f4, 0x1a1a1a),
+    pad: mat(0x17110d, 0x000000),         // 검은 윤곽선
+    robe: mat(0x6b4423, 0x1d0f05),        // 갈색 코트 소매
+    robeIn: mat(0x472a14, 0x120800),
+    trim: mat(0xffffff, 0x222222),        // 흰 커프스
     leaf: mat(0x7ed957, 0x0d2a08),
     leaf2: mat(0xb8e986, 0x142a08),
     rock: mat(0x9a8f85, 0x100d0a),
@@ -49,19 +49,19 @@ export function createWeaveHands(THREE, camera, scene) {
     const hand = new THREE.Group();
     // 소매: 손목 뒤에서 화면 바깥 아래로 벌어지는 로브 소매 + 금테 커프
     const sleeve = mesh(geo.sleeve, M.robe, hand, side * 0.055, -0.20, 0.05);
-    sleeve.scale.set(0.088, 0.23, 0.088);
+    sleeve.scale.set(0.052, 0.17, 0.052);
     sleeve.rotation.set(0.55, 0, side * -0.5);
     const cuff = mesh(geo.cuff, M.trim, hand, side * 0.035, -0.145, 0.055);
-    cuff.scale.setScalar(0.108);
+    cuff.scale.setScalar(0.068);
     cuff.rotation.set(Math.PI / 2 - 0.55, 0, side * -0.5);
     const cuffIn = mesh(geo.ball, M.robeIn, hand, side * 0.03, -0.15, 0.06);
-    cuffIn.scale.set(0.085, 0.05, 0.085);
-    // 통통한 손바닥
+    cuffIn.scale.set(0.052, 0.035, 0.052);
+    // 흰 손바닥(검은 윤곽 층으로 2.5D)
+    const palmOutline = mesh(geo.ball, M.pad, hand, 0, 0, -0.014);
+    palmOutline.scale.set(0.082, 0.07, 0.08);
     const palm = mesh(geo.ball, M.skin, hand, 0, 0, 0);
-    palm.scale.set(0.105, 0.088, 0.115);
-    const palmPad = mesh(geo.ball, M.pad, hand, 0, 0.012, -0.082);
-    palmPad.scale.set(0.058, 0.048, 0.035);
-    // 짧고 둥근 손가락 4개 — 마디마다 패드가 붙어요
+    palm.scale.set(0.074, 0.063, 0.08);
+    // 손가락 4개 + 엄지 = 다섯 손가락, 검은 윤곽
     const fingers = [];
     for (let i = 0; i < 4; i++) {
       const fx = (i - 1.5) * 0.052;
@@ -69,22 +69,22 @@ export function createWeaveHands(THREE, camera, scene) {
       const fg = new THREE.Group();
       fg.position.set(fx, 0.062, -0.055);
       hand.add(fg);
-      const seg = mesh(geo.ball, M.skin, fg, 0, 0.038 * len, -0.012);
-      seg.scale.set(0.027, 0.052 * len, 0.03);
-      const tip = mesh(geo.ball, M.skinShade, fg, 0, 0.082 * len, -0.03);
-      tip.scale.set(0.026, 0.034, 0.028);
-      const fpad = mesh(geo.ball, M.pad, fg, 0, 0.055 * len, -0.052);
-      fpad.scale.set(0.016, 0.024, 0.012);
+      const outline = mesh(geo.ball, M.pad, fg, 0, 0.052 * len, -0.026);
+      outline.scale.set(0.025, 0.078 * len, 0.026);
+      const seg = mesh(geo.ball, M.skin, fg, 0, 0.052 * len, -0.014);
+      seg.scale.set(0.019, 0.072 * len, 0.024);
+      const tip = mesh(geo.ball, M.skinShade, fg, 0, 0.112 * len, -0.03);
+      tip.scale.set(0.018, 0.032, 0.022);
       fingers.push({ g: fg, seg, tip, phase: i * 0.9, baseX: fx });
     }
-    // 엄지: 안쪽에서 통통하게
+    // 엄지: 안쪽 엄지까지 다섯 손가락 완성
     const thumb = new THREE.Group();
     thumb.position.set(side * -0.095, -0.01, -0.045);
     hand.add(thumb);
-    const tSeg = mesh(geo.ball, M.skin, thumb, side * -0.02, 0.035, -0.015);
-    tSeg.scale.set(0.03, 0.05, 0.032);
-    const tPad = mesh(geo.ball, M.pad, thumb, side * -0.028, 0.045, -0.045);
-    tPad.scale.set(0.017, 0.026, 0.012);
+    const tOutline = mesh(geo.ball, M.pad, thumb, side * -0.02, 0.045, -0.028);
+    tOutline.scale.set(0.027, 0.068, 0.028);
+    const tSeg = mesh(geo.ball, M.skin, thumb, side * -0.02, 0.045, -0.016);
+    tSeg.scale.set(0.02, 0.062, 0.024);
     root.add(hand);
     return { g: hand, side, palm, fingers, thumb, sleeve, pos: new THREE.Vector3(), vel: new THREE.Vector3() };
   }
@@ -139,11 +139,11 @@ export function createWeaveHands(THREE, camera, scene) {
 
     for (const h of hands) {
       const ph = knead + (h.side > 0 ? Math.PI : 0);           // 양손이 번갈아 감싸는 원운동
-      const idle = { x: h.side * idleX, y: -0.40 + bob, z: -0.78 };
+      const idle = { x: h.side * idleX, y: -0.42 + bob, z: -0.95 };
       const weave = {
         x: h.side * weaveX + Math.cos(ph) * 0.035 + offX,
-        y: -0.24 + Math.sin(ph) * 0.04 + offY,
-        z: -1.0 - 0.08 * e + Math.sin(ph * 0.5) * 0.02,
+        y: -0.30 + Math.sin(ph) * 0.035 + offY,
+        z: -1.12 - 0.06 * e + Math.sin(ph * 0.5) * 0.02,
       };
       const k = ease(weaveK);
       const tx = lerp(idle.x, weave.x, k);
@@ -158,9 +158,9 @@ export function createWeaveHands(THREE, camera, scene) {
       h.pos.addScaledVector(h.vel, dt);
       h.g.position.copy(h.pos);
       const squeeze = 1 + Math.sin(ph) * 0.07 * k + push * 0.08;
-      h.palm.scale.set(0.105 * squeeze, 0.088 / squeeze, 0.115);
+      h.palm.scale.set(0.074 * squeeze, 0.063 / squeeze, 0.08);
       h.g.rotation.set(
-        lerp(-0.35, -0.95, k) + Math.sin(ph) * 0.22 * k - push * 0.5,
+        lerp(-0.12, -0.42, k) + Math.sin(ph) * 0.16 * k - push * 0.35,   // 손가락이 위로 보이게
         h.side * lerp(-0.25, -0.55, k),
         h.side * lerp(0.35, 0.55, k) + Math.cos(ph) * 0.18 * k,
       );

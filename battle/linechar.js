@@ -1,5 +1,5 @@
-/* 🎩 뮤즈 신사 라인 캐릭터 — 텍스처·모델 0, 가벼운 도형만으로 그려요.
-   갈색 신사 모자 · 한쪽 모노클 · 지팡이 · 갈색 코트를 기본 모습으로 남기고,
+/* 🎩 뮤즈 미니멀 라인 2.5D 캐릭터 — 텍스처·모델 0, 가벼운 도형만으로 그려요.
+   흰 둥근 머리 · 갈색 페도라 · 검은 모노클 · 갈색 코트 · 졸라맨 팔 · 지팡이를 기본 모습으로 남기고,
    숨쉬기(가슴 부풀기)·들썩임(몸통 bob)·모자/모노클 줄/망토의 늦은 따라오기를 자체 애니메이션으로 넣어요.
    홈 설정 farm-char-style='line'이면 이 모습, 'sward'면 기존 후드 아트 캐릭터예요.
    가벼운 만큼 vfx.js가 입자 밀도를 올려 이펙트를 더 화려하게 써요(패드 상한 유지). */
@@ -13,7 +13,7 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
   const g = new THREE.Group(); g.name = 'line-hero';
   const inner = new THREE.Group(); inner.name = 'muse-gentleman'; g.add(inner);   // 숨쉬기·들썩임은 inner만, 발밑 고리는 고정
   const mat = (c, o) => new THREE.MeshBasicMaterial({ color: c, ...(o || {}) });
-  const ink = mat(0x2a1a10), col = mat(color), skin = mat(0xffd9b3), cream = mat(0xfff3df);
+  const ink = mat(0x17110d), col = mat(color), skin = mat(0xffffff), cream = mat(0xffffff);   // 첨부 뮤즈: 흰 얼굴·흰 손, 검은 윤곽
   const brown = mat(0x6b4423), darkBrown = mat(0x472a14), tan = mat(0x9a6a3f), gold = mat(0xd9a441);
   const add = (mesh, part, parent = inner) => { if (part) mesh.userData.part = part; parent.add(mesh); return mesh; };
   const seg = (x1, y1, x2, y2, r = 0.05, m = ink, z = 0, part) => {
@@ -49,54 +49,38 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
       mat(0x3d2412, { transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }), -0.16, 'cape');
     seg(-0.44, 0.36, 0, 0.3, 0.025, gold, -0.15); seg(0, 0.3, 0.44, 0.36, 0.025, gold, -0.15);
   }
-  // 다리·신발: 갈색 바지 + 검은 구두 (졸라맨 다리가 아니라 옷 입은 실루엣)
-  seg(-0.14, 0.58, -0.23, 0.14, 0.095, darkBrown, -0.01); seg(0.14, 0.58, 0.25, 0.14, 0.095, darkBrown, -0.01);
-  disc(-0.27, 0.08, 0.14, ink, 0.01, null, 0.42); disc(0.29, 0.08, 0.14, ink, 0.01, null, 0.42);
-  // 갈색 코트: 어깨에서 밑단까지 벌어지는 몸통 + 셔츠·라펠·금단추·행커치프
-  const coat = shape([[-0.3, 1.26], [0.3, 1.26], [0.42, 0.46], [0.16, 0.52], [0, 0.44], [-0.16, 0.52], [-0.42, 0.46]], brown, 0);
-  shape([[-0.3, 1.26], [-0.05, 1.26], [-0.13, 0.5], [-0.42, 0.46]], tan, 0.005);            // 왼쪽 면 밝게(입체감)
-  shape([[-0.13, 1.26], [0.13, 1.26], [0, 0.82]], cream, 0.012);                            // 셔츠
-  shape([[-0.3, 1.26], [-0.1, 1.26], [0, 0.84], [-0.2, 0.98]], darkBrown, 0.016);           // 라펠
-  shape([[0.3, 1.26], [0.1, 1.26], [0, 0.84], [0.2, 0.98]], darkBrown, 0.016);
-  seg(0, 0.84, 0, 0.5, 0.022, darkBrown, 0.02);
-  for (const y of [0.76, 0.64]) disc(0, y, 0.032, gold, 0.025);
-  shape([[0.17, 1.12], [0.29, 1.12], [0.23, 1.0]], col, 0.02);                              // 행커치프=플레이어 색
-  disc(0, 1.18, 0.045, col, 0.022);                                                          // 넥타이/브로치 색점
-  // 팔: 갈색 소매 + 크림 커프스 + 손. 왼손은 지팡이, 오른손은 시전 자세
-  seg(-0.28, 1.14, -0.52, 0.74, 0.09, brown, 0.01, 'back'); seg(0.28, 1.14, 0.55, 0.94, 0.09, brown, 0.01, 'weapon');
-  disc(-0.52, 0.74, 0.075, cream, 0.03, 'back'); disc(0.55, 0.94, 0.075, cream, 0.03, 'weapon');
-  disc(-0.55, 0.7, 0.07, skin, 0.04, 'back'); disc(0.59, 0.96, 0.07, skin, 0.04, 'weapon');
+  // 다리·신발: 코트 아래 졸라맨 다리 + 검은 구두 (2.5D 그림자 층 포함)
+  seg(-0.13, 0.5, -0.2, 0.13, 0.045, ink, -0.025); seg(0.13, 0.5, 0.22, 0.13, 0.045, ink, -0.025);
+  disc(-0.24, 0.08, 0.13, ink, 0.01, null, 0.4); disc(0.26, 0.08, 0.13, ink, 0.01, null, 0.4);
+  // 갈색 코트: 첨부 그림처럼 단순한 사다리꼴 + 검은 나비넥타이. 뒤 그림자 층으로 2.5D 깊이
+  shape([[-0.24, 1.24], [0.3, 1.24], [0.38, 0.42], [-0.34, 0.42]], mat(0x2c1a0e,{transparent:true,opacity:.35,side:THREE.DoubleSide}), -0.045);
+  const coat = shape([[-0.27, 1.26], [0.27, 1.26], [0.34, 0.44], [0.1, 0.5], [0, 0.43], [-0.1, 0.5], [-0.34, 0.44]], brown, 0);
+  seg(-0.27, 1.26, -0.34, 0.44, 0.025, ink, 0.018); seg(0.27, 1.26, 0.34, 0.44, 0.025, ink, 0.018);
+  shape([[-0.13, 1.2], [-0.02, 1.15], [-0.13, 1.09]], ink, 0.025); shape([[0.13, 1.2], [0.02, 1.15], [0.13, 1.09]], ink, 0.025); disc(0, 1.145, 0.032, ink, 0.03);
+  // 팔: 검은 졸라맨 팔 + 흰 손(손가락 선 3개) — 첨부 뮤즈 그대로
+  seg(-0.26, 1.14, -0.54, 0.82, 0.038, ink, 0.02, 'back'); seg(0.26, 1.14, 0.56, 0.92, 0.038, ink, 0.02, 'weapon');
+  disc(-0.56, 0.8, 0.085, ink, 0.03, 'back'); disc(-0.56, 0.8, 0.07, skin, 0.04, 'back');
+  disc(0.58, 0.94, 0.085, ink, 0.03, 'weapon'); disc(0.58, 0.94, 0.07, skin, 0.04, 'weapon');
+  for (const [hx,hy,part] of [[-0.56,0.8,'back'],[0.58,0.94,'weapon']]) for (let i=-1;i<=1;i++) seg(hx+i*0.035,hy-0.01,hx+i*0.05,hy-0.085,0.012,ink,0.05,part);
   // 🦯 지팡이: 왼손에서 바닥까지, 금 손잡이 + 굽은 머리 (항상 남아요)
-  seg(-0.55, 0.78, -0.66, 0.07, 0.035, darkBrown, 0.035, 'back');
-  const caneTop = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.028, 6, 14, Math.PI * 1.15), gold);
+  seg(-0.56, 0.82, -0.68, 0.07, 0.028, ink, 0.035, 'back');
+  const caneTop = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.024, 6, 14, Math.PI * 1.15), ink);
   caneTop.position.set(-0.62, 0.84, 0.04); caneTop.rotation.z = 2.5; add(caneTop, 'back'); sway.push([caneTop, 2.5, 0.06, 1.2]);
-  disc(-0.55, 0.8, 0.05, gold, 0.045, 'back');
-  // 머리: 살색 얼굴 + 갈색 옆머리 + 볼터치 + 미소
-  disc(0, 1.52, 0.285, mat(0x472a14, { side: THREE.DoubleSide }), -0.02, 'head');   // 뒤통수 갈색 머리(정면에서는 얼굴에 가려져요)
-  disc(0, 1.5, 0.29, mat(0xffd9b3, { side: THREE.DoubleSide }), 0.01, 'head');   // 얼굴: 뒤에서 보면 얼굴 요소는 이 원에 가려져요
-  const rim = new THREE.Mesh(new THREE.RingGeometry(0.265, 0.3, 28), ink);
-  rim.position.set(0, 1.5, 0.015); add(rim, 'head');
-  for (const sx of [-1, 1]) {   // 옆머리
-    const hair = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.045, 6, 12, 1.15), darkBrown);
-    hair.position.set(0, 1.52, 0.02); hair.rotation.z = sx < 0 ? 2.35 : -0.35; add(hair, 'head');
-  }
-  disc(-0.17, 1.42, 0.055, mat(0xff9d8a, { transparent: true, opacity: 0.65 }), 0.025, 'head', 0.7);
-  disc(0.17, 1.42, 0.055, mat(0xff9d8a, { transparent: true, opacity: 0.65 }), 0.025, 'head', 0.7);
-  for (const sx of [-1, 1]) {
-    disc(sx * 0.105, 1.55, 0.037, ink, 0.03, 'head');
-    disc(sx * 0.092, 1.565, 0.012, cream, 0.035, 'head');                                    // 눈 하이라이트
-    seg(sx * 0.05, 1.64, sx * 0.16, 1.66, 0.022, darkBrown, 0.03, 'head');                   // 눈썹
-  }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.016, 6, 14, Math.PI * 0.85), ink);
-  smile.position.set(0, 1.42, 0.03); smile.rotation.z = Math.PI * 1.08; add(smile, 'head');
+  
+  // 머리: 흰 둥근 얼굴 + 검은 윤곽 + 점 눈 하나 (첨부 뮤즈). 뒤 그림자로 2.5D
+  disc(0.035, 1.475, 0.3, mat(0x2c1a0e,{transparent:true,opacity:.28,side:THREE.DoubleSide}), -0.035, 'head');
+  disc(0, 1.5, 0.3, mat(0xffffff, { side: THREE.DoubleSide }), 0.01, 'head');
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.285, 0.312, 32), ink);
+  rim.position.set(0, 1.5, 0.02); add(rim, 'head');
+  disc(0.16, 1.52, 0.032, ink, 0.035, 'head');   // 점 눈
+  seg(-0.24, 1.62, -0.08, 1.65, 0.02, ink, 0.035, 'head');   // 모노클 쪽 눈썹
   // 🧐 모노클: 오른쪽 눈 금테 + 유리 + 코트 단추까지 이어지는 줄 (살랑살랑)
-  const mono = new THREE.Group(); mono.position.set(0.105, 1.55, 0.045); mono.userData.part = 'head'; inner.add(mono);
+  const mono = new THREE.Group(); mono.position.set(-0.16, 1.52, 0.045); mono.userData.part = 'head'; inner.add(mono);
   const monoGlass = new THREE.Mesh(new THREE.CircleGeometry(0.1, 24), mat(0xbfe6ff, { transparent: true, opacity: 0.28, depthWrite: false }));
   mono.add(monoGlass);
-  mono.add(new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.02, 6, 28), gold));
-  const chainPts = [[0.2, 1.47], [0.27, 1.34], [0.25, 1.2], [0.14, 1.08], [0.03, 1.02]];
-  for (let i = 0; i < chainPts.length - 1; i++)
-    seg(chainPts[i][0], chainPts[i][1], chainPts[i + 1][0], chainPts[i + 1][1], 0.013, gold, 0.04, 'head');
+  mono.add(new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.022, 6, 28), ink));
+  seg(-0.16, 1.41, -0.16, 1.33, 0.014, ink, 0.04, 'head');
+  shape([[-0.2, 1.34], [-0.12, 1.34], [-0.16, 1.25]], ink, 0.04, 'head');   // 모노클 아래 작은 삼각 장식
   sway.push([mono, 0, 0.045, 2.4]);
   // 🎩 모자: 기본은 갈색 신사 모자(챙+높은 크라운+띠), 커스터마이징은 그 위에 선택
   const hat = acc.hat || 'class';
@@ -104,15 +88,15 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
   else if (hat === 'horn') { for (const sx of [-1, 1]) { seg(sx * 0.18, 1.7, sx * 0.42, 2.02, 0.055, ink, 0.02, 'hat'); seg(sx * 0.3, 1.88, sx * 0.5, 1.86, 0.04, ink, 0.02, 'hat'); } }
   else if (hat === 'halo') { const halo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 28), mat(0xffd34d)); halo.position.set(0, 1.98, 0.02); halo.rotation.x = Math.PI / 2.4; add(halo, 'hat'); sway.push([halo, 0, 0.05, 0.6]); }
   else if (hat === 'class') {
-    const hatG = new THREE.Group(); hatG.position.set(0.02, 1.76, 0.03); hatG.rotation.z = -0.06; hatG.userData.part = 'hat'; inner.add(hatG);
-    const brim = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), mat(0x472a14, { side: THREE.DoubleSide })); brim.scale.y = 0.3; hatG.add(brim);
+    const hatG = new THREE.Group(); hatG.position.set(0.01, 1.74, 0.03); hatG.rotation.z = -0.045; hatG.userData.part = 'hat'; inner.add(hatG);
+    const brimShadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), mat(0x2c1a0e,{transparent:true,opacity:.3,side:THREE.DoubleSide})); brimShadow.scale.y = 0.24; brimShadow.position.set(0.025,-0.025,-0.01); hatG.add(brimShadow);
+    const brim = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), mat(0x6b4423, { side: THREE.DoubleSide })); brim.scale.y = 0.24; hatG.add(brim);
+    const brimRim = new THREE.Mesh(new THREE.RingGeometry(0.475, 0.5, 32), ink); brimRim.scale.y = 0.24; brimRim.position.z = 0.006; hatG.add(brimRim);
     const crownShape = new THREE.Shape();
-    crownShape.moveTo(-0.24, 0); crownShape.lineTo(-0.21, 0.34); crownShape.quadraticCurveTo(0, 0.42, 0.21, 0.34); crownShape.lineTo(0.24, 0); crownShape.closePath();
-    const crown = new THREE.Mesh(new THREE.ShapeGeometry(crownShape), mat(0x6b4423, { side: THREE.DoubleSide })); crown.position.z = 0.01; hatG.add(crown);
-    const band = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.09), mat(color, { side: THREE.DoubleSide })); band.position.set(0, 0.055, 0.02); hatG.add(band);
-    const shine = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.26), mat(0xc99a63, { transparent: true, opacity: 0.8 }));
-    shine.position.set(-0.12, 0.2, 0.025); shine.rotation.z = 0.08; hatG.add(shine);
-    sway.push([hatG, -0.06, 0.035, 0.9]);   // 모자는 숨보다 한 박자 늦게 들썩
+    crownShape.moveTo(-0.27, 0); crownShape.lineTo(-0.23, 0.3); crownShape.quadraticCurveTo(-0.1, 0.4, 0, 0.31); crownShape.quadraticCurveTo(0.1, 0.4, 0.23, 0.3); crownShape.lineTo(0.27, 0); crownShape.closePath();
+    const crown = new THREE.Mesh(new THREE.ShapeGeometry(crownShape), mat(0x7a4c26, { side: THREE.DoubleSide })); crown.position.z = 0.01; hatG.add(crown);
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(0.53, 0.085), mat(0x472a14, { side: THREE.DoubleSide })); band.position.set(0, 0.045, 0.02); hatG.add(band);
+    sway.push([hatG, -0.045, 0.035, 0.9]);   // 모자는 숨보다 한 박자 늦게 들썩
   }
   // 🗡️ 무기: 지팡이는 기본, 직업 무기는 오른손에 (마법사는 떠다니는 보석)
   const weapon = acc.weapon || 'class';

@@ -1,5 +1,5 @@
 'use strict';
-/* 팜게임 v5 — 마을을 지켜라
+/* 팟 게임 v5 — 마을을 지켜라
  * 구성: 로그인/시작 · 3D 마을 · 전투(히트스톱·흔들림·넉백·진동) · 레벨업 스킬 선택 · 스테이지 유물 · 5일마다 보스 · 저장
  */
 const $ = id => document.getElementById(id);
@@ -3692,7 +3692,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.35');
+      const mod = await import('./battle/voice.js?v=2026.12.17.36');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3896,7 +3896,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.35');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.36');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4910,7 +4910,7 @@ function openInvite() {
 // 공유: 버튼을 누른 그 순간(사용자 제스처 안)에 공유창을 띄워야 모바일에서 열려요
 function shareNow() {
   const link = inviteLink(), nm = nickOf() || '모험가';
-  const data = { title: '팜게임 함께하기', text: nm + '님이 마을을 같이 지켜 달라고 해요! 초대 코드 ' + (NET.code || ''), url: link };
+  const data = { title: '팟 게임 함께하기', text: nm + '님이 마을을 같이 지켜 달라고 해요! 초대 코드 ' + (NET.code || ''), url: link };
   if (navigator.share) { navigator.share(data).catch(err => { if (err && err.name === 'AbortError') return; copyText(link); }); return; }
   copyText(link);
 }
@@ -5800,7 +5800,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.35';
+const APP_VERSION = '2026.12.17.36';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
