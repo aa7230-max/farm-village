@@ -6,15 +6,15 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.28';
-import { createVoice } from './voice.js?v=2026.12.17.28';
-import { createVfx } from './vfx.js?v=2026.12.17.28';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.28';
-import { createHands } from './gesture.js?v=2026.12.17.28';
-import { Sfx } from './audio.js?v=2026.12.17.28';
-import { createCompass } from './radar.js?v=2026.12.17.28';
-import { createAtmos } from './atmos.js?v=2026.12.17.28';
-import { createWeaveHands } from './weave.js?v=2026.12.17.28';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.29';
+import { createVoice } from './voice.js?v=2026.12.17.29';
+import { createVfx } from './vfx.js?v=2026.12.17.29';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.29';
+import { createHands } from './gesture.js?v=2026.12.17.29';
+import { Sfx } from './audio.js?v=2026.12.17.29';
+import { createCompass } from './radar.js?v=2026.12.17.29';
+import { createAtmos } from './atmos.js?v=2026.12.17.29';
+import { createWeaveHands } from './weave.js?v=2026.12.17.29';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1938,7 +1938,7 @@ function castKon(src = 'button') {
   return true;
 }
 
-/** 🕳️ 싱크홀 — 소용돌이 구멍이 삼켰다가 2초 뒤 하늘에서 떨어뜨려요 (연습장·1:1 공용) */
+/** 🕳️ 싱크홀 포털 — 바닥·하늘 포털 쌍으로 3회 낙하 루프, 회차마다 낙하 데미지 증가 (연습장·1:1 공용) */
 function castSinkhole(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (!B.practice && B.sinkCd > 0.02) { toast(`🕳️ 싱크홀 · ${B.sinkCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
@@ -1950,54 +1950,53 @@ function castSinkhole(src = 'button') {
   B.player.castT = 0.5;
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
   const R = clamp(SINKHOLE.splash * 0.82, 4.2, 6.2);
-  toast('🕳️ 싱크홀! 바닥이 열려요', 1300);
+  toast('🕳️ 싱크홀 포털! 바닥과 하늘에 균열이 열려요', 1300);
   Sfx.skill && Sfx.skill('sinkhole');
   buzz(HAPTIC.heavy);
   const dropCenter = center.clone(); dropCenter.x += 4.5; dropCenter.z += 3.5;   // 다른 위치 공중에서 떨어져요
   const foeIn = () => B.enemy.alive && !isAirborne(B.enemy) && Math.hypot(B.enemy.pos.x - center.x, B.enemy.pos.z - center.z) <= SINKHOLE.splash;   // 공중이면 싱크홀에 안 빠짐
   B.vfx.sinkhole(center, R, {
     dropPos: dropCenter,
-    onSwallow: () => {   // 삼키는 순간 — 범위 건물 붕괴 시작, 적은 중심으로 끌려가 사라져요
+    onSwallow: (loop) => {   // 삼키는 순간(회차) — 첫 회차만 건물 붕괴, 적은 포털로 사라져요
       shake(1.0); buzz(HAPTIC.heavy);
       for (const b of B.buildings) {
         if (!b.alive || b.side === 'player') continue;
         const d = Math.hypot(b.x - center.x, b.z - center.z);
         if (d > SINKHOLE.splash + (b.radius || 3)) continue;
         const fall = clamp(1.1 - d / (SINKHOLE.splash * 1.5), 0.3, 1.1);
-        hitBuilding(b, Math.round(SINKHOLE.dmg * SINKHOLE.bld * 0.55 * fall), V(b.x, 0.8, b.z), 'player', 1.3, !!b.cover);
+        if (loop === 1) hitBuilding(b, Math.round(SINKHOLE.dmg * SINKHOLE.bld * 0.55 * fall), V(b.x, 0.8, b.z), 'player', 1.3, !!b.cover);
       }
       B.arena.pull(center.x, 0.4, center.z, R * 1.25, 1.1, 0.35);
       B.arena.groundHit(center.x, center.z, R * 0.8, 1.1);
       if (foeIn()) {
-        B.enemy.stun = Math.max(B.enemy.stun || 0, 2.7);
+        B.enemy.stun = Math.max(B.enemy.stun || 0, 5.2);   // 루프 끝까지 경직
         B.enemy.pos.x = center.x; B.enemy.pos.z = center.z;   // 구멍으로 떨어져 사라져요
         B.enemy.air = 0; B.enemy.kv.set(0, 0, 0); B.enemy.kvY = 0;
         if (B.enemy.obj) B.enemy.obj.visible = false;
         if (B.bot) B.bot.visible = false;
       }
     },
-    onDrop: () => {   // 2초 뒤 하늘에서 떨어져 착지 데미지 + 범위 붕괴·파편
+    onDrop: (loop) => {   // 하늘 포털에서 낙하 — 회차마다 빠르고 아프게, 마지막은 다른 위치 착지
       shake(1.7); buzz(HAPTIC.heavy); Sfx.cast && Sfx.cast('meteor');
       for (const b of B.buildings) {
         if (!b.alive || b.side === 'player') continue;
         const d = Math.hypot(b.x - center.x, b.z - center.z);
         if (d > SINKHOLE.splash + (b.radius || 3)) continue;
         const fall = clamp(1.15 - d / (SINKHOLE.splash * 1.5), 0.35, 1.15);
-        hitBuilding(b, Math.round(SINKHOLE.dmg * SINKHOLE.bld * 0.75 * fall), V(b.x, Math.min(b.top * 0.4, 3), b.z), 'player', 1.6, !!b.cover);
+        hitBuilding(b, Math.round(SINKHOLE.dmg * SINKHOLE.bld * (loop >= 3 ? 0.75 : 0.22) * fall), V(b.x, Math.min(b.top * 0.4, 3), b.z), 'player', 1.6, !!b.cover);
       }
-      B.arena.blast(dropCenter.x, 1.2, dropCenter.z, SINKHOLE.splash, 1.5, null, B.lite ? 34 : 80);
-      B.arena.crater(dropCenter.x, dropCenter.z, R * 0.75, 1.5);
-      B.arena.scorch(dropCenter.x, dropCenter.z, R * 1.25, 1);
-      B.vfx.debris(dropCenter.clone().setY(0.8), 0x8a7a66, 32);
+      const land = loop >= 3 ? dropCenter : center;
+      B.arena.blast(land.x, 1.2, land.z, SINKHOLE.splash, 1.1 + loop * 0.25, null, B.lite ? 22 : 52);
+      if (loop >= 3) { B.arena.crater(dropCenter.x, dropCenter.z, R * 0.75, 1.5); B.arena.scorch(dropCenter.x, dropCenter.z, R * 1.25, 1); }
+      B.vfx.debris(land.clone().setY(0.8), 0x8a7a66, loop >= 3 ? 28 : 12);
       if (B.enemy.alive && (foeIn() || (B.enemy.obj && !B.enemy.obj.visible))) {
-        B.enemy.pos.x = dropCenter.x; B.enemy.pos.z = dropCenter.z;
-        B.enemy.air = 15; B.enemy.kvY = -3; B.enemy.flying = false; B.enemy.flyMode = false;   // 하늘에서 떨어져요
+        B.enemy.pos.x = land.x; B.enemy.pos.z = land.z;
+        B.enemy.air = 15; B.enemy.kvY = -(3 + loop * 4); B.enemy.flying = false; B.enemy.flyMode = false;   // 회차마다 더 빠르게 낙하
         if (B.enemy.obj) B.enemy.obj.visible = true;
         if (B.bot) B.bot.visible = true;
-        damageUnit('enemy', SINKHOLE.dmg, 'player');
-        B.enemy.stun = Math.max(B.enemy.stun || 0, 1.1);
-        const away = B.enemy.pos.clone().sub(B.player.pos).setY(0);
-        if (away.lengthSq() > 0.01) B.enemy.kv.addScaledVector(away.normalize(), 9);
+        damageUnit('enemy', Math.round(SINKHOLE.dmg * [0.32, 0.48, 0.8][loop - 1]), 'player');   // 낙하 데미지 누적 증가
+        B.enemy.stun = Math.max(B.enemy.stun || 0, loop >= 3 ? 1.1 : 1.6);
+        if (loop >= 3) { const away = B.enemy.pos.clone().sub(B.player.pos).setY(0); if (away.lengthSq() > 0.01) B.enemy.kv.addScaledVector(away.normalize(), 9); }
       }
     },
   });
@@ -2019,7 +2018,7 @@ function castBigSlash(src = 'button') {
   const center = isBld ? V(tgt.b.x, Math.min(tgt.b.top * 0.5, 4.5), tgt.b.z) : tgt.pos.clone();
   const R = isBld ? clamp((tgt.b.radius || 3) * 1.5, 4.5, 8) : 4.5;
   const yaw = Math.atan2(center.x - B.player.pos.x, center.z - B.player.pos.z);
-  toast('🗡️ 베기! 네 조각으로 갈라요', 1300);
+  toast('🗡️ 베기 균열! 공간을 갈라 네 조각으로', 1300);
   Sfx.skill && Sfx.skill('slash');
   buzz(HAPTIC.heavy);
   B.vfx.bigSlash(center, R, {
