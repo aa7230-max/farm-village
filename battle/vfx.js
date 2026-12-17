@@ -491,6 +491,22 @@ export function createVfx(THREE, scene, opts = {}) {
       plume.position.z = -skill.size * 1.05;
       core.add(outer, inner, heart, plume); mats.push(heart.material, inner.material, outer.material, plume.material);
       core.userData.fl = { inner, outer, plume };
+      // 🔥 차징 촉수: 풀차징일수록 길고 굵은 불꽃 촉수가 소용돌이쳐요 (공유 기하, 개수 고정)
+      const chg = clamp(skill.charge || 0, 0, 1);
+      if (chg > 0.05) {
+        const tend = new THREE.Group();
+        const tMat = new THREE.MeshBasicMaterial({ color: 0xe8480c, transparent: true, opacity: 0.8, depthWrite: false });   // 보통 섞기 — 밝은 배경에서도 주황 촉수로 보여요
+        mats.push(tMat);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          const cone = new THREE.Mesh(G.spike, tMat);
+          cone.scale.set(skill.size * (0.16 + 0.22 * chg), skill.size * (1.1 + 1.9 * chg), skill.size * (0.16 + 0.22 * chg));
+          cone.position.set(Math.cos(a) * skill.size * 0.55, Math.sin(a) * skill.size * 0.55, -skill.size * 0.4);
+          cone.rotation.set(Math.PI / 2 + Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+          tend.add(cone);
+        }
+        core.add(tend); core.userData.tend = tend;
+      }
     } else if (style === 'frost') {
       // ❄️ 서리 창: 육각 고드름 + 속빛 + 주위를 도는 얼음 조각, 꼬리는 눈가루·냉기
       const ice = new THREE.Mesh(G.icicle, new THREE.MeshBasicMaterial({ color: 0xcdefff, transparent: true, opacity: 0.92 }));
@@ -505,11 +521,14 @@ export function createVfx(THREE, scene, opts = {}) {
       const orbit = new THREE.Group();
       const shardMat = new THREE.MeshBasicMaterial({ color: 0xe8f9ff, transparent: true, opacity: 0.9 });
       mats.push(shardMat);
-      for (let i = 0; i < 3; i++) {
+      const chgF = clamp(skill.charge || 0, 0, 1);   // ❄️ 차징할수록 궤도 결정이 크고 많아져요
+      const shardN = chgF > 0.55 ? 7 : chgF > 0.2 ? 5 : 3;
+      for (let i = 0; i < shardN; i++) {
         const sh = new THREE.Mesh(G.shard, shardMat);
-        sh.scale.set(0.08, 0.2, 0.08);
-        const a = (i / 3) * TAU;
-        sh.position.set(Math.cos(a) * skill.size * 0.9, Math.sin(a) * skill.size * 0.9, -0.2);
+        sh.scale.set(0.08 + 0.16 * chgF, 0.2 + 0.55 * chgF, 0.08 + 0.16 * chgF);
+        const a = (i / shardN) * TAU;
+        sh.position.set(Math.cos(a) * skill.size * (0.9 + 0.5 * chgF), Math.sin(a) * skill.size * (0.9 + 0.5 * chgF), -0.2);
+        sh.rotation.z = a;
         orbit.add(sh);
       }
       core.add(orbit);
@@ -542,6 +561,7 @@ export function createVfx(THREE, scene, opts = {}) {
       const tailN = Q ? 2 : 1;
       if (style === 'fire') {
         const fl = core.userData.fl, sz = skill.size;
+        if (core.userData.tend) core.userData.tend.rotation.z += dt * (7 + 9 * clamp(skill.charge || 0, 0, 1));
         const w = 0.85 + 0.18 * Math.sin(L.t * 37) + 0.1 * Math.random();
         fl.inner.scale.setScalar(sz * 1.5 * w); fl.outer.scale.setScalar(sz * 2.9 * (1.05 - 0.12 * w));
         if (fl.plume) { fl.plume.scale.set(sz * 1.35 * w, sz * (1.5 + 0.35 * Math.sin(L.t * 29)), 1); fl.plume.material.opacity = 0.5 + 0.18 * w; }
@@ -554,7 +574,7 @@ export function createVfx(THREE, scene, opts = {}) {
         if (Math.random() < 0.6) spark(core.position, 0xffd27a, { vx: rnd(-2.5, 2.5), vy: rnd(1, 3.5), vz: rnd(-2.5, 2.5), g: 3, life: rnd(0.5, 0.8), s: rnd(0.12, 0.22), a: 1, bounce: false, shrink: 0.2 });
         if (Q && Math.random() < 0.4) spark(back, 0x3e342e, { normal: true, vx: rnd(-0.4, 0.4), vy: rnd(0.6, 1.4), vz: rnd(-0.4, 0.4), g: -0.6, life: rnd(0.6, 0.9), s: sz * rnd(1.2, 1.8), a: 0.32, bounce: false, shrink: -1.3 });
       } else if (style === 'frost') {
-        core.userData.orbit.rotation.z += dt * 9;
+        core.userData.orbit.rotation.z += dt * (9 + 7 * clamp(skill.charge || 0, 0, 1));
         const back = core.position.clone().addScaledVector(dir, -skill.size * 1.2);
         for (let i = 0; i < tailN; i++) {
           spark(back.clone().add(new THREE.Vector3(rnd(-0.25, 0.25), rnd(-0.25, 0.25), rnd(-0.25, 0.25))), Math.random() < 0.5 ? 0xffffff : 0xbfeaff, { vx: rnd(-0.6, 0.6), vy: rnd(-0.2, 0.6), vz: rnd(-0.6, 0.6), g: 3.2, life: rnd(0.45, 0.75), s: rnd(0.1, 0.2), a: 1, bounce: false, shrink: 0.1 });
@@ -886,11 +906,27 @@ export function createVfx(THREE, scene, opts = {}) {
   chRing.rotation.x = -Math.PI / 2; chRing.visible = false; scene.add(chRing);
   const chRing2 = new THREE.Mesh(G.disc, add(new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide })));
   chRing2.rotation.x = -Math.PI / 2; chRing2.visible = false; scene.add(chRing2);
-  let chT = 0, chFull = false;
+  let chT = 0, chFull = false, chLv = 0;
+  // 🔥❄️ 차징 구체 리그 — 한 번만 만들어 재사용해요(스킬 멈춤 재발 방지).
+  //    불꽃=코어+겉불 셸+촉수, 얼음=결정 코어+궤도 파편+서리 셸. 룬 링은 서로 반대로 돌아요.
+  const orb = new THREE.Group(); orb.visible = false; scene.add(orb);
+  const orbCore = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
+  const orbWire = new THREE.Mesh(G.ico, new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const orbShell = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff6a1a, transparent: true, opacity: 0.8, depthWrite: false }));
+  const orbRingA = new THREE.Mesh(G.torusA, new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const orbRingB = new THREE.Mesh(G.torusB, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const orbOrbit = new THREE.Group();
+  const orbShardMat = new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+  const orbShards = [];
+  for (let i = 0; i < 7; i++) {
+    const sh = new THREE.Mesh(G.spike, orbShardMat);
+    orbOrbit.add(sh); orbShards.push(sh);
+  }
+  orb.add(orbShell, orbWire, orbRingA, orbRingB, orbOrbit, orbCore);
   function charge(dt, o) {
     const on = !!(o && o.on);
     aimLine.visible = aimRing.visible = aimDot.visible = chRing.visible = chRing2.visible = on;
-    if (!on) { chT = 0; chFull = false; return; }
+    if (!on) { chT = 0; chFull = false; chLv = 0; orb.visible = false; return; }
     chT += dt;
     const lv = o.level, col = o.col || 0xffe6b0;
     const deep = new THREE.Color(col).multiplyScalar(0.8);
@@ -908,6 +944,44 @@ export function createVfx(THREE, scene, opts = {}) {
       spark(hand.clone().add(new THREE.Vector3(Math.cos(a) * r, rnd(-1, 1.2), Math.sin(a) * r)), Math.random() < 0.3 ? 0xffffff : col, { life: 0.5, s: rnd(0.18, 0.36) * (1 + lv), a: 0.9, attract: hand, bounce: false, shrink: 0.2 });
     }
     if (lv >= 0.999 && !chFull) { chFull = true; burst(hand, 0xffffff, 10, 0.6); ring(o.from, col, 3.2, 0.35); }
+    // 구체: 손 앞에 떠서 단계적으로 커져요 (delta-time 보간이라 프레임이 흔들려도 부드러워요)
+    if (o.key === 'fire' || o.key === 'frost') {
+      const fire = o.key === 'fire';
+      chLv += (lv - chLv) * Math.min(1, dt * 9);
+      const e = chLv * chLv * (3 - 2 * chLv);
+      const dirv = o.to.clone().sub(hand).setY(0);
+      if (dirv.lengthSq() < 0.01) dirv.set(0, 0, -1); dirv.normalize();
+      const R = 0.3 + 0.68 * e;
+      orb.visible = true;
+      orb.position.copy(hand).addScaledVector(dirv, 0.75 + 0.35 * e);
+      orb.position.y += 0.22 + Math.sin(chT * 6) * 0.05 + (fire ? 0 : 0.08);
+      orbCore.scale.setScalar(R * (fire ? 0.52 : 0.4) * (1 + 0.07 * Math.sin(chT * (10 + 14 * e))));
+      orbCore.material.color.setHex(fire ? 0xfff6d8 : 0xeaf9ff);
+      orbWire.scale.setScalar(R * 1.12);
+      orbWire.rotation.y += dt * (1.6 + 4.5 * e); orbWire.rotation.x += dt * (0.9 + 2.4 * e);
+      orbWire.material.color.setHex(fire ? 0xff7a2a : 0x7fd0ff);
+      orbWire.material.opacity = 0.35 + 0.4 * e;
+      orbShell.scale.setScalar(R * (fire ? 3.4 : 2.7));
+      orbShell.material.color.setHex(fire ? 0xff6a1a : 0x9fe4ff);
+      orbShell.material.opacity = fire ? 0.62 + 0.3 * e : 0.4 + 0.35 * e;
+      orbRingA.scale.setScalar(R * 0.92); orbRingB.scale.setScalar(R * 0.72);
+      orbRingA.rotation.x += dt * (2.2 + 5 * e); orbRingA.rotation.y -= dt * (1.4 + 3 * e);
+      orbRingB.rotation.x -= dt * (1.8 + 4 * e); orbRingB.rotation.z += dt * (2.6 + 5 * e);
+      orbRingA.material.color.setHex(fire ? 0xffd27a : 0xbfeaff);
+      orbOrbit.rotation.z += dt * (3 + 8 * e); orbOrbit.rotation.x = 0.5;
+      orbShardMat.color.setHex(fire ? 0xe8480c : 0xe8f9ff);
+      const wantBlend = fire ? THREE.NormalBlending : THREE.AdditiveBlending;
+      if (orbShardMat.blending !== wantBlend) { orbShardMat.blending = wantBlend; orbShardMat.needsUpdate = true; }
+      orbShardMat.opacity = 0.45 + 0.45 * e;
+      orbShards.forEach((sh, i) => {
+        const a = (i / orbShards.length) * TAU;
+        const rr = R * (1.05 + 0.35 * e);
+        sh.position.set(Math.cos(a) * rr, Math.sin(a) * rr, fire ? -R * 0.3 : 0);
+        if (fire) { sh.scale.set(R * 0.2, R * (0.7 + 1.05 * e), R * 0.2); sh.rotation.set(Math.PI / 2 + Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
+        else { sh.scale.set(R * 0.2, R * (0.55 + 0.9 * e), R * 0.2); sh.rotation.set(0, 0, a - Math.PI / 2); }
+      });
+      if (e > 0.65) onShake(0.012 * e);   // 풀차징 직전 미세 흔들림
+    } else orb.visible = false;
     // 조준: 떨어질 자리 + 포물선
     const to = o.to, r0 = o.radius || 2;
     aimRing.position.set(to.x, 0.09, to.z); aimRing.scale.setScalar(r0 * (0.9 + 0.1 * Math.sin(chT * 8)));

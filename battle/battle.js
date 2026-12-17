@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.25';
-import { createVoice } from './voice.js?v=2026.12.17.25';
-import { createVfx } from './vfx.js?v=2026.12.17.25';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.25';
-import { createHands } from './gesture.js?v=2026.12.17.25';
-import { Sfx } from './audio.js?v=2026.12.17.25';
-import { createCompass } from './radar.js?v=2026.12.17.25';
-import { createAtmos } from './atmos.js?v=2026.12.17.25';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.26';
+import { createVoice } from './voice.js?v=2026.12.17.26';
+import { createVfx } from './vfx.js?v=2026.12.17.26';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.26';
+import { createHands } from './gesture.js?v=2026.12.17.26';
+import { Sfx } from './audio.js?v=2026.12.17.26';
+import { createCompass } from './radar.js?v=2026.12.17.26';
+import { createAtmos } from './atmos.js?v=2026.12.17.26';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1241,10 +1241,13 @@ function ensureDom() {
     try { skb.setPointerCapture(e.pointerId); } catch (err) { }
     skillHold.t0 = performance.now(); skillHold.pid = e.pointerId; skillHold.hover = -1;
     beginPull(e, skb, B.skillSlot, 'skill');
+    // 🔥❄️ 불꽃·얼음은 가만히 꾹 누르면 차징(구체 성장), 당기면 사거리 조준으로 전환돼요
+    if (isChargeKey(B.skills[B.skillSlot].key)) beginCharge(B.skillSlot, 'button', e.pointerId);
     clearTimeout(skillHold.timer);
     skillHold.timer = setTimeout(() => {
       if (skillHold.pid !== e.pointerId) return;
       if (B.pull && B.pull.on) return;             // 당기는 중엔 팔레트 대신 사거리 조준
+      if (B.chg && B.chg.src === 'button') return; // 차징 중엔 팔레트 대신 구체가 커져요
       openPalette(); paintPaletteHover(B.skillSlot); buzz(HAPTIC.tap);
     }, 300);
   });
@@ -1262,6 +1265,11 @@ function ensureDom() {
     const p = B.pull;
     skillHold.pid = null;
     closePalette();
+    if (B.chg && B.chg.src === 'button' && !(p && p.on)) {
+      endPullVisual(); hideAim();
+      releaseCharge('button', e.type === 'pointercancel');   // 떼면 차징한 만큼 발사 (톡=약공격)
+      return;
+    }
     if (p && e.pointerId === p.pid) {
       // 🎯 당겼다 → 잰 사거리·방향 그대로 발사 (마커가 가리키는 자리)
       if (p.on && e.type !== 'pointercancel') {
@@ -2153,7 +2161,7 @@ function openBook() {
 }
 const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
 const _tenCastGuard = {};
-function castTenSkill(key, from = 'ten') {
+function castTenSkill(key, from = 'ten', chargeLv = null) {
   if (!B.open || !B.ready || B.over || B.paused) return false;
   const _now = performance.now();
   if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
@@ -2173,7 +2181,7 @@ function castTenSkill(key, from = 'ten') {
   const sk = SKILL_BY_KEY[key];
   if (!sk) return false;
   const i = B.skills.findIndex((x) => x.key === key);
-  if (i >= 0) { setSkillSlot(i); return cast(i, 0.95, from); }
+  if (i >= 0) { setSkillSlot(i); const cl = chargeLv === null ? (isChargeKey(key) ? 0.3 : null) : chargeLv; return cast(i, cl === null ? 0.95 : 0.35 + cl * 0.65, from, null, null, cl); }
   // 다른 직업이어도 1~4번은 그대로 나가요 (번호 명령이 직업에 안 묶이게)
   const tgt = currentTarget();
   const cost = KI_COST[TEN_BY_KEY[key].n - 1] ?? 50;
@@ -2182,7 +2190,8 @@ function castTenSkill(key, from = 'ten') {
   if (!B.practice) { paySkillKi(cost); B.tenCdUntil[key] = _now + sk.cd * 1000; }
   B.player.castT = 0.4;
   toast(`${sk.em} ${TEN_BY_KEY[key].n}번 ${TEN_BY_KEY[key].kr}!`, 1000);
-  castSkill('player', sk, 0.95, tgt, {});
+  const cl2 = chargeLv === null ? (isChargeKey(key) ? 0.3 : 0) : chargeLv;
+  castSkill('player', sk, isChargeKey(key) ? 0.35 + cl2 * 0.65 : 0.95, tgt, { charge: cl2 });
   return true;
 }
 /* 🛡️ 0번 완전 결계 — 잠깐 동안 방어막이 모든 데미지를 막아요 */
@@ -3129,7 +3138,7 @@ function drainIntents() {
     safe('intent', () => {
       if (it.k === 'load') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); B.pressed = fi >= 0 ? fi : it.slot; if (fi >= 0) markArmed(fi); const fsk = TEN_BY_KEY[fk]; if (fsk) toast(`🖐️ 손가락 ${it.slot + 1}개 = ${fsk.n}번 ${fsk.em} ${fsk.kr} 장전 · ✊ 쥐고 펴면 발동`, 1100); }
       else if (it.k === 'charge') { B.chgFull = false; const fsk = TEN_BY_KEY[fingerSkills()[it.slot]]; toast(`${fsk ? fsk.em + ' ' + fsk.kr : ''} 차징 — 손을 밀면 멀리 · 당기면 가까이 · 펴면 발동!`, 1400); }
-      else if (it.k === 'cast') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); if (fi >= 0) cast(fi, it.power, 'hand', it.depth || 0); else castTenSkill(fk, 'hand'); }
+      else if (it.k === 'cast') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); const hcl = isChargeKey(fk) ? clamp((it.power - 0.35) / 0.65, 0, 1) : null; if (fi >= 0) cast(fi, it.power, 'hand', it.depth || 0, null, hcl); else castTenSkill(fk, 'hand', hcl); }
       else if (it.k === 'basic') { el('mb-basic')?.classList.toggle('chg', !!it.on); if (it.on) el('mb-basic')?.classList.add('tap'); }
       else if (it.k === 'basicCast') basicAttack(it.power, 'hand', it.depth || 0);
       else if (it.k === 'ward') setWard(it.on, 'hand');
@@ -3366,6 +3375,7 @@ function movePull(e) {
   if (!p.on) {
     if (Math.hypot(p.dx, p.dy) < PULL.dead) return false;
     p.on = true;
+    if (B.chg && B.chg.src === 'button') releaseCharge('button', true);   // 당기면 차징 취소·조준 전환
     clearTimeout(skillHold.timer);
     const b = el(p.mode === 'basic' ? 'mb-basic' : 'mb-skill');
     if (b) b.classList.add('arming');
@@ -3518,7 +3528,7 @@ function markArmed(slot) {
   el('mb-skill')?.classList.toggle('armed', slot === (B.skillSlot | 0));
 }
 
-function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
+function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null, chargeLv = null) {
   if (!B.ready || B.over || !B.player.alive) return;
   if (!B.practice && isTired(B.player)) { toast('😮‍💨 숨이 차서 지금은 기술을 못 써요', 900); return; }
   if (netOn() && !B.net.started) { toast('👥 친구가 들어오면 시작해요', 900); return; }
@@ -3552,13 +3562,13 @@ function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
   B.target = tgt;
   // 🥊 손을 앞뒤로 옮긴 거리 → 사거리·탄속·크기를 키워 입체감을 줘요
   B.handDepth = dp;
-  const o = { depth: dp };
+  const o = { depth: dp, charge: chargeLv === null ? (isChargeKey(sk.key) ? clamp((power - 0.35) / 0.65, 0, 1) : 0) : chargeLv };
   if (pulled) { o.aim = pulled.clone(); o.precise = true; }                    // 🎯 당겨서 잰 사거리 그 자리
   else if (B.aimOn && B.aimPos) { o.aim = B.aimPos.clone(); o.precise = true; }   // 🎯 마커 자리에 정확히
   else if (!locked && tgt.kind === 'point') o.aim = tgt.pos.clone();          // 손 수동 조준은 이미 계산된 그 자리
   // 🎯 초점(락온)일 때는 o.aim 을 비워 둬요 — castSkill 이 상대의 움직임을 예측해(lead) 가장 잘 맞추는 길로 가요
   // 검증·디버그용: 이번 시전이 겨눈 자리(마커를 썼는지)
-  B.lastCast = { slot, aim: tgt && tgt.pos ? { x: +tgt.pos.x.toFixed(2), z: +tgt.pos.z.toFixed(2) } : null, precise: !!o.precise, src: from, at: Math.round(B.time) };
+  B.lastCast = { slot, charge: +(+o.charge || 0).toFixed(2), aim: tgt && tgt.pos ? { x: +tgt.pos.x.toFixed(2), z: +tgt.pos.z.toFixed(2) } : null, precise: !!o.precise, src: from, at: Math.round(B.time) };
   if (power >= 0.98) { dmgText(B.player.pos.clone().add(V(0, 2.4, 0)), 'MAX!', '#fff3b0', true); buzz(HAPTIC.charge); }
   safe('cast', () => castSkill('player', sk, power, tgt, o));
   B.hudDirty = true;
@@ -3582,7 +3592,7 @@ function releaseCharge(src, cancel = false) {
   if (cancel) return;
   const held = (performance.now() - c.t0) / 1000;
   const lv = clamp(held / 1.2, 0, 1);
-  cast(c.slot, held < 0.2 ? 0.6 : 0.35 + lv * 0.65, src, 0);
+  cast(c.slot, held < 0.2 ? 0.6 : 0.35 + lv * 0.65, src, 0, null, held < 0.2 ? 0 : lv);
 }
 function chargeState() {
   // 손 차징(카메라 켜짐) 또는 시험용 손 시뮬레이션 — 둘 다 조준 마커가 따라가요
@@ -3794,6 +3804,7 @@ function manualDist(sk, depth) {
 
 /* ── 💨 대시: 짧게 미끄러지며 0.3초 무적 — 날아오는 탄을 피해요 ── */
 function dash(who = 'player', dirOverride = null) {
+  if (who === 'player' && B.chg) releaseCharge(B.chg.src, true);   // 대쉬하면 차징 취소
   const u = who === 'player' ? B.player : B.enemy;
   if (!B.ready || B.over || !u.alive || u.dash) return false;
   if (u.dashCd > 0) { if (who === 'player') toast(`💨 대시 · ${u.dashCd.toFixed(1)}초 뒤에`, 600); return false; }
@@ -3970,7 +3981,7 @@ function deflect(p, who, sk, pos, onHit, o) {
 }
 function explodeFor(sk, pos, isP, power = 1) {
   if (sk.vis === 'fire') B.vfx.fireBurst(pos, (sk.splash > 3 ? 1.2 : 0.95) * power);
-  else if (sk.vis === 'frost') B.vfx.frostBurst(pos, sk.splash);
+  else if (sk.vis === 'frost') B.vfx.frostBurst(pos, sk.splash * (0.9 + 0.5 * clamp(sk.charge || 0, 0, 1)));
   else B.vfx.explosion(pos, isP ? sk.glow : 0xff8f8f, (sk.splash > 3 ? 1.2 : 0.95) * power);
 }
 
@@ -3997,7 +4008,8 @@ function castSkill(who, sk, power, tgt, o = {}) {
   if (!Number.isFinite(dir.x)) dir.set(0, 0, isP ? -1 : 1);
   from.addScaledVector(dir, 0.8);
   const mul = (0.62 + 0.5 * clamp(power, 0, 1)) * (isP || netOn() ? 1 : B.dc.dmg * (B.stageDmg || 1));
-  if (isP && netOn()) netCast(sk, power, aim, tgt);
+  const chScale = isChargeKey(sk.key) ? chargeScale(o.charge || 0) : null;
+  if (isP && netOn()) netCast(sk, power, aim, tgt, chScale ? chScale.level : 0);
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
   Sfx.cast(sk.key);
@@ -4010,19 +4022,25 @@ function castSkill(who, sk, power, tgt, o = {}) {
   const precise = isP && !manual;   // 🎯 초점을 잡았을 때만 정밀·정렬 보정
   const skV = {
     ...sk,
-    size: sk.size * (0.8 + 0.4 * clamp(power, 0, 1)) * (1 + dpt * DEPTH.size) * (precise ? 1.08 : 1),
+    charge: chScale ? chScale.level : 0,
+    dmg: sk.dmg * (chScale ? chScale.dmg : 1),
+    splash: sk.splash * (chScale ? chScale.splash : 1),
+    bld: (sk.bld || 1) * (chScale ? chScale.bld : 1),
+    slow: sk.slow ? sk.slow * (1 + (chScale ? chScale.level : 0) * 0.7) : sk.slow,
+    size: sk.size * (0.8 + 0.4 * clamp(power, 0, 1)) * (chScale ? chScale.size : 1) * (1 + dpt * DEPTH.size) * (precise ? 1.08 : 1),
     range: (sk.range || 60) * reach,
-    speed: (sk.speed || 30) * (1 + dpt * DEPTH.speed) * (precise ? 1.08 : 1),
+    speed: (sk.speed || 30) * (chScale ? chScale.speed : 1) * (1 + dpt * DEPTH.speed) * (precise ? 1.08 : 1),
   };
+  if (chScale && chScale.stage >= 2) dmgText(u.pos.clone().add(V(0, 2.6, 0)), chScale.stage >= 3 ? (sk.key === 'fire' ? '🔥 풀차징!' : '❄️ 풀차징!') : '차징 2단!', sk.key === 'fire' ? '#ffb066' : '#bfeaff', true);
   if (isP) B.depthInfo = { depth: +dpt.toFixed(2), reach: +reach.toFixed(2), range: Math.round(skV.range) };
 
   switch (sk.kind) {
     case 'projectile': {
       fly(who, skV, from, aim, (pos) => {
-        explodeFor(sk, pos, isP, 0.8 + 0.4 * power);
+        explodeFor(skV, pos, isP, (0.8 + 0.4 * power) * (chScale ? 0.8 + 0.7 * chScale.level : 1));
         Sfx.boom();
-        impact(pos, sk, mul, who);
-      }, { noExtend: tgt.kind === 'building', speed: skV.speed });
+        impact(pos, skV, mul, who, chScale ? 0.7 + 0.6 * chScale.level : 1);
+      }, { noExtend: tgt.kind === 'building', speed: skV.speed, hitR: 0.95 + (chScale ? chScale.level * 0.9 : 0) });
       break;
     }
     case 'bolt':
@@ -4600,7 +4618,7 @@ function botThink(dt) {
     let tgt = c.tgt;
     if (tgt.kind === 'unit') tgt = unitTarget(B.player, 'player');   // 다 모은 순간의 내 자리를 겨눠요
     else if (!tgt.b.alive) return;
-    castSkill('bot', c.sk, 0.45 + 0.55 * k, tgt);
+    castSkill('bot', c.sk, 0.45 + 0.55 * k, tgt, { charge: isChargeKey(c.sk.key) ? clamp(c.dur / 1.2, 0, 1) : 0 });
     if (c.sk.kind === 'blackhole') toast('⚠️ AI의 블랙홀! 멀리 피하세요', 1200);
     return;
   }
@@ -4644,7 +4662,7 @@ function botThink(dt) {
   spendKi(e, KI_COST[i] ?? 50);
   B.botCds[i] = sk.cd * 1.25;
   // 기 모으는 시간: 큰 기술일수록 길어요(0.7~1.6초)
-  const dur = sk.kind === 'blackhole' ? 1.6 : sk.kind === 'meteor' || sk.kind === 'slam' ? 1.2 : 0.7 + Math.random() * 0.5;
+  const dur = sk.kind === 'blackhole' ? 1.6 : sk.kind === 'meteor' || sk.kind === 'slam' ? 1.2 : isChargeKey(sk.key) && Math.random() < 0.45 ? 0.9 + Math.random() * 0.5 : 0.7 + Math.random() * 0.5;   // AI도 가끔 불꽃·얼음 풀차징
   e.chg = { i, sk, tgt, t: 0, dur };
   B.vfx.ring(e.pos.clone().setY(0.08), 0xff8f8f, 2.2, dur);
   if (tgt.kind === 'building' && Math.random() < 0.6) toast(`⚠️ AI가 ${tgt.b.name}을 노려요!`, 1000);
@@ -4756,9 +4774,9 @@ function netLeave() {
   B.net = null;
   paintNetWait();
 }
-function netCast(sk, power, aim, tgt) {
+function netCast(sk, power, aim, tgt, chargeLv = 0) {
   netSend({
-    k: 'c', s: sk.key, p: +clamp(power, 0, 1).toFixed(2),
+    k: 'c', s: sk.key, p: +clamp(power, 0, 1).toFixed(2), ch: +clamp(chargeLv, 0, 1).toFixed(2),
     a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)],
     t: tgt && tgt.kind === 'unit' ? 'u' : 'b',
     x: +B.player.pos.x.toFixed(2), z: +(-B.player.pos.z).toFixed(2),
@@ -4868,13 +4886,13 @@ function netRecv(m) {
     }
     case 'c': {
       if (B.over || !E.alive) return;
-      const sk = B.botSkills.find((s) => s.key === m.s);
+      const sk = B.botSkills.find((s) => s.key === m.s) || SKILL_BY_KEY[m.s];
       const a = Array.isArray(m.a) ? m.a.map(Number) : null;
       if (!sk || !a || a.some((v) => !Number.isFinite(v))) return;
       if (Number.isFinite(+m.x) && Number.isFinite(+m.z)) { E.pos.x = +m.x; E.pos.z = +m.z; }
       const aimV = V(a[0], a[1], a[2]);
       const tgt = m.t === 'u' ? unitTarget(B.player, 'player') : { kind: 'building', pos: aimV.clone(), id: '' };
-      castSkill('bot', sk, clamp(+m.p || 0.6, 0, 1), tgt, { aim: aimV });
+      castSkill('bot', sk, clamp(+m.p || 0.6, 0, 1), tgt, { aim: aimV, charge: clamp(+m.ch || 0, 0, 1) });   // 상대 화면에도 같은 차징 크기
       return;
     }
     case 'd': {
@@ -5040,7 +5058,7 @@ function stepCharge(dt) {
   const tgt = currentTarget();
   const to = chargeAim(sk, tgt, cs.depth);
   const full = cs.level >= 0.999;
-  B.vfx.charge(dt, { on: true, from: B.player.pos.clone().setY(B.player.air), to, level: cs.level, col: sk.col, radius: sk.kind === 'whirl' ? sk.splash : Math.max(1.2, sk.splash * 0.8) });
+  B.vfx.charge(dt, { on: true, key: sk.key, from: B.player.pos.clone().setY(B.player.air), to, level: cs.level, col: sk.col, radius: sk.kind === 'whirl' ? sk.splash : Math.max(1.2, sk.splash * 0.8 * (isChargeKey(sk.key) ? chargeScale(cs.level).splash : 1)) });
   if (full && !B.chgFull) { B.chgFull = true; buzz(12); Sfx.cast('thunder'); }
   if (!box) return;
   B.chgShown = true;
@@ -5050,7 +5068,8 @@ function stepCharge(dt) {
   const far = clamp(cs.depth || 0, -1, 1);
   const dName = far > 0.34 ? '멀리 ⬆' : far < -0.12 ? '가까이 ⬇' : '보통 ↔';
   const lockOn = B.lockId === 'bot' && B.enemy && B.enemy.alive;
-  const head = `${sk.em} ${sk.kr} ${full ? 'MAX!' : Math.round(cs.level * 100) + '%'}`;
+  const stageTxt = isChargeKey(sk.key) ? (full ? '풀차징!' : cs.level >= 0.62 ? '2단 ' : cs.level >= 0.25 ? '1단 ' : '') : '';
+  const head = `${sk.em} ${sk.kr} ${stageTxt}${full ? '' : Math.round(cs.level * 100) + '%'}`;
   if (box._h !== head) { box.querySelector('b').textContent = head; box._h = head; }
   const sub = cs.src === 'hand'
     ? `${lockOn ? '🎯 자동 조준 · ' : ''}거리 ${dist}m · 손 ${dName}${lockOn ? '' : ' · 손을 펴면 발동'}`

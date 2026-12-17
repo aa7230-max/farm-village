@@ -16,12 +16,12 @@ export const CLASS_SKILLS = {
     {
       key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', vis: 'fire', dmg: 20, splash: 2.8, bld: 1,
       cd: 0.9, speed: 30, size: 0.9, col: 0xffb066, glow: 0xff7a2a, range: 60,
-      desc: '타오르는 불덩이 — 맞으면 주위까지 번지고 벽돌이 튀어요',
+      desc: '타오르는 불덩이 — 꾹 눌러 차징하면 거대해져 주위까지 번지고 벽돌이 튀어요',
     },
     {
       key: 'frost', kr: '서리 창', krShort: '서리', em: '❄️', kind: 'projectile', vis: 'frost', dmg: 22, splash: 2.4, bld: 0.9, slow: 1.8,
       cd: 1.6, speed: 34, size: 0.75, col: 0xbfeaff, glow: 0x7fd0ff, range: 60,
-      desc: '고드름 창 — 맞은 자리에 얼음 가시가 솟고, 맞은 상대는 잠깐 느려져요',
+      desc: '고드름 창 — 꾹 눌러 차징하면 결정이 커져 얼음 가시가 솟고, 맞은 상대는 느려져요',
     },
     {
       key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 42, splash: 4.6, bld: 1.6,
@@ -187,8 +187,8 @@ export const BARRIER = {
 };
 export const TEN_SKILLS = [
   { n:0, key:'barrier', kr:'완전 결계', em:'🛡️', cd:14, desc:'3.5초 동안 모든 데미지를 막는 방어막' },
-  { n:1, key:'fire', kr:'불꽃', em:'🔥', cd:0.9, desc:'모아서 던지는 화염구 — 주위까지 번져요' },
-  { n:2, key:'frost', kr:'얼음', em:'❄️', cd:1.6, desc:'서리 창 — 얼음 가시가 솟고 느려져요' },
+  { n:1, key:'fire', kr:'불꽃', em:'🔥', cd:0.9, desc:'꾹 눌러 차징해 던지는 화염구 — 풀차징은 거대한 폭발' },
+  { n:2, key:'frost', kr:'얼음', em:'❄️', cd:1.6, desc:'꾹 눌러 차징하는 서리 창 — 결정 폭발·동결·둔화' },
   { n:3, key:'meteor', kr:'운석', em:'☄️', cd:3.6, desc:'하늘에서 떨어지는 별 조각 — 건물 붕괴' },
   { n:4, key:'blackhole', kr:'블랙홀', em:'🌀', cd:9, desc:'빨아들였다가 한 번에 튕겨 날려요' },
   { n:5, key:'voidgrip', kr:'움켜쥠', em:'🌑', cd:6, desc:'차원 포털에서 거대한 팔이 나와 움켜쥐어요' },
@@ -204,3 +204,22 @@ export const TEN_SKILLS = [
 export const TEN_BY_KEY = Object.fromEntries(TEN_SKILLS.map((s) => [s.key, s]));
 
 Object.assign(SKILL_BY_KEY, { barrier: BARRIER, aptdrop: APT_DROP, tidal: TIDAL, runebeam: RUNE_BEAM, firewave: FIRE_WAVE, terra: TERRA, domain: DOMAIN_ULT });
+
+/* 🔥❄️ 차징 공통 규칙 (1번 불꽃·2번 얼음) — 모든 모드가 같은 배율표를 써요.
+   짧게 탭하면 기존 빠른 약공격(level 0), 길게 누를수록 구체·위력·범위가 부드럽게 커져요.
+   기 소모는 기존과 같아요(차징은 시간·빈틈이 대가라 풀기 3연속 체계를 깨지 않아요). */
+export const CHARGE = { maxTime: 1.2, tapTime: 0.2, keys: ['fire', 'frost'] };
+export function chargeScale(level) {
+  const lv = Math.max(0, Math.min(1, +level || 0));
+  const e = lv * lv * (3 - 2 * lv);            // smoothstep — 단계가 튀지 않게
+  return {
+    level: lv, stage: lv >= 0.999 ? 3 : lv >= 0.62 ? 2 : lv >= 0.25 ? 1 : 0,
+    size: 1 + 0.95 * e,                         // 구체 크기 최대 약 2배 (화면을 다 가리지 않게)
+    speed: 1 + 0.35 * e,
+    splash: 1 + 0.9 * e,                        // 폭발/동결 반경 최대 1.9배
+    dmg: 1 + 1.1 * e,                           // 피해 최대 2.1배 (power 배율과 별도, 과하지 않게)
+    bld: 1 + 1.2 * e,                           // 건물 파괴 최대 2.2배
+    knock: 1 + 0.8 * e,
+  };
+}
+export const isChargeKey = (key) => key === 'fire' || key === 'frost';
