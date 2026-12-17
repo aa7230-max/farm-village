@@ -6,19 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.45';
-import { createVoice } from './voice.js?v=2026.12.17.45';
-import { createVfx } from './vfx.js?v=2026.12.17.45';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.45';
-import { createHands } from './gesture.js?v=2026.12.17.45';
-import { Sfx } from './audio.js?v=2026.12.17.45';
-import { createCompass } from './radar.js?v=2026.12.17.45';
-import { createAtmos } from './atmos.js?v=2026.12.17.45';
-import { createWeaveHands } from './weave.js?v=2026.12.17.45';
-import { createNoTouch } from './notouch.js?v=2026.12.17.45';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.45';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.45';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.45';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.46';
+import { createVoice } from './voice.js?v=2026.12.17.46';
+import { createVfx } from './vfx.js?v=2026.12.17.46';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.46';
+import { createHands } from './gesture.js?v=2026.12.17.46';
+import { Sfx } from './audio.js?v=2026.12.17.46';
+import { createCompass } from './radar.js?v=2026.12.17.46';
+import { createAtmos } from './atmos.js?v=2026.12.17.46';
+import { createWeaveHands } from './weave.js?v=2026.12.17.46';
+import { createNoTouch } from './notouch.js?v=2026.12.17.46';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.46';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.46';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.46';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -4334,7 +4334,7 @@ function lineHit(who, sk, mul, pos, dir, wide, hit) {
 function startCapture(u, c) {
   const isP = u === B.player;
   const dur = 1.8 + Math.random() * 0.4;
-  const cap = { u, c: c.clone(), t: 0, dur, ang: Math.atan2(u.pos.z - c.z, u.pos.x - c.x), dir: Math.random() < 0.5 ? 1 : -1 };
+  const cap = { u, c: c.clone(), t: 0, dur, ang: Math.atan2(u.pos.z - c.z, u.pos.x - c.x), dir: Math.random() < 0.5 ? 1 : -1, baseScale: u.obj ? u.obj.scale.clone() : null };
   B.capture = cap; u.capture = cap;
   u.stun = dur; u.flyMode = false; u.flyHold = false; u.slam = null; u.kvY = 0; u.landing = null; u.jumping = false;
   if (isP) {
@@ -4364,12 +4364,19 @@ function stepCapture(dt) {
   u.pos.z = lerp(u.pos.z, tz, k) + (Math.random() - 0.5) * 0.16;
   u.air = lerp(u.air, Math.max(0.8, ty), Math.min(1, dt * 9));
   u.vel.set(0, 0, 0); u.kv.set(0, 0, 0);
+  // 🌀 중력에 몸이 찌그러져 압축돼요: 안으로 오그라들었다 늘어났다
+  if (u.obj && cap.baseScale) {
+    const sq = 0.72 + Math.sin(cap.t * 9) * 0.13 - Math.min(0.14, cap.t * 0.07);
+    u.obj.scale.set(cap.baseScale.x * sq, cap.baseScale.y * (1.18 - sq * 0.32), cap.baseScale.z * sq);
+    u.obj.rotation.z = Math.sin(cap.t * 7) * 0.35;
+  }
   if (cap.t >= cap.dur) endCapture('🌀 튕겨 나갔어요!');
 }
 function endCapture(msg) {
   const cap = B.capture; if (!cap) return;
   const u = cap.u, c = cap.c;
   B.capture = null; u.capture = null;
+  if (u.obj && cap.baseScale) { u.obj.scale.copy(cap.baseScale); u.obj.rotation.z = 0; }
   const out = V(u.pos.x - c.x, 0, u.pos.z - c.z);
   if (out.lengthSq() < 0.01) out.set(Math.random() - 0.5, 0, Math.random() - 0.5);
   out.normalize();

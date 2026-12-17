@@ -680,6 +680,17 @@ export function createVfx(THREE, scene, opts = {}) {
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: skill.glow, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
     halo.scale.setScalar(skill.size * 2.8 / skill.size);
     rock.add(halo);
+    // ☄️ 대기권 불꽃 꼬리: 진행 반대 방향으로 길게 늘어나는 화염 콘 + 하얗게 달아오른 앞면
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff7a24, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const tail = new THREE.Mesh(G.cone, tailMat);
+    tail.scale.set(skill.size * 0.85, skill.size * 7.5, skill.size * 0.85);
+    const tailInMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const tailIn = new THREE.Mesh(G.cone, tailInMat);
+    tailIn.scale.set(skill.size * 0.45, skill.size * 5, skill.size * 0.45);
+    const noseMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    const nose = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xfff6d8, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+    nose.scale.setScalar(skill.size * 1.9);
+    scene.add(tail, tailIn, nose);
     rock.position.copy(start);
     scene.add(rock);
     // 떨어질 자리 경고 원
@@ -690,12 +701,25 @@ export function createVfx(THREE, scene, opts = {}) {
       const k = Math.min(1, L.t / L.dur);
       rock.position.lerpVectors(start, target, k * k);
       rock.rotation.x += dt * 4; rock.rotation.z += dt * 3;
+      { // 꼬리는 속도 방향 반대로, 떨어질수록 길고 밝게
+        const dir = target.clone().sub(start).normalize();
+        const back = dir.clone().multiplyScalar(-1);
+        const flick = 0.85 + Math.random() * 0.35;
+        for (const [tm, len] of [[tail, 7.5], [tailIn, 5]]) {
+          tm.position.copy(rock.position).addScaledVector(back, skill.size * len * 0.42 * flick);
+          tm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), back);
+          tm.scale.y = skill.size * len * flick * (0.55 + k * 0.75);
+        }
+        tailMat.opacity = 0.35 + k * 0.35; tailInMat.opacity = 0.55 + k * 0.4;
+        nose.position.copy(rock.position).addScaledVector(dir, skill.size * 0.7);
+        nose.material.opacity = 0.6 + k * 0.4;
+      }
       const cols = [0xfff0a0, 0xffb648, 0xff7a24, 0xff4a14];
       for (let i = 0; i < (Q ? 3 : 1); i++) spark(rock.position.clone().add(new THREE.Vector3(rnd(-0.4, 0.4), rnd(-0.4, 0.4), rnd(-0.4, 0.4))), cols[(Math.random() * 4) | 0], { vx: rnd(-1, 1), vy: rnd(0, 2), vz: rnd(-1, 1), life: rnd(0.3, 0.5), s: rnd(1.2, 2.4), g: -2, a: 0.85, bounce: false, shrink: 0.8 });
       if (Math.random() < 0.6) spark(rock.position, 0xffd27a, { vx: rnd(-3, 3), vy: rnd(0, 3), vz: rnd(-3, 3), g: 6, life: 0.7, s: 0.2, a: 1, bounce: false, shrink: 0.2 });
       if (Q) spark(rock.position, 0x3e342e, { normal: true, life: 0.9, s: rnd(1.4, 2.2), g: -1, a: 0.35, bounce: false, shrink: -0.8 });
       if (k >= 1) {
-        scene.remove(rock); rock.material.dispose(); halo.material.dispose();
+        scene.remove(rock); scene.remove(tail, tailIn, nose); rock.material.dispose(); halo.material.dispose(); tailMat.dispose(); tailInMat.dispose(); nose.material.dispose();
         warn.t = warn.dur;
         onArrive(target.clone());
         return false;
@@ -703,7 +727,7 @@ export function createVfx(THREE, scene, opts = {}) {
       return true;
     };
     L.kill = () => { L.t = L.dur; };
-    L.dispose = () => { scene.remove(rock); };
+    L.dispose = () => { scene.remove(rock); scene.remove(tail, tailIn, nose); };
     return L;
   }
 
@@ -885,8 +909,20 @@ export function createVfx(THREE, scene, opts = {}) {
       sp.scale.set(w, 0.01, w);
       grp.add(sp); spikes.push(sp);
     }
+    // ❄️ 결정 번짐: 작은 결정들이 물결처럼 바깥으로 차례로 솟아 번져요
+    const creep = [];
+    const cn = inkN(16);
+    for (let i = 0; i < cn; i++) {
+      const a = (i / cn) * TAU + rnd(-0.15, 0.15), rr = radius * rnd(0.95, 1.75);
+      const cr = new THREE.Mesh(G.spike, i % 3 ? mat : matHi);
+      cr.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr);
+      cr.rotation.set(Math.sin(a) * 0.55, rnd(0, TAU), -Math.cos(a) * 0.55);
+      cr.userData = { h: rnd(0.5, 1.15), w: rnd(0.12, 0.22), delay: (rr / radius - 0.9) * 0.55 };
+      cr.scale.set(cr.userData.w, 0.01, cr.userData.w);
+      grp.add(cr); creep.push(cr);
+    }
     scene.add(grp);
-    fx.push({ kind: 'spikes', m: grp, mat, mat2: matHi, spikes, t: 0, dur: 1.15, at: pos.clone() });
+    fx.push({ kind: 'spikes', m: grp, mat, mat2: matHi, spikes, creep, t: 0, dur: 1.5, at: pos.clone() });
     burst(pos, 0xe8f9ff, 14, 0.9);
     onShake(0.55);
   }
@@ -1179,6 +1215,15 @@ export function createVfx(THREE, scene, opts = {}) {
       arm.rotation.z = a + 0.85; inkArms.add(arm);
     }
     grp.add(aura, rim, diskB, diskA, photon, r1, r2, magic, inkArms, core);
+    // 🪨 주변 잔해가 나선으로 빨려 들어가며 찌그러져 압축돼요 (바위·나무·보라 결정)
+    const chunkMats = [0x8a7a68, 0x6a4a32, 0x9b6bff, 0x5a4632].map((c) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: c === 0x9b6bff ? 0x2a0a55 : 0x000000 }); mats.push(m); return m; });
+    const chunks = [];
+    for (let i = 0; i < inkN(15); i++) {
+      const m = new THREE.Mesh(G.ico, chunkMats[i % chunkMats.length]);
+      grp.add(m);
+      chunks.push({ m, a: rnd(0, TAU), r: rnd(2.2, 5.2), y: rnd(-1.6, 1.6), sp: rnd(1.6, 3.2), s: rnd(0.14, 0.42) * sz, ph: rnd(0, TAU) });
+    }
+    let suckRingT = 0;
     grp.scale.setScalar(0.4);
     scene.add(grp);
     // 땅에 드리운 그림자(어디에 생겼는지 보이게)
@@ -1223,6 +1268,25 @@ export function createVfx(THREE, scene, opts = {}) {
       if (Math.random() < (Q ? 0.6 : 0.25)) spark(new THREE.Vector3(center.x + rnd(-2.4, 2.4), 0.2, center.z + rnd(-2.4, 2.4)), 0x8a7a68, { normal: true, life: 0.9, s: rnd(0.5, 1), a: 0.4, attract, bounce: false, shrink: 0.5 });
       // 가끔 테두리가 번쩍 — 중력 렌즈로 빛이 휘는 느낌
       if (Math.random() < dt * 3.5) spark(new THREE.Vector3(center.x + rnd(-1.2, 1.2) * sz, center.y + rnd(-1, 1) * sz, center.z + rnd(-1.2, 1.2) * sz), 0xffffff, { g: 0, life: 0.16, s: rnd(1.4, 2.6) * sz, a: 0.5, bounce: false, shrink: 0.6 });
+      // 잔해 소용돌이: 가까워질수록 빨라지고 납작하게 찌그러지며 핵에 삼켜져요
+      for (const c of chunks) {
+        c.a += dt * c.sp * (1.1 + (5.2 - c.r) * 0.55 + k * 1.6);
+        c.r -= dt * (0.55 + k * 1.5 + (5.2 - c.r) * 0.35);
+        c.y *= Math.max(0, 1 - dt * 0.9);
+        if (c.r < 0.55) { c.r = rnd(4.2, 5.6); c.a = rnd(0, TAU); c.y = rnd(-1.8, 1.8); }
+        const sq = clamp(c.r / 5.2, 0.08, 1);   // 압축률
+        c.m.position.set(Math.cos(c.a) * c.r * sz, c.y * sz + Math.sin(L.t * 3 + c.ph) * 0.12, Math.sin(c.a) * c.r * sz);
+        c.m.scale.set(c.s * (0.3 + sq * 0.7) * (1.9 - sq), c.s * (0.22 + sq * 0.78), c.s * (0.3 + sq * 0.7));
+        c.m.rotation.x += dt * 4; c.m.rotation.y += dt * 3.2;
+        c.m.visible = grow > 0.15;
+      }
+      // 압축 링: 바깥 고리가 안으로 오그라들며 삼켜져요
+      suckRingT -= dt;
+      if (suckRingT <= 0 && grow > 0.4) {
+        suckRingT = calm === 'quiet' ? 0.8 : 0.45;
+        const rr = meshFx(G.thinRing, { color: 0xc9a2ff, opacity: 0.55 }, center.clone(), { scale: skill.splash * 0.95, grow: -skill.splash * 0.8, dur: 0.55, spin: 5 });
+        rr.m.rotation.x = Math.PI / 2.4;
+      }
       if (onTick) onTick(dt, k);
       if (L.t >= hold && !L.boomed) {
         L.boomed = true;
@@ -1263,6 +1327,63 @@ export function createVfx(THREE, scene, opts = {}) {
   }
 
   /* ── 매 프레임 ── */
+  /* 🪟 차원 균열 — 공간이 살짝 깨진 듯한 지그재그 균열선 + 떠다니는 유리 조각.
+     움켜쥠(보라)·콘(붉음)이 공유해요. 절차적 얇은 막대·팔면체만, 조용히 단계에선 개수 축소. */
+  function dimCrack(R, col, mats) {
+    const g = new THREE.Group();
+    const lineM = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const darkM = new THREE.MeshBasicMaterial({ color: 0x05030d, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+    const shardM = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    mats.push(lineM, darkM, shardM);
+    const n = inkN(9);
+    for (let i = 0; i < n; i++) {
+      let a = (i / n) * TAU + rnd(-0.25, 0.25), r = R * rnd(0.5, 0.72);
+      let x = Math.cos(a) * r, y = Math.sin(a) * r;
+      const segs = 3;
+      for (let j = 0; j < segs; j++) {
+        const len = R * rnd(0.16, 0.3) * (1 - j * 0.22);
+        const na = a + rnd(-0.55, 0.55);
+        const nx = x + Math.cos(na) * len, ny = y + Math.sin(na) * len;
+        for (const [m, w] of [[darkM, 0.045], [lineM, 0.018]]) {
+          const seg = new THREE.Mesh(G.box, m);
+          seg.scale.set(len, R * w, 0.02);
+          seg.position.set((x + nx) / 2, (y + ny) / 2, j === 0 ? 0.03 : 0.02);
+          seg.rotation.z = Math.atan2(ny - y, nx - x);
+          g.add(seg);
+        }
+        if (j === 1 && Math.random() < 0.7) {   // 가지 균열
+          const ba = na + (Math.random() < 0.5 ? 0.9 : -0.9), bl = len * 0.55;
+          const br = new THREE.Mesh(G.box, lineM);
+          br.scale.set(bl, R * 0.012, 0.02);
+          br.position.set(x + Math.cos(ba) * bl / 2, y + Math.sin(ba) * bl / 2, 0.02);
+          br.rotation.z = ba; g.add(br);
+        }
+        x = nx; y = ny; a = na;
+      }
+    }
+    const shards = [];
+    for (let i = 0; i < inkN(11); i++) {
+      const sh = new THREE.Mesh(G.shard, i % 3 ? shardM : lineM);
+      const sc = R * rnd(0.05, 0.13);
+      sh.scale.set(sc, sc * rnd(1.4, 2.2), sc * 0.25);
+      sh.userData = { a: rnd(0, TAU), r: R * rnd(0.75, 1.3), sp: rnd(0.15, 0.5) * (Math.random() < 0.5 ? -1 : 1), ph: rnd(0, TAU), sc };
+      g.add(sh); shards.push(sh);
+    }
+    return { g, shards, lineM, shardM };
+  }
+  function stepDimCrack(dc, dt, t, open) {
+    if (!dc) return;
+    dc.g.visible = open > 0.02;
+    dc.lineM.opacity = 0.9 * open * (0.75 + 0.25 * Math.sin(t * 13));
+    dc.shardM.opacity = 0.55 * open;
+    for (const sh of dc.shards) {
+      const u = sh.userData; u.a += dt * u.sp;
+      sh.position.set(Math.cos(u.a) * u.r, Math.sin(u.a) * u.r + Math.sin(t * 2.2 + u.ph) * u.sc * 0.6, Math.sin(u.ph + t * 0.7) * u.sc * 1.6);
+      sh.rotation.x += dt * 1.4; sh.rotation.y += dt * 1.1;
+      const k = Math.max(0.01, open); sh.scale.set(u.sc * k, u.sc * 1.8 * k, u.sc * 0.25 * k);
+    }
+  }
+
   /* 🌑 공허의 움켜쥠 — 검은 포털 + 거대한 팔(상완·전완·손바닥·손가락 마디, 절차적 도형만)
      동시 1개 상한, 파티클은 풀 상한 안에서만. onGrip(세기)은 조이는 순간 두 번 불려요. */
   let voidLive = null;
@@ -1280,6 +1401,8 @@ export function createVfx(THREE, scene, opts = {}) {
     mats.push(ring1.material); ring1.scale.setScalar(R * 0.78);
     const ring2 = new THREE.Mesh(G.torusB, ring1.material); ring2.scale.setScalar(R * 0.62); ring2.rotation.x = 0.7;
     portal.add(disc, ring1, ring2);
+    const dc = dimCrack(R * 0.95, 0xb98cff, mats);   // 🪟 차원이 살짝 깨지며 조각이 떠다녀요
+    portal.add(dc.g);
     portal.rotation.set(0.5, 0.65, 0.2);
     g.add(portal);
     // 팔: 포털에서 대상 위 손바닥까지 두 마디
@@ -1325,11 +1448,20 @@ export function createVfx(THREE, scene, opts = {}) {
       tip.scale.set(R * 0.11, R * 0.16, R * 0.11); tip.position.set(R * 0.02, -R * 0.58, 0);
       const nail = new THREE.Mesh(G.box, claw);   // 손톱
       nail.scale.set(R * 0.09, R * 0.16, R * 0.03); nail.position.set(R * 0.1, -R * 0.6, 0); nail.rotation.z = 0.3; knuckle.add(nail);
+      const clawTip = new THREE.Mesh(G.cone, tendon);   // 무서운 발톱 끝
+      clawTip.scale.set(R * 0.07, R * 0.3, R * 0.07); clawTip.position.set(R * 0.04, -R * 0.78, 0); clawTip.rotation.x = Math.PI; knuckle.add(clawTip);
+      const vein = new THREE.Mesh(G.cyl, tendon);   // 손가락 핏줄 음영
+      vein.scale.set(R * 0.03, R * 0.5, R * 0.03); vein.position.set(R * 0.34, -R * 0.24, R * 0.08); vein.rotation.z = 0.85; base.add(vein);
       knuckle.add(seg2, tip); base.add(seg1, knuckle); arm.add(base);
-      fingers.push({ base, knuckle });
+      fingers.push({ base, knuckle, i });
     }
     scene.add(g);
-    const e = { kind: 'voidgrip', m: g, mats, portal, ring1, ring2, arm, fingers, t: 0, dur: 2.7, R, pos: pos.clone(), grips: 0, onGrip: o.onGrip || null };
+    for (let i = 0; i < 5; i++) {   // 손등 관절 혹
+      const a = (i / 5) * TAU + 0.5;
+      const bump = new THREE.Mesh(G.sphere, skin2);
+      bump.scale.setScalar(R * 0.15); bump.position.set(Math.cos(a) * R * 0.5, R * 1.02, Math.sin(a) * R * 0.5); arm.add(bump);
+    }
+    const e = { kind: 'voidgrip', m: g, mats, portal, ring1, ring2, arm, fingers, dc, t: 0, dur: 2.7, R, pos: pos.clone(), grips: 0, onGrip: o.onGrip || null };
     fx.push(e); voidLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, R, 0)), 0x9b6bff, 7, 20, 0.5);
     return e;
@@ -1342,13 +1474,17 @@ export function createVfx(THREE, scene, opts = {}) {
     const fade = t > 2.3 ? Math.max(0, 1 - (t - 2.3) / 0.4) : 1;
     e.portal.scale.setScalar(Math.max(0.01, open * fade * 2.3));   // 포털 훨씬 크게
     e.ring1.rotation.z += dt * 2.6; e.ring2.rotation.z -= dt * 3.4;
+    stepDimCrack(e.dc, dt, t, open * fade);   // 균열 조각이 떠다니며 반짝여요
     // 팔은 포털 쪽에서 밀려 나와 대상을 덮어요 (예비동작 → 뻗기)
     const back = (1 - reach) * R * 1.6;
     e.arm.position.set(-back * 0.8, back * 0.75 + Math.sin(t * 9) * 0.03 * squeeze, -back * 0.3);
     e.arm.scale.setScalar(Math.max(0.01, (0.35 + 0.65 * reach) * (0.6 + 0.4 * fade) * 2.7));   // 차원 손 5배급 크기(부피 기준)
     for (const f of e.fingers) {
-      f.base.rotation.z = -0.25 - squeeze * 0.85;      // 손가락이 안으로 말려 조여요
-      f.knuckle.rotation.z = -squeeze * 1.15;
+      // 🖐️ 관절이 하나씩 펴지며 나와요: 웅크린 손가락이 순서대로 펼쳐진 뒤 움켜쥐어요
+      const unfold = ease((t - 0.42 - f.i * 0.15) / 0.5);
+      const tremble = Math.sin(t * 17 + f.i * 2.1) * 0.03 * squeeze;   // 조일 때 부들부들
+      f.base.rotation.z = -1.45 + unfold * 1.2 - squeeze * 0.85 + tremble;
+      f.knuckle.rotation.z = -1.5 + unfold * 1.5 - squeeze * 1.15 + tremble * 1.6;
     }
     if (squeeze > 0.35 && e.grips < 1) { e.grips = 1; if (e.onGrip) e.onGrip(0.6); }
     if (squeeze > 0.9 && e.grips < 2) { e.grips = 2; if (e.onGrip) e.onGrip(1); }
@@ -1410,6 +1546,15 @@ export function createVfx(THREE, scene, opts = {}) {
       const sp = mesh(G.cone, bas(0xff5a6a, 0.85), Math.cos(a) * R * 1.05, Math.sin(a) * R * 1.3, 0, R * 0.07, R * 0.42, R * 0.07, portal);
       sp.rotation.z = a - Math.PI / 2;
     }
+    const dc = dimCrack(R * 1.05, 0xff5a6a, mats);   // 🪟 차원이 깨지며 붉은 조각이 떠다녀요
+    portal.add(dc.g);
+    const flames = [];   // 🔥 균열 테두리에서 붉은 불길이 일렁여요
+    for (let i = 0; i < inkN(14); i++) {
+      const a = (i / 14) * TAU;
+      const fl = mesh(G.cone, bas(i % 2 ? 0xff5a2a : 0xff2a3a, 0.75), Math.cos(a) * R * 0.98, Math.sin(a) * R * 1.22, -0.06, R * 0.13, R * 0.5, R * 0.13, portal);
+      fl.rotation.z = a - Math.PI / 2; fl.userData = { a, ph: rnd(0, TAU) };
+      flames.push(fl);
+    }
     // 🦊 거대 여우 머리 — 흰 얼굴·붉은 갈기/귀끝·붉은 눈·송곳니, 아래턱이 따로 움직여요
     const head = new THREE.Group(); g.add(head);
     mesh(G.sphere, white, 0, 0, 0, R * 0.62, R * 0.55, R * 0.66, head);                       // 머리통
@@ -1421,15 +1566,27 @@ export function createVfx(THREE, scene, opts = {}) {
       ear.rotation.z = -sx * 0.22;
       const tip = mesh(G.cone, red, sx * R * 0.46, R * 1.08, -R * 0.08, R * 0.13, R * 0.42, R * 0.09, head);
       tip.rotation.z = -sx * 0.22;
-      mesh(G.sphere, eyeM, sx * R * 0.3, R * 0.14, R * 0.52, R * 0.09, R * 0.13, R * 0.06, head); // 붉은 눈
-      const brow = mesh(G.box, red, sx * R * 0.3, R * 0.3, R * 0.5, R * 0.3, R * 0.06, R * 0.05, head);
-      brow.rotation.z = sx * 0.5;
+      mesh(G.sphere, eyeM, sx * R * 0.3, R * 0.14, R * 0.52, R * 0.11, R * 0.16, R * 0.06, head); // 붉은 눈 (더 크게)
+      mesh(G.sphere, bas(0xffffff, 1), sx * R * 0.3, R * 0.14, R * 0.58, R * 0.035, R * 0.09, R * 0.03, head); // 하얗게 달아오른 동공
+      const brow = mesh(G.box, dark, sx * R * 0.3, R * 0.32, R * 0.5, R * 0.36, R * 0.09, R * 0.06, head);
+      brow.rotation.z = sx * 0.62;   // 사납게 치켜뜬 눈썹
       for (let i = 0; i < 3; i++) {   // 볼 갈기 가시
         const msp = mesh(G.cone, i % 2 ? red : white, sx * R * (0.58 + i * 0.1), -R * (0.05 + i * 0.22), -R * 0.1, R * 0.13, R * 0.55, R * 0.1, head);
         msp.rotation.z = sx * (1.9 - i * 0.25);
       }
-      const fang = mesh(G.cone, toothM, sx * R * 0.2, -R * 0.42, R * 0.78, R * 0.07, R * 0.42, R * 0.07, head);
-      fang.rotation.x = Math.PI;                                                              // 위 송곳니
+      const fang = mesh(G.cone, toothM, sx * R * 0.2, -R * 0.46, R * 0.78, R * 0.08, R * 0.55, R * 0.08, head);
+      fang.rotation.x = Math.PI;                                                              // 위 송곳니 (더 길고 날카롭게)
+    }
+    for (let i = 0; i < 7; i++) {   // 🦷 위턱 이빨 줄 — 전부 뾰족하게
+      const tx = (i - 3) * R * 0.085;
+      const tooth = mesh(G.cone, toothM, tx, -R * 0.4, R * (0.86 - Math.abs(i - 3) * 0.045), R * 0.04, R * (i % 2 ? 0.3 : 0.22), R * 0.04, head);
+      tooth.rotation.x = Math.PI;
+    }
+    const eyeGlow = [];   // 👁️ 눈빛 번짐
+    for (const sx of [-1, 1]) {
+      const sm = new THREE.SpriteMaterial({ map: glow, color: 0xff2233, transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending });
+      mats.push(sm);
+      const sp = new THREE.Sprite(sm); sp.position.set(sx * R * 0.3, R * 0.14, R * 0.6); sp.scale.setScalar(R * 0.42); head.add(sp); eyeGlow.push(sp);
     }
     for (let i = 0; i < 5; i++) {   // 이마 붉은 갈기
       const a = (i - 2) * 0.42;
@@ -1441,10 +1598,13 @@ export function createVfx(THREE, scene, opts = {}) {
     jawMesh.rotation.x = Math.PI / 2 + 0.1;
     mesh(G.box, red, 0, -R * 0.02, R * 0.5, R * 0.3, R * 0.05, R * 0.7, jaw);                 // 혀/입속
     for (const sx of [-1, 1]) {
-      const fang = mesh(G.cone, toothM, sx * R * 0.16, R * 0.1, R * 0.8, R * 0.06, R * 0.34, R * 0.06, jaw);
+      const fang = mesh(G.cone, toothM, sx * R * 0.16, R * 0.12, R * 0.8, R * 0.07, R * 0.44, R * 0.07, jaw);
+    }
+    for (let i = 0; i < 5; i++) {   // 아래턱 이빨 줄
+      const tooth = mesh(G.cone, toothM, (i - 2) * R * 0.085, R * 0.08, R * (0.84 - Math.abs(i - 2) * 0.04), R * 0.035, R * 0.24, R * 0.035, jaw);
     }
     scene.add(g);
-    const e = { kind: 'konfox', m: g, mats, hand, handFingers, chains, portal, prim, head, jaw, t: 0, dur: 3.9, R, pos: pos.clone(), stage: 0, onBite: o.onBite || null, onBlast: o.onBlast || null };
+    const e = { kind: 'konfox', m: g, mats, hand, handFingers, chains, portal, prim, head, jaw, dc, flames, eyeGlow, t: 0, dur: 3.9, R, pos: pos.clone(), stage: 0, onBite: o.onBite || null, onBlast: o.onBlast || null };
     fx.push(e); konLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, R * 1.6, 0)), 0xff3040, 9, 34, 1.4);
     return e;
@@ -1472,6 +1632,11 @@ export function createVfx(THREE, scene, opts = {}) {
     e.portal.scale.setScalar(Math.max(0.01, open * 1.55));   // 콘 포털 크게
     e.portal.rotation.z += dt * 0.7;
     e.prim.rotation.z -= dt * 1.6;
+    stepDimCrack(e.dc, dt, t, open);
+    for (const fl of (e.flames || [])) {   // 붉은 불길 일렁임
+      const w = 0.75 + 0.45 * Math.sin(t * 11 + fl.userData.ph) + 0.2 * Math.random();
+      fl.scale.y = R * 0.5 * w * open; fl.material.opacity = 0.75 * open;
+    }
     // 머리: 포털에서 나와(1.1~1.8) 돌진해 물고(1.8~2.05) 조인 뒤(2.05~2.55) 물러나 사라져요
     const emerge = seg(1.1, 1.8), lunge = seg(1.8, 2.05), retreat = seg(2.7, 3.5);
     const hx = 0, hy = R * (1.25 - emerge * 0.35 - lunge * 0.42 + retreat * 0.55);
@@ -1482,6 +1647,10 @@ export function createVfx(THREE, scene, opts = {}) {
     e.head.rotation.y = Math.sin(t * 1.8) * 0.06 * (1 - lunge);
     const jawOpen = seg(1.45, 1.95) * (1 - seg(2.0, 2.14)) + seg(2.55, 2.8) * 0.7 * (1 - retreat);
     e.jaw.rotation.x = jawOpen * 0.85;
+    for (const sp of (e.eyeGlow || [])) {   // 돌진·물기 순간 눈빛이 확 번져요
+      const flare = 0.45 + lunge * 0.9 + seg(2.0, 2.1) * (1 - seg(2.3, 2.7)) * 0.8;
+      sp.material.opacity = Math.min(1, flare) * emerge; sp.scale.setScalar(R * (0.36 + flare * 0.3));
+    }
     if (t >= 2.08 && e.stage < 1) { e.stage = 1; if (e.onBite) e.onBite(1); onShake(1.4); }
     if (t >= 2.55 && e.stage < 2) {
       e.stage = 2;
@@ -1842,8 +2011,20 @@ export function createVfx(THREE, scene, opts = {}) {
     const shadow = new THREE.Mesh(G.circle, bas(0x000000, 0.4)); shadow.material.blending = THREE.NormalBlending;
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.06; shadow.scale.setScalar(R * 0.4); g.add(shadow);
     const warn = new THREE.Mesh(G.thinRing, bas(0xff5a3a, 0.9)); warn.rotation.x = -Math.PI / 2; warn.position.y = 0.1; warn.scale.setScalar(R); g.add(warn);
+    const brackets = [];   // 🎯 떨어질 자리 모서리 표시가 안으로 좁혀져요
+    for (const [bx, bz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const br = new THREE.Group();
+      for (const rot of [0, Math.PI / 2]) {
+        const bar = new THREE.Mesh(G.box, bas(0xffd27a, 0.95));
+        bar.scale.set(R * 0.34, 0.05, R * 0.07); bar.rotation.y = rot;
+        bar.position.set(rot ? 0 : -bx * R * 0.15, 0, rot ? -bz * R * 0.15 : 0);
+        br.add(bar);
+      }
+      br.position.set(bx * R * 1.25, 0.12, bz * R * 1.25); br.userData = { bx, bz };
+      g.add(br); brackets.push(br);
+    }
     scene.add(g);
-    const e = { kind: 'aptdrop', m: g, mats, apt, shadow, warn, t: 0, dur: 2.6, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null, H };
+    const e = { kind: 'aptdrop', m: g, mats, apt, shadow, warn, brackets, t: 0, dur: 2.6, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null, H };
     fx.push(e); aptLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, 14, 0)), 0xffb066, 8, 40, 1.2);
     return e;
@@ -1857,6 +2038,12 @@ export function createVfx(THREE, scene, opts = {}) {
     e.shadow.scale.setScalar(R * (0.4 + fall * 0.85)); e.shadow.material.opacity = 0.18 + fall * 0.4;
     e.warn.material.opacity = t < 1.4 ? 0.45 + 0.45 * Math.sin(t * 16) : Math.max(0, 0.9 - (t - 1.4) * 2);
     e.warn.scale.setScalar(R * (1.15 - fall * 0.15));
+    for (const br of (e.brackets || [])) {   // 모서리가 건물 크기로 좁혀지고 착지 후 사라져요
+      const d = R * (1.3 - fall * 0.55);
+      br.position.set(br.userData.bx * d, 0.12, br.userData.bz * d * 0.78);
+      br.visible = t < 1.45;
+      br.children.forEach((bar) => { bar.material.opacity = t < 1.4 ? 0.55 + 0.45 * Math.sin(t * 16) : 0; });
+    }
     if (Q && fall > 0 && fall < 1 && Math.random() < dt * 30)
       spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.5, e.apt.position.y + e.H * 0.4, rnd(-R, R) * 0.4)), 0xffd9a0, { vy: 6, g: 2, life: 0.5, s: 0.3, bounce: false });
     if (t >= 1.4 && e.stage < 1) {
@@ -1865,6 +2052,9 @@ export function createVfx(THREE, scene, opts = {}) {
       burst(e.pos.clone().setY(1.2), 0xd8c8ae, 44, 3.0);
       debris(e.pos.clone().setY(1), 0xcbb694, Q ? 40 : 22);
       ring(e.pos.clone().setY(0.15), 0xff8a3a, R * 2.3, 0.9);
+      // 💨 먼지 링이 바닥을 타고 바깥으로 퍼져요
+      meshFx(G.disk, { color: 0xd8c8ae, opacity: 0.5, blending: THREE.NormalBlending }, e.pos.clone().setY(0.14), { flat: true, scale: R * 0.7, grow: R * 2.1, dur: 1.0 });
+      meshFx(G.thinRing, { color: 0xffffff, opacity: 0.8 }, e.pos.clone().setY(0.18), { flat: true, scale: R * 0.8, grow: R * 2.6, dur: 0.7 });
       smoke(e.pos.x, e.pos.z, R * 1.1, 3.2);
       flashLight(e.pos.clone().add(new THREE.Vector3(0, 5, 0)), 0xff9040, 14, 46, 1.0);
       if (e.onHit) e.onHit(1);
@@ -1903,8 +2093,14 @@ export function createVfx(THREE, scene, opts = {}) {
       vortex.add(r2); rings.push(r2);
     }
     const foam = new THREE.Mesh(G.disk, bas(0xe8fbff, 0.5)); foam.rotation.x = -Math.PI / 2; foam.position.y = 0.12; foam.scale.setScalar(R * 0.2); g.add(foam);
+    const ripples = [];   // 🌊 바닥 물결 링이 왜곡되듯 퍼져나가요
+    for (let i = 0; i < 4; i++) {
+      const rp = new THREE.Mesh(G.thinRing, bas(i % 2 ? 0xbff2ff : 0x2ac8ff, 0.6));
+      rp.rotation.x = -Math.PI / 2; rp.position.y = 0.1 + i * 0.02; rp.userData = { ph: i / 4 };
+      g.add(rp); ripples.push(rp);
+    }
     scene.add(g);
-    const e = { kind: 'tidal', m: g, mats, portal, prim, wave, sheets, vortex, rings, foam, t: 0, dur: 3.0, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
+    const e = { kind: 'tidal', m: g, mats, portal, prim, wave, sheets, vortex, rings, foam, ripples, t: 0, dur: 3.0, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
     fx.push(e); tidalLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, R, 0)), 0x2ac8ff, 10, 42, 1.4);
     return e;
@@ -1922,6 +2118,12 @@ export function createVfx(THREE, scene, opts = {}) {
     e.vortex.scale.setScalar(Math.max(0.01, spin * 1.35));
     e.rings.forEach((r2, i) => { r2.rotation.z += dt * (2 + i); r2.material.opacity = 0.8 * spin; });
     e.foam.scale.setScalar(R * (0.2 + surge * 1.15)); e.foam.material.opacity = 0.5 * surge * (1 - drain);
+    for (const rp of (e.ripples || [])) {
+      const k = ((t * 0.55 + rp.userData.ph) % 1);
+      rp.scale.set(R * (0.4 + k * 1.9), R * (0.3 + k * 1.45), 1);   // 타원으로 일그러진 물결
+      rp.material.opacity = 0.6 * (1 - k) * surge * (1 - drain);
+      rp.rotation.z = t * 0.35 + rp.userData.ph * 2;
+    }
     if (Q && surge > 0.2 && drain < 0.6 && Math.random() < dt * 55)
       spark(e.pos.clone().add(new THREE.Vector3(rnd(-R, R) * 0.8, rnd(0.2, R * 0.7), rnd(-R, R) * 0.7)), Math.random() < 0.5 ? 0xbff2ff : 0x2ac8ff, { vx: rnd(-5, 5), vy: rnd(2, 8), vz: rnd(2, 9), g: 7, life: rnd(0.4, 0.9), s: rnd(0.16, 0.4), bounce: false });
     if (t >= 1.25 && e.stage < 1) {
@@ -2302,8 +2504,18 @@ export function createVfx(THREE, scene, opts = {}) {
     beam.scale.set(R * 0.34, R * 2.1, R * 0.34); beam.position.y = R * 1.05; beam.visible = false; g.add(beam);
     const core = new THREE.Mesh(G.cyl, bas(0xffffff, 0.98));
     core.scale.set(R * 0.15, R * 2.1, R * 0.15); core.position.y = R * 1.05; core.visible = false; g.add(core);
+    // 🔆 렌즈 플레어: 착탄점 가로 빛줄기 + 육각 고스트가 빔을 따라 떠요
+    const flareM = new THREE.SpriteMaterial({ map: glow, color: 0xffe9a8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    mats.push(flareM);
+    const flare = new THREE.Sprite(flareM); flare.position.y = R * 0.35; flare.scale.set(R * 3.4, R * 0.5, 1); g.add(flare);
+    const ghosts = [];
+    for (let i = 0; i < 3; i++) {
+      const gh = new THREE.Mesh(G.hex, bas([0xb89bff, 0x9fe4ff, 0xffd27a][i], 0));
+      gh.position.y = R * (0.7 + i * 0.55); gh.scale.setScalar(R * (0.3 - i * 0.06));
+      g.add(gh); ghosts.push(gh);
+    }
     scene.add(g);
-    const e = { kind: 'runebeam', m: g, mats, circle, rings, beam, beamOuter, core, groundMagic, t: 0, dur: 2.4, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
+    const e = { kind: 'runebeam', m: g, mats, circle, rings, beam, beamOuter, core, groundMagic, flare, ghosts, t: 0, dur: 2.4, R, pos: pos.clone(), stage: 0, onHit: o.onHit || null };
     fx.push(e); runeLive = e;
     flashLight(pos.clone().add(new THREE.Vector3(0, R * 1.6, 0)), 0xb89bff, 11, 42, 1.4);
     return e;
@@ -2318,6 +2530,11 @@ export function createVfx(THREE, scene, opts = {}) {
     const firing = t >= 0.75 && t < 1.85;
     e.beam.visible = e.core.visible = firing; if (e.beamOuter) e.beamOuter.visible = firing;
     if (e.groundMagic) { e.groundMagic.rotation.z -= dt * 1.8; e.groundMagic.scale.setScalar(Math.max(0.01, open)); }
+    if (e.flare) {
+      e.flare.material.opacity = firing ? 0.55 + Math.random() * 0.3 : Math.max(0, e.flare.material.opacity - dt * 3);
+      e.flare.scale.x = R * (3.0 + Math.sin(t * 23) * 0.7);
+      (e.ghosts || []).forEach((gh, i) => { gh.material.opacity = firing ? 0.4 - i * 0.1 : 0; gh.rotation.z += dt * (1.5 + i); gh.position.x = Math.sin(t * 2.4 + i * 2.1) * R * 0.35; });
+    }
     if (firing) {
       const flick = 0.85 + Math.random() * 0.35;
       e.beam.scale.x = e.beam.scale.z = R * 0.34 * flick;
@@ -2435,8 +2652,11 @@ export function createVfx(THREE, scene, opts = {}) {
     const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
     const open = ease(t / 0.8) * (1 - ease((t - 3.3) / 0.8));       /* 벌어짐 → 복구 */
     const heave = Math.sin(Math.min(1, t / 0.9) * Math.PI) * (1 - ease((t - 3.3) / 0.8));
-    e.glow.scale.x = R * (0.06 + open * 0.62);
+    e.glow.scale.x = R * (0.06 + open * 0.62) * (1 + Math.sin(t * 6.5) * 0.14 * open);   // 땅속 빛이 맥동해요
+    e.glow.material.opacity = 0.85 * open * (0.8 + 0.2 * Math.sin(t * 9));
     e.abyss.scale.x = R * (0.06 + open * 0.6);
+    if (Q && open > 0.4 && t < 3.3 && Math.random() < dt * 30)   // 틈에서 불씨가 솟아올라요
+      spark(e.pos.clone().add(new THREE.Vector3(rnd(-R * 0.22, R * 0.22), 0.25, rnd(-R, R))), Math.random() < 0.6 ? 0xffa04a : 0xff5a2a, { vy: rnd(3, 7), g: -1.5, life: rnd(0.7, 1.3), s: rnd(0.14, 0.3), a: 0.95, bounce: false, shrink: 0.4 });
     e.layers.forEach((L) => {
       const u = L.userData;
       if (u.rock) {
@@ -2518,6 +2738,7 @@ export function createVfx(THREE, scene, opts = {}) {
         const grow = Math.min(1, e.t / 0.12);
         const out = e.t > e.dur - 0.25 ? (e.dur - e.t) / 0.25 : 1;
         for (const sp of e.spikes) sp.scale.set(sp.userData.full.x * Math.max(0.01, out), sp.userData.full.y * grow * Math.max(0.01, out), sp.userData.full.z * Math.max(0.01, out));
+        for (const cr of (e.creep || [])) { const cg = clamp((e.t - 0.08 - cr.userData.delay) / 0.16, 0, 1); cr.scale.set(cr.userData.w * Math.max(0.01, out), Math.max(0.01, cr.userData.h * cg * out), cr.userData.w * Math.max(0.01, out)); }
         if (!e.broke && e.t > e.dur - 0.25) { e.broke = true; shatter(e.at); }
         if (done) { scene.remove(e.m); e.mat.dispose(); e.mat2.dispose(); }
       } else if (e.kind === 'flame') {
