@@ -14,3 +14,5 @@
 
 - Leira PixelFX (Instagram reel DgkhYKSBHCm): free program; its library mixes original Leira effects (license not clearly stated on the site checked 2026-12-17), pixelfx.io effects (MIT) and OpenGameArt effects (CC0). This update bundles none of those assets; pixel VFX are original 12x12 procedural maps drawn in code, reinterpreting only the presentation principles (pixel sprites, frame-step animation, elemental palettes).
 - Grimoire Showdown reel (Dg6SXX0NZ9Z): reference only for slash staging principles (sequential invisible cleaves); no assets, characters or code copied.
+
+- Sword-world hand logic (our own code, MIT): battle/notouch.js reimplements only the core principles (finger-load/fist state machine, palm/back normal check, 35ms velocity-prediction interpolation, worker frame-drop in gesture.js/handworker.js) in original lightweight form; hands.js was not copied wholesale. Small Magic v2.2.1 MIT notice: battle/LICENSE-small-magic.txt.
