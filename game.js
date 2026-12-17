@@ -3302,7 +3302,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.22');
+      const mod = await import('./battle/voice.js?v=2026.12.17.23');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3422,7 +3422,7 @@ function castAdvSkill(slot, power, depth) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
-  if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
+  if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1.68 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
@@ -3498,7 +3498,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.22');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.23');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4312,6 +4312,9 @@ app.addEventListener('pointerdown', e => {
   $('bResume').onclick = closePause;
   $('bReset').onclick = () => { if (confirm('처음부터 다시 시작할까요?')) { localStorage.removeItem(RUN_KEY); location.reload(); } };
   $('bFp').onclick = () => { fpMode = !fpMode; syncSettingsBtns(); toast(fpMode ? '1인칭 시점이에요. 몰입해 보세요!' : '3인칭 시점으로 돌아왔어요.'); };
+  const advZoom = (d) => { if (fpMode && d > 0) { fpMode = false; syncSettingsBtns(); toast('3인칭 시점으로 돌아왔어요.'); return; } settings.camDist = clamp((settings.camDist || 19) + d, 10, 32); if (settings.camDist <= 10.01 && d < 0) { fpMode = true; syncSettingsBtns(); toast('1인칭 시점이에요.'); } lastDrag = gameT; saveSettings(); };
+  if ($('bZoomIn')) $('bZoomIn').onclick = () => advZoom(-2.4);
+  if ($('bZoomOut')) $('bZoomOut').onclick = () => advZoom(2.4);
   $('bCodex').onclick = () => { if (mode === 'FIELD' && !modalOpen) openCodex(); };
   $('bInvite').onclick = openInvite; $('bCopy').onclick = copyInvite; $('bShare').onclick = shareInvite;
   $('friendChip').onclick = () => (NET.ch && !LOBBY.open && !running ? showLobby() : openInvite());
@@ -5389,7 +5392,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.22';
+const APP_VERSION = '2026.12.17.23';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

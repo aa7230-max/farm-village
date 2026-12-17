@@ -75,6 +75,7 @@ export function createVoice(opts = {}) {
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
+  let restartWait = 1400;   // 웹 인식 재시작마다 브라우저 띠롱 소리 — 조용하면 간격을 늘려 횟수를 줄여요
   const coolMs = opts.coolMs ?? 1700;   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
   function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
@@ -154,6 +155,7 @@ export function createVoice(opts = {}) {
         if (firedResults.has(i)) continue;   // 같은 발화의 부분→최종 인식은 한 번만
         const r = e.results[i];
         const text = (r[0] && r[0].transcript || '').trim();
+        if (text) restartWait = 1400;
         if (text) { lastText = text; emit(); }
         if (!text) continue;   // 부분 인식(interim)도 명령이면 바로 발동
         const keys = opts.allowedKeys ? opts.allowedKeys() : null;
@@ -177,7 +179,7 @@ export function createVoice(opts = {}) {
     };
     rec.onend = () => {
       on = false;
-      if (wantOn) { status = 'listening'; emit(); setTimeout(() => { if (wantOn && !on) startRec(); }, 1400); } // 재시작 비프음 줄이려 간격 늘림
+      if (wantOn) { status = 'listening'; emit(); const w = restartWait; restartWait = Math.min(6000, restartWait * 1.8); setTimeout(() => { if (wantOn && !on) startRec(); }, w); } // 재시작 띠롱 줄이기: 조용할수록 간격↑
       else { if (status === 'listening') status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }
@@ -197,7 +199,7 @@ export function createVoice(opts = {}) {
   function stop() {
     wantOn = false; on = false; status = (SR || native) ? 'idle' : 'unsupported'; reason = ''; level = 0; clearInterval(silenceTimer);
     try { native && native.stop(); } catch (e) { }
-    try { rec && rec.stop(); } catch (e) { }
+    try { rec && rec.abort(); } catch (e) { try { rec && rec.stop(); } catch (e2) { } }
     rec = null; emit();
   }
   return {

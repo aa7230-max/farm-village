@@ -54,6 +54,11 @@ body{background:#f2b879}
 @media (max-width:760px){#skillDock{max-width:52vw;bottom:calc(4px + env(safe-area-inset-bottom))}#skillDock button{width:40px;height:40px;font-size:16px}#tapModes{top:calc(104px + env(safe-area-inset-top))}#tapModes button{padding:6px 9px;font-size:11px}}
 @media (max-height:430px){#skillDock{display:none}#tapModes{top:96px}}
 
+/* v23 상단 카메라 줌·1인칭 */
+#camBar{pointer-events:auto;display:flex;gap:4px;align-items:center}
+#camBar button{height:38px;min-width:42px;padding:0 8px;border-radius:12px;border:1px solid rgba(255,255,255,.45);background:rgba(35,28,20,.78);color:#fff7e8;font-size:13px;font-weight:1000;white-space:nowrap}
+#camBar button.on{background:rgba(160,60,30,.92)}
+@media (max-width:760px){#camBar button{height:34px;min-width:36px;padding:0 5px;font-size:12px}.hud-card.village .bar{display:none}}
 /* v20 슬로우모션 */
 #actions .slow{background:rgba(40,90,160,.92)}
 #actions .slow.on{background:#2a7fff;box-shadow:0 0 0 4px rgba(90,170,255,.55),0 0 26px rgba(90,170,255,.9)}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팜게임 · 거인 방어</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.22">
+<link rel="stylesheet" href="styles.css?v=2026.12.17.23">
 <script src="../vendor/three.min.js"></script>
 <script src="../vendor/fflate.min.js"></script>
 <script src="../vendor/FBXLoader.js"></script>
@@ -31,6 +31,11 @@
     <b>❤ <span id="hpText">100</span></b>
     <label>칼날 <span class="bar blade"><i id="bladeFill"></i></span></label>
     <label>기 <span id="kiCells">▰▰▱▱</span> <span id="kiText">50/100</span></label>
+  </div>
+  <div id="camBar" aria-label="카메라 줌·시점">
+    <button id="zoomInBtn" title="카메라 가까이">🔍+</button>
+    <button id="zoomOutBtn" title="카메라 멀리">🔍−</button>
+    <button id="fpBtn" title="1인칭/3인칭 (P)">👁 3인칭</button>
   </div>
   <button id="closeBtn" aria-label="닫기">✕</button>
 </header>
@@ -84,7 +89,7 @@
       <span>🪢 건물 잇기 = 두 건물 사이 하늘 레일</span>
       <span>🔢 원래 스킬 0~13번 · 음성/버튼/키보드</span>
       <span>💀 기 4칸 영역전개 · 게임당 2회</span>
-      <span>⚡ 기 풀충전 = 스킬 연속 3회</span>
+      <span>⚡ 기 풀충전 = 스킬 연속 3회 · 기 모으기 빠르게</span><span>🔍 상단 줌 · 👁 1인칭 버튼/P키 · 핀치 줌</span>
       <span>🏚️ 건물은 큰 공격 2번이면 붕괴</span>
     </div>
     <button id="startBtn">▶ 방어 시작</button>
@@ -102,6 +107,6 @@
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.22"></script>
+<script type="module" src="titan.js?v=2026.12.17.23"></script>
 </body>
 </html>
