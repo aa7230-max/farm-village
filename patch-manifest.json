@@ -1,7 +1,7 @@
 {
   "version": "2026.12.18.57",
   "count": 47,
-  "total": 4391341,
+  "total": 4391270,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/cover/pot-game-cover.svg", "size": 180678, "sha256": "cf26d4111760f929ffce8406476afd58aeb1c5444f04090247e65c09cbe0d731"},
@@ -36,7 +36,7 @@
     {"path": "battle/voice.js", "size": 20271, "sha256": "4930ef8338e475896bbab829fb4836a2be0c1935fe0d6f5f93ea0eff59c39de2"},
     {"path": "battle/weave.js", "size": 10051, "sha256": "4cbcd8862f467165e8c472616a46230cfd4992fa3981b710e67b005f311da0bc"},
     {"path": "game.js", "size": 527298, "sha256": "8636b0f7a6baddcab62efc018df6930abb8e2c9b0562a1fae14cb9d36a7cbe3c"},
-    {"path": "index.html", "size": 88809, "sha256": "286178d13feb1821cc72492e58704acd06b5cfc532b60a3388553eb94dddacc3"},
+    {"path": "index.html", "size": 88706, "sha256": "cc1edb2eb9d436fb51a1bae38bacfeb81190388e3bef8f070eea3e189b45bde6"},
     {"path": "integrations.js", "size": 7086, "sha256": "62970b1d361627c2c0703150fe1e707240eb6d44e26da5517958e57f35dbf684"},
     {"path": "manifest.webmanifest", "size": 668, "sha256": "a24ae7cdba058254462edee5e2d87532441aa0077f6146356d2afafccc297f2e"},
     {"path": "pwa.js", "size": 3228, "sha256": "9b0d7c0c54d4047a1e92c7ff6f8ac66880a725163f77371e25eec07a56114f67"},
@@ -50,6 +50,6 @@
     {"path": "vendor/fflate.min.js", "size": 30081, "sha256": "798b397d482f2ff743452362e880f1be4b683c43d7b2db3e8751f7412e7d5f4b"},
     {"path": "vendor/supabase.js", "size": 221417, "sha256": "8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"},
     {"path": "vendor/three.min.js", "size": 603445, "sha256": "9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2"},
-    {"path": "version.json", "size": 224, "sha256": "494b2b20c62fe7ccf6d2bd2ffa014acdfffa41a867bf32f20f1f1135dba1290b"}
+    {"path": "version.json", "size": 256, "sha256": "fd22f1c071423543ba795c9a50cd0e6aeb8b7a99e0988f352bf347e27ad8762b"}
   ]
 }

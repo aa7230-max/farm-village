@@ -924,9 +924,9 @@ c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.ch
 </script>
 <style>
 #mangaFx{position:fixed;inset:0;z-index:65;pointer-events:none;opacity:0;overflow:hidden}
-#mangaFx .lines{position:absolute;inset:-25%;background:repeating-conic-gradient(from -4deg at 50% 50%,rgba(10,8,6,.78) 0deg .45deg,transparent .45deg 3.1deg),repeating-conic-gradient(from 7deg at 50% 50%,rgba(10,8,6,.42) 0deg .3deg,transparent .3deg 5.7deg);-webkit-mask:radial-gradient(circle,transparent 0 30%,#000 68%);mask:radial-gradient(circle,transparent 0 30%,#000 68%)}
+#mangaFx .lines{position:absolute;inset:-25%;background:repeating-conic-gradient(from -4deg at 50% 50%,rgba(10,8,6,.34) 0deg .45deg,transparent .45deg 3.1deg),repeating-conic-gradient(from 7deg at 50% 50%,rgba(10,8,6,.2) 0deg .3deg,transparent .3deg 5.7deg);-webkit-mask:radial-gradient(circle,transparent 0 30%,#000 68%);mask:radial-gradient(circle,transparent 0 30%,#000 68%)}
 #mangaFx .speed{position:absolute;inset:-8% -20%;background:repeating-linear-gradient(100deg,transparent 0 34px,rgba(10,8,6,.5) 34px 36px,transparent 36px 74px,rgba(255,255,255,.55) 74px 75px,transparent 75px 118px);-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);opacity:0}
-#mangaFx .cut{position:absolute;left:-5%;right:-5%;top:38%;height:24%;background:rgba(0,0,0,.82);transform:rotate(-3deg) scaleX(0);transform-origin:left;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Nanum Brush Script','Noto Serif KR','Apple SD Gothic Neo',serif;font-weight:900;font-style:italic;font-size:clamp(20px,4.2vw,40px);letter-spacing:.12em;-webkit-text-stroke:1px rgba(0,0,0,.65);text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}
+#mangaFx .cut{position:absolute;left:-5%;right:-5%;top:38%;height:18%;background:transparent;transform:rotate(-3deg) scaleX(0);transform-origin:left;display:flex;align-items:center;justify-content:center;color:#fff;font-family:'Nanum Brush Script','Noto Serif KR','Apple SD Gothic Neo',serif;font-weight:900;font-style:italic;font-size:clamp(18px,3.6vw,34px);letter-spacing:.12em;-webkit-text-stroke:1px rgba(0,0,0,.65);text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}
 #mangaFx.on{opacity:1}
 #mangaFx.on .lines{animation:mangaLines 1.15s ease-out both}
 #mangaFx.on .speed{animation:mangaSpeed 1.15s ease-out both}
@@ -936,7 +936,7 @@ c.addEventListener('change',function(){try{localStorage.setItem('farm-skin',c.ch
 @keyframes mangaCut{0%{transform:rotate(-3deg) scaleX(0);opacity:0}22%{transform:rotate(-3deg) scaleX(1);opacity:1}78%{transform:rotate(-3deg) scaleX(1);opacity:1}100%{transform:rotate(-3deg) scaleX(1);opacity:0}}
 body.manga-invert canvas{filter:invert(1) grayscale(1) contrast(1.35)}
 #mangaSfx{position:fixed;inset:0;z-index:66;pointer-events:none;overflow:hidden}
-.manga-word{position:absolute;font-family:'Nanum Brush Script','Noto Serif KR','Apple SD Gothic Neo',serif;font-weight:900;font-style:italic;font-size:clamp(20px,4.6vw,38px);letter-spacing:.06em;-webkit-text-stroke:1px rgba(0,0,0,.55);filter:drop-shadow(2px 2px 0 rgba(0,0,0,.28));color:#111;text-shadow:1.5px 0 0 #fff,-1.5px 0 0 #fff,0 1.5px 0 #fff,0 -1.5px 0 #fff,1px 1px 0 #fff,-1px -1px 0 #fff;opacity:0;white-space:nowrap}
+.manga-word{position:absolute;font-family:'Nanum Brush Script','Noto Serif KR','Apple SD Gothic Neo',serif;font-weight:900;font-style:italic;font-size:clamp(18px,4vw,32px);letter-spacing:.06em;-webkit-text-stroke:1px rgba(0,0,0,.55);filter:drop-shadow(2px 2px 0 rgba(0,0,0,.28));color:#111;text-shadow:1.5px 0 0 #fff,-1.5px 0 0 #fff,0 1.5px 0 #fff,0 -1.5px 0 #fff,1px 1px 0 #fff,-1px -1px 0 #fff;opacity:0;white-space:nowrap}
 .manga-word.inv{color:#fff;text-shadow:1.5px 0 0 #111,-1.5px 0 0 #111,0 1.5px 0 #111,0 -1.5px 0 #111,1px 1px 0 #111,-1px -1px 0 #111}
 .manga-word.on{animation:mangaSfxPop 1.65s ease-out both}
 #mangaSfx.on{animation:mangaSfxPop .55s cubic-bezier(.2,1.6,.3,1) both}
@@ -961,7 +961,7 @@ var mb=document.getElementById('bSetManga');function paintMangaBtn(){if(mb)mb.te
 if(mb){paintMangaBtn();mb.addEventListener('click',function(){try{localStorage.setItem('farm-manga',mangaOn()?'off':'on');}catch(e){}paintMangaBtn();if(mangaOn())window.mangaSfx('콰앙!');});}
 window.mangaFx=function(text,strength){if(!mangaOn()||(calmMul()>2&&(strength||0)<1))return;var now=performance.now();if(now-last<450*calmMul())return;last=now;
 cut.textContent=text||'쾅!';el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
-if(calmMul()<2&&(strength||0)>=1&&now-lastInv>800*calmMul()){lastInv=now;document.body.classList.add('manga-invert');setTimeout(function(){document.body.classList.remove('manga-invert')},90);}
+/* 검은 임팩트 화면 제거 — 글씨와 얇은 선만, 번쩍임 끄기 기본 존중 */
 setTimeout(function(){el.classList.remove('on')},1180);};})();
 </script>
 </body>
