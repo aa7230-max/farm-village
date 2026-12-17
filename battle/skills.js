@@ -15,7 +15,7 @@ export const CLASS_SKILLS = {
   mage: [
     {
       key: 'fire', kr: '화염구', krShort: '화염', em: '🔥', kind: 'projectile', vis: 'fire', dmg: 20, splash: 2.8, bld: 1,
-      cd: 3, speed: 30, size: 0.9, col: 0xffb066, glow: 0xff7a2a, range: 60,
+      cd: 3, speed: 30, size: 0.9, col: 0xff2a1a, glow: 0xd81a08, range: 60,
       desc: '타오르는 불덩이 — 꾹 눌러 차징하면 거대해져 주위까지 번지고 벽돌이 튀어요',
     },
     {
@@ -25,14 +25,14 @@ export const CLASS_SKILLS = {
     },
     {
       key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 42, splash: 4.6, bld: 1.6,
-      cd: 4, speed: 18, size: 1.7, col: 0xffd08a, glow: 0xff8f4a, range: 70,
+      cd: 4, speed: 18, size: 1.7, col: 0xff5a1a, glow: 0xe83a08, range: 70,
       desc: '하늘에서 떨어지는 별 조각 — 건물을 통째로 부숴요',
     },
   ],
   archer: [
     {
       key: 'volley', kr: '삼연사', krShort: '연사', em: '🏹', kind: 'volley', dmg: 9, splash: 1.4, bld: 0.8, shots: 3,
-      cd: 3, speed: 46, size: 0.3, col: 0xfff1c8, glow: 0xffd27a, range: 64,
+      cd: 3, speed: 46, size: 0.3, col: 0xff8a3a, glow: 0xe86a1a, range: 64,
       desc: '화살 세 발을 빠르게 — 정확하고 쿨이 짧아요',
     },
     {
@@ -49,7 +49,7 @@ export const CLASS_SKILLS = {
   warrior: [
     {
       key: 'wave', kr: '검기', krShort: '검기', em: '⚔️', kind: 'wave', dmg: 22, splash: 2.6, bld: 1.2,
-      cd: 3, speed: 26, size: 1.0, col: 0xfff6d6, glow: 0xffc86a, range: 40,
+      cd: 3, speed: 26, size: 1.0, col: 0xff7a2a, glow: 0xe85a1a, range: 40,
       desc: '초승달 모양 검기가 앞으로 날아가 길 위를 베어요',
     },
     {
@@ -59,7 +59,7 @@ export const CLASS_SKILLS = {
     },
     {
       key: 'slam', kr: '대지 강타', krShort: '강타', em: '💥', kind: 'slam', dmg: 34, splash: 5.0, bld: 1.7,
-      cd: 4, speed: 0, size: 1.4, col: 0xffd9a0, glow: 0xff9a4a, range: 16,
+      cd: 4, speed: 0, size: 1.4, col: 0xff6a2a, glow: 0xe84a1a, range: 16,
       desc: '뛰어올라 목표 앞에 내려찍어요 — 땅이 갈라지고 건물이 흔들려요',
     },
   ],
@@ -127,7 +127,7 @@ export const slotForFingers = (n) => (n >= 1 && n <= 4 ? n - 1 : -1);
 /* 🏢 9번 아파트 낙하 — 하늘에서 거대한 아파트가 떨어져 부숴져요 */
 export const APT_DROP = {
   key: 'aptdrop', kr: '아파트 낙하', krShort: '아파트', em: '🏢', kind: 'aptdrop',
-  dmg: 88, splash: 10.5, bld: 3.0, cd: 8, ki: 25, speed: 0, size: 2.4, col: 0xffd9a0, glow: 0xff8a3a, range: 64,
+  dmg: 88, splash: 10.5, bld: 3.0, cd: 8, ki: 25, speed: 0, size: 2.4, col: 0xff6a2a, glow: 0xe84a1a, range: 64,
   desc: '하늘에서 거대한 아파트가 떨어져 통째로 부숴져요 (9번)',
 };
 /* 🌊 10번 차원 파도 — 차원에서 파도를 불러내 물 회오리로 날려버려요 */
