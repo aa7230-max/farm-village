@@ -1,13 +1,15 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.41';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.41';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.41';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.41';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.41';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.41';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.41';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.42';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.42';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.42';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.42';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.42';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.42';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.42';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.42';
+startPolish();
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -37,7 +39,8 @@ const weave = createWeaveHands(THREE, camera, scene);   // 🧶 1인칭 귀여�
 const vfxShots = [];
 const hemi = new THREE.HemisphereLight(0xffe2bd, 0x5f4a38, .82); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc98a, 1.18);
-sun.position.set(90, 150, 60); sun.castShadow = !isPad;
+sun.position.set(-72, 132, -48);   // ☀️ 그림자 방향 전 모드 통일
+sun.castShadow = !isPad;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -195; sun.shadow.camera.right = 195;
 sun.shadow.camera.top = 195; sun.shadow.camera.bottom = -195;
@@ -548,7 +551,7 @@ const S = {
   transition: null, introUntil: 0, storyStage: 1,
 };
 let toastTimer = 0;
-function toast(msg, ms = 1800) {
+function toast(msg, ms = 1800) { setPolishToast(toast);
   const el = $('toast'); el.textContent = msg; el.classList.add('on');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), ms);
 }
@@ -1108,6 +1111,7 @@ function slash() {
 }
 function killTitan(t) {
   if (t.dead) return;
+  polishRecord('titanKills', 1); polishRecord('kills', 1);
   t.dead = true; t.deathAt = performance.now(); S.kills++;
   burst(t.pos.clone().add(V3(0, t.mesh.height * .8, 0)), 0xffffff, 42, 10, 1.25, 2.0);
   burst(t.pos.clone().add(V3(0, t.mesh.height * .8, 0)), 0xff3333, 24, 12, .8, 1.3);
@@ -1209,7 +1213,10 @@ function showTitanHp(t) {
   t.mesh.hpFill.position.x = -(1 - ratio) * 2.9 * t.mesh.scale;
   t.mesh.hpFill.material.color.setHSL(ratio * .33, .92, .52);
 }
+let titanHitstop = 0;
 function hurtTitan(t, dmg, point, crit = false) {
+  titanHitstop = Math.max(titanHitstop, crit ? 0.09 : 0.045);   // ① 히트스톱
+  polishRecord('titanKills', 0);
   if (!t || t.dead) return;
   t.hitCount = (t.hitCount || 0) + 1; t.lineHitAt = performance.now();   // ✏️ 피격 선 흔들림
   { const away = t.pos.clone().sub(S.pos).setY(0).normalize();   // 거인은 무게 커서 조금만 밀리고 비틀거려요
@@ -1319,7 +1326,7 @@ function playerRecoil(strength) {
   S.phys = S.phys && S.phys.t < S.phys.dur ? S.phys : { tier: 1, t: 0, dur: .55, dx: -f.x, dz: -f.z, down: 0, recoil: true };
   if (titanCalm() !== 'quiet') { burst(S.pos.clone().add(V3(0, .25, 0)), 0xe8dcc4, Math.round(5 + 8 * k), 6, .55, 1.4); vfx.ring(S.pos.clone().setY(Math.max(.1, S.pos.y)), 0xe8dcc4, 4 + 4 * k, .45); }
 }
-function castSkill(n, chargeLv = null) {
+function castSkill(n, chargeLv = null) { polishRecord('skills', 1); if (n === 0) polishRecord('blocks', 1);
   if (!S.playing || S.over) return false;
   const _now = performance.now();
   if (_now - (_titanCastGuard[n] || 0) < 750) return false;   // 버튼+음성+키 동시 입력도 한 번만
@@ -2167,7 +2174,9 @@ updateHud();
 
 function loop(nowMs) {
   requestAnimationFrame(loop);
-  const dt = clamp((nowMs - S.last) / 1000, 0, .05); S.last = nowMs;
+  let dt = clamp((nowMs - S.last) / 1000, 0, .05); S.last = nowMs;
+  if (titanHitstop > 0) { titanHitstop -= dt; dt *= 0.18; }   // ① 히트스톱: 잠깐 멈칫
+  S.shake *= shakeScale();
   if (S.transition) {
     const k = clamp((nowMs - S.transition.t0) / 3600, 0, 1);
     // 성문이 열리고 카메라가 벽을 넘어 다음 마을을 향해 날아가요
