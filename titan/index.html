@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팜게임 · 거인 방어</title>
-<link rel="stylesheet" href="styles.css?v=2026.12.17.21">
+<link rel="stylesheet" href="styles.css?v=2026.12.17.22">
 <script src="../vendor/three.min.js"></script>
 <script src="../vendor/fflate.min.js"></script>
 <script src="../vendor/FBXLoader.js"></script>
@@ -29,7 +29,6 @@
   </div>
   <div class="hud-card player">
     <b>❤ <span id="hpText">100</span></b>
-    <label>가스 <span class="bar gas"><i id="gasFill"></i></span></label>
     <label>칼날 <span class="bar blade"><i id="bladeFill"></i></span></label>
     <label>기 <span id="kiCells">▰▰▱▱</span> <span id="kiText">50/100</span></label>
   </div>
@@ -59,7 +58,6 @@
   <button id="handBtn" class="small">✋<span>손</span></button>
   <button id="dashBtn">💨<span>대시</span></button>
   <button id="slowBtn" class="slow">🐌<span>슬로우</span></button>
-  <button id="gasBtn" class="gas">🔥<span>가스</span></button>
   <button id="wireBtn" class="wire">🪝<span>와이어</span></button>
   <button id="slashBtn" class="slash">⚔️<span>베기</span></button>
   <button id="gatherBtn" class="small gather">⚡<span>기 모으기</span></button>
@@ -75,9 +73,9 @@
       <span>🕹️ 왼쪽 스틱 이동</span>
       <span>👆 화면 드래그 시점</span>
       <span>🪝 와이어 고정·해제</span>
-      <span>🔥 가스 꾹 눌러 분사</span>
+      <span>💨 가스 무한 · 와이어+대시/손으로 분사</span>
       <span>⚔️ 가까이서 베기</span>
-      <span>🎙️ “슬로우·와이어·가스·베기·대시”</span>
+      <span>🎙️ “슬로우·와이어·베기·대시”</span>
       <span>🐌 슬로우 버튼/T키/음성 “슬로우” = 거인 느려지고 마법 자동 조준</span>
       <span>💥 스킬 3번 맞거나 목덜미 크리티컬이면 거인 바로 파괴</span>
       <span>👹 거인이 당신을 보면 향해 덤벼들어요</span>
@@ -104,6 +102,6 @@
   </div>
 </section>
 
-<script type="module" src="titan.js?v=2026.12.17.21"></script>
+<script type="module" src="titan.js?v=2026.12.17.22"></script>
 </body>
 </html>

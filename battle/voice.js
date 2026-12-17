@@ -177,7 +177,7 @@ export function createVoice(opts = {}) {
     };
     rec.onend = () => {
       on = false;
-      if (wantOn) { status = 'listening'; emit(); setTimeout(() => { if (wantOn && !on) startRec(); }, 350); }
+      if (wantOn) { status = 'listening'; emit(); setTimeout(() => { if (wantOn && !on) startRec(); }, 1400); } // 재시작 비프음 줄이려 간격 늘림
       else { if (status === 'listening') status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }

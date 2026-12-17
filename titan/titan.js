@@ -1,8 +1,10 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.21';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.21';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.22';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT } from '../battle/skills.js?v=2026.12.17.22';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.22';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.22';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,6 +27,9 @@ scene.background = new THREE.Color(0xf2b879); // 석양 성벽 마을 스킨(원
 scene.fog = new THREE.Fog(0xd98d63, 190, 700);
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 1100);
 
+/* 마법대결 vfx.js를 그대로 공유 — 거인방어도 같은 스킬 연출(맵/적만 다름) */
+const vfx = createVfx(THREE, scene, { quality: isPad ? 0 : 1, onShake: (v) => { S.shake = Math.max(S.shake, v * .6); } });
+const vfxShots = [];
 const hemi = new THREE.HemisphereLight(0xffe2bd, 0x5f4a38, .82); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc98a, 1.18);
 sun.position.set(90, 150, 60); sun.castShadow = !isPad;
@@ -689,7 +694,7 @@ $('game').addEventListener('pointerdown', (e) => { camPointer = e.pointerId; cam
 addEventListener('pointermove', (e) => {
   if (e.pointerId !== camPointer || !camLast) return;
   S.camYaw -= (e.clientX - camLast.x) * .006;
-  S.camPitch = clamp(S.camPitch + (e.clientY - camLast.y) * .004, -.25, 1.05);
+  S.camPitch = clamp(S.camPitch - (e.clientY - camLast.y) * .004, -.55, .95); // 위로 끌면 시선 위로(반대방향 오류 수정)
   camLast = { x: e.clientX, y: e.clientY };
 });
 addEventListener('pointerup', (e) => {
@@ -721,7 +726,6 @@ function holdButton(id, down, up) {
   const end = () => { el.classList.remove('held'); up && up(); };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end);
 }
-holdButton('gasBtn', () => { S.gasHeld = true; }, () => { S.gasHeld = false; });
 $('wireBtn').addEventListener('click', toggleWire);
 $('slashBtn').addEventListener('click', slash);
 $('dashBtn').addEventListener('click', dash);
@@ -898,8 +902,16 @@ function slash() {
   }
   const hitPos = S.pos.clone().addScaledVector(facing(), 3).add(V3(0, 1.5, 0));
   if (!best) {
-    burst(hitPos, 0xff4444, 10, 7, .35, .8);
-    toast('허공을 베었어요 · 목덜미 붉은 약점에 더 가까이!', 1100);
+    // 멀리서도 마법 참격이 날아가 베어요 (8번 베기와 같은 연출)
+    const t = nearestTitan(130);
+    const point = t ? t.pos.clone().add(V3(0, t.mesh.height * .78, 0)) : S.pos.clone().addScaledVector(facing(), 42).add(V3(0, 6, 0));
+    const from = S.pos.clone().add(V3(0, 2.2, 0)).addScaledVector(facing(), 3);
+    vfxShots.push(vfx.slashWave(from, point.clone().sub(from).normalize(), { ...SKILL_BY_KEY.bigslash, col: 0xff3333, glow: 0xff6666, speed: 68, size: 2.4, range: Math.max(20, from.distanceTo(point)) }, () => {}));
+    slashArcFx(point, 0xff2222, 7);
+    Sfx.skill && Sfx.skill('slash');
+    if (t) hurtTitan(t, 46, point, false);
+    damageBuildings(point, 9, .5, '마법 베기');
+    toast(t ? '🗡️ 마법 참격이 날아가 벴어요!' : '🗡️ 마법 참격!', 1000);
     return;
   }
   const speedBonus = clamp(S.vel.length() * 1.15, 0, 55);
@@ -991,7 +1003,12 @@ function paySkillKi(cost) {
 }
 function impactSkill(sk, point, col, titan) {
   const def = SKILL_BY_KEY[sk.key] || {};
-  skillShapeFx(sk, point, col);
+  // 마법대결 착탄 연출 그대로
+  if (sk.key === 'fire') vfx.fireBurst(point, 1.6);
+  else if (sk.key === 'frost') vfx.frostBurst(point, Math.max(6, radius * .8));
+  else if (!['voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra','blackhole'].includes(sk.key)) {
+    vfx.explosion(point, col, 1.5); vfx.burst(point, col, 30, 1.2); vfx.ring(point.clone().setY(Math.max(.12, point.y - 6)), col, radius * 1.2, .55);
+  }
   const radius = Math.max(7, (def.splash || 5) * 1.55);
   const baseDmg = def.dmg || 30;
   if (['meteor', 'aptdrop', 'runebeam'].includes(sk.key)) {
@@ -1056,20 +1073,74 @@ function castSkill(n) {
   paySkillKi(ki); S.skillCd[sk.key] = now + sk.cd * 1000;
   const col = SKILL_COL[sk.key] || def.glow || 0xffffff;
   const from = S.pos.clone().add(V3(0, 2.2, 0)).addScaledVector(facing(), 3.4);
-  magicCircle(from.clone(), col, 2.65); // 시전자 앞 마법진
+  // 마법대결 cleanFx 마법진 + castRing 그대로
+  const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3 };
   toast(`${sk.em} ${sk.n}번 ${sk.kr}!`, 1200); vibrate(35);
+  const { titan, point } = skillTargetPoint();
+  const ground = point.clone(); ground.y = Math.max(0, groundHeight(point));
+  vfx.cleanFx(ground, col, CLEAN_MODE[sk.key] ?? 0, ['kon','aptdrop','tidal','runebeam','firewave','terra'].includes(sk.key) ? 2.6 : ['voidgrip','bigslash'].includes(sk.key) ? 2.1 : 1.6);
+  vfx.castRing(S.pos.clone().setY(Math.max(.06, S.pos.y)), col);
+  const hit = (pt = point, power = 1) => impactSkill(sk, pt.clone ? pt.clone() : point.clone(), col, titan);
+  const R = Math.max(6, (def.splash || 6) * 1.15);
   if (sk.key === 'barrier') {
     S.barrierUntil = now + 3500;
+    vfx.cleanFx(S.pos.clone().setY(Math.max(0, S.pos.y)), 0x57b6ff, 4, 2.4);
+    vfx.castRing(S.pos.clone(), 0x9fe4ff); vfx.ring(S.pos.clone(), 0xffd27a, 5, .6);
+    vfx.burst(S.pos.clone().add(V3(0, 1.1, 0)), 0x9fe4ff, 22, .9);
     const dome = new THREE.Group();
     const shell = new THREE.Mesh(new THREE.SphereGeometry(3.1, 20, 14), fxMat(col, .2)); dome.add(shell);
     const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(3.22, 1), new THREE.MeshBasicMaterial({ color: 0xbfeaff, wireframe: true, transparent: true, opacity: .72, depthWrite: false, depthTest: false })); dome.add(wire);
-    for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(3.35 + i * .38, .11, 7, 40), fxMat(i % 2 ? 0xffd27a : col, .92)); ring.rotation.x = Math.PI / 2; ring.position.y = -1.5 + i * .45; dome.add(ring); }
     dome.position.copy(S.pos).add(V3(0, 1.7, 0)); addFx(dome, 3.5, 1.06, 1.4, null, true);
-    burst(S.pos.clone().add(V3(0, 2, 0)), col, 34, 6, .9, 1.6);
+    Sfx.ward && Sfx.ward(true);
     toast('🛡️ 완전 결계 · 3.5초 무적', 1600); updateHud(); return true;
   }
-  const { titan, point } = skillTargetPoint();
-  launchSkillShot(sk, from, point, col, titan); // 에셋이 날아간 뒤 착탄·피해·건물 파괴
+  // ── 마법대결 스킬 연출 그대로 (battle/vfx.js) ──
+  if (sk.key === 'fire' || sk.key === 'frost') {
+    Sfx.cast && Sfx.cast(sk.key);
+    const scaled = { ...def, size: def.size * 2.6, speed: 72 };
+    vfxShots.push(vfx.projectile(scaled, from, point.clone(), (pt) => hit(pt)));
+  } else if (sk.key === 'meteor') {
+    Sfx.cast && Sfx.cast('meteor');
+    vfxShots.push(vfx.meteor({ ...def, size: def.size * 2.4, splash: R }, ground.clone(), (pt) => hit(point.clone())));
+  } else if (sk.key === 'blackhole') {
+    Sfx.cast && Sfx.cast('blackhole');
+    const center = point.clone().add(V3(0, 4, 0));
+    const hole = vfx.blackhole(center, { ...def, size: def.size * 2.2, splash: R }, def.hold || 2.4,
+      (dt, k) => { for (const t of titans) { if (!t.dead && t.pos.distanceTo(center) < R + 26) t.pos.lerp(center.clone().setY(0), clamp(dt * .55, 0, .06)); } },
+      () => hit(center.clone()));
+    if (hole) vfxShots.push(hole);
+  } else if (sk.key === 'voidgrip') {
+    Sfx.skill && Sfx.skill('portal');
+    vfx.voidGrip(point.clone(), R * .8, { onGrip: (power) => { if (power >= 1) { Sfx.skill && Sfx.skill('grip'); hit(point.clone()); } } });
+  } else if (sk.key === 'kon') {
+    Sfx.skill && Sfx.skill('kon');
+    vfx.konFox(ground.clone(), R, { onBite: () => hit(point.clone()), onBlast: () => { damageBuildings(point, R + 6, 1, '콘 폭발'); } });
+  } else if (sk.key === 'sinkhole') {
+    Sfx.skill && Sfx.skill('sinkhole');
+    vfx.sinkhole(ground.clone(), R * .9, { dropPos: ground.clone().add(V3(6, 0, 5)), onSwallow: () => hit(point.clone()), onDrop: () => damageBuildings(point, R + 4, 1, '싱크홀 낙하') });
+  } else if (sk.key === 'bigslash') {
+    Sfx.skill && Sfx.skill('slash');
+    const yaw = Math.atan2(point.x - S.pos.x, point.z - S.pos.z);
+    vfx.bigSlash(point.clone(), R, { yaw, onCut: (stage) => { if (stage === 2) hit(point.clone()); } });
+  } else if (sk.key === 'aptdrop') {
+    Sfx.skill && Sfx.skill('meteor');
+    vfx.aptDrop(ground.clone(), R, { onHit: () => hit(point.clone()) });
+  } else if (sk.key === 'tidal') {
+    Sfx.skill && Sfx.skill('portal');
+    vfx.tidalWave(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); else damageBuildings(point, R + 4, .5, '차원 파도'); } });
+  } else if (sk.key === 'runebeam') {
+    Sfx.skill && Sfx.skill('portal');
+    vfx.runeBeam(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
+  } else if (sk.key === 'firewave') {
+    Sfx.cast && Sfx.cast('fire');
+    vfx.fireWave(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
+  } else if (sk.key === 'terra') {
+    Sfx.skill && Sfx.skill('portal');
+    vfx.terraSplit(ground.clone(), R, { onHit: (stage) => { if (stage === 1) hit(point.clone()); } });
+  } else {
+    launchSkillShot(sk, from, point, col, titan);
+  }
+  S.cameraKick = Math.max(S.cameraKick, sk.n >= 5 ? .8 : .4);
   updateHud(); return true;
 }
 function castDomain() {
@@ -1092,8 +1163,8 @@ function castDomain() {
   }
   for (let i = 0; i < 8; i++) { const tooth = new THREE.Mesh(new THREE.ConeGeometry(.48, i % 2 ? 2.2 : 3.2, 6), fxMat(0xffffff, .98)); tooth.position.set(-3.4 + i * .98, -4.55, 3.25); tooth.rotation.x = Math.PI; skull.add(tooth); }
   for (let i = 0; i < 10; i++) { const crack = new THREE.Mesh(new THREE.BoxGeometry(rand(7, 15), .22, .22), fxMat(0xff2a4a, .95)); const a = i / 10 * Math.PI * 2; crack.position.set(Math.cos(a) * 10, rand(4, 13), Math.sin(a) * 10); crack.rotation.set(rand(-.5, .5), -a, rand(-.7, .7)); skull.add(crack); }
-  addFx(skull, 1.45, 1.28, .7);
-  magicCircle(point, 0xff2a4a, 10.5, true);
+  vfx.domainSkull(point.clone().setY(0), 13, { onBite: () => {}, onEnd: () => {} });
+  vfx.cleanFx(point.clone().setY(0), 0xff2a4a, 4, 2.8);
   damageBuildings(point, DOMAIN_ULT.splash + 7, 2, '영역전개');
   for (let i = 0; i < 7; i++) burst(point.clone().add(V3(rand(-9, 9), rand(2, 16), rand(-9, 9))), i % 2 ? 0xff2a4a : 0xf2ead8, 24, 13, 1.1, 2.1);
   for (const t of [...titans]) {
@@ -1263,8 +1334,8 @@ function updatePlayer(dt) {
     S.pos.copy(pt).y -= 2.2;
     [0.32, 0.68].forEach((rt, i) => {
       if (!S.rail.ringHit[i] && S.rail.t >= rt) {
-        S.rail.ringHit[i] = true; S.gas = Math.min(100, S.gas + 28);
-        burst(pt, 0x9fe8ff, 24, 8, .65, 1.5); toast('💨 증기 링 통과 · 가스 +28', 1100); vibrate(30);
+        S.rail.ringHit[i] = true; S.gas = 100;
+        burst(pt, 0x9fe8ff, 24, 8, .65, 1.5); toast('💨 증기 링 통과 · 부스트!', 1100); vibrate(30);
       }
     });
     if (Math.random() < .65) burst(S.pos.clone().add(V3(0, 1.4, 0)), 0xffffff, 2, 2.5, .4, 1.4);
@@ -1284,7 +1355,7 @@ function updatePlayer(dt) {
     if (S.flyTarget) {
       const desired = to.clone().normalize().multiplyScalar(clamp(dist * 1.15, 24, 54));
       S.vel.lerp(desired, 1 - Math.pow(.0005, dt));   // 선택 건물로 확실히 끌려가요
-      if (S.gas > 0) S.gas = Math.max(0, S.gas - 7 * dt);
+      S.gas = 100; // 가스 무한
       if (dist < 7 || performance.now() - S.flyTarget.startedAt > 7000) {
         const ft = S.flyTarget; S.flyTarget = null; S.wire = null; wireLine.visible = anchorMark.visible = false;
         S.pos.set(ft.building.x + ft.building.w * .18, 0, ft.building.z + ft.building.d * .12); S.pos.y = groundHeight(S.pos) + .15; S.vel.multiplyScalar(.22);
@@ -1295,16 +1366,14 @@ function updatePlayer(dt) {
       }
     } else if (dist < 5.5) toggleWire();
   }
-  const gasOn = (S.gasHeld || S.handGas) && S.gas > 0;
+  const gasOn = (S.gasHeld || S.handGas); // 가스 안 떨어짐
   if (gasOn) {
-    S.gas = Math.max(0, S.gas - 24 * dt);
+    S.gas = 100;
     const boost = f.clone().multiplyScalar(34); boost.y = 25;
     if (S.wire) boost.add(S.wire.clone().sub(S.pos).normalize().multiplyScalar(18));
     S.vel.addScaledVector(boost, dt);
     if (Math.random() < .75) burst(S.pos.clone().add(V3(rand(-.4, .4), .7, rand(-.4, .4))), 0xffffff, 2, 2.5, .42, 1.5);
-    $('gasBtn').classList.add('held');
-  } else $('gasBtn').classList.remove('held');
-
+  }
   if (!S.flyTarget && !(S.rail && S.rail.phase === 'ride')) S.vel.y -= 27 * dt;
   if (!S.flyTarget) S.vel.multiplyScalar(Math.pow(airborne ? .24 : .015, dt)); // 공기/지면 마찰
   const maxSpeed = S.flyTarget ? 62 : S.wire || gasOn ? 58 : 34;
@@ -1319,7 +1388,7 @@ function updatePlayer(dt) {
     S.pos.y = gy;
     if (S.vel.y < -18) { S.hp = Math.max(0, S.hp - Math.round((-S.vel.y - 18) * .7)); toast('높은 곳에서 떨어졌어요'); updateHud(); if (S.hp <= 0) endGame(false); }
     S.vel.y = Math.max(0, S.vel.y);
-    S.gas = Math.min(100, S.gas + 7 * dt);       // 지붕/땅에서 천천히 보급
+    S.gas = 100;
     S.blade = Math.min(100, S.blade + 5 * dt);
   }
   S.pos.y = Math.min(S.pos.y, 105);
@@ -1374,7 +1443,6 @@ function updateHud() {
   const alive = titans.filter((t) => !t.dead).length;
   $('titanText').textContent = `거인 ${alive + S.spawnLeft} · 처치 ${S.kills}`;
   $('hpText').textContent = Math.ceil(S.hp);
-  $('gasFill').style.width = S.gas + '%';
   $('bladeFill').style.width = S.blade + '%';
   const cells = Math.floor(S.ki / 25);
   $('kiCells').textContent = '▰'.repeat(cells) + '▱'.repeat(4 - cells);
@@ -1465,7 +1533,7 @@ async function toggleVoice() {
       if (!done && alts[0]) voiceCommand(alts[0]);
     }
   };
-  recognition.onend = () => { if (voiceOn) setTimeout(() => { try { recognition.start(); } catch (e) {} }, 350); };
+  recognition.onend = () => { if (voiceOn) setTimeout(() => { try { recognition.start(); } catch (e) {} }, 1400); }; // 재시작 비프음 줄이기
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); recognition.start();
   toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”');
@@ -1517,6 +1585,7 @@ function resetGame() {
   for (const t of titans) scene.remove(t.mesh.root);
   titans.length = 0; particles.forEach((p) => scene.remove(p.mesh)); particles.length = 0;
   skillShots.forEach((sh) => scene.remove(sh.group)); skillShots.length = 0;
+  vfxShots.forEach((sh) => sh.dispose && sh.dispose()); vfxShots.length = 0; vfx.clear();
   fxMeshes.forEach((f) => scene.remove(f.mesh)); fxMeshes.length = 0;
   resetBuildings();
   Object.assign(S, {
@@ -1561,6 +1630,8 @@ function loop(nowMs) {
     updatePlayer(dt * (slow ? .72 : 1));       // 플레이어는 덜 느려져 조준 가능
     updateTitans(dt * (slow ? .26 : 1), nowMs); // 거인은 크게 느려짐
     updateSkillShots(dt * (slow ? .55 : 1));
+    vfx.update(dt * (slow ? .55 : 1));
+    for (let i = vfxShots.length - 1; i >= 0; i--) if (!vfxShots[i].update(dt * (slow ? .55 : 1))) { vfxShots[i].dispose && vfxShots[i].dispose(); vfxShots.splice(i, 1); }
     updateFx(dt * (slow ? .55 : 1));
     if ((nowMs | 0) % 3 === 0) updateHud();
   } else {
@@ -1571,6 +1642,7 @@ function loop(nowMs) {
     playerMesh.root.position.copy(S.pos);
   }
   updateParticles(dt * (isSlow() ? .4 : 1));
+  if (!(S.playing && !S.over)) vfx.update(dt);
   if (!(S.playing && !S.over)) updateFx(dt);
   renderer.render(scene, camera);
 }
