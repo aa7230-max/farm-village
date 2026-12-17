@@ -2,7 +2,36 @@
    릴스 Dd3cUnIMrSi/Dd6Az-NoUM1의 속도감 원리만 재해석: 맞는 순간 1~2프레임 흑백 집중선,
    비행·대쉬 속도선. 캔버스 한 장, 텍스처 0, 조용히/번쩍임 끄기·노출 캡(v49) 연동, 자동 품질 하향. */
 let cv = null, ctx = null, raf = 0, lastFrameAt = 0, speedUntil = 0, speedK = 0, ema = 16, lastT = 0;
-export const impactState = { frames: 0, speed: 0, last: 0 };
+export const impactState = { frames: 0, speed: 0, last: 0, hitstopUntil: 0, slowUntil: 0, knock: 0, dmgPops: 0 };
+/* 🎮 게임필 흡수 (릴스 DekF45WpB_w·DgpndUvNQFQ 원리만): 판정·데미지는 그대로,
+   맞는 순간 0.1초 안쪽 멈춤·찌그러뜨리기·흔들기·터뜨리기. 타격감 10개를 이름으로 하나씩 끌 수 있어요.
+   전부 세게 켜면 멀미 나고 큰 한 방이 묻히므로: 히트스톱 ≤0.1초, 번쩍임 ≤초당 3번, 조용히/번쩍임·흔들림 끄기 존중. */
+export const FEEL_KEYS = ['hitstop','shake','knockback','hitflash','hitspark','squash','dmgnum','trail','zoompunch','slowmo'];
+const FEEL_DEF = Object.fromEntries(FEEL_KEYS.map(k => [k, true]));
+function loadFeel(){ try { return { ...FEEL_DEF, ...JSON.parse(localStorage.getItem('pot-feel-v1') || '{}') }; } catch(e){ return { ...FEEL_DEF }; } }
+export const feel = loadFeel();
+export function feelOn(k){ return feel[k] !== false; }
+export function setFeel(k, v){ if (FEEL_KEYS.includes(k)) { feel[k] = !!v; try { localStorage.setItem('pot-feel-v1', JSON.stringify(feel)); } catch(e){} } return feel[k]; }
+export function feelScale(){ const now = performance.now(); if (feelOn('hitstop') && now < impactState.hitstopUntil) return 0.12; if (feelOn('slowmo') && now < impactState.slowUntil) return 0.45; return 1; }
+function gameCanvas(){ return document.querySelector('#mb-canvas, canvas:not(#pot-impact):not(#pot-env)'); }
+function punch(strength){
+  const el = gameCanvas(); if (!el || calm() === 'quiet') return;
+  const shakeOff = (() => { try { return !!JSON.parse(localStorage.getItem('pot-access-v1') || '{}').shakeOff; } catch(e){ return false; } })();
+  const sh = feelOn('shake') && !shakeOff ? Math.min(5, strength * 4) : 0;
+  const sq = feelOn('squash') ? Math.min(0.035, strength * 0.028) : 0;
+  const zm = feelOn('zoompunch') ? Math.min(0.03, strength * 0.024) : 0;
+  if (!sh && !sq && !zm) return;
+  const dx = (Math.random() * 2 - 1) * sh, dy = (Math.random() * 2 - 1) * sh * 0.7;
+  el.style.transform = `translate(${dx}px,${dy}px) scale(${1 + zm},${1 + zm - sq})`;
+  setTimeout(() => { el.style.transform = ''; }, 90);   // 찌그러졌다 바로 복원 — 레이아웃은 안 건드려요
+}
+function sparks(strength, enemy){
+  if (!ctx || !feelOn('hitspark')) return;
+  const W = cv.width, H = cv.height, cx = W/2, cy = H/2, n = Math.round(6 + strength * 8);
+  ctx.strokeStyle = enemy ? 'rgba(255,90,90,.85)' : 'rgba(255,230,160,.9)'; ctx.lineWidth = 2;
+  for (let i = 0; i < n; i++){ const a = Math.random() * 6.283, r0 = 14 + Math.random() * 22, r1 = r0 + 12 + Math.random() * 26 * strength;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke(); }
+}
 function calm() { try { return localStorage.getItem('mb-calm') || 'normal'; } catch (e) { return 'normal'; } }
 function flashOff() {
   try { return document.body.classList.contains('pot-noflash') || !!JSON.parse(localStorage.getItem('pot-access-v1') || '{}').flashOff; } catch (e) { return false; }
@@ -62,19 +91,27 @@ function tick(now) {
 export function impactFrame(strength = 1, opts = {}) {
   if (!ensure()) return;
   const now = performance.now();
-  if (now - lastFrameAt < (calm() === 'quiet' ? 420 : 200)) return;
+  if (now - lastFrameAt < (calm() === 'quiet' ? 420 : 340)) return;   // 번쩍임 초당 3번 이하
   lastFrameAt = now;
   impactState.frames++; impactState.last = now;
-  drawLines(Math.max(0.35, Math.min(1.25, strength)), !!opts.enemy);
+  const st = Math.max(0.35, Math.min(1.25, strength));
+  if (feelOn('hitstop')) impactState.hitstopUntil = now + Math.min(100, 45 + st * 45);       // 0.1초 안쪽 멈춤
+  if (feelOn('slowmo') && st >= 1) impactState.slowUntil = now + 180;                          // 큰 한 방만 짧은 슬로모션
+  if (feelOn('knockback')) impactState.knock = st;                                              // 넉백 신호(각 모드 물리가 읽어요)
+  if (feelOn('dmgnum')) impactState.dmgPops++;
+  if (feelOn('hitflash')) drawLines(st, !!opts.enemy);
+  sparks(st, !!opts.enemy);
+  punch(st);
   const hold = flashOff() ? 34 : 54;                       // 1~2프레임만
   setTimeout(() => { if (performance.now() >= speedUntil && ctx) ctx.clearRect(0, 0, cv.width, cv.height); }, hold);
 }
 /** 비행·대쉬 속도선: 강도만큼 가장자리 속도선이 흘러요. */
 export function speedLinesFx(intensity = 0.7, durMs = 420) {
+  if (!feelOn('trail')) return;   // 잔상/속도선 토글
   if (!ensure()) return;
   speedK = Math.max(speedK * 0.5, Math.min(1, intensity) * (calm() === 'quiet' ? 0.45 : 1));
   speedUntil = performance.now() + durMs;
   impactState.speed++;
   if (!raf) raf = requestAnimationFrame(tick);
 }
-export function startImpact() { ensure(); window.PotImpact = { impactFrame, speedLinesFx, state: impactState }; return window.PotImpact; }
+export function startImpact() { ensure(); window.PotImpact = { impactFrame, speedLinesFx, state: impactState, feel, feelOn, setFeel, feelScale, FEEL_KEYS }; return window.PotImpact; }

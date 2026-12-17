@@ -7,10 +7,9 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, k) => a + (b - a) * k;
 
 export const SEALS = {
-  sword: { seal: 'sword', key: 'bigslash', kr: '베기', em: '🗡️', pose: '✌️ 검지·중지 세우기' },
-  fist: { seal: 'fist', key: 'fire', kr: '화염구', em: '🔥', pose: '✊ 주먹 쥐기' },
-  palm: { seal: 'palm', key: 'barrier', kr: '결계', em: '🛡️', pose: '✋ 손바닥 펼치기' },
-  pinch: { seal: 'pinch', key: 'sinkhole', kr: '싱크홀', em: '🕳️', pose: '🤏 엄지·검지 맞대기' },
+  // v64 조작 정리: 🤏 엄지+검지=일반 빔 · ✌️ 브이 후 ✊ 주먹 차징=에너지파 · 결계·슬로우는 음성 · 🤟/음성=대시 · 나머지 번호 음성
+  sword: { seal: 'sword', key: 'runebeam', kr: '에너지파', em: '🔮', pose: '✌️ 브이 후 ✊ 주먹 차징' },
+  pinch: { seal: 'pinch', key: 'basicbeam', kr: '일반 빔', em: '⚡', pose: '🤏 엄지·검지 맞대기' },
 };
 export const SEAL_BY_KEY = Object.fromEntries(Object.values(SEALS).map((s) => [s.key, s]));
 
@@ -22,8 +21,8 @@ export function classifySeal(h) {
   // 🤏 핀치: 엄지·검지 맞대고 중지·약지는 접힘 (👌 기모으기와 구분)
   if ((h.pinchOn || (h.pinch ?? 9) < 0.38) && !ext[2] && !ext[3]) return SEALS.pinch;
   if (h.shape === 'two' || (ext[1] && ext[2] && !ext[3] && !ext[4] && h.fingers === 2)) return SEALS.sword;
-  if (h.shape === 'fist' || h.fingers === 0) return h.shape === 'thumbup' ? null : SEALS.fist;
-  if (h.shape === 'palm' || h.shape === 'four' || h.fingers >= 4) return SEALS.palm;
+  if (h.shape === 'fist' || h.fingers === 0) return { seal: 'fist' };
+  if (h.shape === 'palm' || h.shape === 'four' || h.fingers >= 4) return { seal: 'palm' };
   return null;
 }
 
@@ -40,12 +39,12 @@ export function createSealTracker(opts = {}) {
 
   function clearPrep(why) {
     if (!S.prep) return;
-    const p = S.prep; S.prep = null; S.power = 0.35;
+    const p = S.prep; S.prep = null; S.power = 0.35; S.charging = false;
     onCancel({ ...p, why });
   }
   function doCast(how, dir = 0) {
     if (!S.prep) return false;
-    const p = S.prep; S.prep = null; S.castAt = S.now || 0;
+    const p = S.prep; S.prep = null; S.charging = false; S.castAt = S.now || 0;
     S.lastCast = { ...p, how, dir, power: +S.power.toFixed(2), at: S.now || 0 };
     onCast({ ...p, how, dir, power: S.power });
     S.power = 0.35;
@@ -76,9 +75,10 @@ export function createSealTracker(opts = {}) {
     const seal = classifySeal(h);
     if (S.prep) {
       if (!seal || seal.seal !== S.prep.seal) {
-        // 주먹을 펴면 발사(기존 차징 릴리즈와 같은 감각), 그 외 자세 풀림은 취소
-        if (S.prep.seal === 'fist' && seal && seal.seal === 'palm') doCast('open');
-        else if (t - S.prepAt > 120) clearPrep('pose');
+        if (S.prep.seal === 'sword' && seal && seal.seal === 'fist') { S.charging = true; S.power = clamp(S.power + 0.012, 0.35, 1); }
+        else if (seal && seal.seal === 'palm' && (S.charging || S.prep.seal === 'pinch')) doCast('open');
+        else if (t - S.prepAt > 120 && !S.charging) clearPrep('pose');
+        else if (S.charging && seal && seal.seal === 'fist') S.power = clamp(S.power + 0.012, 0.35, 1);
       } else {
         // 당기기(카메라에서 멀어짐=손 작아짐) = 차징, 밀기(가까워짐=손 커짐) = 발사
         const ratio = S.size0 > 0 ? (h.size || S.size0) / S.size0 : 1;

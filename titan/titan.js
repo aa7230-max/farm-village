@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.63';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.63';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.63';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.63';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.63';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.63';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.63';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.63';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.63';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.63';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.64';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.64';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.64';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.64';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.64';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.64';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.64';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.64';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.64';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.64';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -914,7 +914,15 @@ function findAnchor() {
 }
 function toggleWire() {
   if (!S.playing || S.over) return;
-  if (S.wire) { S.wire = null; wireLine.visible = anchorMark.visible = false; $('wireBtn').classList.remove('held'); return; }
+  if (S.wire) {
+    // 🪢 로블록스 거인전 조작감 원리: 놓는 순간 접선 속도를 살리고 가스 한 번 터뜨려 날아가요(목덜미로 파고들기)
+    if (!S.flyTarget && S.vel.length() > 9) {
+      const fwd = V3(Math.sin(S.yaw), 0, Math.cos(S.yaw));
+      S.vel.addScaledVector(fwd, 5.5); S.vel.y += 3.2;
+      burst(S.pos.clone().add(V3(0, .8, 0)), 0xffffff, 9, 4, .4, 1.3); vibrate(22);
+    }
+    S.wire = null; wireLine.visible = anchorMark.visible = false; $('wireBtn').classList.remove('held'); return;
+  }
   S.wire = findAnchor(); S.wireLen = Math.max(9, S.wire.distanceTo(S.pos) * .94); S.wireTension = 0;
   wireLine.visible = anchorMark.visible = true;
   anchorMark.position.copy(S.wire);
@@ -1965,7 +1973,7 @@ function updatePlayer(dt) {
     if (!S.flyTarget) {
       // 🪢 진자 물리: 와이어는 늘어나면 당기고(탄성), 접선 방향 속도는 그대로 남아 흔들려요.
       // 줄 길이보다 멀어지면 스프링+감쇠, 안쪽이면 느슨해져 처지는 느낌.
-      S.wireLen = Math.max(7, (S.wireLen || dist) - dt * ((S.gasHeld || S.handGas) ? 7.5 : 1.15));   // 가스면 감아 올리고, 아니면 천천히
+      S.wireLen = Math.max(7, (S.wireLen || dist) - dt * ((S.gasHeld || S.handGas) ? 11.5 : 1.6));   // 가스면 빠르게 감아 올려 목덜미로 파고들고, 아니면 천천히
       const stretch = dist - S.wireLen;
       S.wireTension = clamp(stretch / 9, -1, 1.6);
       const radialVel = S.vel.dot(radial);

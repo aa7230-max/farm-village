@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.63';
-import { createVoice } from './voice.js?v=2026.12.18.63';
-import { createVfx } from './vfx.js?v=2026.12.18.63';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.63';
-import { createHands } from './gesture.js?v=2026.12.18.63';
-import { Sfx } from './audio.js?v=2026.12.18.63';
-import { createCompass } from './radar.js?v=2026.12.18.63';
-import { createAtmos } from './atmos.js?v=2026.12.18.63';
-import { createWeaveHands } from './weave.js?v=2026.12.18.63';
-import { createNoTouch } from './notouch.js?v=2026.12.18.63';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.63';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.63';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.63';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.63';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.63';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.64';
+import { createVoice } from './voice.js?v=2026.12.18.64';
+import { createVfx } from './vfx.js?v=2026.12.18.64';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.64';
+import { createHands } from './gesture.js?v=2026.12.18.64';
+import { Sfx } from './audio.js?v=2026.12.18.64';
+import { createCompass } from './radar.js?v=2026.12.18.64';
+import { createAtmos } from './atmos.js?v=2026.12.18.64';
+import { createWeaveHands } from './weave.js?v=2026.12.18.64';
+import { createNoTouch } from './notouch.js?v=2026.12.18.64';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.64';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.64';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.64';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.64';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.64';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,8 +34,10 @@ const GEST_GUIDE = [
   ['🖐️', '→ ✊ 전격(기본 공격)'],
   ['🤙', '새끼 = 시선 이동 · 상대 초점'],
   ['👍', '번개 내리꽂기'],
-  ['🤟', '날개 · 비행 (유지)'],
-  ['✋', '손바닥 = 대시 · 돌진'],
+  ['🤏', '엄지+검지 = 일반 빔'],
+  ['✌️', '브이 후 ✊ 주먹 차징 = 에너지파'],
+  ['🤟', '대시 (또는 음성 “대시”)'],
+  ['🎙️', '결계·슬로우·번호 스킬은 음성'],
   ['🤚', '손등·손날(|) = 하강'],
   ['👌', '맞대면 기 모으기'],
   ['📏', '손 앞뒤로 사거리 조절'],
@@ -675,6 +677,12 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb.left #mb-stick{left:auto;right:22px}
 #mb.left #mb-lact{left:auto;right:22px;flex-direction:row-reverse}
 /* 스킬·액션 판은 2열이라 그리드 방향을 뒤집어야 한 칸 한 칸이 정확히 거울처럼 놓여요 */
+#mb-energy{display:none;position:relative;width:var(--basic);height:var(--basic);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:18px;z-index:8;touch-action:none;padding:0;align-items:center;justify-content:center;color:#2a1a5a;background:radial-gradient(circle at 36% 30%,#ffffff,#e6dcff 55%,#b79cff);box-shadow:0 3px 0 rgba(70,40,140,.4),inset 0 1px 0 #fff}
+#mb-energy small{position:absolute;left:0;right:0;bottom:4px;font-size:7.5px;font-weight:900;opacity:.85}
+#mb.sky #mb-energy{display:flex}
+#mb.sky #mb-ward,#mb.sky #mb-skill,#mb.sky #mb-slow,#mb.sky #mb-melee,#mb.sky #mb-gather,#mb.sky #mb-domain-ult,#mb.sky #mb-radar,#mb.sky #mb-obj,#mb.sky #mb-practice{display:none!important}
+#mb.sky #mb-acts{grid-template-columns:repeat(2,var(--btn))}
+#mb.sky .mb-sub{display:none}
 #mb.left #mb-dock{right:auto;left:var(--pad);flex-direction:row-reverse}
 #mb.left #mb-skills{direction:rtl}
 #mb.left #mb-acts{direction:rtl}
@@ -844,6 +852,7 @@ function ensureDom() {
         <div id="mb-palette"></div>
       </div>
       <div id="mb-cast">
+        <button id="mb-energy" title="🔮 에너지파 — 양손 모아 차징 빔 (11번 · 음성 “11번”)">🔮<small>에너지파</small></button>
         <button id="mb-melee" title="🐾 때리기 — 톡 누르면 연속 할퀴기 · 꾹 누르면 강타 (R)"><span class="chg"></span>🐾<small>때리기</small></button>
         <button id="mb-basic" title="⚡ 공격 — 작은 빔 연사 · 누른 채 당기면 사거리 조준 (B)"><span class="en2"></span>⚡<small>공격</small></button>
       </div>
@@ -1420,6 +1429,7 @@ function ensureDom() {
   el('mb-camclose').addEventListener('click', () => { el('mb-camhelp').classList.remove('on'); B.handSkip = true; });
   el('mb-dash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { el('mb-dash').setPointerCapture(e.pointerId); } catch (err) {} dash(); });
   el('mb-dash').addEventListener('contextmenu', (e) => e.preventDefault());
+  el('mb-energy')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); castTenSkill('runebeam', 'button'); });
   el('mb-slow')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { el('mb-slow').setPointerCapture(e.pointerId); } catch (err) {} toggleBattleSlow(); });
   el('mb-slow')?.addEventListener('contextmenu', (e) => e.preventDefault());
   el('mb-exit').addEventListener('click', () => close());
@@ -1536,7 +1546,7 @@ function toast(text, ms = 1600) { setPolishToast(toast);
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove('on'), ms);
 }
-function shake(power = 1) { power *= shakeScale(); B.shake = Math.min(Sfx.calm === 'quiet' ? 0.4 : 0.85, B.shake + power * (Sfx.calm === 'quiet' ? 0.28 : 0.55)); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
+function shake(power = 1) { power *= shakeScale() * (B.skyClash ? 0.45 : 1); B.shake = Math.min(Sfx.calm === 'quiet' ? 0.4 : 0.85, B.shake + power * (Sfx.calm === 'quiet' ? 0.28 : 0.55)); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
 function later(sec, fn) { B.timers.push({ t: sec, fn }); }
 
 const _pv = new THREE.Vector3();
@@ -2784,7 +2794,7 @@ export async function open(opts = {}) {
   el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 손 기술은 🖐️ 가이드에 있어요</span>';
   el('mb-face').classList.add('hide');
   if (B.net) safe('net', netConnect);
-  toast(B.skyClash ? '☁️ 하늘 격돌 — 날아다니며 원거리로 주고받고, 🐌 슬로우로 기술을 잘라 되받아치세요! 같은 스킬 쿨타임 3~4초' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
+  toast(B.skyClash ? '☁️ 하늘 격돌 — ⚡빔 🔮에너지파 💨대시 버튼만! 결계·슬로우·번호 스킬은 음성, 🤏빔 ✌️→✊에너지파 🤟대시' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
   B.last = performance.now();
   B.loopGen = (B.loopGen || 0) + 1; loop(B.last, B.loopGen);
   // 🖐️ 손 조작은 기본 켜짐 — 배틀이 자리 잡은 뒤 너무 이르지 않게(0.45초) 알아서 켜고,
@@ -2883,6 +2893,7 @@ function bindInput() {
     if (e.code === 'Digit0') { castBarrier('key'); e.preventDefault(); }   // 결계 (10번 파도는 음성·버튼)
     if (e.code === 'Space') { jump('player'); e.preventDefault(); }
     if (e.code === 'KeyV') { dash(); e.preventDefault(); }
+    if (B.skyClash && (e.code === 'KeyA' || e.code === 'KeyD' || e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { const nowD = performance.now(); if (B._dblSide === e.code && nowD - (B._dblAt || 0) < 320) { const sd = (e.code === 'KeyA' || e.code === 'ArrowLeft') ? -1 : 1; dash('player', { x: -Math.cos(B.camYaw) * sd, z: Math.sin(B.camYaw) * sd }); B._dblSide = ''; } else { B._dblSide = e.code; B._dblAt = nowD; } }   // v64 양옆 두 번 = 옆 대시
     if (e.code === 'KeyY') { toggleBattleSlow(); e.preventDefault(); }
     if (e.code === 'KeyG') { B.gatherKey = true; e.preventDefault(); }
     if (e.code === 'KeyP') { setFp(!B.fp); e.preventDefault(); }
@@ -3165,7 +3176,7 @@ function stepKi(dt) {
   const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather || B.noTouchGather);
   P.gather = !!g;
   const before = P.ki;
-  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive + (B.skyClash ? 3 : 0)) * dt);   // v55 자연 회복 + 기 모으기
+  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive + (B.skyClash ? 6 : 0)) * dt);   // v55 자연 회복 + 기 모으기
   if (P.ki !== before) B.hudDirty = true;
   if (before < KI.max - 0.5 && P.ki >= KI.max - 0.5) armKiCombo(true);
   if (g && P.ki < KI.max) {
@@ -3329,9 +3340,8 @@ function drainIntents() {
         } else if (e.kind === 'cast') {
           B.sealPrep = null;
           if (window.mangaFx) mangaFx(e.kr, e.power >= 0.85 ? 1 : 0.6);
-          // 주먹 수인은 기존 차징 릴리즈가 이미 발사해요 — 이름 표시만, 중복 발사 금지
-          if (e.seal !== 'fist') castTenSkill(e.key, 'seal', e.power);
-          else toast(`🔥 화염구 ${Math.round((e.power || 0.35) * 100)}%!`, 900);
+          if (e.key === 'basicbeam') basicAttack(0.85, 'seal');
+          else castTenSkill(e.key, 'seal', e.power);
         } else if (e.kind === 'cancel') { if (B.sealPrep && B.sealPrep.seal === e.seal) B.sealPrep = null; }
       }
       else if (it.k === 'ntShape') { ({ triangle: () => castDomainUlt('notouch'), circle: () => castBarrier('notouch'), cross: () => castBigSlash('notouch'), spread: () => castTidal('notouch') }[it.shape] || (() => {}))(); }
@@ -4033,11 +4043,11 @@ function dash(who = 'player', dirOverride = null) {
   const airborne = u.air > 0.6 || u.flyMode || u.flyHold;
   const dashSpd = (who === 'player' ? (airborne ? 36 : 31) : 17) * (who === 'player' ? speedMult() : 1);
   const dashVy = who === 'player' && airborne ? (B.upBtn ? 13 : B.downBtn ? -16 : 0) : 0;
-  u.dash = { t: 0, dur: who === 'player' ? (airborne ? 0.85 : 0.68) : 0.36, vx: dx / l * dashSpd, vz: dz / l * dashSpd, vy: dashVy, from: u.pos.clone() };   // v55 오른쪽 대시 = 빠르게 날아가기, 끝 감속 유지
+  u.dash = { t: 0, dur: who === 'player' ? (B.skyClash ? 0.42 : airborne ? 0.85 : 0.68) : 0.36, vx: dx / l * dashSpd, vz: dz / l * dashSpd, vy: dashVy, from: u.pos.clone() };   // v55 오른쪽 대시 = 빠르게 날아가기, 끝 감속 유지
   if (who === 'player') { speedLinesFx(1.15, 520); B.fovKick = Math.max(B.fovKick || 0, airborne ? 0.85 : 0.65); }
   if (who === 'player' && netOn()) netSend({ k: 'd', x: +(dx / l).toFixed(3), z: +(-dz / l).toFixed(3) });
   u.inv = 0.5;
-  u.dashCd = who === 'player' ? 1.2 : 2.2;
+  u.dashCd = who === 'player' ? (B.skyClash ? 0.7 : 1.2) : 2.2;
   Sfx.cast('wave');
   if (who === 'player') { buzz(10); if (window.mangaSfx) mangaSfx('푸슝 !'); }
   return true;
@@ -4299,7 +4309,7 @@ function dirTo(u, target) { const d = target.clone().sub(u.pos.clone().setY(u.ai
 function castSkill(who, sk, power, tgt, o = {}) {
   if (who === 'player') counterIncoming(); // 슬로우 중 스킬 = 날아오는 공격 파괴
   // 🎬 v63 영상 분석: 공격 순간 1초 안 되는 슬로우로 필살기처럼 — 강한 스킬만, 2.5초에 한 번, 세상만 느리고 나는 덜 느려요
-  if (who === 'player' && ((sk.dmg || 0) >= 55 || (o.charge || 0) >= 0.66) && performance.now() > (B.castSlowCd || 0)) {
+  if (who === 'player' && !B.skyClash && ((sk.dmg || 0) >= 55 || (o.charge || 0) >= 0.66) && performance.now() > (B.castSlowCd || 0)) {
     B.castSlowUntil = performance.now() + 450; B.castSlowCd = performance.now() + 2500;
   }
   const u = unitOf(who);
@@ -4670,7 +4680,7 @@ function damageUnit(side, dmg, by, quiet = false) {
     if (dmg >= 40 && !quiet) { B.hitstop = Math.max(B.hitstop, 0.035); impactFrame(dmg >= 80 ? 1.15 : 0.8); window.mangaFx && mangaFx(dmg>=80?'쿠와아 !':'쾅 !', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
-  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if (dmg >= 18) { B.hitstop = Math.max(B.hitstop, 0.03); impactFrame(0.75, { enemy: true }); } if(dmg>=40&&window.mangaSfx)mangaSfx('쾅 !', true); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
+  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if (B.skyClash && dmg >= 25 && performance.now() > (B.castSlowCd || 0)) { B.castSlowUntil = performance.now() + 300; B.castSlowCd = performance.now() + 1800; } if (dmg >= 18) { B.hitstop = Math.max(B.hitstop, 0.03); impactFrame(0.75, { enemy: true }); } if(dmg>=40&&window.mangaSfx)mangaSfx('쾅 !', true); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
   if (side === 'enemy') hitBot(dmg, quiet); else hitPlayer(dmg, quiet);
 }
 
@@ -4875,7 +4885,7 @@ function botThink(dt) {
   }
 
   if(e.wantT===undefined||(e.wantT-=dt)<=0){e.wantT=1.6+Math.random()*2.4;e.wantJ=(Math.random()-0.5)*5;e.feint=Math.random()<0.22;}
-  const want = (BOT_RANGE[B.enemyCls] || 10) + (e.wantJ||0);
+  const want = (B.skyClash ? 34 : (BOT_RANGE[B.enemyCls] || 10)) + (e.wantJ||0);
   // 찾는 중: 뒤질 집의 문 앞으로 직접 가서 살펴봐요 / 아니면 마지막 본 자리 주변을 엉뚱하게 배회
   let seenPos;
   if (e.seen === false) {
@@ -5662,7 +5672,8 @@ function moveStep(dt) {
       const D = u.dash;
       D.t += dt;
       const dashEase = Math.max(0.45, 1 - (D.t / D.dur) * 0.55);
-      u.pos.x += D.vx * dashEase * dt; u.pos.z += D.vz * dashEase * dt; if (D.vy) u.air = Math.max(0, Math.min(FLY.max, u.air + D.vy * dashEase * dt));
+      u.pos.x += D.vx * dashEase * dt; u.pos.z += D.vz * dashEase * dt;
+      if (u === B.player && B.skyClash) { const mv2 = moveInput(); const rx2 = -Math.cos(B.camYaw), rz2 = Math.sin(B.camYaw); u.pos.x += rx2 * mv2.x * 14 * dt; u.pos.z += rz2 * mv2.x * 14 * dt; } if (D.vy) u.air = Math.max(0, Math.min(FLY.max, u.air + D.vy * dashEase * dt));
       if (D.t >= D.dur) { u.dash = null; B.vfx.dashTrail(D.from, u.pos.clone(), u === B.player ? 0xdff6ff : 0xffc8c8); }
     }
     if (u.kv.lengthSq() > 0.0004) {
