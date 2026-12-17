@@ -6,19 +6,20 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked } from './skills.js?v=2026.12.17.49';
-import { createVoice } from './voice.js?v=2026.12.17.49';
-import { createVfx } from './vfx.js?v=2026.12.17.49';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.49';
-import { createHands } from './gesture.js?v=2026.12.17.49';
-import { Sfx } from './audio.js?v=2026.12.17.49';
-import { createCompass } from './radar.js?v=2026.12.17.49';
-import { createAtmos } from './atmos.js?v=2026.12.17.49';
-import { createWeaveHands } from './weave.js?v=2026.12.17.49';
-import { createNoTouch } from './notouch.js?v=2026.12.17.49';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.49';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.49';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.49';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked } from './skills.js?v=2026.12.17.50';
+import { createVoice } from './voice.js?v=2026.12.17.50';
+import { createVfx } from './vfx.js?v=2026.12.17.50';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.50';
+import { createHands } from './gesture.js?v=2026.12.17.50';
+import { Sfx } from './audio.js?v=2026.12.17.50';
+import { createCompass } from './radar.js?v=2026.12.17.50';
+import { createAtmos } from './atmos.js?v=2026.12.17.50';
+import { createWeaveHands } from './weave.js?v=2026.12.17.50';
+import { createNoTouch } from './notouch.js?v=2026.12.17.50';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.50';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.50';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.50';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.17.50';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2640,6 +2641,7 @@ export async function open(opts = {}) {
   B.weave = createWeaveHands(THREE, B.camera, B.scene);   // 🧶 1인칭 귀여운 손으로 원소 빚기
   B.vfx.makeWard(1.4);
   B.vfx.warmup(B.renderer, B.camera);   // 첫 스킬 멈춤 방지
+  startImpact();   // ⚡ 임팩트 프레임 캔버스 준비
 
   // 🙌 노터치 양손 제스처 — 기술연습에서만 켜져요(다른 모드는 기존 조작 그대로)
   B.noTouch = createNoTouch({
@@ -3850,7 +3852,7 @@ function meleeHit(m) {
     B.vfx.burst(foe.pos.clone().add(V(0, 1.2 + foe.air, 0)), heavy ? 0xffd27a : 0xffc8a0, heavy ? 16 : 8, 0.7);
     shake(heavy ? 1 : 0.22);
     buzz(heavy ? HAPTIC.heavy : HAPTIC.hit);
-    if (heavy) { B.hitstop = Math.min(B.hitstop, 0.035); dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
+    if (heavy) { B.hitstop = Math.max(B.hitstop, 0.035); impactFrame(0.9); dmgText(foe.pos.clone().add(V(0, 2.3, 0)), '💥 강타!', '#ffd27a', true); }
   }
   // 가까운 적 건물·엄폐물도 할퀴어요
   for (const b of [...aliveBuildings('enemy'), ...aliveCovers()]) {
@@ -3928,6 +3930,7 @@ function dash(who = 'player', dirOverride = null) {
   }
   const l = Math.hypot(dx, dz) || 1;
   u.dash = { t: 0, dur: 0.3, vx: dx / l * 25, vz: dz / l * 25, from: u.pos.clone() };   // 약 7.5m
+  if (who === 'player') { speedLinesFx(0.9, 420); B.fovKick = Math.max(B.fovKick || 0, 0.55); }
   if (who === 'player' && netOn()) netSend({ k: 'd', x: +(dx / l).toFixed(3), z: +(-dz / l).toFixed(3) });
   u.inv = 0.38;
   u.dashCd = who === 'player' ? 1.6 : 2.6;
@@ -4141,7 +4144,7 @@ function deflect(p, who, sk, pos, onHit, o) {
   if (parry) Sfx.parry(); else Sfx.ward(true);
   B.deflects = (B.deflects || 0) + 1;
   if (parry) {
-    B.parries++; polishRecord('parries', 1); B.wardAt = 0; B.hitstop = Math.min(B.hitstop, 0.03);
+    B.parries++; polishRecord('parries', 1); B.wardAt = 0; B.hitstop = Math.max(B.hitstop, 0.03); impactFrame(0.85); if (B.vfx.hexShatter) B.vfx.hexShatter(pos.clone(), 0xfff3b0, 12);
     B.vfx.explosion(pos.clone(), 0xbfeaff, 1.15);
     B.vfx.ring(pos.clone(), 0xdff6ff, 2.8, 0.42);
     shake(0.9); buzz(HAPTIC.heavy); hitVignette(0.25);
@@ -4201,6 +4204,8 @@ function castSkill(who, sk, power, tgt, o = {}) {
   if (isP && B.weave) B.weave.burst(sk.key);   // 🧶 놓으면 귀여운 손이 밀어내듯 발사
   const tint = isP ? sk.col : 0xff8f8f;
   B.vfx.castRing(u.pos.clone(), isP ? sk.col : 0xff8f8f);
+  if (!isP && B.vfx.focusLines) B.vfx.focusLines(u.pos.clone().add(V(0, 1.4 + u.air, 0)), 0xff3b4e, 3.6, 0.4);   // 적 시전도 화려하게, 붉은색 구분
+  if (isP) B.fovKick = Math.max(B.fovKick || 0, clamp((sk.dmg || 20) / 90, 0.15, 0.8));   // 🎥 시전 FOV 킥
   Sfx.cast(sk.key);
   if (window.mangaSfx) { const _mw={fire:'화르륵!',frost:'쩌저적!',meteor:'슈우웅!',blackhole:'우우웅…',voidgrip:'콰직!',kon:'크르릉!',sinkhole:'쿠구구…',bigslash:'슉! 서걱!',aptdrop:'쿠구구구!',tidal:'콰아아!',runebeam:'파지지직!',firewave:'화아아악!',terra:'쩌어억!',barrier:'우웅!'}[sk.key]; if(_mw) mangaSfx(_mw); }
   if (!isP && !netOn() && (sk.dmg||0)>=55 && window.mangaLine) mangaLine(foeName()+': “받아라!”');
@@ -4535,10 +4540,10 @@ function damageUnit(side, dmg, by, quiet = false) {
     if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); polishRecord('combo', B.combo); }
     dmg = Math.round(dmg * (1 + comboBonus()));
     if (!quiet) buzz(dmg >= 40 ? [0, 22, 16, 30] : HAPTIC.hit);   // 상대 맞으면 햅틱
-    if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); window.mangaFx && mangaFx(dmg>=80?'쿠와아 !':'쾅 !', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
+    if (dmg >= 40 && !quiet) { B.hitstop = Math.max(B.hitstop, 0.035); impactFrame(dmg >= 80 ? 1.15 : 0.8); window.mangaFx && mangaFx(dmg>=80?'쿠와아 !':'쾅 !', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
   }
   B.lastDmg = { side, dmg: Math.round(dmg), by, quiet: !!quiet, t: Date.now() };
-  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if(dmg>=40&&window.mangaSfx)mangaSfx('쾅 !', true); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
+  if (side === 'player' && !quiet) { B.combo = 0; paintCombo(); buzz(HAPTIC.heavy); hitVignette(0.75); if (dmg >= 18) { B.hitstop = Math.max(B.hitstop, 0.03); impactFrame(0.75, { enemy: true }); } if(dmg>=40&&window.mangaSfx)mangaSfx('쾅 !', true); if(dmg>=55&&window.mangaLine&&Math.random()<.5)mangaLine('나: “큭, 아직 안 끝났어!”'); }
   if (side === 'enemy') hitBot(dmg, quiet); else hitPlayer(dmg, quiet);
 }
 
@@ -4862,7 +4867,11 @@ function botThink(dt) {
   // 기 모으는 시간: 큰 기술일수록 길어요(0.7~1.6초)
   const dur = sk.kind === 'blackhole' ? 1.6 : sk.kind === 'meteor' || sk.kind === 'slam' ? 1.2 : isChargeKey(sk.key) && Math.random() < 0.45 ? 0.9 + Math.random() * 0.5 : 0.7 + Math.random() * 0.5;   // AI도 가끔 불꽃·얼음 풀차징
   e.chg = { i, sk, tgt, t: 0, dur };
-  B.vfx.ring(e.pos.clone().setY(0.08), 0xff8f8f, 2.2, dur);
+  // ⚠️ 적 예고: 붉은 링+집중선+목표 자리 붉은 원 — 화려하지만 피할 수 있게 색으로 구분해요
+  B.vfx.ring(e.pos.clone().setY(0.08), 0xff3b4e, 2.6, dur);
+  if (B.vfx.focusLines) B.vfx.focusLines(e.pos.clone().add(V(0, 1.4 + e.air, 0)), 0xff3b4e, 3.2, Math.min(0.7, dur));
+  if (tgt && tgt.pos) B.vfx.ring(tgt.pos.clone().setY(0.09), 0xff3b4e, Math.max(1.6, (sk.splash || 3) * 0.8), dur);
+  if ((sk.dmg || 0) >= 55) toast(`⚠️ ${foeName()} ${sk.kr || '큰 기술'} 준비 중! 대쉬·결계로 피해요`, 1300);
   if (tgt.kind === 'building' && Math.random() < 0.6) toast(`⚠️ AI가 ${tgt.b.name}을 노려요!`, 1000);
 }
 
@@ -5948,8 +5957,12 @@ function step(dt) {
   B.fpK = clamp(lerp(B.fpK || 0, wantFp, Math.min(1, dt * 7)), 0, 1);
   const fpK = B.fpK <= 0.001 ? 0 : B.fpK >= 0.999 ? 1 : B.fpK;
   if (B.hero) B.hero.visible = P.alive && !B.insideCam && fpK < 0.55;
-  const wantFov = lerp(55, 74, fpK);
-  if (Math.abs(B.camera.fov - wantFov) > 0.3) { B.camera.fov = lerp(B.camera.fov, wantFov, Math.min(1, dt * 9)); B.camera.updateProjectionMatrix(); }
+  // 🎥 역동 카메라: 비행·대쉬·달리기 속도만큼 FOV가 벌어지고, 시전 킥이 더해져요 (추적 지연은 아래 lerp)
+  B.fovKick = Math.max(0, (B.fovKick || 0) - dt * 2.4);
+  const _spdK = clamp(((P.dash ? 1 : 0) + (P.flyMode || P.flyHold ? 0.55 : 0) + (P.running ? 0.35 : 0)) * (B.joy.active || P.dash ? 1 : 0.45), 0, 1);
+  if (_spdK > 0.5 && Math.random() < dt * 7) speedLinesFx(_spdK, 380);   // 비행·대쉬 속도선
+  const wantFov = lerp(55, 74, fpK) + _spdK * 7 + (B.fovKick || 0) * 6;
+  if (Math.abs(B.camera.fov - wantFov) > 0.15) { B.camera.fov = lerp(B.camera.fov, wantFov, Math.min(1, dt * 7)); B.camera.updateProjectionMatrix(); }
   // 👤 1인칭 눈 — 내 눈높이에서 보고 십자선으로 노려요. 대상이 높이 있으면 시선이 그쪽으로 따라 올라가요
   const eye = V(P.pos.x, 1.5 + P.air, P.pos.z);
   let autoP = 0;
