@@ -1,4 +1,5 @@
-import { assignHandSides } from './notouch.js?v=2026.12.17.44';
+import { assignHandSides } from './notouch.js?v=2026.12.17.45';
+import { createSealTracker } from './seal.js?v=2026.12.17.45';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
@@ -85,7 +86,13 @@ export function createHands(opts = {}) {
   const onLoad = on('onLoad'), onCharge = on('onCharge'), onCast = on('onCast'), onWard = on('onWard');
   const onLook = on('onLook'), onState = on('onState'), onLog = on('onLog'), onFly = on('onFly'), onCam = on('onCam');
   const onBasic = on('onBasic'), onBasicCast = on('onBasicCast'), onGather = on('onGather');
-  const onZap = on('onZap'), onDash = on('onDash'), onLand = on('onLand'), onFocus = on('onFocus');
+  const onZap = on('onZap'), onDash = on('onDash'), onLand = on('onLand'), onFocus = on('onFocus'), onSeal = on('onSeal');
+  // 🖐️ 수인: 오른손 자세 유지=준비, 밀기/휘두르기/음성 이름=시전 (왼손 방향키와 분리)
+  const seal = createSealTracker({
+    onPrepare: (e) => onSeal({ kind: 'prepare', ...e }),
+    onCast: (e) => onSeal({ kind: 'cast', ...e }),
+    onCancel: (e) => onSeal({ kind: 'cancel', ...e }),
+  });
 
   const S = {
     cam: false, stream: null, video: null, worker: null, workerReady: false, workerBad: false,
@@ -385,7 +392,7 @@ export function createHands(opts = {}) {
       if (S.ntOn && S.ntConsumeRight) continue;  // 양손 도형 후보 중엔 오른손 대시·비행도 쉬어요
       const h = S.hands[side];
       if (h.present && h.shape === 'love') { love = h; break; }
-      if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 900 && !h.dashFired) {   // 손가락 5개 장전이 먼저, 오래 펴면 대시
+      if (h.present && h.shape === 'palm' && h.face > 0 && t - (h.palmAt || 0) > 900 && !h.dashFired && !(side === 'Right' && seal.state().prepared?.seal === 'palm')) {   // 손가락 5개 장전이 먼저, 오래 펴면 대시
         h.dashFired = true; onDash(h.side); onLog('✋ 대시 — 돌진!');
       }
       if (h.shape !== 'palm') h.dashFired = false;
@@ -522,6 +529,10 @@ export function createHands(opts = {}) {
         }
       }
     }
+    // 🖐️ 수인·자유 손: 오른손만, 양손 도형 후보 중엔 쉬어요(충돌 방지)
+    { const r = S.hands.Right;
+      if (S.ntConsumeRight) seal.update({ present: false }, t);
+      else seal.update({ present: r.present, uncertain: !!r.uncertain, shape: raws.Right || r.shape, fingers: r.fingers, ext: r.ext, pinch: r.pinch, pinchOn: r.pinchOn, sx: r.sx, sy: r.sy, svx: r.svx, svy: r.svy, speed: r.speed, size: r.size, depth: r.depth }, t); }
     flyState(t);
     lookTick();                 // 🤙 새끼손가락을 든 채 손을 옮기면 시선이 따라 돌아요
     drawHands();
@@ -660,7 +671,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.17.44', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.17.45', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -830,6 +841,7 @@ export function createHands(opts = {}) {
     for (const side of ['Right', 'Left']) { const h = S.hands[side]; h.warm = false; h.shape = 'none'; h.raw = 'none'; h.rawN = 0; h.charging = false; h.loaded = -1; h.present = false; h.basic = null; h.w = null; }
     setGather(false);
     try { opts.noTouch && opts.noTouch.reset && opts.noTouch.reset(); } catch (e) { }
+    try { seal.reset(); } catch (e) { }
     S.ntOn = false; S.ntConsumeRight = false;
     setFocus(false, null);
     S.look.on = false; S.look.side = ''; S.look.yaw = 0; S.look.pitch = 0; S.look.fresh = true;
@@ -887,7 +899,8 @@ export function createHands(opts = {}) {
       if (h.shape === 'blade') return '📏 손날 하강';
       if (h.shape === 'ok') return '👌 기 모으기';
       if (h.shape === 'fist') return h.basic ? '✊ 전격' : h.charging ? '✊ 차징' : '✊';
-      if (h.shape === 'palm') return h.face < 0 ? '🤚 하강' : '✋ 대시';
+      if (h.shape === 'palm') return h.face < 0 ? '🤚 하강' : '✋ 수인·결계 준비';
+      if (h.shape === 'two') return '✌️ 수인·베기 준비';
       if (h.fingers >= 1 && h.fingers <= 4) return `손가락 ${h.fingers}개${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
     };
@@ -918,7 +931,7 @@ export function createHands(opts = {}) {
       camSize: [S.camW, S.camH],
       look: { on: S.look.on, side: S.look.side || '', yaw: +S.look.yaw.toFixed(3), pitch: +S.look.pitch.toFixed(3) },
       face: { on: S.face.on, ready: S.face.ready, yaw: +S.face.yaw.toFixed(3), pitch: +S.face.pitch.toFixed(3) },
-      right: hs(r), left: hs(l), notouch: (opts.noTouch && opts.noTouch.state) ? opts.noTouch.state() : null,
+      right: hs(r), left: hs(l), seal: seal.state(), notouch: (opts.noTouch && opts.noTouch.state) ? opts.noTouch.state() : null,
     };
   }
 
@@ -1019,11 +1032,35 @@ export function createHands(opts = {}) {
       if (!S.face.neutral) for (let i = 0; i < 8; i++) onFace({ seen: true, yaw: 0, yaw2: 0, pitch: 0, pitch2: 0 });
       for (let i = 0; i < 6; i++) onFace({ seen: true, yaw: value?.yaw || 0, yaw2: value?.yaw || 0, pitch: value?.pitch || 0, pitch2: value?.pitch || 0 });
     }
+    else if (kind === 'seal') {
+      // 🖐️ 수인 시험: value={pose:'sword'|'fist'|'palm'|'pinch', action:'hold'|'push'|'swipe'|'pull'|'voice'|'open'}
+      const v = value || {}; const pose = v.pose || 'sword';
+      const snap = (o = {}) => ({ present: true, shape: 'other', fingers: 2, ext: [false, true, true, false, false], pinch: 0.9, pinchOn: false, sx: 0.66, sy: 0.42, svx: 0, svy: 0, speed: 0, size: 0.2, depth: 0, ...o });
+      const poses = {
+        sword: snap({ shape: 'two' }),
+        fist: snap({ shape: 'fist', fingers: 0, ext: [false, false, false, false, false] }),
+        palm: snap({ shape: 'palm', fingers: 4, ext: [true, true, true, true, true] }),
+        pinch: snap({ shape: 'one', fingers: 1, ext: [true, true, false, false, false], pinch: 0.2, pinchOn: true }),
+      };
+      const base = poses[pose] || poses.sword;
+      let tt = Math.max(t, (S.sealSimT || 0) + 800);
+      for (let i = 0; i <= 300; i += 50) seal.update(base, tt + i);
+      tt += 350;
+      if (v.action === 'push') seal.update({ ...base, size: 0.26, depth: -0.4 }, tt);
+      else if (v.action === 'swipe') seal.update({ ...base, svx: (v.dir || 1) * 2.1, svy: 0.15, speed: 2.1 }, tt);
+      else if (v.action === 'pull') { for (let i = 0; i <= 300; i += 50) seal.update({ ...base, size: 0.16, depth: 0.35 }, tt + i); tt += 350; }
+      else if (v.action === 'voice') seal.confirmVoice(base && { sword: 'bigslash', fist: 'fire', palm: 'barrier', pinch: 'sinkhole' }[pose]);
+      else if (v.action === 'open') seal.update(poses.palm, tt + 150);
+      S.sealSimT = tt;
+      h.present = true; h.shape = base.shape; h.fingers = base.fingers; h.ext = base.ext; h.sx = base.sx; h.sy = base.sy;
+      return seal.state();
+    }
     paint();
   }
 
   return {
     S, enable, stop, toggle, attach, state, simulate, setFace, resetLook, lookTick, chargeInfo, overlay,
+    sealState: () => seal.state(), followInfo: () => seal.state().follow, confirmSealVoice: (key) => seal.confirmVoice(key),
     get flying() { return !!S.fly; },
     get gather() { return !!S.gather; },
     get focusing() { return !!S.focus; },
