@@ -6,18 +6,19 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.41';
-import { createVoice } from './voice.js?v=2026.12.17.41';
-import { createVfx } from './vfx.js?v=2026.12.17.41';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.41';
-import { createHands } from './gesture.js?v=2026.12.17.41';
-import { Sfx } from './audio.js?v=2026.12.17.41';
-import { createCompass } from './radar.js?v=2026.12.17.41';
-import { createAtmos } from './atmos.js?v=2026.12.17.41';
-import { createWeaveHands } from './weave.js?v=2026.12.17.41';
-import { createNoTouch } from './notouch.js?v=2026.12.17.41';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.41';
-import { createLineFoe } from './linefoe.js?v=2026.12.17.41';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.42';
+import { createVoice } from './voice.js?v=2026.12.17.42';
+import { createVfx } from './vfx.js?v=2026.12.17.42';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.42';
+import { createHands } from './gesture.js?v=2026.12.17.42';
+import { Sfx } from './audio.js?v=2026.12.17.42';
+import { createCompass } from './radar.js?v=2026.12.17.42';
+import { createAtmos } from './atmos.js?v=2026.12.17.42';
+import { createWeaveHands } from './weave.js?v=2026.12.17.42';
+import { createNoTouch } from './notouch.js?v=2026.12.17.42';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.42';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.42';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.17.42';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1468,7 +1469,7 @@ function paletteHit(x, y) {
 }
 
 /* ══════════════════════ 유틸 ══════════════════════ */
-function toast(text, ms = 1600) {
+function toast(text, ms = 1600) { setPolishToast(toast);
   const t = el('mb-toast'); if (!t) return;
   const now = performance.now();
   if (Sfx.calm === 'quiet' && toast._last && now - toast._last < 700 && ms < 1500) return;   // 조용히: 잔잔한 알림은 겹치지 않게
@@ -1477,7 +1478,7 @@ function toast(text, ms = 1600) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove('on'), ms);
 }
-function shake(power = 1) { B.shake = Math.min(Sfx.calm === 'quiet' ? 0.4 : 0.85, B.shake + power * (Sfx.calm === 'quiet' ? 0.28 : 0.55)); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
+function shake(power = 1) { power *= shakeScale(); B.shake = Math.min(Sfx.calm === 'quiet' ? 0.4 : 0.85, B.shake + power * (Sfx.calm === 'quiet' ? 0.28 : 0.55)); }   // 연속 스킬에도 시야가 안 흔들리게 상한·완화
 function later(sec, fn) { B.timers.push({ t: sec, fn }); }
 
 const _pv = new THREE.Vector3();
@@ -1499,7 +1500,7 @@ function dmgText(worldPos, text, color = '#ffe28a', big = false) {
   d.style.left = p.x + 'px'; d.style.top = p.y + 'px';
   d.style.color = color;
   if (big) d.style.fontSize = '25px';
-  box.appendChild(d);
+  box.appendChild(d); if (big) polishPop(d);
   setTimeout(() => { d.remove(); (dmgText._pool = dmgText._pool || []).length < 16 && dmgText._pool.push(d); }, 900);
 }
 
@@ -2192,7 +2193,7 @@ function openBook() {
 }
 const CLEAN_MODE = { barrier: 4, fire: 0, frost: 1, meteor: 0, blackhole: 2, voidgrip: 3, kon: 3, sinkhole: 2, bigslash: 3, aptdrop: 0, tidal: 2, runebeam: 2, firewave: 0, terra: 3, domain: 4 };
 const _tenCastGuard = {};
-function castTenSkill(key, from = 'ten', chargeLv = null) {
+function castTenSkill(key, from = 'ten', chargeLv = null) { polishRecord('skills', 1); if (key === 'domain') polishRecord('domains', 1);
   if (!B.open || !B.ready || B.over || B.paused) return false;
   const _now = performance.now();
   if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
@@ -3945,7 +3946,7 @@ function knockUnit(f, sk, power = 1, pos = null) {
   if (tier >= 1 && Sfx.calm !== 'quiet') B.vfx.burst(f.pos.clone().add(V(0, 0.15, 0)), 0xe8dcc4, tier === 2 ? 7 : 4, 0.45);
 }
 /* 🛡️ 막기 물리: 데미지 대신 공격이 사라질 때까지 계속 밀려나고 발이 땅을 긁어요 */
-function blockPush(f, sk, pos = null, power = 1) {
+function blockPush(f, sk, pos = null, power = 1) { if (f === B.player) polishRecord('blocks', 1);
   if (!f || !f.alive) return;
   const kp = clamp(((sk && sk.dmg) || 24) / 46 * clamp(power, 0.4, 1.6), 0.18, 1.35);
   const dir = pos ? V(f.pos.x - pos.x, 0, f.pos.z - pos.z) : V(Math.sin(f.face || 0), 0, Math.cos(f.face || 0)).multiplyScalar(-1);
@@ -4077,7 +4078,7 @@ function deflect(p, who, sk, pos, onHit, o) {
   if (parry) Sfx.parry(); else Sfx.ward(true);
   B.deflects = (B.deflects || 0) + 1;
   if (parry) {
-    B.parries++; B.wardAt = 0; B.hitstop = Math.min(B.hitstop, 0.03);
+    B.parries++; polishRecord('parries', 1); B.wardAt = 0; B.hitstop = Math.min(B.hitstop, 0.03);
     B.vfx.explosion(pos.clone(), 0xbfeaff, 1.15);
     B.vfx.ring(pos.clone(), 0xdff6ff, 2.8, 0.42);
     shake(0.9); buzz(HAPTIC.heavy); hitVignette(0.25);
@@ -4461,7 +4462,7 @@ function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
 function damageUnit(side, dmg, by, quiet = false) {
   if (side === 'enemy' && by === 'player') {
     const t = performance.now();
-    if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); }
+    if (!quiet) { B.combo = t - B.comboAt < 2600 ? B.combo + 1 : 1; B.comboAt = t; paintCombo(); polishRecord('combo', B.combo); }
     dmg = Math.round(dmg * (1 + comboBonus()));
     if (!quiet) buzz(dmg >= 40 ? [0, 22, 16, 30] : HAPTIC.hit);   // 상대 맞으면 햅틱
     if (dmg >= 40 && !quiet) { B.hitstop = Math.min(B.hitstop, 0.035); window.mangaFx && mangaFx(dmg>=80?'쿠와아 !':'쾅 !', dmg>=80?1:0.6); if(window.mangaLine&&Math.random()<.6)mangaLine(foeName()+': “'+['큭…!','이럴 수가!','아직이다!','제법이군!'][Math.floor(Math.random()*4)]+'”'); }
@@ -5097,7 +5098,7 @@ function finish(kind, why) {
   el('mb-over-sub').textContent = `${why} · 남은 체력 나 ${left}% / ${netOn() ? '친구' : 'AI'} ${enemyLeft}% · 부순 적 건물 ${total - aliveBuildings('enemy').length}/${total}`;
   // 무너지는 장면을 잠깐 보여 주고 결과 창
   setTimeout(() => { if (B.open && B.over) el('mb-over').classList.add('on'); }, 900);
-  if (kind === 'win') Sfx.win(); else Sfx.lose();
+  if (kind === 'win') { Sfx.win(); polishRecord('wins', 1); } else Sfx.lose();
   markArmed(-1);
 }
 

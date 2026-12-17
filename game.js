@@ -1234,7 +1234,7 @@ function dropGems(x, z, n) {
   }
 }
 // 화면 흔들림 · 히트스톱
-function hitFx(strength) { shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'쿠와아 !':'쾅 !', strength>=1.15?1:.6); }
+function hitFx(strength) { if (window.PotPolish && window.PotPolish.access.shakeOff) strength = 0; shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'쿠와아 !':'쾅 !', strength>=1.15?1:.6); }
 let hitStopCd = 0;
 function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); }   // 연속 스킬에도 시야 안 멈추게
 
@@ -3740,7 +3740,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.41');
+      const mod = await import('./battle/voice.js?v=2026.12.17.42');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3944,7 +3944,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.41');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.42');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4427,7 +4427,7 @@ function updateCycle(dt) {
   } else if (!now && prevNight) { dawn(); updateCycle.warned = false; }
   prevNight = holdNight ? true : now;
   const th = sunTheta(G.cycT);
-  const sunPos = new THREE.Vector3(-Math.cos(th) * 70, Math.sin(th) * 70, 35);
+  const sunPos = new THREE.Vector3(-Math.cos(th) * 70, Math.sin(th) * 70, -24);   // ☀️ 그림자 방향 통일
   sun.position.copy(sunPos); sun.target.position.set(0, 0, 0);
   const sunUp = clamp(Math.sin(th) * 1.4 + .15, 0, 1);
   eclipseK = lerp(eclipseK, eclipseTarget, 1 - Math.pow(.3, Math.max(dt, .0001)));   // 🌑 일식: 보스 등장 때 서서히 어두워져요
@@ -5867,7 +5867,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.41';
+const APP_VERSION = '2026.12.17.42';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -6073,6 +6073,10 @@ function setupSettings() {
     $$('bSetSound').textContent = settings.sfx ? '🔊 효과음 켬' : '🔇 효과음 끔';
     $$('bSetVib').textContent = settings.vib ? '📳 진동 켬' : '📴 진동 끔';
     const ba = $$('bSetAnim'); if (ba) ba.textContent = settings.animSlow ? '🐢 애니메이션 0.5배속 켬' : '🐢 애니메이션 0.5배속 끔';
+    const acc = window.PotPolish ? window.PotPolish.access : {};
+    const bs = $$('bSetShake'); if (bs) bs.textContent = acc.shakeOff ? '📴 화면 흔들림 끔' : '📳 화면 흔들림 켬';
+    const bc = $$('bSetColor'); if (bc) bc.textContent = acc.colorblind ? '🎨 색약 보조 켬' : '🎨 색약 보조 끔';
+    const bf = $$('bSetFlash'); if (bf) bf.textContent = acc.flashOff ? '🌙 번쩍임 끔' : '💡 번쩍임 켬';
     const bq = $$('bSetQuality'); if (bq) bq.textContent = '🎨 품질: ' + qualityLabel() + (IS_PAD ? ' (패드)' : IS_COARSE ? ' (모바일)' : '');
     const vt = $$('verTxt'); if (vt) vt.textContent = APP_VERSION;
     const pt = $$('patchTxt');
@@ -6104,6 +6108,11 @@ function setupSettings() {
     toast('🎨 품질 ' + qualityLabel() + (next === 'high' && IS_COARSE ? ' — 모바일·패드는 속도 위해 상한 유지' : ''));
   };
   const baBtn = $$('bSetAnim'); if (baBtn) baBtn.onclick = () => { settings.animSlow = !settings.animSlow; saveSettings(); sync(); toast(settings.animSlow ? '🐢 움직임 0.5배속 — 모자·무기가 늦게 따라오는지 보세요' : '🐢 움직임 원래 속도'); };
+  const accToggle = (id, key, label) => { const b = $$(id); if (b) b.onclick = () => { if (!window.PotPolish) return; const v = window.PotPolish.setAccess(key, !window.PotPolish.access[key]); sync(); toast(label + (v ? ' 켰어요' : ' 껐어요')); }; };
+  accToggle('bSetShake', 'shakeOff', '📴 화면 흔들림 끄기');
+  accToggle('bSetColor', 'colorblind', '🎨 색약 보조');
+  accToggle('bSetFlash', 'flashOff', '🌙 번쩍임 끄기');
+  const br = $$('bRecords'); if (br) br.onclick = () => { const r = window.PotPolish ? window.PotPolish.records : {}; const m = $$('recMsg'); if (m) m.textContent = `🏆 ${r.wins||0}승 · 처치 ${r.kills||0} · 거인 ${r.titanKills||0} · 영역전개 ${r.domains||0}회 · 패링 ${r.parries||0}회 · 막기 ${r.blocks||0}회 · 최고 ${r.bestCombo||0}콤보 · 업적 ${(r.ach||[]).length}/7`; };
   // 첫 터치에서 바로 반응하도록 누를 때(pointerup)에도 확인해요. 이미 확인 중이면 중복 요청은 막혀요
   $$('bUpdate').onpointerup = e => { if (e.button > 0) return; checkUpdate(); };
   $$('bUpdate').onclick = checkUpdate;

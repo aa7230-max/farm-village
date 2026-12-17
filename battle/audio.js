@@ -39,6 +39,7 @@ function out(c) {
   return master;
 }
 function duck(){ if(master&&ctx) master.gain.setTargetAtTime(muted?0:CALM[calm].vol/(1+Math.max(0,voices-2)*0.22),ctx.currentTime,0.03); }
+let panNext = 0;
 function tone(f1, f2, dur, vol = 0.14, type = 'sine', prio = 1) {
   const c = ac(); if (!c || (voices >= CALM[calm].cap && prio < 3)) return;
   voices++; duck(); setTimeout(() => { voices--; duck(); }, dur * 1000 + 60);
@@ -47,7 +48,7 @@ function tone(f1, f2, dur, vol = 0.14, type = 'sine', prio = 1) {
   o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), c.currentTime + dur);
   g.gain.setValueAtTime(vol, c.currentTime);
   g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
-  o.connect(g).connect(out(c)); o.start(); o.stop(c.currentTime + dur + 0.02);
+  if (c.createStereoPanner && panNext) { const pn = c.createStereoPanner(); pn.pan.value = Math.max(-0.8, Math.min(0.8, panNext)); o.connect(g).connect(pn).connect(out(c)); } else o.connect(g).connect(out(c)); o.start(); o.stop(c.currentTime + dur + 0.02);
 }
 const bufs = {};
 function noise(dur, vol = 0.16, freq = 900, type = 'lowpass', q = 1, prio = 1) {
@@ -114,8 +115,8 @@ export const Sfx = {
     else if (name === 'slash') { noise(0.22, 0.22, 5200, 'highpass'); tone(2400, 700, 0.2, 0.1, 'sawtooth'); setTimeout(() => { noise(0.22, 0.22, 4600, 'highpass'); tone(2100, 600, 0.2, 0.1, 'sawtooth'); }, 380); }
     else if (name === 'kon') { tone(160, 60, 1.1, 0.22, 'sawtooth'); tone(240, 90, 1.0, 0.14, 'square'); noise(1.0, 0.16, 900); }
   },
-  boom() { if(!gate('boom',2,140))return; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); },
-  crash() { if(!gate('crash',3,200))return; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); },
+  boom(pan = 0) { if(!gate('boom',2,140))return; panNext = pan; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); tone(60, 32, 0.55, 0.12, 'sine'); noise(0.12, 0.08, 5200, 'highpass'); panNext = 0; },   // ⑥ 레이어링: 서브+본체+공기층
+  crash(pan = 0) { if(!gate('crash',3,200))return; panNext = pan; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); tone(48, 28, 0.9, 0.13, 'sine'); panNext = 0; },
   ward(on) { tone(on ? 660 : 330, on ? 990 : 220, 0.22, 0.1, 'triangle'); },
   /* ✨ 저스트 패링 — 쨍! 하는 쇳소리 */
   parry() { if(!gate('parry',3,150))return; tone(1760, 2400, 0.16, 0.13, 'triangle'); tone(2640, 3200, 0.1, 0.07, 'sine'); noise(0.12, 0.12, 5200, 'highpass'); },
