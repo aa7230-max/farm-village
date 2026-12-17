@@ -1,4 +1,4 @@
-/* 📲 앱으로 설치 (PWA) — 앱 스토어 없이 휴대폰 홈 화면에 팜게임을 올려요.
+/* 📲 앱으로 설치 (PWA) — 앱 스토어 없이 휴대폰 홈 화면에 팟 게임을 올려요.
    · 안드로이드(크롬·삼성 인터넷): 설치 버튼을 누르면 바로 설치 창이 떠요.
    · 아이폰(사파리): 버튼을 누르면 '공유 → 홈 화면에 추가' 방법을 알려 줘요.
    · 카카오톡·인스타 같은 앱 안 브라우저에서는 설치와 카메라가 막혀서, 크롬/사파리로 열라고 안내해요.
@@ -22,7 +22,7 @@
   const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let deferred = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; show(); });
-  window.addEventListener('appinstalled', () => { deferred = null; const b = document.getElementById('bInstall'); if (b) b.style.display = 'none'; say('📲 설치됐어요! 홈 화면의 팜게임 아이콘으로 열어요'); });
+  window.addEventListener('appinstalled', () => { deferred = null; const b = document.getElementById('bInstall'); if (b) b.style.display = 'none'; say('📲 설치됐어요! 홈 화면의 팟 게임 아이콘으로 열어요'); });
   function say(t) {
     if (typeof toast === 'function') { try { toast(t); return; } catch (e) { } }
     alert(t);

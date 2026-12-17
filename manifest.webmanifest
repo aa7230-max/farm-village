@@ -1,6 +1,6 @@
 {
-  "name": "팜게임 — 마을을 지켜라",
-  "short_name": "팜게임",
+  "name": "POT GAME · 팟 게임",
+  "short_name": "팟 게임",
   "description": "커플·친구와 함께 마을을 지키고 번성시키는 3D 게임 · 1:1 마법 배틀",
   "lang": "ko",
   "start_url": "./index.html?src=app",

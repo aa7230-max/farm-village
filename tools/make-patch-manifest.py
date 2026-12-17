@@ -32,7 +32,7 @@ ROOT_FILES = [
     "version.json",
     "integrations.js",
 ]
-CODE_EXT = {".html", ".js", ".mjs", ".css", ".json", ".webmanifest"}
+CODE_EXT = {".html", ".js", ".mjs", ".css", ".json", ".webmanifest", ".svg"}
 SCAN_DIRS = ["battle", "titan", "vendor", "assets"]
 SKIP_DIR_NAMES = {"node_modules", ".git", "__pycache__"}
 # 큰 파일이 들어 있는 폴더 — 코드가 아니라 모델·그림·음원이라 패치에 넣지 않아요
@@ -50,8 +50,8 @@ def wanted(rel: str) -> bool:
     # vendor 는 *.js 만 (나머지 없는 편이지만 확실히)
     if rel.startswith("vendor/") and ext not in {".js", ".mjs"}:
         return False
-    # assets 는 *.js 만 (그림·모델은 APK 에 그대로)
-    if rel.startswith("assets/") and ext != ".js":
+    # assets 는 *.js 만 (그림·모델은 APK 에 그대로). 단 POT GAME 표지 SVG는 핫패치로 교체해요
+    if rel.startswith("assets/") and ext != ".js" and rel != "assets/cover/pot-game-cover.svg":
         return False
     return True
 

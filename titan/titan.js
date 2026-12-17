@@ -1,12 +1,12 @@
-/* 팜게임 · 거인 진격 (스토리 스테이지)
+/* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.35';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.35';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.35';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.35';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.35';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.35';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.36';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.36';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.36';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.36';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.36';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.36';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -322,7 +322,7 @@ if (charStyle() === 'line') {   // ✏️ 라인 졸라맨 + 쌍칼 유지, 망�
   playerMesh.procedural.forEach((o) => { o.visible = false; });
   playerMesh.body.add(line); playerMesh.line = line;
 }
-/* 기본 팜게임 캐릭터 동기화: 같은 PLAYER_FBX·직업·색(profile)을 그대로 가져와요.
+/* 기본 팟 게임 캐릭터 동기화: 같은 PLAYER_FBX·직업·색(profile)을 그대로 가져와요.
    로딩 실패 시 위 절차적 병사로 자동 대체돼 게임이 멈추지 않아요. */
 (function loadFarmCharacter() {
   if (charStyle() === 'line') return;   // 라인 모드에서는 모델을 안 불러와 가볍게
@@ -349,7 +349,7 @@ if (charStyle() === 'line') {   // ✏️ 라인 졸라맨 + 쌍칼 유지, 망�
         o.material = mats.map((m) => { const c = m.clone(); if (c.color) c.color.multiply(tint); c.side = THREE.DoubleSide; return c; });
         if (!Array.isArray(o.material) || o.material.length === 1) o.material = o.material[0];
       });
-      // 직업 장비(팜게임 gear 축약) + 거인 방어 망토/가스통/쌍칼은 함께 유지
+      // 직업 장비(팟 게임 gear 축약) + 거인 방어 망토/가스통/쌍칼은 함께 유지
       const gearMat = mat(profile.cls === 'mage' ? 0x4b3f9e : profile.cls === 'archer' ? 0x3f7d3a : 0xc9d3df);
       if (profile.cls === 'mage') {
         const hat = new THREE.Mesh(new THREE.ConeGeometry(.58, 1.15, 12), gearMat); hat.position.y = 2.72; farm.add(hat);

@@ -164,7 +164,7 @@ export const DOMAIN_ULT = {
    기: 시작50, 자연회복0, 모으기25/s(모험 1칸/s) — 모으는 동안이 빈틈이라 위치·결계 타이밍이 전략.
    풀충전(기100)에서는 비싼 스킬도 종류를 바꿔 연속 3번 쓸 수 있어요(한 번마다 기가 100→67→33→0으로 줄고, 영역전개는 풀충전 전체를 써요). */
 /* 🔟 핵심 스킬 14종 — 번호 음성 명령 중심(0~13번). 이름으로도 불러요.
-   Small Magic 연출 원리(모으기·던지기·소용돌이·베기 궤적·창 던지기)를 팜게임식으로 재해석. */
+   Small Magic 연출 원리(모으기·던지기·소용돌이·베기 궤적·창 던지기)를 팟 게임식으로 재해석. */
 export const RUNE_BEAM = {
   key: 'runebeam', kr: '룬 빔', krShort: '룬 빔', em: '🔮', kind: 'runebeam',
   dmg: 70, splash: 7.5, bld: 2.1, cd: 9, ki: 55, speed: 0, size: 2.0, col: 0xd6b8ff, glow: 0x8a5cff, range: 64,
