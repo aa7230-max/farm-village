@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.62';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.63';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -111,7 +111,7 @@ export function createVfx(THREE, scene, opts = {}) {
   /* 🤫 조용한 조절(화면 효과 밀도): quiet 입자·섬광·메시 이펙트 상한을 낮춰 시끄럽지 않게 */
   let calm = 'normal'; try { const v = localStorage.getItem('mb-calm'); if (['quiet','normal','flashy'].includes(v)) calm = v; } catch (e) {}
   let lineMode = false; try { lineMode = localStorage.getItem('farm-char-style') !== 'sward'; } catch (e) {}
-  const calmMul = () => (calm === 'quiet' ? 0.45 : calm === 'flashy' ? 1.25 : 1) * (lineMode ? 1.55 : 1);   // ✏️ 라인 모드: 캐릭터가 가벼운 만큼 입자·섬광을 더 화려하게(상한은 calmMul로 함께 관리)
+  const calmMul = () => (calm === 'quiet' ? 0.4 : calm === 'flashy' ? 1.1 : 0.85) * (lineMode ? 1.15 : 1);   // v63 파티클 정리 — 깔끔하게   // ✏️ 라인 모드: 캐릭터가 가벼운 만큼 입자·섬광을 더 화려하게(상한은 calmMul로 함께 관리)
   /* 🌑 노출 캡(v49): 가산 블렌딩 이펙트가 겹치면 화면 전체가 하얗게 날아가 캐릭터·맵이 안 보여요.
      밝기 배율을 조용히/보통/화려하게와 접근성 '번쩍임 끄기'에 연동해 모든 섬광·라이트·입자에 상한을 걸어요. */
   let _flashOffCache = { t: 0, v: false };
@@ -123,8 +123,8 @@ export function createVfx(THREE, scene, opts = {}) {
     _flashOffCache = { t: now, v };
     return v;
   };
-  const fxAlpha = () => (flashOff() ? 0.3 : calm === 'quiet' ? 0.5 : calm === 'flashy' ? 0.92 : 0.72);   // 가산 이펙트 알파 배율 상한
-  const lightCap = () => (flashOff() ? 2.2 : calm === 'quiet' ? 3.2 : calm === 'flashy' ? 7.5 : 5.2);   // 점광원 세기 상한
+  const fxAlpha = () => (flashOff() ? 0.25 : calm === 'quiet' ? 0.42 : calm === 'flashy' ? 0.75 : 0.55);   // v63 밝기 하향 — 정신없지 않게   // 가산 이펙트 알파 배율 상한
+  const lightCap = () => (flashOff() ? 1.8 : calm === 'quiet' ? 2.6 : calm === 'flashy' ? 5.5 : 3.8);   // v63 점광원도 낮춤   // 점광원 세기 상한
   const Q0 = Q; let frameEma = 16, qCool = 0;   // 프레임이 느려지면 자동으로 품질을 낮춰요               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
   const owned = [];                         // dispose 대상(공유 기하·재질)
@@ -391,8 +391,8 @@ export function createVfx(THREE, scene, opts = {}) {
     for (let i = 0; i < (Q ? 6 : 3); i++) { const a = (i / 6) * TAU; meshFx(G.crescent, { color: i % 2 ? 0xffffff : color, opacity: 0.9 }, pos.clone().add(new THREE.Vector3(Math.cos(a) * scale, 0.7, Math.sin(a) * scale)), { scale: 0.35 * scale, grow: 0.4 * scale, dur: 0.45, spin: 6 }); }
     // 9 아지랑이 왜곡 링 (보통 품질 이상만 — 패드 가볍게)
     if (Q >= 1) meshFx(G.thinRing, { color: 0xffffff, opacity: 0.22 }, pos.clone().setY(0.5), { flat: true, scale: 1.1 * scale, grow: 0.8 * scale, dur: 0.8, spin: 1.2 });
-    spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 2.0 * scale, a: 0.34, bounce: false, shrink: -0.4 });   // 🌑 코어 축소
-    const n = Math.round((Q >= 2 ? 30 : Q ? 22 : 12) * (calm === 'quiet' ? 0.5 : calm === 'flashy' ? 1 : 0.8));   // 🔥 불 튀기기 — 크고 많이, 주황·금·흰 불티가 확 튀어요
+    spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.35, s: 1.2 * scale, a: 0.2, bounce: false, shrink: -0.4 });   // 🌑 코어 축소
+    const n = Math.round((Q >= 2 ? 20 : Q ? 14 : 8) * (calm === 'quiet' ? 0.5 : calm === 'flashy' ? 1 : 0.8));   // 🔥 불 튀기기 — 크고 많이, 주황·금·흰 불티가 확 튀어요
     for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2); spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.1 * scale, rnd(0.1, 0.9), Math.sin(a) * 1.1 * scale)), (skin ? [skin.base, skin.hi, skin.accent, 0xffffff] : [0xff5a1e, 0xffa02e, 0xffd23e, 0xffffff])[i % 4], { vx: Math.cos(a) * rnd(3.5, 6.5), vy: rnd(2.5, 5.5), vz: Math.sin(a) * rnd(3.5, 6.5), g: 4.5, life: rnd(0.5, 0.95), s: rnd(0.4, 0.75), bounce: true }); }
     for (let i = 0; i < (Q ? 10 : 5); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-1, 1) * scale, rnd(0.2, 1.4), rnd(-1, 1) * scale)), i % 2 ? (skin ? skin.base : 0xff7a1e) : (skin ? skin.hi : 0xffc23e), { vx: rnd(-0.8, 0.8), vy: rnd(2, 4), vz: rnd(-0.8, 0.8), g: -0.6, life: rnd(0.8, 1.4), s: rnd(0.3, 0.55), bounce: false });   // 솟구치는 불씨
     pixelFx(pos, color, mode, scale);
@@ -451,15 +451,15 @@ export function createVfx(THREE, scene, opts = {}) {
   }
   function explosion(pos, color = 0xffb066, power = 1) {
     flashLight(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), color, 9 * power, 18 * power, 0.32);
-    burst(pos, color, Math.round(22 * power), power);
+    burst(pos, color, Math.round(14 * power), power);
     for (let i = 0; i < Math.round((Q ? 14 : 8) * power); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-0.6,0.6)*power, rnd(0.2,1)*power, rnd(-0.6,0.6)*power)), [0xff5a1e,0xffa02e,0xffd23e][i%3], { vx: rnd(-5,5)*power, vy: rnd(3,7)*power, vz: rnd(-5,5)*power, g: 5, life: rnd(0.5,1), s: rnd(0.35,0.7), bounce: true });   // 🔥 폭발 불티
-    burst(pos, 0xffffff, Math.round(7 * power), power * 0.8);
+    burst(pos, 0xffffff, Math.round(4 * power), power * 0.8);
     meshFx(G.sphere, { color, opacity: 0.55 }, pos, { scale: 0.4 * power, grow: 2.2 * power, dur: 0.28 });
     ring(pos, color, 3.4 + 3.6 * power, 0.62);
     ring(pos, 0xffffff, 2.2 + 2.6 * power, 0.45);   // 이중 충격파
     if (Q >= 1) {   // ✨ 보통 품질부터: 하얀 충격파 + 빛기둥 (풀·동시 상한 안에서만)
       meshFx(G.thinRing, { color: 0xffffff, opacity: 0.75 }, pos.clone().setY(0.12), { flat: true, scale: 0.5, grow: 3.6 * power, dur: 0.36 });
-      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.34, s: 2.4 * power, a: 0.4, bounce: false, shrink: -0.3 });   // 🌑 노출 캡
+      spark(pos.clone().setY(pos.y + 0.9), color, { g: 0, life: 0.34, s: 1.5 * power, a: 0.24, bounce: false, shrink: -0.3 });   // 🌑 노출 캡
     }
     if (Q >= 2) {
       // ✨ 고화질: 하얀 충격파 고리 + 솟구치는 빛기둥 + 천천히 떠오르는 불씨
