@@ -6,17 +6,18 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.38';
-import { createVoice } from './voice.js?v=2026.12.17.38';
-import { createVfx } from './vfx.js?v=2026.12.17.38';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.38';
-import { createHands } from './gesture.js?v=2026.12.17.38';
-import { Sfx } from './audio.js?v=2026.12.17.38';
-import { createCompass } from './radar.js?v=2026.12.17.38';
-import { createAtmos } from './atmos.js?v=2026.12.17.38';
-import { createWeaveHands } from './weave.js?v=2026.12.17.38';
-import { createNoTouch } from './notouch.js?v=2026.12.17.38';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.38';
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.39';
+import { createVoice } from './voice.js?v=2026.12.17.39';
+import { createVfx } from './vfx.js?v=2026.12.17.39';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.39';
+import { createHands } from './gesture.js?v=2026.12.17.39';
+import { Sfx } from './audio.js?v=2026.12.17.39';
+import { createCompass } from './radar.js?v=2026.12.17.39';
+import { createAtmos } from './atmos.js?v=2026.12.17.39';
+import { createWeaveHands } from './weave.js?v=2026.12.17.39';
+import { createNoTouch } from './notouch.js?v=2026.12.17.39';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.17.39';
+import { createLineFoe } from './linefoe.js?v=2026.12.17.39';   // ✏️ 라인 적(귀 없는 오리지널 상대)
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1686,6 +1687,7 @@ function applyStage(){
     B.foeParts.runes.material.color.setHex(f.sun);
     B.foeParts.sun.scale.setScalar(1+((st-1)%STAGE_FORMS.length)*0.12);
   }
+  if(B.lineMode){const nm2=el('mb-top')?.querySelector('.mb-hpwrap.e .mb-name');if(nm2)nm2.textContent=`${f.em} ${st}단계 ${f.name}`;B.hudDirty=true;return;}   // ✏️ 라인 적은 실루엣 그대로, 단계는 색·크기만
   if(B.stageDecor){B.bot.remove(B.stageDecor);}
   const g=new THREE.Group();B.stageDecor=g;
   const mat=new THREE.MeshLambertMaterial({color:f.robe,emissive:f.sun,emissiveIntensity:0.18});
@@ -2580,13 +2582,17 @@ export async function open(opts = {}) {
   B.skin = buildSkinOverlay(); if (!B.lineMode) B.hero.add(B.skin);
   B.scene.add(B.hero);
 
-  B.bot = mkHero();
-  const foeTop = new THREE.Box3().setFromObject(B.bot).max.y || 1.4;   // 모델 키(뿔·망토 높이를 맞춰요)
-  B.enemy = mkUnit(B.bot, 0.5, -SPAWN_Z, CFG.botHp, B.enemyCls);
   const foeCol = B.net ? PLAYER_COL[(B.net.peerColor | 0) % PLAYER_COL.length] : 0xff5d5d;
-  tintHero(B.bot, foeCol, B.net ? foeCol : 0xff4d4d, 0.5);
-  addGear(B.bot, B.enemyCls, B.net ? foeCol : 0x8a3a5a, true);
-  if (!B.net) addFoeLook(B.bot, B.enemyCls, foeTop);
+  // ✏️ 라인 모드 상대: 피츄 같은 모델 대신 귀 없는 오리지널 라인 캐릭터(표정 다르게). 뮤즈 캐릭터는 그대로.
+  B.bot = B.lineMode ? createLineFoe(THREE, 'rival', foeCol) : mkHero();
+  const foeTop = new THREE.Box3().setFromObject(B.bot).max.y || 1.4;
+  B.enemy = mkUnit(B.bot, 0.5, -SPAWN_Z, CFG.botHp, B.enemyCls);
+  if (B.lineMode) { if (!B.net) B.foeParts = B.bot.userData.foeParts; }
+  else {
+    tintHero(B.bot, foeCol, B.net ? foeCol : 0xff4d4d, 0.5);
+    addGear(B.bot, B.enemyCls, B.net ? foeCol : 0x8a3a5a, true);
+    if (!B.net) addFoeLook(B.bot, B.enemyCls, foeTop);
+  }
   applyStage();
   if (B.practice && !B.net) B.bot.scale.setScalar(1.35);   // 🎯 연습장 표적 = 태양 머리 거인처럼 크게
   B.scene.add(B.bot);
@@ -5688,7 +5694,8 @@ function step(dt) {
   else if (isTired(E)) { B.bot.rotation.x = lerp(B.bot.rotation.x, 0.32 + Math.sin(performance.now() / 130) * 0.05, Math.min(1, dt * 10)); B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); }
   else { B.bot.rotation.z = lerp(B.bot.rotation.z, 0, dt * 6); B.bot.rotation.x = lerp(B.bot.rotation.x, clamp((E.kvY || 0) * 0.05, -0.5, 0.5), dt * 8); }
 
-  stepFighterAnim(P, B.hero, dt); stepFighterAnim(E, B.bot, dt);   // 🐾 양쪽 다 부위 따라오기·찌그러짐·숨쉬기
+  stepFighterAnim(P, B.hero, dt); stepFighterAnim(E, B.bot, dt);
+  if (B.bot && B.bot.userData.tick) B.bot.userData.tick(performance.now() / 1000, E.hitT > 0.1);   // ✏️ 피격 선 흔들림   // 🐾 양쪽 다 부위 따라오기·찌그러짐·숨쉬기
   if (!B.over && !B.practice && !netOn()) safe('bot', () => botThink(dt));
   // 날 때도 그림자·발밑 고리는 땅에 남겨요 (높이를 눈으로 알 수 있게)
   for (const r of [B.hero, B.bot]) {

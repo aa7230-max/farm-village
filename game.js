@@ -1271,7 +1271,14 @@ function makeEnemyAura(kind, boss, scale) {
   if (!enemyRingGeo) enemyRingGeo = new THREE.RingGeometry(.72, .86, 36);
   const col = boss ? 0xff5a8a : ((ENEMY_TRAIT[kind] || {}).col || 0xffffff);
   const ring = new THREE.Mesh(enemyRingGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: boss ? .72 : .34, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = .045; ring.scale.setScalar(scale * .62); world.add(ring); return ring;
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .045; ring.scale.setScalar(scale * .62); world.add(ring);
+  // ✏️ 해칭 그림자 — 적 발밑 빗금 선(만화책 그림자), 공유 도형·재질 1개
+  if (!makeEnemyAura._hatchGeo) { makeEnemyAura._hatchGeo = new THREE.PlaneGeometry(.07, 1); makeEnemyAura._hatchMat = new THREE.MeshBasicMaterial({ color: 0x17110d, transparent: true, opacity: .4, depthWrite: false, side: THREE.DoubleSide }); }
+  const hatch = new THREE.Group();
+  for (let i = -3; i <= 3; i++) { const h = new THREE.Mesh(makeEnemyAura._hatchGeo, makeEnemyAura._hatchMat); h.position.set(i * .18, 0, 0); h.rotation.z = .6; h.scale.y = 1.15 - Math.abs(i) * .15; hatch.add(h); }
+  hatch.rotation.x = -Math.PI / 2; hatch.position.y = .03; hatch.scale.setScalar(scale * .62);
+  ring.add ? null : null; hatch.userData.followRing = ring; world.add(hatch); ring.userData.hatch = hatch;
+  return ring;
 }
 /* ☀️ Small Magic풍 재해석 — 보스=태양 머리 거인, 정예=마법사 (절차적 부위만, 가볍게) */
 const _partGeo = {};
@@ -1382,7 +1389,7 @@ function stepAnim(m, dt) {
   tx.repeat.x = m.face > 0 ? 1 / n : -1 / n;
 }
 function removeMon(m) {
-  world.remove(m.obj); if (m.parts) world.remove(m.parts); if (m.obj.material) m.obj.material.dispose(); if (m.mx) m.mx.stopAllAction(); world.remove(m.shadow); if (m.aura) { world.remove(m.aura); m.aura.material.dispose(); }
+  world.remove(m.obj); if (m.parts) world.remove(m.parts); if (m.obj.material) m.obj.material.dispose(); if (m.mx) m.mx.stopAllAction(); world.remove(m.shadow); if (m.aura) { if (m.aura.userData.hatch) world.remove(m.aura.userData.hatch); world.remove(m.aura); m.aura.material.dispose(); }
   if (m.texs) { m.texs.forEach(t => t.dispose()); m.texs = null; }
   const i = mons.indexOf(m); if (i >= 0) mons.splice(i, 1);
   if (m.themeBoss) eclipseTarget = 0;
@@ -2110,7 +2117,8 @@ function updMon(m, dt) {
   if (o.center) o.center.set(.5, 0); o.position.y = (m.fly ? m.fly : .09) - (m.padY || 0); m.shadow.position.set(o.position.x, .02, o.position.z);   // 발이 땅에 붙도록 기준점을 아래로   // 날개 있는 몬스터만 떠 있어요
   if (m.spinV) { m.spinA = (m.spinA || 0) + m.spinV * dt; m.spinV *= Math.pow(.04, dt); if (Math.abs(m.spinV) < .4) { m.spinV = 0; m.spinA = 0; } if (o.material && 'rotation' in o.material) o.material.rotation = m.spinA; }
   if (m.parts) { m.parts.position.set(o.position.x, o.position.y, o.position.z); m.parts.rotation.y = Math.atan2(px - o.position.x, pz - o.position.z) + (m.spinA || 0); if (m.parts.userData.sun) m.parts.userData.sun.rotation.z = gameT * .35; if (m.parts.userData.orb) m.parts.userData.orb.position.y = (m.baseScale || 2) * .72 + Math.sin(gameT * 2.4 + m.ph) * .08; m.parts.visible = !m.dead; }
-  if (m.aura) { m.aura.position.set(o.position.x, .045, o.position.z); const pulse = 1 + Math.sin(gameT * (m.windup > 0 ? 18 : 5) + m.ph) * (m.windup > 0 ? .16 : .05); m.aura.scale.setScalar((m.baseScale || 3) * .62 * pulse); m.aura.material.opacity = m.dead ? 0 : (m.windup > 0 ? .9 : (m.elite || m.boss ? .68 : .3)); }
+  if (m.lineHit > 0) { m.lineHit = Math.max(0, m.lineHit - dt * 3.2); if (o.material && o.material.rotation !== undefined) o.material.rotation = Math.sin(gameT * 46 + m.ph) * .09 * m.lineHit; o.rotation.z = Math.sin(gameT * 40 + m.ph) * .05 * m.lineHit; }   // ✏️ 선 흔들림
+  if (m.aura) { m.aura.position.set(o.position.x, .045, o.position.z); const pulse = 1 + Math.sin(gameT * (m.windup > 0 ? 18 : 5) + m.ph) * (m.windup > 0 ? .16 : .05); m.aura.scale.setScalar((m.baseScale || 3) * .62 * pulse); m.aura.material.opacity = m.dead ? 0 : (m.windup > 0 ? .9 : (m.elite || m.boss ? .68 : .3)); if (m.aura.userData.hatch) { m.aura.userData.hatch.position.set(o.position.x, .03, o.position.z); m.aura.userData.hatch.visible = !m.dead; } }
   if (m.parts && m.parts.userData.flameRing) m.parts.userData.flameRing.rotation.z = gameT * 1.4;
   if (m.rise !== undefined && m.rise < 1 && !m.dead) {   // 🌑 땅에서 솟아오르는 등장 (이 동안 공격 안 함)
     m.rise = Math.min(1, m.rise + dt / 2.2);
@@ -2223,7 +2231,7 @@ function hitEnemy(m, dmg, opt) {
   if (m.mirror) { if (guestMode() && m.nid) netSend('hit', { id: m.nid, d: Math.max(1, Math.round(dmg)) }); return; }
   opt = opt || {};
   const o = m.obj, d = Math.hypot(o.position.x - px, o.position.z - pz) || 1;
-  m.hp -= dmg; m.flash = .14;
+  m.hp -= dmg; m.flash = .14; m.lineHit = 1;   // ✏️ 피격 선 흔들림
   if (opt.slow) m.slow = opt.slow;
   const kb = (opt.kb !== undefined ? opt.kb : .5) * (1 + Math.min(1.6, dmg / 22)) * (m.boss ? .3 : 1);   // 세면 멀리 날아가요
   m.spinV = (m.spinV || 0) + (5 + Math.min(16, dmg * .8)) * (Math.random() < .5 ? -1 : 1) * (m.boss ? .35 : 1);   // 🌀 빙글빙글
@@ -3692,7 +3700,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.38');
+      const mod = await import('./battle/voice.js?v=2026.12.17.39');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3896,7 +3904,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.38');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.39');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5800,7 +5808,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.38';
+const APP_VERSION = '2026.12.17.39';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
