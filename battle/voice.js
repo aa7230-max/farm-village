@@ -4,8 +4,8 @@
    켤 때 마이크 권한을 명시적으로 요청하고, 거부·미지원이면 이유와 해결법을 알려요. */
 
 export const VOICE_ALIASES = {
-  fire: ['화염구', '화염', '불꽃', '불덩이', '파이어', '불꽂', '불꽃아', '불'],
-  frost: ['서리 창', '서리창', '서리', '얼음 창', '얼음창', '얼음', '어름', '얼름'],
+  fire: ['화염구', '화염', '불꽃', '불덩이', '파이어', '불꽂', '불꽃아', '불꼿', '화연', '불'],
+  frost: ['서리 창', '서리창', '서리', '얼음 창', '얼음창', '얼음', '어름', '얼름', '얼은', '서리짱'],
   meteor: ['유성 낙하', '유성', '운석', '별똥별', '운색', '운석아'],
   volley: ['삼연사', '연사', '화살 세 발'],
   rain: ['화살비', '화살 비'],
@@ -13,14 +13,14 @@ export const VOICE_ALIASES = {
   wave: ['검기', '초승달'],
   whirl: ['회오리 베기', '회오리'],
   slam: ['대지 강타', '강타', '내려찍기'],
-  blackhole: ['블랙홀', '블랙 홀', '블렉홀', '검은 구멍', '검정 구멍'],
+  blackhole: ['블랙홀', '블랙 홀', '블렉홀', '블랙콜', '검은 구멍', '검정 구멍'],
   voidgrip: ['공허의 움켜쥠', '움켜쥐어', '움켜쥠', '움켜줘', '움켜쥐', '거대한 팔', '공허의 손', '공허'],
   kon: ['차원 여우', '여우 소환', '물어버려', '콘', '콩', '여우'],
-  sinkhole: ['싱크홀', '싱크 홀', '씽크홀', '소용돌이 구멍', '바닥 구멍', '구멍으로 떨어져'],
+  sinkhole: ['싱크홀', '싱크 홀', '씽크홀', '싱크콜', '소용돌이 구멍', '바닥 구멍', '구멍으로 떨어져'],
   bigslash: ['크게 베어', '베어버려', '네 조각', '사등분', '베기', '배기', '베어', '배어'],
-  dash: ['대쉬해줘', '대쉬', '대시', '대쉬해', '피하기', '피해줘'],
-  barrier: ['완전 결계', '완전결계', '결계 쳐', '결계'],
-  domain: ['영역전개', '영역 전개'],
+  dash: ['대쉬해줘', '대쉬', '대시', '대쉬해', '대씨', '피하기', '피해줘'],
+  barrier: ['완전 결계', '완전결계', '결계 쳐', '결계', '결게', '완전결게'],
+  domain: ['영역전개', '영역 전개', '영역전게', '영역전개해', '영역'],
   slow: ['슬로우', '슬로', '실로우', '슬로모션', '느리게'],
   aptdrop: ['아파트 낙하', '아파트 떨어져', '아파트'],
   tidal: ['차원 파도', '물 회오리', '파도'],
@@ -28,36 +28,77 @@ export const VOICE_ALIASES = {
   firewave: ['화염 파도', '불 파도', '화염 물결'],
   terra: ['지형 가르기', '땅 가르기', '지형', '홍해'],
 };
-const norm = (s) => String(s || '').replace(/[\s.,!?~]/g, '').toLowerCase().replace(/(해줘|해라|스킬|공격|발동|써줘|써라|아|야)$/, '');
-
-/** 인식 문장에서 스킬 키 찾기 — 긴 별칭부터(예: '화살비'가 '화살'보다 먼저) */
-const NUM_WORDS = { '1': 0, '일': 0, '하나': 0, '첫': 0, '2': 1, '이': 1, '둘': 1, '두': 1, '3': 2, '삼': 2, '셋': 2, '세': 2, '4': 3, '사': 3, '넷': 3, '네': 3, '5': 4, '오': 4, '다섯': 4, '6': 5, '육': 5, '여섯': 5, '7': 6, '칠': 6, '일곱': 6, '8': 7, '팔': 7, '여덟': 7 };
+export const VOICE_LABEL = { barrier:'0번 완전 결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 룬 빔', firewave:'12번 화염 파도', terra:'13번 지형 가르기', domain:'영역전개', dash:'대쉬', slow:'슬로우' };
+const norm = (s) => {
+  let t = String(s || '').normalize('NFKC').replace(/[\s.,!?~·…"'“”‘’()[\]]/g, '').toLowerCase();
+  t = t.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 65248));
+  for (let i = 0; i < 3; i++) t = t.replace(/(해주세요|해줘요|해줘|해라|해요|스킬|공격|발동|써줘|써라|입니다|이에요|예요|요|아|야)$/, '');
+  return t;
+};
+const TEN_KEYS = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
+/* 한국어 숫자: 한자음·고유어·붙여 말하기 + 자주 나는 오인식 변형.
+   단독 한 글자(일/이/사/오…)는 문장 전체가 그 말일 때만 높은 점수, '번'이 붙으면 확정 점수. */
+const NUM_FORMS = [
+  [13,['십삼','열셋','13']],[12,['십이','열둘','12']],[11,['십일','열하나','11']],[10,['십','열','10']],
+  [9,['아홉','구']],[8,['여덟','팔']],[7,['일곱','칠']],[6,['여섯','육','륙']],[5,['다섯','오']],
+  [4,['넷','네','사']],[3,['셋','세','삼','상']],[2,['둘','두','이']],[1,['하나','한','일']],[0,['영','공','빵','0']],
+];
+const NUM_MISHEAR = { '십삼번':13,'시삼번':13,'십싼번':13,'십이번':12,'시이번':12,'십일번':11,'시일번':11,'십번':10,'열번':10,'구번':9,'아홉번':9,'팔번':8,'여덟번':8,'칠번':7,'일곱번':7,'육번':6,'여섯번':6,'오번':5,'다섯번':5,'사번':4,'넷번':4,'삼번':3,'상번':3,'셋번':3,'이번':2,'둘번':2,'일번':1,'하나번':1,'영번':0,'공번':0 };
+function editDist(a,b){ const m=a.length,n=b.length; if(Math.abs(m-n)>2)return 9; const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]); for(let j=0;j<=n;j++)d[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[m][n]; }
+/** 한 후보 문장의 명령 점수 목록 — 정확 일치 > 번호+번 > 포함 > 유사 발음 순 */
+export function scoreVoiceText(text, allowedKeys = null) {
+  const t = norm(text); if (!t) return [];
+  const out = new Map();
+  const add = (key, score, why) => { if (allowedKeys && !allowedKeys.includes(key)) return;
+    const prev = out.get(key); if (!prev || score > prev.score) out.set(key, { key, score, why, label: VOICE_LABEL[key] || key }); };
+  const keyOfNum = (n) => n === 0 ? 'barrier' : TEN_KEYS[n - 1];
+  // 오인식 통째 사전 (예: 상번→3번, 시삼번→13번)
+  for (const [form, n] of Object.entries(NUM_MISHEAR)) if (t === form || t.startsWith(form)) add(keyOfNum(n), 105, '번호 오인식 보정');
+  // 숫자+번/뻔/본/펀 (붙여 말하기 포함)
+  const bun = t.match(/(13|12|11|10|[0-9]|십삼|열셋|십이|열둘|십일|열하나|십|열|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|륙|오|사|삼|상|이|일|영|공)(?:번|뻔|본|펀|번이|번째)/);
+  if (bun) { const form = NUM_FORMS.find(([,fs]) => fs.includes(bun[1])); const n = /^\d+$/.test(bun[1]) ? +bun[1] : (bun[1]==='상' ? 3 : form && form[0]);
+    if (n != null && n >= 0 && n <= 13) add(keyOfNum(n), 100, '번호+번'); }
+  // 숫자만 말한 경우: 전체가 숫자일 때만 (부분 인식 조기 발동용, 단독 한 글자는 조금 낮게)
+  for (const [n, forms] of NUM_FORMS) for (const f of forms) {
+    if (t === f) add(keyOfNum(n), f.length >= 2 || /^\d+$/.test(f) ? 90 : 84, '숫자만');
+    else if (t === f + '번') add(keyOfNum(n), 100, '번호+번');
+  }
+  // 스킬 이름 별칭
+  for (const [key, aliases] of Object.entries(VOICE_ALIASES)) for (const a0 of aliases) {
+    const a = norm(a0); if (!a) continue;
+    if (t === a) add(key, 95, '이름 정확');
+    else if (t.includes(a)) add(key, 78 + Math.min(14, a.length * 2), '이름 포함');
+    else if (a.length >= 3) { const d = editDist(t, a);
+      if (d === 1) add(key, 68, '유사 발음');
+      else if (d === 2 && a.length >= 5) add(key, 56, '유사 발음(2)');
+      else if (t.length > a.length) { // 문장 속 한 글자 틀린 별칭 찾기
+        for (let i = 0; i + a.length <= t.length; i++) if (editDist(t.slice(i, i + a.length), a) === 1) { add(key, 64, '문장 속 유사 발음'); break; } }
+    }
+  }
+  return [...out.values()].sort((a,b) => b.score - a.score);
+}
+/** 후보 5개 전부 점수화해 가장 그럴듯한 명령 선택. 애매하면 ambiguous=true(발동 금지, 표시만) */
+export function parseVoiceCandidates(cands, allowedKeys = null) {
+  const list = (Array.isArray(cands) ? cands : [cands]).map((c) =>
+    typeof c === 'string' ? { text: c, confidence: 0 } : { text: String(c?.text ?? c?.transcript ?? ''), confidence: +c?.confidence || 0 }).filter((c) => c.text.trim());
+  const best = new Map();
+  list.forEach((c, rank) => {
+    for (const hit of scoreVoiceText(c.text, allowedKeys)) {
+      const score = hit.score + Math.max(0, 4 - rank) * 1.5 + Math.min(1, Math.max(0, c.confidence)) * 6;
+      const prev = best.get(hit.key);
+      if (!prev || score > prev.score) best.set(hit.key, { ...hit, score: Math.round(score * 10) / 10, text: c.text.trim(), rank });
+    }
+  });
+  const ranked = [...best.values()].sort((a,b) => b.score - a.score);
+  if (!ranked.length) return { key: null, score: 0, text: list[0]?.text || '', ambiguous: false, ranked: [] };
+  const top = ranked[0], second = ranked[1];
+  const ambiguous = !!second && top.score < 92 && (top.score - second.score) < 7;
+  return { ...top, ambiguous, second: second || null, ranked };
+}
 export function matchVoiceSkill(text, allowedKeys = null) {
-  const t = norm(text);
-  if (!t) return null;
-  // 🔢 번호 명령: '1번'~'10번' → 핵심 스킬 10종 (번호가 이름보다 우선, 오인식 방지)
-  const TEN_KEYS = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
-  const KNUM = { 영:0, 열셋:13, 십삼:13, 열둘:12, 십이:12, 열하나:11, 십일:11, 열:10, 십:10, 아홉:9, 구:9, 여덟:8, 팔:8, 일곱:7, 칠:7, 여섯:6, 육:6, 다섯:5, 오:5, 넷:4, 사:4, 셋:3, 삼:3, 둘:2, 이:2, 하나:1, 일:1 };
-  // '번'이 뻔/본/번요로 들리거나, 숫자만 말해도(부분 인식) 한 번에 잡아요
-  const num = t.match(/(?:^|[^0-9])(13|12|11|10|[0-9]|열셋|십삼|열둘|십이|열하나|십일|열|십|아홉|여덟|일곱|여섯|다섯|하나|넷|셋|둘|구|팔|칠|육|오|사|삼|이|일|영)(?:번|뻔|본|번요|번이요)?(?:$|해|써|공격|스킬)/) || t.match(/(13|12|11|10|[0-9]|열셋|십삼|열둘|십이|열하나|십일|아홉|여덟|일곱|여섯|다섯)(?:번|뻔|본)/);
-  if (num) {
-    const n = /^\d+$/.test(num[1]) ? +num[1] : KNUM[num[1]];
-    const key = n === 0 ? 'barrier' : TEN_KEYS[n - 1];
-    if (key && (!allowedKeys || allowedKeys.includes(key))) return key;
-  }
-  const pairs = [];
-  for (const [key, aliases] of Object.entries(VOICE_ALIASES)) {
-    if (allowedKeys && !allowedKeys.includes(key)) continue;
-    for (const a of aliases) pairs.push([norm(a), key]);
-  }
-  pairs.sort((a, b) => b[0].length - a[0].length);
-  for (const [a, key] of pairs) if (a && t.includes(a)) return key;
-  // 🎧 유사 발음 보정 — 한 글자 틀린 인식도 후보로 잡아요(긴 별칭만, 오인식 방지)
-  const dist1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0;
-    while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; } else { if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } }
-    return d + (a.length - i) + (b.length - j) <= 1; };
-  for (const [a, key] of pairs) if (a.length >= 3 && dist1(t, a)) return key;
-  return null;
+  const r = parseVoiceCandidates([text], allowedKeys);
+  return r.key && !r.ambiguous && r.score >= 56 ? r.key : null;
 }
 
 const isWebView = () => /; wv\)|WebView/i.test(navigator.userAgent || '');
@@ -71,15 +112,16 @@ const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → �
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
-  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = ''; const lastKeyAt = {}; const firedResults = new Set(); let interimKey = '', interimAt = 0;
+  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = '', lastMatch = null; const lastKeyAt = {}; const firedResults = new Set(); let interimKey = '', interimAt = 0;
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
   let restartWait = 1400;   // 웹 인식 재시작마다 브라우저 띠롱 소리 — 조용하면 간격을 늘려 횟수를 줄여요
   const coolMs = opts.coolMs ?? 1700;   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
-  function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, status, lastError, reason, level, webview: isWebView() }; }
+  function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, lastMatch, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
   function fail(kind, msg) {
+    try { opts.onDuck && opts.onDuck(false); } catch (e) {}
     wantOn = false; on = false; status = kind === 'denied' ? 'denied' : kind === 'unsupported' ? 'unsupported' : 'error';
     lastError = kind;
     if (opts.onError) opts.onError(kind, msg);
@@ -103,22 +145,26 @@ export function createVoice(opts = {}) {
     }
   }
   function handleText(text, isFinal) {
-    const cands = (Array.isArray(text) ? text : [text]).map((x) => String(x || '').trim()).filter(Boolean);
-    if (!cands.length) return;
-    text = cands[0];
-    lastText = text; lastHeardAt = performance.now(); reason = ''; emit();
-    // 후보 5개 전부 검사 — 짧은 명령은 1순위 후보가 틀리는 일이 잦아요
+    const cands = (Array.isArray(text) ? text : [text]).map((x) =>
+      typeof x === 'string' ? { text: x.trim(), confidence: 0 } : { text: String(x?.text ?? x?.transcript ?? '').trim(), confidence: +x?.confidence || 0 }).filter((x) => x.text);
+    if (!cands.length) return false;
+    lastText = cands[0].text; lastHeardAt = performance.now(); reason = '';
     const keys = opts.allowedKeys ? opts.allowedKeys() : null;
-    let key = null;
-    for (const c of cands) { key = matchVoiceSkill(c, keys); if (key) { lastText = c; break; } }
-    if (!key) return;
-    const now = performance.now();
-    // 네이티브 부분인식으로 이미 나간 명령의 최종인식은 버려요 (두 번 발동 방지)
-    if (isFinal && interimKey === key && now - interimAt < 3500) { interimKey = ''; return; }
-    if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) return;   // 같은 명령만 중복 방지, 다른 번호는 바로
+    const r = parseVoiceCandidates(cands, keys);   // 후보 5개 전부 점수화
+    lastMatch = r.key ? { key: r.key, label: r.label, score: r.score, ambiguous: r.ambiguous, text: r.text, why: r.why } : null;
+    if (r.text) lastText = r.text;
+    emit();
+    if (!r.key || r.ambiguous) return false;        // 애매하면 표시만 하고 발동 안 함
+    // 부분 인식은 확실할 때만 조기 발동, 최종 인식은 유사 발음 보정까지 허용
+    if (!isFinal && r.score < 82) return false;
+    if (isFinal && r.score < 56) return false;
+    const key = r.key, now = performance.now();
+    if (isFinal && interimKey === key && now - interimAt < 3500) { interimKey = ''; return true; }
+    if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) return true;
     lastFireAt = now; lastKeyAt[key] = now;
     if (!isFinal) { interimKey = key; interimAt = now; } else interimKey = '';
-    if (opts.onSkill) opts.onSkill(key, text);
+    if (opts.onSkill) opts.onSkill(key, r.text, r);
+    return true;
   }
   function startNative() {
     window.__farmVoiceResult = (text, isFinal) => { if (wantOn) handleText(text, !!isFinal); };
@@ -152,20 +198,13 @@ export function createVoice(opts = {}) {
     rec.maxAlternatives = 5;
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (firedResults.has(i)) continue;   // 같은 발화의 부분→최종 인식은 한 번만
+        if (firedResults.has(i)) continue;
         const r = e.results[i];
-        const text = (r[0] && r[0].transcript || '').trim();
-        if (text) restartWait = 1400;
-        if (text) { lastText = text; emit(); }
-        if (!text) continue;   // 부분 인식(interim)도 명령이면 바로 발동
-        const keys = opts.allowedKeys ? opts.allowedKeys() : null;
-        let key = matchVoiceSkill(text, keys);
-        if (!key && r.length > 1) for (let j = 1; j < r.length && !key; j++) key = matchVoiceSkill(r[j].transcript, keys);
-        if (!key) continue;
-        const now = performance.now();
-        if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) continue;   // 같은 명령만 중복 방지
-        lastFireAt = now; lastKeyAt[key] = now; firedResults.add(i);
-        if (opts.onSkill) opts.onSkill(key, text);
+        const alts = [...r].map((a) => ({ text: (a.transcript || '').trim(), confidence: a.confidence || 0 })).filter((a) => a.text);
+        if (!alts.length) continue;
+        restartWait = 1400;
+        const fired = handleText(alts, !!r.isFinal);
+        if (fired) firedResults.add(i);   // 같은 발화 부분→최종 중복 발동 방지
       }
     };
     rec.onerror = (e) => {
@@ -188,7 +227,7 @@ export function createVoice(opts = {}) {
   async function start() {
     if (!SR && !native) return fail('unsupported', unsupportedMsg());
     if (wantOn) return true;
-    wantOn = true; status = 'requesting'; reason = ''; lastHeardAt = performance.now(); emit();
+    wantOn = true; try { opts.onDuck && opts.onDuck(true); } catch (e) {} status = 'requesting'; reason = ''; lastHeardAt = performance.now(); emit();
     clearInterval(silenceTimer);
     silenceTimer = setInterval(() => { if (wantOn && performance.now() - lastHeardAt > 7000 && !reason) { reason = 'no-speech'; emit(); } }, 1000);
     if (native) return startNative();   // 앱: 네이티브가 RECORD_AUDIO 권한 요청 + 인식
@@ -197,6 +236,7 @@ export function createVoice(opts = {}) {
     return startRec();
   }
   function stop() {
+    try { opts.onDuck && opts.onDuck(false); } catch (e) {}
     wantOn = false; on = false; status = (SR || native) ? 'idle' : 'unsupported'; reason = ''; level = 0; clearInterval(silenceTimer);
     try { native && native.stop(); } catch (e) { }
     try { rec && rec.abort(); } catch (e) { try { rec && rec.stop(); } catch (e2) { } }

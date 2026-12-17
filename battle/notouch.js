@@ -17,6 +17,42 @@ export const NOTOUCH_LABEL = {
 };
 const HOLD = { triangle: 450, circle: 450, cross: 350, clap: 200, spread: 90 };
 
+/** 좌우 손 판정: handedness 신뢰도 + 이전 위치 연속성 + 약한 화면 위치 prior.
+    손이 교차해도 연속성이 정체성을 지키고, 한 손만 보일 때 신뢰도 낮으면 uncertain.
+    list: [{side:'Left'|'Right', score, lm:[{x,y}...]}] (lm은 카메라 원본, 화면은 거울)
+    prev: {Left:{x,y,at}|null, Right:{...}} 화면(거울) 좌표 */
+export function assignHandSides(list, prev = {}, t = 0) {
+  const cands = (list || []).filter((it) => it && it.lm && it.lm.length === 21 && (it.side === 'Left' || it.side === 'Right'))
+    .map((it) => ({ ...it, score: clamp(+it.score || 0, 0, 1), cx: 1 - it.lm[9].x, cy: it.lm[9].y }));
+  if (!cands.length) return { Left: null, Right: null, crossed: false };
+  const scoreFor = (it, side) => {
+    let v = (it.side === side ? it.score : 1 - it.score) * 2.2;
+    const pv = prev[side];
+    if (pv && t - pv.at < 1400) v -= Math.hypot(it.cx - pv.x, it.cy - pv.y) * 2.4;
+    v += (side === 'Right' ? (it.cx - 0.5) : (0.5 - it.cx)) * 0.3;   // 약한 위치 prior(교차 시 뒤집지 않음)
+    return v;
+  };
+  const finish = (assign) => {
+    const out = { Left: null, Right: null, crossed: false };
+    for (const side of ['Left', 'Right']) {
+      const it = assign[side]; if (!it) continue;
+      const mine = scoreFor(it, side), other = scoreFor(it, side === 'Left' ? 'Right' : 'Left');
+      out[side] = { ...it, side, labelSide: it.side, sideConf: clamp(0.5 + (mine - other) / 4, 0, 1), uncertain: (mine - other) < 0.35 && it.score < 0.72 };
+    }
+    out.crossed = !!(out.Left && out.Right && out.Left.cx > out.Right.cx + 0.04);
+    return out;
+  };
+  if (cands.length === 1) {
+    const it = cands[0];
+    const side = scoreFor(it, 'Left') >= scoreFor(it, 'Right') ? 'Left' : 'Right';
+    return finish({ [side]: it });
+  }
+  const [a, b] = cands.slice(0, 2);
+  const opt1 = scoreFor(a, 'Left') + scoreFor(b, 'Right');
+  const opt2 = scoreFor(a, 'Right') + scoreFor(b, 'Left');
+  return finish(opt1 >= opt2 ? { Left: a, Right: b } : { Right: a, Left: b });
+}
+
 export function createNoTouch(opts = {}) {
   const onMove = opts.onMove || (() => {}), onShape = opts.onShape || (() => {});
   const onGather = opts.onGather || (() => {}), onDash = opts.onDash || (() => {}), onLog = opts.onLog || (() => {}), onAir = opts.onAir || (() => {});
@@ -68,7 +104,7 @@ export function createNoTouch(opts = {}) {
       return { consumeRight: false, candidate: '', progress: 0, lost: true };
     } else S.lost = !!(S.lastSeenAt);
     /* 👆 에어 터치: 오른손 검지끝 커서 + 핀치 클릭/드래그 (연습장 UI용, 콜백은 받는 쪽에서 제한) */
-    if (R.present && R.p && R.p[8]) {
+    if (R.present && !R.uncertain && R.p && R.p[8]) {  // 오른손만 에어터치·기술
       const tipPt = tip(R, 8);
       S.air.x = clamp(tipPt.x, 0, 1); S.air.y = clamp(tipPt.y, 0, 1);
       const pinching = !!R.pinchOn || (R.pinch ?? 9) < 0.34;
@@ -92,8 +128,8 @@ export function createNoTouch(opts = {}) {
     }
     S.consumeRight = !!cand || S.gather || (t - S.firedAt < 500 && !!S.fired);
 
-    // 🕹️ 왼손 조이스틱 — 양손 도형 후보가 없을 때만(도형이 우선)
-    const grip = L.present && (L.shape === 'fist' || L.pinchOn || (L.pinch ?? 9) < 0.42);
+    // 🕹️ 왼손 조이스틱 — 왼손만 방향키, 판정 애매하면 이동 안 함. 양손 도형 후보가 없을 때만
+    const grip = L.present && !L.uncertain && (L.shape === 'fist' || L.pinchOn || (L.pinch ?? 9) < 0.42);
     if (cand || !L.present || open(L)) stopJoy();
     else if (grip) {
       const p = pred(L);
@@ -152,7 +188,7 @@ export function createNoTouch(opts = {}) {
     p[0] = { x, y: y + 0.12, z: 0 }; p[9] = { x: x + (o.roll || 0), y: y - 0.1, z: 0 };
     p[4] = { x: x + (o.thumbDx ?? -0.06), y: y + (o.thumbDy ?? 0.03), z: 0 };
     p[8] = { x: x + (o.indexDx ?? -0.03), y: y - 0.12, z: 0 };
-    return { side, present: true, shape: o.shape || 'other', fingers: o.fingers ?? 2, ext: o.ext || [false, true, true, false, false],
+    return { side, present: true, score: o.score ?? 0.95, sideConf: o.sideConf ?? 0.95, uncertain: !!o.uncertain, shape: o.shape || 'other', fingers: o.fingers ?? 2, ext: o.ext || [false, true, true, false, false],
       pinch: o.pinch ?? 0.9, pinchOn: !!o.pinchOn, face: o.face ?? 1, sx: x, sy: y, svx: o.svx || 0, svy: o.svy || 0, speed: o.speed || 0, size: o.size || 0.2, p };
   }
   const absent = (side) => ({ side, present: false, shape: 'none', fingers: 0, ext: [false, false, false, false, false], pinch: 9, face: 0, sx: 0.5, sy: 0.5, svx: 0, svy: 0, speed: 0, p: [] });
@@ -179,6 +215,10 @@ export function createNoTouch(opts = {}) {
       run(absent('Left'), synth('Right', v.x, v.y + 0.12, { pinch: 0.15, pinchOn: true, indexDx: 0 }), 80);
       run(absent('Left'), synth('Right', v.x, v.y + 0.12, { pinch: 0.9, indexDx: 0 }), 80);
     }
+    else if (kind === 'right-fist') { run(absent('Left'), synth('Right', 0.62, 0.55, { shape: 'fist', fingers: 0 }), 100);
+      run(absent('Left'), synth('Right', 0.78, 0.4, { shape: 'fist', fingers: 0 }), 300); }
+    else if (kind === 'left-uncertain') { run(synth('Left', 0.35, 0.55, { shape: 'fist', fingers: 0, uncertain: true, score: 0.5 }), absent('Right'), 100);
+      run(synth('Left', 0.51, 0.41, { shape: 'fist', fingers: 0, uncertain: true, score: 0.5 }), absent('Right'), 300); }
     else if (kind === 'lost') { t = (S.simT || t) + 50; run(absent('Left'), absent('Right'), value || 200); }
     else if (kind === 'clap-off') run(absent('Left'), absent('Right'), 100);
     else if (kind === 'spread') {
@@ -194,7 +234,7 @@ export function createNoTouch(opts = {}) {
       candidate: S.cand, progress: +S.progress.toFixed(2), label: S.cand ? NOTOUCH_LABEL[S.cand] : '',
       joy: { active: S.joy.active, x: +S.joy.x.toFixed(2), z: +S.joy.z.toFixed(2), vert: S.joy.vert, ax: +S.joy.ax.toFixed(3), ay: +S.joy.ay.toFixed(3), dir: S.joy.dir, mag: +S.joy.mag.toFixed(2) },
       gather: S.gather, last: S.last, consumeRight: S.consumeRight, lost: S.lost, air: { x: +S.air.x.toFixed(3), y: +S.air.y.toFixed(3), pinch: S.air.pinch, clicks: S.air.clicks },
-      left: S.hands ? hp(S.hands.Left) : null, right: S.hands ? hp(S.hands.Right) : null,
+      left: S.hands ? hp(S.hands.Left) : null, right: S.hands ? hp(S.hands.Right) : null, leftUncertain: !!(S.hands && S.hands.Left.uncertain), rightUncertain: !!(S.hands && S.hands.Right.uncertain),
     };
   }
   return { update, simulate, reset, state };

@@ -23,6 +23,7 @@ let ctx = null;
 let suspendedByPause = false;
 let master = null;
 let voices = 0;
+let micDuck = false;   // 🎙️ 음성 인식 중 게임 소리가 마이크에 섞이지 않게 낮춰요
 
 function ac() {
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
@@ -38,7 +39,7 @@ function out(c) {
   }
   return master;
 }
-function duck(){ if(master&&ctx) master.gain.setTargetAtTime(muted?0:CALM[calm].vol/(1+Math.max(0,voices-2)*0.22),ctx.currentTime,0.03); }
+function duck(){ if(master&&ctx) master.gain.setTargetAtTime(muted?0:CALM[calm].vol/(1+Math.max(0,voices-2)*0.22)*(micDuck?0.32:1),ctx.currentTime,0.03); }
 let panNext = 0;
 function tone(f1, f2, dur, vol = 0.14, type = 'sine', prio = 1) {
   const c = ac(); if (!c || (voices >= CALM[calm].cap && prio < 3)) return;
@@ -80,7 +81,7 @@ export const Sfx = {
   setMuted(v) {
     muted = !!v;
     try { localStorage.setItem(SOUND_KEY, muted ? '0' : '1'); } catch (e) { }
-    if (master) master.gain.value = muted ? 0 : CALM[calm].vol;
+    if (master) master.gain.value = muted ? 0 : CALM[calm].vol * (micDuck ? 0.32 : 1);
     return muted;
   },
   toggle() { return Sfx.setMuted(!muted); },
@@ -88,7 +89,8 @@ export const Sfx = {
   calmLabel() { return CALM[calm].label; },
   setCalm(v) { if (CALM[v]) { calm = v; try { localStorage.setItem(CALM_KEY, v); } catch (e) {} duck(); } return calm; },
   cycleCalm() { const order = ['quiet', 'normal', 'flashy']; return Sfx.setCalm(order[(order.indexOf(calm) + 1) % 3]); },
-  state() { return { calm, voices, cap: CALM[calm].cap, vol: CALM[calm].vol, muted }; },
+  state() { return { calm, voices, cap: CALM[calm].cap, vol: CALM[calm].vol, muted, micDuck }; },
+  setMicDuck(v) { micDuck = !!v; duck(); return micDuck; },
   unlock,
   suspend() { suspendedByPause = true; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); },
   resume() { suspendedByPause = false; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); },

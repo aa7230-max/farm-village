@@ -1,14 +1,15 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.43';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.43';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.43';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.43';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.43';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.43';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.43';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.43';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.44';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.17.44';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.44';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.44';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.44';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.17.44';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.17.44';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.17.44';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.17.44';
 startPolish();
 
 const $ = (id) => document.getElementById(id);
@@ -2010,61 +2011,63 @@ function updateMarkers(now) {
 }
 
 /* ---------- 음성: 와이어/가스/베기/대시 ---------- */
-let voiceOn = false, recognition = null, lastVoiceAt = 0;
-function voiceCommand(text) { // 반환: 명령 실행 여부
-  const t = String(text || '').replace(/\s/g, '');
-  $('voiceText').textContent = text ? `🎙️ “${text}”` : '';
+let voiceOn = false, recognition = null, lastVoiceAt = 0, lastVoiceKey = '';
+const TITAN_EXTRA = [
+  ['gather', /기모으기|기모아|기모|충전/, '기모으기'], ['link', /건물잇기|잇기모드|잇기/, '건물 잇기'],
+  ['flymode', /건물로날기|날기모드/, '건물로 날기'], ['wire', /와이어|갈고리|고정|와이야/, '와이어'],
+  ['slash', /목덜미|참격/, '베기'], ['gas', /가스|분사|상승/, '가스'],
+];
+function voiceCommand(cands, isFinal = true) { // 후보 전부 점수화(공유 파서) — 반환: 실행 여부
+  const list = (Array.isArray(cands) ? cands : [cands]).map((c) => typeof c === 'string' ? { text: c, confidence: 0 } : c).filter((c) => c && c.text);
+  if (!list.length) return false;
+  const allowed = ['barrier','fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra','domain','dash','slow'];
+  const r = parseVoiceCandidates(list, allowed);
+  // 거인 전용 명령도 같은 점수판에 올려 비교해요
+  let extra = null;
+  list.forEach((c, rank) => { const t = String(c.text).replace(/\s/g, '');
+    for (const [k, re, label] of TITAN_EXTRA) if (re.test(t)) {
+      const score = 88 + Math.max(0, 4 - rank) * 1.5;
+      if (!extra || score > extra.score) extra = { key: k, score, label, text: c.text };
+    } });
+  const useExtra = extra && (!r.key || extra.score > r.score + 4);
+  const hit = useExtra ? extra : r;
+  const shown = hit.text || list[0].text;
+  $('voiceText').textContent = `🎙️ “${shown}”${hit.key ? ' → ' + (hit.label || VOICE_LABEL[hit.key] || hit.key) + (r.ambiguous && !useExtra ? ' ? 애매해요' : '') : ''}`;
+  if (!hit.key || (r.ambiguous && !useExtra)) return false;
+  if (!isFinal && hit.score < 82) return false;
+  if (isFinal && hit.score < 56) return false;
   const now = performance.now();
-  const cmdKey = t.replace(/[^가-힣0-9]/g, '');
-  if (cmdKey && cmdKey === voiceCommand._lastKey && now - lastVoiceAt < 1100) return; // 같은 말 부분→최종 중복만 방지
-  voiceCommand._lastKey = cmdKey;
-  let acted = true;
-  const numWords = { 영:0, 공:0, 일:1, 이:2, 삼:3, 사:4, 오:5, 육:6, 칠:7, 팔:8, 구:9, 십:10, 십일:11, 십이:12, 십삼:13 };
-  const numMatch = t.match(/(\d{1,2})번/);
-  const wordKey = Object.keys(numWords).sort((a,b)=>b.length-a.length).find((w)=>t.includes(w+'번'));
-  if (/슬로우|슬로|실로우|느리게|천천히|슬로모션/.test(t)) toggleSlow(true);
-  else if (/영역전개|영역/.test(t)) castDomain();
-  else if (/기모으기|기모아|충전/.test(t)) { S.gatherHeld = true; setTimeout(() => { S.gatherHeld = false; }, 1600); }
-  else if (/건물잇기|잇기모드/.test(t)) setTapMode('link');
-  else if (/건물로날기|날기모드/.test(t)) setTapMode('fly');
-  else if (numMatch && Number(numMatch[1]) <= 13) castSkill(Number(numMatch[1]));
-  else if (wordKey) castSkill(numWords[wordKey]);
-  else if (/결계/.test(t)) castSkill(0);
-  else if (/불꽃/.test(t)) castSkill(1);
-  else if (/얼음/.test(t)) castSkill(2);
-  else if (/운석/.test(t)) castSkill(3);
-  else if (/블랙홀/.test(t)) castSkill(4);
-  else if (/움켜/.test(t)) castSkill(5);
-  else if (/^콘|콘$/.test(t)) castSkill(6);
-  else if (/싱크홀/.test(t)) castSkill(7);
-  else if (/아파트/.test(t)) castSkill(9);
-  else if (/차원파도|파도/.test(t)) castSkill(10);
-  else if (/룬빔/.test(t)) castSkill(11);
-  else if (/화염파도/.test(t)) castSkill(12);
-  else if (/지형/.test(t)) castSkill(13);
-  else if (/와이어|갈고리|고정/.test(t)) toggleWire();
-  else if (/베기|배기|베어|목덜미|참격/.test(t)) slash();
-  else if (/대시|대쉬|피해/.test(t)) dash();
-  else if (/가스|날아|분사|상승/.test(t)) { S.gasHeld = true; setTimeout(() => { S.gasHeld = false; }, 950); }
-  else acted = false;
-  if (acted) lastVoiceAt = now; else voiceCommand._lastKey = '';
-  return acted;
+  if (hit.key === lastVoiceKey && now - lastVoiceAt < 1100) return true; // 부분→최종 중복 방지
+  lastVoiceKey = hit.key; lastVoiceAt = now;
+  const NUM = { barrier:0, fire:1, frost:2, meteor:3, blackhole:4, voidgrip:5, kon:6, sinkhole:7, bigslash:8, aptdrop:9, tidal:10, runebeam:11, firewave:12, terra:13 };
+  if (hit.key === 'slow') toggleSlow(true);
+  else if (hit.key === 'domain') castDomain();
+  else if (hit.key === 'dash') dash();
+  else if (hit.key === 'gather') { S.gatherHeld = true; setTimeout(() => { S.gatherHeld = false; }, 1600); }
+  else if (hit.key === 'link') setTapMode('link');
+  else if (hit.key === 'flymode') setTapMode('fly');
+  else if (hit.key === 'wire') toggleWire();
+  else if (hit.key === 'slash') slash();
+  else if (hit.key === 'gas') { S.gasHeld = true; setTimeout(() => { S.gasHeld = false; }, 950); }
+  else if (hit.key in NUM) castSkill(NUM[hit.key]);
+  else return false;
+  return true;
 }
 async function toggleVoice() {
   const btn = $('voiceBtn');
   if (voiceOn) {
-    voiceOn = false; btn.classList.remove('on');
+    voiceOn = false; btn.classList.remove('on'); try { Sfx.setMicDuck(false); } catch (e) {}
     try { recognition && recognition.abort(); } catch (e) { try { recognition && recognition.stop(); } catch (e2) {} }
     try { (window.FarmNativeVoice || parent.FarmNativeVoice)?.stop(); } catch (e) {}
     $('voiceText').textContent = ''; return;
   }
   const native = window.FarmNativeVoice || (() => { try { return parent.FarmNativeVoice; } catch (e) { return null; } })();
   if (native) {
-    window.__farmVoiceResult = (text) => { if (!voiceOn) return; const cands = Array.isArray(text) ? text : [text]; for (const c of cands) { if (voiceCommand(c)) break; } };
+    window.__farmVoiceResult = (text, isFinal) => { if (voiceOn) voiceCommand(text, isFinal !== false); };
     try { parent.__farmVoiceResult = window.__farmVoiceResult; } catch (e) {}
     try {
       if (native.start() === false) throw new Error('unsupported');
-      voiceOn = true; btn.classList.add('on'); toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”'); return;
+      voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”'); return;
     } catch (e) { /* 웹 인식으로 이어서 시도 */ }
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2086,7 +2089,7 @@ async function toggleVoice() {
   };
   recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 1400; recognition._wait = Math.min(6000, w * 1.8); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
-  voiceOn = true; btn.classList.add('on'); recognition.start();
+  voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} recognition.start();
   toast('음성 켜짐 · “슬로우 / 0번~13번 / 영역전개 / 와이어 / 베기”');
 }
 $('voiceBtn').addEventListener('click', toggleVoice);
