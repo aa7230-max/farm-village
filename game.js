@@ -1723,15 +1723,39 @@ function updProjs(dt) {
   }
 }
 let advBarrierUntil = 0, advStunUntil = 0, advSpinV = 0, advSpinA = 0;
+let advPhys = null, advBlock = null, advRecoilT = 0;   // 🥊 피격·막기·반동 물리 (전 모드 공통 규칙)
+function advBlockPush(d, src) {   // 🛡️ 결계로 막으면 공격이 사라질 때까지 밀려나고 발이 땅을 긁어요
+  const kp = Math.min(1.3, Math.max(.2, d / 14));
+  let dx = src ? px - src.x : -Math.sin(rotY), dz = src ? pz - src.z : -Math.cos(rotY);
+  const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+  advBlock = { t: 0, dur: .45 + .7 * kp, vx: dx * (3 + 6 * kp), vz: dz * (3 + 6 * kp), dx, dz, kp };
+  advPhys = { tier: 1, t: 0, dur: advBlock.dur, dx, dz, down: 0, block: true };
+}
+function advRecoil(strength) {   // 🌊 강한 스킬 반동: 파동에 밀리고 옷·모자가 날려요
+  if (strength < .55) return;
+  const k = Math.min(1, (strength - .55) / .9);
+  vx -= Math.sin(rotY) * (2.2 + 4.6 * k); vz -= Math.cos(rotY) * (2.2 + 4.6 * k);
+  advRecoilT = .55 + .3 * k;
+  advPhys = advPhys && advPhys.t < advPhys.dur ? advPhys : { tier: 1, t: 0, dur: .55, dx: -Math.sin(rotY), dz: -Math.cos(rotY), down: 0, recoil: true };
+  if (calmLevel() !== 'quiet') { puff(px, pz, Math.round(4 + 6 * k), 0xe8dcc4); shockwave(px, pz, 1.6 + 1.8 * k); }
+}
 function hurtPlayer(d, src) {
-  if (performance.now() < advBarrierUntil) { popup(px, py + 1.9, pz, '🛡️ 막음!', '#9fe4ff'); glowAt(px, py + 1.2, pz, 3.4, 0x57b6ff, .35); return; }
+  if (performance.now() < advBarrierUntil) { advBlockPush(d, src); popup(px, py + 1.9, pz, '🛡️ 막음!', '#9fe4ff'); glowAt(px, py + 1.2, pz, 3.4, 0x57b6ff, .35); return; }
   if (invul > 0 || !G || G.down) return;
   const dmg = Math.max(1, Math.round(d));
   G.hp = Math.max(0, G.hp - dmg);
   invul = .8; hitFx(.8); hitStop(.09); sfx('hurt'); vib('hurt'); screenFlash('rgba(255,50,50,1)', .45, .45);
   popup(px, py + 1.7, pz, '-' + dmg, '#ff5a5a');
   advStunUntil = performance.now() + 450 + Math.min(650, dmg * 45); advSpinV += (5 + dmg * 1.6) * (Math.random() < .5 ? -1 : 1);   // 🥴 경직+🌀 회전
-  if (src) { const dx = px - src.x, dz = pz - src.z, dl = Math.hypot(dx, dz) || 1, kp = 6 + Math.min(13, dmg * 1.5); vx += dx / dl * kp; vz += dz / dl * kp; if (dmg >= 6 && !advFly) jv = Math.max(jv, 4.5); }   // 세면 멀리 날아가요
+  { const tier = dmg < 4 ? 0 : dmg < 9 ? 1 : 2;   // 🥊 약하면 움찔, 중간이면 미끄러짐, 세면 날아가 눕고 굴러 일어나요
+    let dx = src ? px - src.x : -Math.sin(rotY), dz = src ? pz - src.z : -Math.cos(rotY);
+    const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+    const kp = tier === 0 ? 2.4 : tier === 1 ? 5.5 + dmg * .5 : 8 + Math.min(11, dmg * 1.2);
+    vx += dx * kp; vz += dz * kp;
+    if (tier === 2 && !advFly) jv = Math.max(jv, 5.2); else if (tier === 1 && !advFly) jv = Math.max(jv, 1.4);
+    advPhys = { tier, t: 0, dur: tier === 0 ? .32 : tier === 1 ? .75 : 1.5, dx, dz, down: 0 };
+    if (tier >= 1 && calmLevel() !== 'quiet') puff(px, pz, tier === 2 ? 8 : 4, 0xe8dcc4);
+  }
   if (player) tweenTo(.8, 1, .3, v => player.scale.setScalar(v), 'back');   // 몸이 찌그러졌다 돌아와요
   if (G.hp <= 0) { popup(px, py + 2.4, pz, '쓰러짐', '#ff5a5a'); playerDown(); }
 }
@@ -2119,6 +2143,16 @@ function updMon(m, dt) {
   if (m.spinV) { m.spinA = (m.spinA || 0) + m.spinV * dt; m.spinV *= Math.pow(.04, dt); if (Math.abs(m.spinV) < .4) { m.spinV = 0; m.spinA = 0; } if (o.material && 'rotation' in o.material) o.material.rotation = m.spinA; }
   if (m.parts) { m.parts.position.set(o.position.x, o.position.y, o.position.z); m.parts.rotation.y = Math.atan2(px - o.position.x, pz - o.position.z) + (m.spinA || 0); if (m.parts.userData.sun) m.parts.userData.sun.rotation.z = gameT * .35; if (m.parts.userData.orb) m.parts.userData.orb.position.y = (m.baseScale || 2) * .72 + Math.sin(gameT * 2.4 + m.ph) * .08; m.parts.visible = !m.dead; }
   if (m.lineHit > 0) { m.lineHit = Math.max(0, m.lineHit - dt * 3.2); if (o.material && o.material.rotation !== undefined) o.material.rotation = Math.sin(gameT * 46 + m.ph) * .09 * m.lineHit; o.rotation.z = Math.sin(gameT * 40 + m.ph) * .05 * m.lineHit; }   // ✏️ 선 흔들림
+  if (m.phys && !m.dead) { const ph = m.phys; ph.t += dt;
+    if (ph.tier >= 1 && Math.random() < dt * (calmLevel() === 'quiet' ? 6 : 15)) puff(o.position.x - ph.dx * .5, o.position.z - ph.dz * .5, 1, 0xe0d2b4);
+    if (ph.tier === 2 && !ph.down && ph.t > .38) { ph.down = .0001; ph.t = 0; m.hitLock = Math.max(m.hitLock || 0, .8); }
+    if (ph.down) { ph.down += dt; const k = Math.min(1, ph.down / .95), lie = Math.sin(Math.min(1, k * 1.25) * Math.PI * .5) * (k > .62 ? Math.max(0, 1 - (k - .62) / .38) : 1);
+      o.rotation.z = lie * 1.25 + Math.sin(k * Math.PI * 2) * .3 * lie; if (m.parts) m.parts.rotation.x = -lie * 1.15;
+      if (ph.down >= .95) { m.phys = null; o.rotation.z = 0; if (m.parts) m.parts.rotation.x = 0; } }
+    else { const k = Math.sin(Math.min(1, ph.t / ph.dur) * Math.PI); o.rotation.z = (o.rotation.z || 0) + k * (ph.tier === 0 ? .14 : .34) * (ph.dx >= 0 ? 1 : -1);
+      if (m.parts) m.parts.rotation.x = -k * (ph.tier === 0 ? .18 : .45);
+      if (ph.t >= ph.dur) { m.phys = null; if (m.parts) m.parts.rotation.x = 0; } }
+  }
   if (m.aura) { m.aura.position.set(o.position.x, .045, o.position.z); const pulse = 1 + Math.sin(gameT * (m.windup > 0 ? 18 : 5) + m.ph) * (m.windup > 0 ? .16 : .05); m.aura.scale.setScalar((m.baseScale || 3) * .62 * pulse); m.aura.material.opacity = m.dead ? 0 : (m.windup > 0 ? .9 : (m.elite || m.boss ? .68 : .3)); if (m.aura.userData.hatch) { m.aura.userData.hatch.position.set(o.position.x, .03, o.position.z); m.aura.userData.hatch.visible = !m.dead; } }
   if (m.parts && m.parts.userData.flameRing) m.parts.userData.flameRing.rotation.z = gameT * 1.4;
   if (m.rise !== undefined && m.rise < 1 && !m.dead) {   // 🌑 땅에서 솟아오르는 등장 (이 동안 공격 안 함)
@@ -2235,6 +2269,10 @@ function hitEnemy(m, dmg, opt) {
   m.hp -= dmg; m.flash = .14; m.lineHit = 1;   // ✏️ 피격 선 흔들림
   if (opt.slow) m.slow = opt.slow;
   const kb = (opt.kb !== undefined ? opt.kb : .5) * (1 + Math.min(1.6, dmg / 22)) * (m.boss ? .3 : 1);   // 세면 멀리 날아가요
+  { const tier = m.boss ? (dmg >= 55 ? 1 : 0) : dmg < 12 ? 0 : dmg < 30 ? 1 : 2;   // 보스는 무거워 덜 밀리고 비틀거려요
+    m.phys = { tier, t: 0, dur: tier === 0 ? .32 : tier === 1 ? .75 : 1.35, dx: (o.position.x - px) / d, dz: (o.position.z - pz) / d, down: 0 };
+    if (tier >= 1 && calmLevel() !== 'quiet') puff(o.position.x, o.position.z, tier === 2 ? 7 : 4, 0xe8dcc4);
+  }
   m.spinV = (m.spinV || 0) + (5 + Math.min(16, dmg * .8)) * (Math.random() < .5 ? -1 : 1) * (m.boss ? .35 : 1);   // 🌀 빙글빙글
   m.kx += (o.position.x - px) / d * kb; m.kz += (o.position.z - pz) / d * kb;
   const bossHit = m.boss;
@@ -3678,6 +3716,7 @@ function castAdvTen(key) {
   const _cols = { fire: 0xff7a2a, frost: 0x7fd0ff, meteor: 0xffb04a, blackhole: 0x7a3cff, voidgrip: 0x9b6bff, kon: 0xff5a6a, sinkhole: 0xb06bff, bigslash: 0x7fe8ff, aptdrop: 0xff8a3a, tidal: 0x1a9fff, runebeam: 0xd6b8ff, firewave: 0xffa04a, terra: 0xffa04a, domain: 0xff2a4a };
   if(window.mangaSfx){const _mw={fire:'화르륵!',frost:'쩌저적!',meteor:'슈우웅!',blackhole:'우우웅…',voidgrip:'콰직!',kon:'크르릉!',sinkhole:'쿠구구…',bigslash:'슉! 서걱!',aptdrop:'쿠구구구!',tidal:'콰아아!',runebeam:'파지지직!',firewave:'화아아악!',terra:'쩌어억!',barrier:'우웅!'}[key];if(_mw)mangaSfx(_mw);}
   advCleanFx(_tp.x, _tp.z, _cols[key] || 0xffffff, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal');
+  advRecoil(key === 'domain' ? 1.6 : key === 'kon' || key === 'aptdrop' || key === 'tidal' ? 1.15 : key === 'bigslash' || key === 'terra' ? .95 : .72);
   if (key === 'voidgrip') return castAdvVoidGrip();
   if (key === 'kon') return castAdvKon();
   if (key === 'sinkhole') return castAdvSinkhole();
@@ -3701,7 +3740,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.40');
+      const mod = await import('./battle/voice.js?v=2026.12.17.41');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3736,7 +3775,7 @@ function castAdvSkill(slot, power, depth, chargeLv) {
   const dmg = sk.dmg * power * (chSc ? chSc.dmg : 1) * skillDmgMul() * (1 + .08 * (G.skillLv || 0));
   const d = camFwd(); if (Math.hypot(d.x, d.z) > .05) rotY = Math.atan2(d.x, d.z);
   const tp = advTargetPoint(sk, depth);
-  advCastPose(sk); { const w = advWeaveHands(); if (w) w.burst(sk.key); } toast(`${sk.em} ${sk.kr}${chSc && chSc.stage >= 3 ? ' 풀차징!' : chSc && chSc.stage ? ' ' + chSc.stage + '단!' : ''}`);
+  advCastPose(sk); advRecoil((sk.dmg / 62) * power + (chSc ? chSc.level * .55 : 0)); { const w = advWeaveHands(); if (w) w.burst(sk.key); } toast(`${sk.em} ${sk.kr}${chSc && chSc.stage >= 3 ? ' 풀차징!' : chSc && chSc.stage ? ' ' + chSc.stage + '단!' : ''}`);
   if (sk.kind === 'projectile') advProjectile(sk, tp.x, tp.z, dmg, 0, 0);
   else if (sk.kind === 'volley') for (let i = 0; i < 3; i++) advProjectile(sk, tp.x, tp.z, dmg, i * .13, (i - 1) * .55);
   else if (sk.kind === 'meteor') {
@@ -3905,7 +3944,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.40');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.41');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5578,6 +5617,16 @@ function tick(now) {
   if (sniper) { const pc = perchKey && G.b[perchKey] ? perchKey.split(',').map(Number) : null; if (!pc) { sniper = false; perchKey = null; py = 0; toast('건물이 사라져서 지상으로 내려왔어요.'); } else { px = clamp(px, pc[0] - 1.3, pc[0] + 1.3); pz = clamp(pz, pc[1] - 1.3, pc[1] + 1.3); } }
   if (advFly && running && mode === 'FIELD' && !sniper) { const targetY = groundAt(px, pz) + 4.4; py += (targetY - py) * Math.min(1, dt * 5.5); jv = 0; vx *= 1 + dt * .35; vz *= 1 + dt * .35; if (Math.random() < dt * 14) puff(px, pz, 1, 0xd8f4ff); }   // 🤟 비행: 중력 없이 높이·속도 유지
   updateSniperAim(dt);
+  if (advBlock) { const bl = advBlock; bl.t += dt; const fade = Math.max(0, 1 - bl.t / bl.dur);
+    px = clamp(px + bl.vx * fade * dt, -LIM, LIM); pz = clamp(pz + bl.vz * fade * dt, -LIM, LIM);
+    if (Math.random() < dt * (calmLevel() === 'quiet' ? 7 : 18)) puff(px - bl.dx * .4, pz - bl.dz * .4, 1, 0xd8cbb2);
+    if (bl.t >= bl.dur) advBlock = null; }
+  if (advPhys) { const ph = advPhys; ph.t += dt;
+    if (ph.tier >= 1 && !ph.down && py <= groundAt(px, pz) + .05 && Math.random() < dt * (calmLevel() === 'quiet' ? 6 : 16)) puff(px - ph.dx * .45, pz - ph.dz * .45, 1, 0xe0d2b4);
+    if (ph.tier === 2 && !ph.down && ph.t > .3 && py <= groundAt(px, pz) + .03 && jv === 0) { ph.down = .0001; ph.t = 0; advStunUntil = Math.max(advStunUntil, performance.now() + 800); pAnim.land = 1; if (calmLevel() !== 'quiet') { puff(px, pz, 9, 0xe8dcc4); shockwave(px, pz, 2.4); } }
+    if (ph.down) { ph.down += dt; if (ph.down >= .95) advPhys = null; }
+    else if (ph.t >= ph.dur && !advBlock) advPhys = null; }
+  if (advRecoilT > 0) advRecoilT = Math.max(0, advRecoilT - dt);
   if (player) {
     player.position.set(px, py, pz);
     if (advSpinV) { advSpinA += advSpinV * dt; advSpinV *= Math.max(0, 1 - 2.6 * dt); if (Math.abs(advSpinV) < .4) { advSpinV = 0; advSpinA = 0; } }
@@ -5605,7 +5654,15 @@ function tick(now) {
       playerModel.rotation.z = pAnim.leanZ.step((walking ? Math.sin(ph) * .05 : 0) + clamp(accS * .008, -.18, .18), adt);
       let castK = 0;
       if (castPoseT > 0) { castPoseT = Math.max(0, castPoseT - dt); castK = Math.sin((.42 - castPoseT) / .42 * Math.PI); playerModel.rotation.z += castK * .38; playerModel.rotation.x -= castK * .22; playerModel.position.y += castK * .12; playerModel.scale.y *= 1 + castK * .08; }
-      stepRig(playerRig, dt, { leanZ: playerModel.rotation.z + clamp(accS * .01, -.2, .2) + castK * .45, leanX: playerModel.rotation.x - castK * .3, t: gameT });
+      let physK = 0;
+      if (advPhys) { const ph = advPhys, rel = Math.atan2(ph.dx, ph.dz) - rotY, back = -Math.cos(rel), sideK = Math.sin(rel);
+        if (ph.down) { const k = Math.min(1, ph.down / .95), lie = Math.sin(Math.min(1, k * 1.25) * Math.PI * .5) * (k > .62 ? Math.max(0, 1 - (k - .62) / .38) : 1);
+          playerModel.rotation.x += back * 1.32 * lie; playerModel.rotation.z += sideK * 1.1 * lie + Math.sin(k * Math.PI * 2) * .35 * lie; playerModel.position.y += .12 * lie; physK = lie; }
+        else { physK = Math.sin(Math.min(1, ph.t / Math.max(.01, ph.dur)) * Math.PI);
+          const lean = (ph.tier === 0 ? .22 : ph.block ? .5 : ph.recoil ? .42 : .55) * physK;
+          playerModel.rotation.x += back * lean; playerModel.rotation.z += sideK * lean * .8; } }
+      const recK = advRecoilT > 0 ? Math.sin(Math.min(1, 1 - advRecoilT / .8) * Math.PI) : 0;
+      stepRig(playerRig, dt, { leanZ: playerModel.rotation.z + clamp(accS * .01, -.2, .2) + castK * .45 + physK * .5 + recK * .8, leanX: playerModel.rotation.x - castK * .3 - physK * .35 - recK * .7, t: gameT });
       if (blobPlayer) { blobPlayer.position.y = gh2 - py + .02; blobPlayer.scale.setScalar((1 + (walking ? .05 : 0)) * (1 - clamp(airH / 3, 0, 1) * .45)); }   // 그림자는 땅에 남고 높이 오를수록 작아져요
       if (ring) ring.position.y = gh2 - py + .03;
     }
@@ -5810,7 +5867,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.40';
+const APP_VERSION = '2026.12.17.41';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
