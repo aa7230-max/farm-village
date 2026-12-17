@@ -1,10 +1,10 @@
 /* 팜게임 · 거인 방어 뼈대
    큰 건물 사이를 와이어+가스로 날아다니며 거인의 목덜미 약점을 베어 마을을 지킵니다.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.17.26';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.26';
-import { createVfx } from '../battle/vfx.js?v=2026.12.17.26';
-import { Sfx } from '../battle/audio.js?v=2026.12.17.26';
+import { createHands } from '../battle/gesture.js?v=2026.12.17.27';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey } from '../battle/skills.js?v=2026.12.17.27';
+import { createVfx } from '../battle/vfx.js?v=2026.12.17.27';
+import { Sfx } from '../battle/audio.js?v=2026.12.17.27';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
