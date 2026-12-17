@@ -7,12 +7,12 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.18.55';
-import { createWeaveHands } from './weave.js?v=2026.12.18.55';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.55';
-import { startPolish, setPolishToast } from './polish.js?v=2026.12.18.55';
-import { openStory } from './story.js?v=2026.12.18.55';
-import { startImpact } from './impact.js?v=2026.12.18.55';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.18.56';
+import { createWeaveHands } from './weave.js?v=2026.12.18.56';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.56';
+import { startPolish, setPolishToast } from './polish.js?v=2026.12.18.56';
+import { openStory } from './story.js?v=2026.12.18.56';
+import { startImpact } from './impact.js?v=2026.12.18.56';
 startImpact();   // ⚡ 모험(game.js)도 같은 임팩트 프레임·속도선 공유
 startPolish();
 window.FarmWeave = { createWeaveHands };
@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const wantBattle = params.get('battle') === '1' || params.get('b') === '1';
 const wantPractice = params.get('practice') === '1';
+const wantSky = params.get('sky') === '1';
 const CLASSES = [['mage', '🔮', '마법사', '불·얼음·번개'], ['archer', '🏹', '궁수', '멀리서 빠르게'], ['warrior', '⚔️', '전사', '가까이서 강하게']];
 const PREF_KEY = 'mb-pref';
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -322,7 +323,14 @@ function openPractice(e) {
   const p = loadPref();
   open({ cls: p.cls, color: p.color, practice: true });
 }
+function openSky(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  const p = loadPref();
+  open({ cls: p.cls, color: p.color, diff: p.diff, sky: true }); // ☁️ 캐릭터·스킬 해금 공유, 비행 전투 전용
+}
 function wire() {
+  const skb = $('bSkyClash');
+  if (skb && !skb.dataset.mbWired) { skb.dataset.mbWired = '1'; skb.addEventListener('click', openSky); }
   const sb=$('bStory'); if(sb&&!sb.dataset.storyWired){sb.dataset.storyWired='1';sb.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();openStory(()=>{const p=loadPref();open({cls:p.cls,color:p.color,diff:'normal',story:1});});});}
   const pb = $('bPractice');
   if (pb && !pb.dataset.mbWired) { pb.dataset.mbWired = '1'; pb.addEventListener('click', openPractice); }
@@ -342,7 +350,7 @@ function wire() {
   };
 }
 
-window.MagBattle = { open: openBattle, practice: openPractice, setup: showSetup, close, isOpen, state: debugState, debug: BattleDebug, onNet, acceptFrom };
+window.MagBattle = { open: openBattle, practice: openPractice, sky: openSky, setup: showSetup, close, isOpen, state: debugState, debug: BattleDebug, onNet, acceptFrom };
 window.__MB_DEBUG = BattleDebug;
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
@@ -350,9 +358,9 @@ else wire();
 setTimeout(wire, 400);
 setTimeout(wire, 1200);
 
-if (wantBattle || wantPractice) {
+if (wantBattle || wantPractice || wantSky) {
   skipIntro();
-  const start = () => setTimeout(wantPractice ? openPractice : openBattle, 160);
+  const start = () => setTimeout(wantSky ? openSky : wantPractice ? openPractice : openBattle, 160);
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start);
 }
