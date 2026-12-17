@@ -2955,7 +2955,7 @@ function paintAdvVoice() {
 
 /* 🔟 핵심 스킬 14종 (모험) — 번호 음성 0~13번, 연습장·1:1과 같은 번호 */
 const ADV_TEN = ['fire','frost','meteor','blackhole','voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','runebeam','firewave','terra'];
-let advKiCells = 2, advDomainUsed = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
+let advKiCells = 2, advDomainUsed = 0, advKiCombo = 0;   // 영역전개 한 게임 두 번   // 1:1과 동기화: 기 50 시작 = 2칸 (100=4칸)   // 💀 영역전개 조건: 기 모으기로 칸 4개 다
 const advTenCd = {};
 /* 🛡️ 0번 완전 결계 (모험) — 3.5초 동안 모든 데미지를 막아요 */
 function castAdvBarrier() {
@@ -3108,7 +3108,7 @@ function castAdvDomainUlt() {
   if (advKiCells < 4) { toast(`💀 영역전개는 기 칸 4개 다에서 열려요 (지금 ${Math.floor(advKiCells)}칸) — 기 모으기로 채워요`); vib('skill'); return false; }
   const now = performance.now();
   if ((advTenCd.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((advTenCd.domain - now) / 1000)}초 뒤`); return false; }
-  advTenCd.domain = now + 30000; advKiCells = 0; advDomainUsed++; paintAdvDomainBtn();
+  advTenCd.domain = now + 30000; advKiCells = 0; advKiCombo = 0; advDomainUsed++; paintAdvDomainBtn();
   const tp = advTargetPoint({ range: 28 }, 0);
   toast('💀 영역전개!'); window.mangaFx && mangaFx('영역전개',1); if(window.mangaLine)mangaLine('나: “하늘이 조각나는 걸 봐라!”'); sfx('hole'); vib('ult'); screenFlash('#2a0512', .55, .9);
   const advCls = (G && G.cls) || profile.cls || 'mage';
@@ -3202,7 +3202,7 @@ function paintAdvKi(){
   kg.classList.toggle('show',!!($('advSkills')&&$('advSkills').classList.contains('show')));
   kg.classList.toggle('full',advKiCells>=4);
   kg.querySelectorAll('.cell i').forEach((el,i)=>{el.style.width=Math.round(Math.max(0,Math.min(1,advKiCells-i))*100)+'%';});
-  const t=kg.querySelector('b'); if(t)t.textContent=`${Math.floor(advKiCells*25)}/100 · ${Math.floor(advKiCells)}칸`;
+  const t=kg.querySelector('b'); if(t)t.textContent=`${Math.floor(advKiCells*25)}/100 · ${Math.floor(advKiCells)}칸${advKiCombo>0?` · 연속 ${advKiCombo}회`:''}`;
 }
 function paintAdvDomainBtn() {
   paintAdvKi();
@@ -3237,6 +3237,31 @@ function advCleanFx(x, z, col, big) {
   tweenTo(0, 2.4, .42, v => { arc.rotation.z = v; arc.material.opacity = .85 * (1 - v / 2.4); }, 'out', 0, () => { scene.remove(arc); arc.geometry.dispose(); arc.material.dispose(); });
 }
 const ADV_KI_COST = { barrier:1, voidgrip:2, kon:3.6, sinkhole:2.2, bigslash:2.2, aptdrop:2.4, tidal:2.4, runebeam:2.2, firewave:2.2, terra:2.4 };   // 1:1 기 소모/25
+/* ⚡ 풀충전 연속 3회(모험): 기 4칸을 다 모으면 비싼 스킬도 3번 이어 쓸 수 있어요. */
+function armAdvKiCombo(showToast = true) {
+  if (advKiCells < 3.999 || advKiCombo > 0) return false;
+  advKiCombo = 3; paintAdvDomainBtn();
+  if (showToast) toast('⚡ 기 풀충전! 스킬 연속 3회 가능 · 영역전개도 열렸어요');
+  return true;
+}
+function advSkillReady(key) {
+  const now = performance.now();
+  if (key === 'voidgrip') return advVoidCd <= 0;
+  if (key === 'kon') return advKonCd <= 0;
+  if (key === 'sinkhole') return advSinkCd <= 0;
+  if (key === 'bigslash') return advSlashCd <= 0;
+  return (advTenCd[key] || 0) <= now;
+}
+function canPayAdvKi(cost) { armAdvKiCombo(); return advKiCombo > 0 || advKiCells >= cost; }
+function payAdvKi(cost) {
+  armAdvKiCombo(false);
+  if (advKiCombo > 0) {
+    advKiCombo--; advKiCells = advKiCombo * 4 / 3; paintAdvDomainBtn();
+    if (advKiCombo > 0) toast(`⚡ 풀충전 연속 스킬 ${advKiCombo}회 남았어요`);
+    return;
+  }
+  advKiCells -= cost; paintAdvDomainBtn();
+}
 const _advCastGuard = {};
 function castAdvTen(key) {
   const _now = performance.now();
@@ -3245,9 +3270,9 @@ function castAdvTen(key) {
   if (performance.now() < advStunUntil) { toast('🥴 경직 중! 맞고 있어 스킬을 못 써요'); return false; }
   advCounterIncoming(); // 슬로우 중 스킬 = 날아오는 공격 파괴
   const _cost = ADV_KI_COST[key] || 0;
-  if (_cost && (advTenCd[key] || 0) <= performance.now()) {
-    if (advKiCells < _cost) { toast(`⚡ 기가 모자라요 (${Math.floor(advKiCells * 25)}/${Math.round(_cost * 25)}) — ⚡ 버튼을 눌러 기를 모아요`); vib('skill'); return false; }
-    advKiCells -= _cost; paintAdvDomainBtn();
+  if (_cost && advSkillReady(key)) {   // 쿨타임 중이면 기를 빼지 않아요
+    if (!canPayAdvKi(_cost)) { toast(`⚡ 기가 모자라요 (${Math.floor(advKiCells * 25)}/${Math.round(_cost * 25)}) — ⚡ 버튼을 눌러 기를 모아요`); vib('skill'); return false; }
+    payAdvKi(_cost);
   }
   if (key === 'barrier') return castAdvBarrier();
   const _tp = advTargetPoint({ range: 26 }, 0);
@@ -3277,7 +3302,7 @@ function castAdvTen(key) {
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.17.20');
+      const mod = await import('./battle/voice.js?v=2026.12.17.21');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3397,7 +3422,7 @@ function castAdvSkill(slot, power, depth) {
   updAdvSkills(); return true;
 }
 function updateAdv(dt) {
-  if (advKiCells < 4) { advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1 : 0)); paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
+  if (advKiCells < 4) { const _beforeKi = advKiCells; advKiCells = Math.min(4, advKiCells + dt * (advGathering() ? 1 : 0)); if (_beforeKi < 3.999 && advKiCells >= 3.999) armAdvKiCombo(true); else paintAdvDomainBtn(); }   // 기 모으기 행동으로만 충전 (자연 회복 없음)
   for (let i = 0; i < advCd.length; i++) advCd[i] = Math.max(0, advCd[i] - dt * (advGathering() ? 1.8 : 1));
   if (advVoidCd > 0) advVoidCd = Math.max(0, advVoidCd - dt);
   if (advKonCd > 0) { advKonCd = Math.max(0, advKonCd - dt); const kb = $('advKon'); if (kb) kb.style.opacity = advKonCd > 0 ? .55 : 1; }
@@ -3473,7 +3498,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.17.20');
+      const mod = await import('./battle/gesture.js?v=2026.12.17.21');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4750,7 +4775,7 @@ function startGame(cont) {
   px = G.px !== undefined ? G.px : 0; pz = G.pz !== undefined ? G.pz : 5;
   $('login').classList.add('hidden');
   $('topR').classList.remove('hidden'); $('hud').classList.remove('hidden'); $('pad').classList.remove('hidden'); $('bPadAtk').classList.remove('hidden'); $('actions').classList.remove('hidden');
-  advDomainUsed = 0; advKiCells = 2;   // 새 게임: 영역전개 두 번 리셋
+  advDomainUsed = 0; advKiCells = 2; advKiCombo = 0;   // 새 게임: 영역전개 두 번 리셋
   running = true;
   buildWorld();
   if (!cont) spaceFx('intro', () => { storyQueue = (STORY[0]).slice(); openDialog(); });
@@ -5364,7 +5389,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.17.20';
+const APP_VERSION = '2026.12.17.21';
 const UPDATE_URL = 'https://aa7230-max.github.io/farm-village/version.json';
 const APK_URL = 'https://github.com/aa7230-max/farm-village/releases/download/apk-latest/farm-world.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

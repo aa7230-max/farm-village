@@ -6,14 +6,14 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.20';
-import { createVoice } from './voice.js?v=2026.12.17.20';
-import { createVfx } from './vfx.js?v=2026.12.17.20';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.20';
-import { createHands } from './gesture.js?v=2026.12.17.20';
-import { Sfx } from './audio.js?v=2026.12.17.20';
-import { createCompass } from './radar.js?v=2026.12.17.20';
-import { createAtmos } from './atmos.js?v=2026.12.17.20';
+import { skillsFor, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY } from './skills.js?v=2026.12.17.21';
+import { createVoice } from './voice.js?v=2026.12.17.21';
+import { createVfx } from './vfx.js?v=2026.12.17.21';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.17.21';
+import { createHands } from './gesture.js?v=2026.12.17.21';
+import { Sfx } from './audio.js?v=2026.12.17.21';
+import { createCompass } from './radar.js?v=2026.12.17.21';
+import { createAtmos } from './atmos.js?v=2026.12.17.21';
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1776,7 +1776,7 @@ function mkUnit(obj, x, z, hp, cls) {
     kv: V(), ward: 0, nextCast: 1.6, strafe: 1, aim: null,
     vel: V(), last: V(x, 0, z), inv: 0, slowT: 0, dash: null, dashCd: 0, stun: 0, kvY: 0, landing: null,
     flyHold: false, flying: false, energy: 1, flyT: 0, flyMode: false,
-    jumping: false, jv: 0, ki: KI.start, gather: false, rest: 0, exhaust: 0, exhaustT: 0,
+    jumping: false, jv: 0, ki: KI.start, kiCombo: 0, gather: false, rest: 0, exhaust: 0, exhaustT: 0,
     inside: null, seen: true, aimErr: 0, searchT: 0, scan: 0, scanYaw: 0,
     foundIn: null, foundT: 0, peek: 0,
     chg: null,   // AI가 기를 모으는 중 { i, tgt, t, dur }
@@ -1819,10 +1819,10 @@ function resetPracticeBuildings() {
 function castVoidGrip(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (!B.practice && B.voidCd > 0.02) { toast(`🌑 공허의 움켜쥠 · ${B.voidCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
-  if (!B.practice && B.player.ki < VOID_GRIP.ki - 0.01) { toast(`⚡ 기가 모자라요 · 움켜쥠은 ${VOID_GRIP.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(VOID_GRIP.ki)) { toast(`⚡ 기가 모자라요 · 움켜쥠은 ${VOID_GRIP.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🌑 움켜쥘 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, VOID_GRIP.ki);
+  if (!B.practice) paySkillKi(VOID_GRIP.ki);
   B.voidCd = B.practice ? 0 : VOID_GRIP.cd;
   B.player.castT = 0.4;
   const isBld = tgt.kind === 'building';
@@ -1886,10 +1886,10 @@ function toggleSkin() {
 function castKon(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (!B.practice && B.konCd > 0.02) { toast(`🦊 콘 · ${B.konCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
-  if (!B.practice && B.player.ki < KON_ULT.ki - 0.01) { toast(`⚡ 기가 모자라요 · 콘은 ${KON_ULT.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(KON_ULT.ki)) { toast(`⚡ 기가 모자라요 · 콘은 ${KON_ULT.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🦊 물 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, KON_ULT.ki);
+  if (!B.practice) paySkillKi(KON_ULT.ki);
   B.konCd = B.practice ? 0 : KON_ULT.cd;
   B.player.castT = 0.55;
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
@@ -1933,10 +1933,10 @@ function castKon(src = 'button') {
 function castSinkhole(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (!B.practice && B.sinkCd > 0.02) { toast(`🕳️ 싱크홀 · ${B.sinkCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
-  if (!B.practice && B.player.ki < SINKHOLE.ki - 0.01) { toast(`⚡ 기가 모자라요 · 싱크홀은 ${SINKHOLE.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(SINKHOLE.ki)) { toast(`⚡ 기가 모자라요 · 싱크홀은 ${SINKHOLE.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🕳️ 삼킬 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, SINKHOLE.ki);
+  if (!B.practice) paySkillKi(SINKHOLE.ki);
   B.sinkCd = B.practice ? 0 : SINKHOLE.cd;
   B.player.castT = 0.5;
   const center = tgt.kind === 'building' ? V(tgt.b.x, 0, tgt.b.z) : tgt.pos.clone().setY(0);
@@ -2000,10 +2000,10 @@ function castSinkhole(src = 'button') {
 function castBigSlash(src = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   if (!B.practice && B.slashCd > 0.02) { toast(`🗡️ 베기 · ${B.slashCd.toFixed(1)}초 뒤에 다시`, 900); return false; }
-  if (!B.practice && B.player.ki < BIG_SLASH.ki - 0.01) { toast(`⚡ 기가 모자라요 · 베기는 ${BIG_SLASH.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(BIG_SLASH.ki)) { toast(`⚡ 기가 모자라요 · 베기는 ${BIG_SLASH.ki} 필요 (지금 ${Math.floor(B.player.ki)})`, 1200); kiWarn(); return false; }
   const tgt = currentTarget();
   if (!tgt) { toast('🗡️ 벨 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, BIG_SLASH.ki);
+  if (!B.practice) paySkillKi(BIG_SLASH.ki);
   B.slashCd = B.practice ? 0 : BIG_SLASH.cd;
   B.player.castT = 0.5;
   const isBld = tgt.kind === 'building';
@@ -2173,6 +2173,10 @@ function castTenSkill(key, from = 'ten') {
   if (i >= 0) { setSkillSlot(i); return cast(i, 0.95, from); }
   // 다른 직업이어도 1~4번은 그대로 나가요 (번호 명령이 직업에 안 묶이게)
   const tgt = currentTarget();
+  const cost = KI_COST[TEN_BY_KEY[key].n - 1] ?? 50;
+  if (!B.practice && (B.tenCdUntil[key] || 0) > _now) { toast(`${sk.em} ${sk.kr} · ${Math.ceil((B.tenCdUntil[key] - _now) / 1000)}초 뒤`, 900); return false; }
+  if (!B.practice && !canPaySkillKi(cost)) { toast(`⚡ 기가 모자라요 · ${sk.kr}는 ${cost} 필요 (지금 ${Math.floor(B.player.ki)})`, 1100); kiWarn(); return false; }
+  if (!B.practice) { paySkillKi(cost); B.tenCdUntil[key] = _now + sk.cd * 1000; }
   B.player.castT = 0.4;
   toast(`${sk.em} ${TEN_BY_KEY[key].n}번 ${TEN_BY_KEY[key].kr}!`, 1000);
   castSkill('player', sk, 0.95, tgt, {});
@@ -2184,8 +2188,8 @@ function castBarrier(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   const now = performance.now();
   if (!B.practice && (B.tenCdUntil.barrier || 0) > now) { toast(`🛡️ 완전 결계 · ${Math.ceil((B.tenCdUntil.barrier - now) / 1000)}초 뒤`, 900); return false; }
-  if (!B.practice && B.player.ki < BARRIER.ki - 0.01) { toast(`⚡ 기가 모자라요 · 완전 결계는 ${BARRIER.ki} 필요`, 1100); kiWarn(); return false; }
-  if (!B.practice) spendKi(B.player, BARRIER.ki);
+  if (!B.practice && !canPaySkillKi(BARRIER.ki)) { toast(`⚡ 기가 모자라요 · 완전 결계는 ${BARRIER.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice) paySkillKi(BARRIER.ki);
   B.tenCdUntil.barrier = B.practice ? 0 : now + BARRIER.cd * 1000;
   B.barrierUntil = now + BARRIER.dur * 1000;
   setWard(true, 'barrier');
@@ -2230,9 +2234,9 @@ function castAptDrop(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   const now = performance.now();
   if (!B.practice && (B.tenCdUntil.aptdrop || 0) > now) { toast(`🏢 아파트 낙하 · ${Math.ceil((B.tenCdUntil.aptdrop - now) / 1000)}초 뒤`, 900); return false; }
-  if (!B.practice && B.player.ki < APT_DROP.ki - 0.01) { toast(`⚡ 기가 모자라요 · 아파트 낙하는 ${APT_DROP.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(APT_DROP.ki)) { toast(`⚡ 기가 모자라요 · 아파트 낙하는 ${APT_DROP.ki} 필요`, 1100); kiWarn(); return false; }
   const t = currentTarget(); if (!t) { toast('🏢 떨어뜨릴 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, APT_DROP.ki);
+  if (!B.practice) paySkillKi(APT_DROP.ki);
   B.tenCdUntil.aptdrop = B.practice ? 0 : now + APT_DROP.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   toast('🏢 9번 아파트 낙하!', 1300); Sfx.skill && Sfx.skill('meteor'); buzz(HAPTIC.heavy); shake(0.7);
@@ -2243,9 +2247,9 @@ function castTidal(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
   const now = performance.now();
   if (!B.practice && (B.tenCdUntil.tidal || 0) > now) { toast(`🌊 차원 파도 · ${Math.ceil((B.tenCdUntil.tidal - now) / 1000)}초 뒤`, 900); return false; }
-  if (!B.practice && B.player.ki < TIDAL.ki - 0.01) { toast(`⚡ 기가 모자라요 · 차원 파도는 ${TIDAL.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(TIDAL.ki)) { toast(`⚡ 기가 모자라요 · 차원 파도는 ${TIDAL.ki} 필요`, 1100); kiWarn(); return false; }
   const t = currentTarget(); if (!t) { toast('🌊 쓸어버릴 대상이 없어요', 900); return false; }
-  if (!B.practice) spendKi(B.player, TIDAL.ki);
+  if (!B.practice) paySkillKi(TIDAL.ki);
   B.tenCdUntil.tidal = B.practice ? 0 : now + TIDAL.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   toast('🌊 10번 차원 파도!', 1300); Sfx.skill && Sfx.skill('portal'); buzz(HAPTIC.heavy); shake(0.8);
@@ -2258,9 +2262,9 @@ function castExtra(key, from = 'button') {
   const sk = SKILL_BY_KEY[key]; if (!sk) return false;
   const now = performance.now();
   if (!B.practice && (B.tenCdUntil[key] || 0) > now) { toast(`${sk.em} ${sk.kr} · ${Math.ceil((B.tenCdUntil[key] - now) / 1000)}초 뒤`, 900); return false; }
-  if (!B.practice && B.player.ki < sk.ki - 0.01) { toast(`⚡ 기가 모자라요 · ${sk.kr}는 ${sk.ki} 필요`, 1100); kiWarn(); return false; }
+  if (!B.practice && !canPaySkillKi(sk.ki)) { toast(`⚡ 기가 모자라요 · ${sk.kr}는 ${sk.ki} 필요`, 1100); kiWarn(); return false; }
   const t = currentTarget(); if (!t) { toast(`${sk.em} 대상이 없어요`, 900); return false; }
-  if (!B.practice) spendKi(B.player, sk.ki);
+  if (!B.practice) paySkillKi(sk.ki);
   B.tenCdUntil[key] = B.practice ? 0 : now + sk.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   const n = { runebeam: 11, firewave: 12, terra: 13 }[key];
@@ -2280,7 +2284,7 @@ function castDomainUlt(from = 'button') {
   if (!domainInRange()) { const d = Math.round(Math.hypot(B.enemy.pos.x - B.player.pos.x, B.enemy.pos.z - B.player.pos.z)); toast(`💀 상대가 사거리 밖이에요 (${d}m / 사거리 ${DOMAIN_RANGE}m) — 가까이 가서 써요 · 남은 ${domainLeft()}회`, 1800); buzz(24); return false; }
   if (!B.practice && (B.tenCdUntil.domain || 0) > now) { toast(`💀 영역전개 · ${Math.ceil((B.tenCdUntil.domain - now) / 1000)}초 뒤`, 1000); return false; }
   const t = currentTarget(); if (!t) { toast('💀 으깰 대상이 없어요', 900); return false; }
-  if (!B.practice) { spendKi(B.player, DOMAIN_ULT.ki); B.domainUsed = (B.domainUsed || 0) + 1; }
+  if (!B.practice) { B.player.kiCombo = 0; spendKi(B.player, DOMAIN_ULT.ki); B.domainUsed = (B.domainUsed || 0) + 1; }
   B.tenCdUntil.domain = B.practice ? 0 : now + DOMAIN_ULT.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, 0, t.b.z) : t.pos.clone().setY(0);
   toast('💀 영역전개!', 2000); window.mangaFx && mangaFx('영역전개',1); if(window.mangaLine)mangaLine('나: “'+({archer:'하늘이여, 쏟아져라!',warrior:'땅이여, 갈라져라!'}[B.cls]||'하늘이 조각나는 걸 봐라!')+'”'); Sfx.skill && Sfx.skill('kon'); buzz(HAPTIC.heavy); shake(1.2);
@@ -2626,7 +2630,7 @@ function resetMatch() {
     u.vel.set(0, 0, 0); u.last.set(x, 0, z); u.inv = 0; u.slowT = 0; u.dash = null; u.dashCd = 0;
     u.stun = 0; u.kvY = 0; u.landing = null; u.domainUsed=0; u.domainPlan=false;
     u.flyHold = false; u.flying = false; u.energy = 1; u.flyT = 0; u.chg = null;
-    u.flyMode = false; u.hoverT = 0; u.jumping = false; u.jv = 0; u.ki = KI.start; u.gather = false; u.rest = 0;
+    u.flyMode = false; u.hoverT = 0; u.jumping = false; u.jv = 0; u.ki = KI.start; u.kiCombo = 0; u.gather = false; u.rest = 0;
     u.exhaust = 0; u.exhaustT = 0; u.sweatT = 0;
     u.foundIn = null; u.foundT = 0; u.peek = 0;
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
@@ -2926,6 +2930,34 @@ function spendKi(u, cost) {
   // 가장 싼 공격(전격 6)조차 못 쓸 만큼 비었으면 '탈진' — 숨을 고르는 1초
   if (u.ki <= 3) markExhaust(u);
 }
+/* ⚡ 풀충전 연속 3회: 기를 100까지 모으면 비싼 스킬도 종류를 바꿔 3번 이어 쓸 수 있어요.
+   한 번 쓸 때마다 기 게이지가 100→67→33→0으로 줄고, 영역전개는 풀충전 전체를 사용해요. */
+function armKiCombo(showToast = true) {
+  const P = B.player;
+  if (B.practice || !P || P.ki < KI.max - 0.5 || (P.kiCombo || 0) > 0) return false;
+  P.kiCombo = 3; B.hudDirty = true;
+  if (showToast) toast('⚡ 기 풀충전! 스킬 연속 3회 가능 · 영역전개도 열렸어요', 2200);
+  return true;
+}
+function canPaySkillKi(cost, showToast = true) {
+  if (B.practice || !cost) return true;
+  armKiCombo(showToast);
+  return (B.player.kiCombo || 0) > 0 || B.player.ki >= cost - 0.01;
+}
+function paySkillKi(cost) {
+  if (B.practice || !cost) return;
+  armKiCombo(false);
+  const P = B.player;
+  if ((P.kiCombo || 0) > 0) {
+    P.kiCombo--;
+    P.ki = P.kiCombo * KI.max / 3;
+    B.hudDirty = true;
+    if (P.kiCombo > 0) toast(`⚡ 풀충전 연속 스킬 ${P.kiCombo}회 남았어요`, 1100);
+    else markExhaust(P);
+    return;
+  }
+  spendKi(P, cost);
+}
 function isTired(u) { return !!u && (u.exhaust || 0) > 0; }
 function stepExhaust(dt) {
   for (const u of [B.player, B.enemy]) {
@@ -2947,6 +2979,7 @@ function stepKi(dt) {
   const before = P.ki;
   P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : 0) * dt);   // 스스로 안 모임
   if (P.ki !== before) B.hudDirty = true;
+  if (before < KI.max - 0.5 && P.ki >= KI.max - 0.5) armKiCombo(true);
   if (g && P.ki < KI.max) {
     B.gT = (B.gT || 0) - dt;
     if (B.gT <= 0) {
@@ -3505,11 +3538,11 @@ function cast(slot, power = 0.8, from = 'button', depth = null, aimAt = null) {
   }
   if (!tgt) { toast('부술 상대 건물이 없어요', 900); return; }
   const cost = B.practice ? 0 : (KI_COST[slot] ?? 50);
-  if (B.player.ki < cost - 0.01) {
+  if (!canPaySkillKi(cost)) {
     toast(`⚡ 기가 모자라요 · ${cost} 필요 (지금 ${Math.floor(B.player.ki)}) — ⚡ 버튼을 꾹 눌러 모아요`, 1200);
     kiWarn(); buzz(20); return;
   }
-  spendKi(B.player, cost);
+  paySkillKi(cost);
   B.cds[slot] = B.practice ? 0 : sk.cd;
   B.pressed = slot;
   B.target = tgt;
@@ -3533,7 +3566,7 @@ function beginCharge(slot, src, pid) {
   slot = clamp(slot | 0, 0, B.skills.length - 1);
   if (!B.practice && B.cds[slot] > 0.02) { toast(`⏳ ${B.skills[slot].kr} · ${B.cds[slot].toFixed(1)}초 남았어요`, 700); return; }
   const need = B.practice ? 0 : (KI_COST[slot] ?? 50);
-  if (B.player.ki < need - 0.01) { toast(`⚡ 기가 모자라요 · ${need} 필요 (지금 ${Math.floor(B.player.ki)})`, 1000); kiWarn(); return; }
+  if (!canPaySkillKi(need)) { toast(`⚡ 기가 모자라요 · ${need} 필요 (지금 ${Math.floor(B.player.ki)})`, 1000); kiWarn(); return; }
   B.chg = { slot, src, pid, t0: performance.now() };
   B.chgFull = false;
   markArmed(slot);
@@ -4931,7 +4964,7 @@ function updateHud(force = false) {
   pw.querySelector('.mb-hp>i').style.width = (B.player.hp / B.player.max * 100) + '%';
   pw.querySelector('.mb-hp>b').textContent = `${Math.max(0, Math.round(B.player.hp))} / ${B.player.max}`;
   pw.querySelector('.mb-ki>i').style.width = (B.player.ki / KI.max * 100) + '%';
-  pw.querySelector('.mb-ki>b').textContent = `⚡ 기 ${Math.floor(B.player.ki)} ${'◆'.repeat(kiCells())}${'◇'.repeat(4 - kiCells())}`;
+  pw.querySelector('.mb-ki>b').textContent = `⚡ 기 ${Math.floor(B.player.ki)} ${'◆'.repeat(kiCells())}${'◇'.repeat(4 - kiCells())}${B.player.kiCombo > 0 ? ` · 연속 ${B.player.kiCombo}회` : ''}`;
   paintDomainBtn();
   const tired = isTired(B.player);
   pw.querySelector('.mb-ki').classList.toggle('tired', tired);
@@ -4962,7 +4995,7 @@ function updateHud(force = false) {
     sl.classList.toggle('off', off);
     const cdEl = sl.querySelector('.cd'); const txt = off ? cd.toFixed(1) : '';
     if (cdEl && cdEl.textContent !== txt) cdEl.textContent = txt;
-    sl.classList.toggle('low', B.player.ki < (KI_COST[i] ?? 50) - 0.01);
+    sl.classList.toggle('low', !canPaySkillKi(KI_COST[i] ?? 50, false));
     if (B.skBtns && B.skBtns._txt !== `${i}`) { renderSkillSlot(); B.skBtns._txt = `${i}`; }
   }
   const ml = el('mb-melee');
@@ -5897,7 +5930,7 @@ export function isOpen() { return B.open; }
 /* 테스트·안내용 상태 */
 export function debugState() {
   return {
-    open: B.open, ready: B.ready, over: B.over, result: B.result, hasPlayer: !!B.player, hasArena: !!B.arena, practice: !!B.practice, voidCd: +(B.voidCd || 0).toFixed(2), konCd: +(B.konCd || 0).toFixed(2), sinkCd: +(B.sinkCd || 0).toFixed(2), slashCd: +(B.slashCd || 0).toFixed(2), skin: skinOn(), voice: B.voice ? B.voice.state() : null, ideas: loadIdeas().length,
+    open: B.open, ready: B.ready, over: B.over, result: B.result, hasPlayer: !!B.player, hasArena: !!B.arena, practice: !!B.practice, voidCd: +(B.voidCd || 0).toFixed(2), konCd: +(B.konCd || 0).toFixed(2), sinkCd: +(B.sinkCd || 0).toFixed(2), slashCd: +(B.slashCd || 0).toFixed(2), skin: skinOn(), voice: B.voice ? B.voice.state() : null, ideas: 0,
     hp: { player: Math.round(B.player?.hp ?? 0), enemy: Math.round(B.enemy?.hp ?? 0) },
     pos: B.player ? { x: +B.player.pos.x.toFixed(2), z: +B.player.pos.z.toFixed(2) } : null,
     enemyPos: B.enemy ? { x: +B.enemy.pos.x.toFixed(2), z: +B.enemy.pos.z.toFixed(2) } : null,
@@ -5915,7 +5948,7 @@ export function debugState() {
     errors: B.errors, lastErr: B.lastErr,
     net: B.net ? { host: !!B.net.host, started: !!B.net.started, fallback: !!B.net.fallback, peer: B.net.peer || '', peerNick: B.net.peerNick || '' } : null,
     foe: B.enemy ? foeName() : '',
-    ki: B.player ? { me: +B.player.ki.toFixed(1), foe: +(B.enemy.ki ?? 0).toFixed(1), gather: !!B.player.gather, foeGather: !!B.enemy.gather } : null,
+    ki: B.player ? { me: +B.player.ki.toFixed(1), combo: B.player.kiCombo || 0, foe: +(B.enemy.ki ?? 0).toFixed(1), gather: !!B.player.gather, foeGather: !!B.enemy.gather } : null,
     diff: B.dc ? B.dc.key : '', fp: !!B.fp, fpK: +(B.fpK || 0).toFixed(2), viewLabel: el('mb-view') ? el('mb-view').textContent : '', handLook: B.handLook ? { y: +B.handLook.y.toFixed(2), p: +B.handLook.p.toFixed(2) } : null, flyMode: !!(B.player && B.player.flyMode), jumping: !!(B.player && B.player.jumping),
     fpTgt: B.fpTgt ? B.fpTgt.t : null, handMode: B.handMode,
     air: B.player ? { me: +B.player.air.toFixed(2), foe: +B.enemy.air.toFixed(2), energy: +B.player.energy.toFixed(2), foeEnergy: +B.enemy.energy.toFixed(2), hold: !!B.player.flyHold } : null,
