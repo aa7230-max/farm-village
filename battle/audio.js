@@ -120,7 +120,21 @@ export const Sfx = {
   },
   boom(pan = 0) { if(!gate('boom',2,140))return; panNext = pan; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); tone(60, 32, 0.55, 0.12, 'sine'); tone(392, 392, 0.5, calm === 'quiet' ? 0.02 : 0.045, 'triangle'); tone(587, 587, 0.45, calm === 'quiet' ? 0.015 : 0.035, 'triangle'); noise(0.12, 0.08, 5200, 'highpass'); panNext = 0; },
   clash() { if(!gate('clash',3,180))return; tone(880, 1320, 0.28, 0.12, 'triangle'); tone(1320, 1760, 0.24, 0.08, 'sine'); noise(0.3, 0.18, 900); tone(70, 34, 0.5, 0.14, 'sine'); },
-  bgm(on = true) { if (!on) { if (Sfx._bgmT) clearInterval(Sfx._bgmT); Sfx._bgmT = null; return; } if (Sfx._bgmT || muted) return; const chords = [[220,330,440],[196,294,392],[262,392,523],[175,262,349]]; let ci = 0; const play = () => { if (muted || calm === 'quiet') return; chords[ci++ % chords.length].forEach((f) => tone(f, f, 3.8, 0.028, 'triangle', 0)); tone(chords[(ci - 1) % chords.length][0] / 2, chords[(ci - 1) % chords.length][0] / 2, 3.8, 0.035, 'sine', 0); }; play(); Sfx._bgmT = setInterval(play, 4000); },   // ⑥ 레이어링: 서브+본체+공기층
+  bgm(on = true) { // v69 긴박한 전투 음악: 142BPM D단조 드라이빙 베이스+북+현 오스티나토 (벨소리식 멜로디 제거, 파일 0)
+    if (!on) { if (Sfx._bgmT) clearInterval(Sfx._bgmT); Sfx._bgmT = null; return; }
+    if (Sfx._bgmT || muted) return;
+    const roots=[73.42,58.27,87.31,55]; // D2 Bb1 F2 A1
+    const ost=[293.66,349.23,440,349.23, 233.08,293.66,349.23,293.66, 349.23,440,523.25,440, 220,277.18,329.63,277.18];
+    let step=0; const vol=()=>calm==='quiet'?0.35:calm==='flashy'?1:0.75;
+    const play=()=>{ if(muted) return; const bar=Math.floor(step/16)%4, st=step%16, v=vol();
+      if(st%4===0){ tone(72,38,0.22,0.20*v,'sine',0); noise(0.08,0.05*v,240,'lowpass',1,0); } // 큰북
+      if(st===4||st===12) noise(0.11,0.075*v,1800,'bandpass',1.2,0); // 스네어
+      if(st%2===0) noise(0.035,0.022*v,6500,'highpass',1,0); // 하이햇
+      tone(roots[bar]*(st%8===6?1.5:1),roots[bar]*(st%8===6?1.5:1),0.16,0.085*v,'sawtooth',0); // 드라이빙 베이스 8분
+      if(st%2===0) tone(ost[bar*4+(st/2)%4],ost[bar*4+(st/2)%4],0.18,0.030*v,'triangle',0); // 현 오스티나토
+      if(st===0) tone(roots[bar]*4,roots[bar]*4,1.55,0.018*v,'triangle',0); // 낮은 패드
+      step++; };
+    play(); Sfx._bgmT=setInterval(play,60000/142/4); },
   crash(pan = 0) { if(!gate('crash',3,200))return; panNext = pan; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); tone(48, 28, 0.9, 0.13, 'sine'); panNext = 0; },
   ward(on) { tone(on ? 660 : 330, on ? 990 : 220, 0.22, 0.1, 'triangle'); },
   /* ✨ 저스트 패링 — 쨍! 하는 쇳소리 */
@@ -135,7 +149,7 @@ export const Sfx = {
   },
   /* ⚡ 기 모으기 시작 — 낮게 차오르는 웅 */
   gather() { if(!gate('gather',1,500))return; tone(180, 420, 0.5, 0.05, 'sine'); },
-  start() { [660, 880].forEach((f, i) => setTimeout(() => tone(f, f * 1.02, 0.2, 0.09, 'triangle'), i * 130)); Sfx.bgm(true); },
+  start() { tone(72,38,0.35,0.22,'sine',3); noise(0.18,0.10,500,'lowpass',1,3); Sfx.bgm(true); }, // v69 시작 벨소리 제거, 큰북 한 번
   win() { if(!gate('win',3,800))return; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, 0.22, 0.12, 'triangle'), i * 130)); },
   lose() { if(!gate('lose',3,800))return; [440, 349, 262].forEach((f, i) => setTimeout(() => tone(f, f * 0.9, 0.3, 0.13, 'sine'), i * 170)); },
 };
