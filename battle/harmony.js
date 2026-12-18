@@ -17,7 +17,7 @@ export function paperTone(fogHex = 0xcfe9f5) { return blendHex(0xf6efdd, fogHex,
    속성색을 게임 팔레트(먹선·종이·노을 금빛)에 맞춰 살짝 눌러 맵과 한 그림처럼 보이게.
    manifest 숫자·pivot·정수 확대 원리는 픽셀 이펙트(12×12 맵·NearestFilter)에 이미 반영. */
 export const FX_PALETTE = {
-  fire: 0xff7a24, fireHi: 0xffd23e, frost: 0x8fd8ff, frostHi: 0xe8fbff,
+  fire: 0xff7a24, fireHi: 0xff7a24, frost: 0x8fd8ff, frostHi: 0xe8fbff,
   arcane: 0x9fe4ff, rune: 0xffe9a8, danger: 0xff3b30, ink: 0x2b1d12, paper: 0xf6efdd,
 };
 /* 속성색을 맵 안개색 쪽으로 14% 당기고 종이색을 6% 섞어 과포화를 눌러요.
@@ -71,7 +71,7 @@ export function mergedBoxEdges(THREE, boxes, color = 0x2b1d12, opacity = 0.20) {
    원본 에셋·스프라이트·코드는 복사하지 않고, 아래 팔레트로 절차 이펙트 색만 바꿔요(용량 증가 최소).
    추천 8종: 번개 사슬·보라 소용돌이·에너지파·육각 베리어·그림자 잔상·얼음 가시·화염 소용돌이·치유 빛. */
 export const FX_SKINS = {
-  chain:   { kr: '번개 사슬', base: 0xffe14a, hi: 0xffffff, accent: 0x8a5cff },
+  chain:   { kr: '번개 사슬', base: 0x19d7ff, hi: 0xffffff, accent: 0x8a5cff },
   vortex:  { kr: '보라 소용돌이', base: 0x7a3cff, hi: 0xd6b8ff, accent: 0x2a1a4a },
   energy:  { kr: '에너지파', base: 0x8a5cff, hi: 0xffffff, accent: 0x9fe4ff },
   barrier: { kr: '육각 베리어', base: 0x57b6ff, hi: 0xe8fbff, accent: 0xffe9a8 },

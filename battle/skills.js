@@ -97,7 +97,7 @@ export const SINKHOLE = {
 /* 🗡️ 베기 — 거대한 빛의 궤적 두 번이 건물을 4조각으로 갈라 무너뜨리고, 맞은 적은 멀리 날아가요. */
 export const BIG_SLASH = {
   key: 'bigslash', kr: '베기', krShort: '베기', em: '🗡️', kind: 'bigslash',
-  dmg: 66, splash: 8.5, bld: 2.5, cd: 5, ki: 20, speed: 0, size: 2.0, col: 0xfff6d6, glow: 0x7fe8ff, range: 64,
+  dmg: 66, splash: 8.5, bld: 2.5, cd: 5, ki: 20, speed: 0, size: 2.0, col: 0x19d7ff, glow: 0x7a3cff, range: 64,
   desc: '참격이 은하 균열로 열려 건물을 4조각으로 가르고 적은 멀리 날아가요 (8키·음성 “베기”)',
 };
 
@@ -158,12 +158,12 @@ export const RUNE_BEAM = {
 };
 export const FIRE_WAVE = {
   key: 'firewave', kr: '화염 파도', krShort: '화염 파도', em: '🔥', kind: 'firewave',
-  dmg: 68, splash: 10, bld: 2.2, cd: 7, ki: 20, speed: 0, size: 2.2, col: 0xffa04a, glow: 0xff5a2a, range: 64,
+  dmg: 68, splash: 10, bld: 2.2, cd: 7, ki: 20, speed: 0, size: 2.2, col: 0xff2a1a, glow: 0xd81a08, range: 64,
   desc: '화염 물결이 쓸고 지나가며 건물을 불태워요 (12번)',
 };
 export const TERRA = {
   key: 'terra', kr: '지형 가르기', krShort: '지형 가르기', em: '🌍', kind: 'terra',
-  dmg: 76, splash: 10.5, bld: 2.3, cd: 8, ki: 25, speed: 0, size: 2.2, col: 0xffa04a, glow: 0xff5a2a, range: 64,
+  dmg: 76, splash: 10.5, bld: 2.3, cd: 8, ki: 25, speed: 0, size: 2.2, col: 0xb44dff, glow: 0x6a1fd8, range: 64,
   desc: '땅이 여러 겹으로 갈라져 무너지고, 끝나면 복구돼요 (13번)',
 };
 export const BARRIER = {

@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.65';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.66';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.

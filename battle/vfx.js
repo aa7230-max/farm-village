@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.65';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.66';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -313,10 +313,10 @@ export function createVfx(THREE, scene, opts = {}) {
   }
   function castRing(pos, color) {
     meshFx(G.thinRing, { color, opacity: 0.85 }, pos.clone().setY(0.06), { flat: true, scale: 0.9, grow: 2.2, dur: 0.55, spin: 3 });
-    meshFx(G.thinRing, { color: 0xffe9a8, opacity: 0.7 }, pos.clone().setY(0.075), { flat: true, scale: 1.35, grow: 1.5, dur: 0.62, spin: -4 });
+    meshFx(G.thinRing, { color: 0x19d7ff, opacity: 0.7 }, pos.clone().setY(0.075), { flat: true, scale: 1.35, grow: 1.5, dur: 0.62, spin: -4 });
     meshFx(G.hex, { color: 0xffffff, opacity: 0.45 }, pos.clone().setY(0.065), { flat: true, scale: 1.05, grow: 0.9, dur: 0.6, spin: 2 });
     if (Q) meshFx(G.disc, { color, opacity: 0.35 }, pos.clone().setY(0.05), { flat: true, scale: 1.2, grow: 0.8, dur: 0.45, spin: -2 });
-    if (Q >= 1) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5)), i % 2 ? 0xffe9a8 : color, { vx: -Math.sin(a) * 2.2, vz: Math.cos(a) * 2.2, vy: rnd(2.4, 3.8), g: 0, life: 0.55, s: 0.3, bounce: false }); } // 나선으로 감아 오르는 룬 불티
+    if (Q >= 1) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 1.5, 0.15, Math.sin(a) * 1.5)), i % 2 ? 0xffffff : color, { vx: -Math.sin(a) * 2.2, vz: Math.cos(a) * 2.2, vy: rnd(2.4, 3.8), g: 0, life: 0.55, s: 0.3, bounce: false }); } // 나선으로 감아 오르는 룬 불티
     if (Q >= 2) {
       meshFx(G.hex, { color, opacity: 0.55 }, pos.clone().setY(0.07), { flat: true, scale: 1.6, grow: 0.6, dur: 0.6, spin: 1.5 });
       for (let i = 0; i < 6; i++) {
@@ -452,8 +452,15 @@ export function createVfx(THREE, scene, opts = {}) {
   function explosion(pos, color = 0xffb066, power = 1) {
     flashLight(pos.clone().add(new THREE.Vector3(0, 0.8, 0)), color, 9 * power, 18 * power, 0.32);
     burst(pos, color, Math.round(14 * power), power);
-    for (let i = 0; i < Math.round((Q ? 14 : 8) * power); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-0.6,0.6)*power, rnd(0.2,1)*power, rnd(-0.6,0.6)*power)), [0xff5a1e,0xffa02e,0xffd23e][i%3], { vx: rnd(-5,5)*power, vy: rnd(3,7)*power, vz: rnd(-5,5)*power, g: 5, life: rnd(0.5,1), s: rnd(0.35,0.7), bounce: true });   // 🔥 폭발 불티
+    for (let i = 0; i < Math.round((Q ? 14 : 8) * power); i++) spark(pos.clone().add(new THREE.Vector3(rnd(-0.6,0.6)*power, rnd(0.2,1)*power, rnd(-0.6,0.6)*power)), [0xff2a1a,0xff6a1a,0xffffff][i%3], { vx: rnd(-5,5)*power, vy: rnd(3,7)*power, vz: rnd(-5,5)*power, g: 5, life: rnd(0.5,1), s: rnd(0.35,0.7), bounce: true });   // 🔥 폭발 불티
     burst(pos, 0xffffff, Math.round(4 * power), power * 0.8);
+    // 💥 스타일라이즈드 폭발(영상 원리 재해석): 흰 코어 섬광→불규칙 화염 조각→어두운 연기→충격 링. 원본 복제 없음, 풀 입자만.
+    for (let i = 0; i < Math.round((Q ? 10 : 6) * power); i++) { const a = rnd(0, TAU), sp = rnd(4, 9) * power;
+      spark(pos.clone().add(new THREE.Vector3(rnd(-0.4,0.4), rnd(0,0.8), rnd(-0.4,0.4)) * power), i % 3 ? color : 0xffffff,
+        { vx: Math.cos(a) * sp, vy: rnd(1.5, 6) * power, vz: Math.sin(a) * sp, g: 7, life: rnd(0.35, 0.7), s: rnd(0.5, 1.1) * power, a: 0.95, bounce: true, shrink: 0.6 }); }
+    for (let i = 0; i < Math.round((Q ? 6 : 3) * power); i++)
+      spark(pos.clone().add(new THREE.Vector3(rnd(-1,1), rnd(0.4,1.6), rnd(-1,1)) * power), 0x2e2620,
+        { normal: true, vx: rnd(-1.2,1.2), vy: rnd(1.2,2.6), vz: rnd(-1.2,1.2), g: -0.8, life: rnd(0.7,1.2), s: rnd(1.1,2.0) * power, a: 0.34, bounce: false, shrink: -1.1 });
     meshFx(G.sphere, { color, opacity: 0.55 }, pos, { scale: 0.4 * power, grow: 2.2 * power, dur: 0.28 });
     ring(pos, color, 3.4 + 3.6 * power, 0.62);
     ring(pos, 0xffffff, 2.2 + 2.6 * power, 0.45);   // 이중 충격파
@@ -740,7 +747,7 @@ export function createVfx(THREE, scene, opts = {}) {
       // 🔥 화염구: 하얀 심 + 노란 불꽃 + 주황 겉불(일렁임) — 꼬리는 불혀·불티·연기 입자
       const heart = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
       heart.scale.setScalar(skill.size * 0.42);
-      const inner = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffd25a, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const inner = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff7a24, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
       // 바깥 불꽃은 '보통 섞기' — 밝은 낮 배경에서도 주황 불빛이 하얗게 타 버리지 않아요
       const outer = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xff6a1a, transparent: true, opacity: 0.85, depthWrite: false }));
       // 뒤로 길게 끌리는 불꼬리(플룸) — 소드 월드 불의 결을 가볍게
@@ -799,13 +806,13 @@ export function createVfx(THREE, scene, opts = {}) {
       const head = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
       head.scale.set(skill.size * 0.72, skill.size * 0.72, skill.size * 1.15);
       const coreBeam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }));
-      coreBeam.scale.set(skill.size * 0.34, skill.size * 4.6, skill.size * 0.34); coreBeam.rotation.x = Math.PI / 2; coreBeam.position.z = -skill.size * 2.35;
+      coreBeam.scale.set(skill.size * 0.34, skill.size * 11, skill.size * 0.34); coreBeam.rotation.x = Math.PI / 2; coreBeam.position.z = -skill.size * 5.55;
       const outerBeam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: skill.glow, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      outerBeam.scale.set(skill.size * 0.62, skill.size * 5.2, skill.size * 0.62); outerBeam.rotation.x = Math.PI / 2; outerBeam.position.z = -skill.size * 2.65;
+      outerBeam.scale.set(skill.size * 0.66, skill.size * 12, skill.size * 0.66); outerBeam.rotation.x = Math.PI / 2; outerBeam.position.z = -skill.size * 6.05;
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: skill.glow, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
       halo.scale.setScalar(skill.size * 3.1);
       const rings = new THREE.Group();
-      for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(G.torusA, new THREE.MeshBasicMaterial({ color: i ? skill.glow : 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); r.scale.setScalar(skill.size * (0.72 + i * 0.2)); r.position.z = -skill.size * (0.8 + i * 1.25); rings.add(r); mats.push(r.material); }
+      for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(G.torusA, new THREE.MeshBasicMaterial({ color: i ? skill.glow : 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); r.scale.setScalar(skill.size * (0.72 + i * 0.2)); r.position.z = -skill.size * (0.8 + i * 3.2); rings.add(r); mats.push(r.material); }
       core.add(outerBeam, coreBeam, head, halo, rings); mats.push(head.material, coreBeam.material, outerBeam.material, halo.material);
       core.userData.beam = { coreBeam, outerBeam, rings, halo };
     } else {
@@ -854,12 +861,12 @@ export function createVfx(THREE, scene, opts = {}) {
         fl.inner.scale.setScalar(sz * 1.5 * w); fl.outer.scale.setScalar(sz * 2.9 * (1.05 - 0.12 * w));
         if (fl.plume) { fl.plume.scale.set(sz * 1.35 * w, sz * (1.5 + 0.35 * Math.sin(L.t * 29)), 1); fl.plume.material.opacity = 0.5 + 0.18 * w; }
         const back = core.position.clone().addScaledVector(dir, -sz * 0.5);
-        const cols = [0xfff0a0, 0xffb648, 0xff7a24, 0xff4a14];
+        const cols = [0xffffff, 0xff7a24, 0xff2a1a, 0xd81a08];
         for (let i = 0; i < tailN + 2; i++) {
           spark(back.clone().add(new THREE.Vector3(rnd(-0.18, 0.18), rnd(-0.18, 0.18), rnd(-0.18, 0.18)).multiplyScalar(sz * 2)), cols[(Math.random() * 4) | 0],
             { vx: -dir.x * rnd(2, 5) + rnd(-0.8, 0.8), vy: rnd(0.6, 2.4), vz: -dir.z * rnd(2, 5) + rnd(-0.8, 0.8), g: -3.5, life: rnd(0.38, 0.62), s: sz * rnd(1.1, 2.1), a: 0.85, bounce: false, shrink: 0.85 });
         }
-        if (Math.random() < 0.6) spark(core.position, 0xffd27a, { vx: rnd(-2.5, 2.5), vy: rnd(1, 3.5), vz: rnd(-2.5, 2.5), g: 3, life: rnd(0.5, 0.8), s: rnd(0.12, 0.22), a: 1, bounce: false, shrink: 0.2 });
+        if (Math.random() < 0.6) spark(core.position, 0xff6a1a, { vx: rnd(-2.5, 2.5), vy: rnd(1, 3.5), vz: rnd(-2.5, 2.5), g: 3, life: rnd(0.5, 0.8), s: rnd(0.12, 0.22), a: 1, bounce: false, shrink: 0.2 });
         if (Q && Math.random() < 0.4) spark(back, 0x3e342e, { normal: true, vx: rnd(-0.4, 0.4), vy: rnd(0.6, 1.4), vz: rnd(-0.4, 0.4), g: -0.6, life: rnd(0.6, 0.9), s: sz * rnd(1.2, 1.8), a: 0.32, bounce: false, shrink: -1.3 });
       } else if (style === 'frost') {
         core.userData.orbit.rotation.z += dt * (9 + 7 * clamp(skill.charge || 0, 0, 1));
@@ -875,9 +882,9 @@ export function createVfx(THREE, scene, opts = {}) {
         }
       } else
       for (let i = 0; i < tailN; i++) {
-        if (style === 'orb') spark(core.position, skill.glow, { life: 0.55, s: skill.size * rnd(1.4, 2.4), g: -1.5, a: 0.75, bounce: false });
+        if (style === 'orb') { spark(core.position, skill.glow, { life: 0.8, s: skill.size * rnd(1.8, 3.0), g: -1.5, a: 0.9, bounce: false }); spark(core.position.clone().addScaledVector(dir, -skill.size * 1.6), 0xffffff, { life: 0.5, s: skill.size * 1.1, g: 0, a: 0.85, bounce: false }); }
         else if (style === 'pierce') spark(core.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3))), skill.glow, { life: 0.65, s: rnd(0.4, 0.9), g: 0, a: 0.8, bounce: false });
-        else if (style === 'beam') { const bm = core.userData.beam; if (bm) { const w = 0.9 + Math.sin(L.t * 42) * 0.14; bm.outerBeam.scale.x = bm.outerBeam.scale.z = skill.size * 0.62 * w; bm.rings.rotation.z += dt * 9; } spark(core.position.clone().addScaledVector(dir, -skill.size * rnd(1, 4)), Math.random() < 0.5 ? 0xffffff : skill.glow, { life: 0.32, s: skill.size * rnd(0.7, 1.3), g: 0, a: 0.8, bounce: false }); } else if (Math.random() < 0.6) spark(core.position, skill.glow, { life: 0.18, s: 0.35, g: 0, a: 0.7, bounce: false });
+        else if (style === 'beam') { const bm = core.userData.beam; if (bm) { const w = 0.9 + Math.sin(L.t * 42) * 0.14; bm.outerBeam.scale.x = bm.outerBeam.scale.z = skill.size * 0.62 * w; bm.rings.rotation.z += dt * 9; } spark(core.position.clone().addScaledVector(dir, -skill.size * rnd(1, 4)), Math.random() < 0.5 ? 0xffffff : skill.glow, { life: 0.32, s: skill.size * rnd(0.7, 1.3), g: 0, a: 0.8, bounce: false }); } else spark(core.position, skill.glow, { life: 0.45, s: 0.65, g: 0, a: 0.9, bounce: false });
       }
       if (L.t > 3.4) { L.dead = true; return false; }
       return true;
@@ -978,7 +985,7 @@ export function createVfx(THREE, scene, opts = {}) {
         nose.position.copy(rock.position).addScaledVector(dir, skill.size * 0.7);
         nose.material.opacity = 0.6 + k * 0.4;
       }
-      const cols = [0xfff0a0, 0xffb648, 0xff7a24, 0xff4a14];
+      const cols = [0xffffff, 0xff7a24, 0xff2a1a, 0xd81a08];
       for (let i = 0; i < (Q ? 3 : 1); i++) spark(rock.position.clone().add(new THREE.Vector3(rnd(-0.4, 0.4), rnd(-0.4, 0.4), rnd(-0.4, 0.4))), cols[(Math.random() * 4) | 0], { vx: rnd(-1, 1), vy: rnd(0, 2), vz: rnd(-1, 1), life: rnd(0.3, 0.5), s: rnd(1.2, 2.4), g: -2, a: 0.85, bounce: false, shrink: 0.8 });
       if (Math.random() < 0.6) spark(rock.position, 0xffd27a, { vx: rnd(-3, 3), vy: rnd(0, 3), vz: rnd(-3, 3), g: 6, life: 0.7, s: 0.2, a: 1, bounce: false, shrink: 0.2 });
       if (Q) spark(rock.position, 0x3e342e, { normal: true, life: 0.9, s: rnd(1.4, 2.2), g: -1, a: 0.35, bounce: false, shrink: -0.8 });
@@ -1134,7 +1141,7 @@ export function createVfx(THREE, scene, opts = {}) {
     spark(pos.clone().setY(pos.y + 1.1), 0xff9a3a, { g: 0, life: 0.46, s: 1.4 * power, a: 0.3, bounce: false, shrink: -1.1 });
     // 타는 자리는 잠깐 남아 불혀가 일렁여요 (불 퀄리티의 핵심)
     if (Q > 0) flamePatch(pos, power, 1.7 + 0.5 * power);
-    const cols = [0xfff0a0, 0xffb648, 0xff7a24, 0xff4a14];
+    const cols = [0xffffff, 0xff7a24, 0xff2a1a, 0xd81a08];
     const n = Math.round((Q ? 34 : 14) * power);
     for (let i = 0; i < n; i++) {
       const a = rnd(0, TAU), r = rnd(0, 1.2 * power);
