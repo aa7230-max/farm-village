@@ -24,7 +24,7 @@ export const FX_PALETTE = {
    위험 예고색(붉은색)은 회피 가독성 때문에 건드리지 않아요. */
 export function paletteTone(color, fogHex = 0xcfe9f5) {
   if (color === FX_PALETTE.danger || color === 0xff2a2a || color === 0xff102e) return color;
-  return blendHex(color, fogHex, 0.05); // v67 밝은 하늘에서 하얗게 바래지 않게 종이색 혼합 제거
+  return blendHex(blendHex(color, 0x14081f, 0.22), fogHex, 0.02); // v74 영상 색감: 밝은 하늘에서도 바래지 않게 깊고 진하게(먹색 22%)
 }
 /* 부드러운 접지 그림자: 바닥색 섞은 타원 + 옅은 해칭 (딱딱한 검은 빗금 대신) */
 export function softShadow(THREE, scale = 1, fogHex = 0xcfe9f5, groundHex = 0x6b8f4a) {
