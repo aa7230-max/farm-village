@@ -1360,10 +1360,10 @@ export function buildArena(THREE, opts = {}) {
     c.t = 0;
     c.m.visible = c.rim.visible = c.lip.visible = true; if (c.crack) c.crack.visible = true;
     c.m.position.set(x, 0.036, z); c.rim.position.set(x, 0.05, z); c.lip.position.set(x, 0.033, z); if (c.crack) { c.crack.position.set(x, 0.062, z); c.crack.scale.setScalar(s); c.crack.rotation.y = c.seed; }
-    c.m.scale.setScalar(s); c.rim.scale.setScalar(s * 1.14); c.lip.scale.setScalar(s * 0.74);
+    c.m.scale.setScalar(s); c.rim.scale.setScalar(s * (1.14 + 0.22 * clamp(power,0,1.6))); c.rim.material.opacity = 0.45 + 0.3 * clamp(power,0,1); c.lip.scale.setScalar(s * 0.74);   // v83 졸트라크식 crater: 세게 터질수록 테두리 흙이 크게 밀려남
     c.m.rotation.z = c.rim.rotation.z = c.lip.rotation.z = c.seed;
     c.m.material.opacity = 0.8 + 0.2 * clamp(power, 0, 1);
-    debrisBurst(x, z, Math.round(4 + 10 * clamp(power, 0, 1.6)), s);
+    debrisBurst(x, z, Math.round(6 + 14 * clamp(power, 0, 1.6)), s);
     breakTerrain(x, z, s, power);   // v82 지형 입체 파괴
     return c;
   }

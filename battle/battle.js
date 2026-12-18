@@ -2457,6 +2457,7 @@ function castAptDrop(from = 'button') {
   if (!B.practice) paySkillKi(APT_DROP.ki); recoilToTarget(1.15);
   B.tenCdUntil.aptdrop = B.practice ? 0 : now + APT_DROP.cd * 1000;
   const c = t.kind === 'building' ? V(t.b.x, Math.min(t.b.top*0.5,4), t.b.z) : t.pos.clone(); // v74 상대 고도
+  if (B.vfx) { const _sky = c.clone().setY(c.y + 17); B.vfx.cleanFx && B.vfx.cleanFx(_sky, 0xff8a2a, 4, 2.2); B.vfx.ring(_sky, 0xff6a1a, 7.5, 0.9); B.vfx.ring(_sky.clone().setY(c.y + 19), 0x8a5cff, 5.2, 0.9); }   // v83 하늘 마법진에서 아파트 소환
   toast('🏢 9번 아파트 낙하!', 1300); Sfx.skill && Sfx.skill('meteor'); buzz(HAPTIC.heavy); shake(0.7);
   B.vfx.aptDrop(c, clamp(APT_DROP.splash * 0.8, 6, 9), { onHit: () => { blastAt(c, APT_DROP, 1); B.arena.scorch(c.x, c.z, APT_DROP.splash * 1.1, 1.2); B.arena.crater(c.x, c.z, APT_DROP.splash * 0.55, 1.5); } });
   paintPractice(); return true;
@@ -2542,6 +2543,7 @@ function castDomainUlt(from = 'button') {
   if (B.vfx) { const _pc = B.player.pos.clone().setY(B.player.air || 0);
     B.vfx.cleanFx && B.vfx.cleanFx(_pc, 0xff2a4a, 4, 2.1, 'domain');
     B.vfx.cleanFx && B.vfx.cleanFx(c.clone(), 0xff8a2a, 4, 2.4, 'domain');
+    for (let i = 0; i < 5; i++) B.vfx.ring(c.clone().setY(1.2 + i * 1.9), i % 2 ? 0xf2ead8 : 0xff2a4a, RR * (1 - i * 0.11), 1.15);   // v83 영역 해골 갈비뼈가 층층이 보이게
     for (let i = 0; i < 3; i++) B.timers.push({ t: 0.18 + i * 0.22, fn: () => { if (!B.vfx) return;
       B.vfx.ring(c.clone().setY(Math.max(0.12, c.y - 1)), i % 2 ? 0x8a5cff : 0xff6a1a, RR * (0.7 + i * 0.45), 0.7);
       B.vfx.burst(c.clone().add(V(0, 1.2, 0)), i % 2 ? 0xb98cff : 0xffa04a, B.lite ? 10 : 22, 1.1);
