@@ -126,6 +126,27 @@ export function parseVoiceCandidates(cands, allowedKeys = null) {
   const ambiguous = !confirm && !!second && top.score < 92 && (top.score - second.score) < 7;
   return { ...top, ambiguous, confirm, second: second || null, ranked };
 }
+/** 🎙️🎙️ 두 스킬 연달아 부르기: "1번 2번"·"불꽃 얼음"·"결계 에너지파" 순서대로 최대 2개.
+   등장 위치 순으로 정렬하고, 같은 키 중복·영역전개 오인식은 제거해요. */
+export function parseVoiceSequence(text, allowedKeys = null) {
+  const t = norm(text); if (!t) return [];
+  const hits = [];
+  const push = (key, idx, score) => { if (!key || (allowedKeys && !allowedKeys.includes(key))) return;
+    const prev = hits.find((h) => h.key === key); if (prev) { prev.idx = Math.min(prev.idx, idx); prev.score = Math.max(prev.score, score); } else hits.push({ key, idx, score }); };
+  const keyOfNum = (n) => n === 0 ? 'barrier' : (NUM_KEY[n] || TEN_KEYS[n - 1]);
+  const numRe = /(18|13|12|11|10|[0-9]|십팔|열여덟|십삼|열셋|십이|열둘|십일|열하나|십|열|아홉|여덟|일곱|여섯|다섯|넷|셋|둘|하나|구|팔|칠|육|륙|오|사|삼|상|이|일|영|공)(?:번|뻔|본|펀|번째)/g;
+  let m; while ((m = numRe.exec(t))) { const form = NUM_FORMS.find(([, fs]) => fs.includes(m[1]));
+    const n = /^\d+$/.test(m[1]) ? +m[1] : (m[1] === '상' ? 3 : form && form[0]);
+    if (n != null && n >= 0 && (n <= 13 || n === 18)) push(keyOfNum(n), m.index, 100); }
+  for (const [form, n] of Object.entries(NUM_MISHEAR)) { const i = t.indexOf(form); if (i >= 0) push(keyOfNum(n), i, 105); }
+  if (domainLikeScore(t)) push('domain', Math.max(0, t.indexOf('영역')), 118);
+  for (const [key, aliases] of Object.entries(VOICE_ALIASES)) for (const a0 of aliases) {
+    const a = norm(a0); if (!a || a.length < 2) continue; const i = t.indexOf(a);
+    if (i >= 0) push(key, i, 78 + Math.min(14, a.length * 2)); }
+  if (hits.some((h) => h.key === 'domain') && !explicitBarrierText(t)) {
+    const bi = hits.findIndex((h) => h.key === 'barrier'); if (bi >= 0) hits.splice(bi, 1); }
+  return hits.sort((a, b) => a.idx - b.idx || b.score - a.score).slice(0, 2).map((h) => h.key);
+}
 export function matchVoiceSkill(text, allowedKeys = null) {
   const r = parseVoiceCandidates([text], allowedKeys);
   return r.key && !r.ambiguous && r.score >= 56 ? r.key : null;
@@ -184,6 +205,19 @@ export function createVoice(opts = {}) {
     lastMatch = r.key ? { key: r.key, label: r.label, score: r.score, ambiguous: r.ambiguous, confirm: !!r.confirm, text: r.text, why: r.why } : null;
     if (r.text) lastText = r.text;
     emit();
+    // 🎙️🎙️ 연달아 두 스킬: 가장 좋은 후보에서 순서 추출, 0.55초 간격으로 이어서 발동(연계)
+    const seq = parseVoiceSequence(cands[0].text, keys);
+    if (seq.length >= 2 && (isFinal || seq.every((k) => k !== 'domain'))) {
+      const nowS = performance.now(), seqId = seq.join('+');
+      if (isFinal && interimKey === seqId && nowS - interimAt < 3500) { interimKey = ''; return true; }
+      if (nowS - lastFireAt < 220) return true;
+      lastFireAt = nowS; seq.forEach((k) => { lastKeyAt[k] = nowS; });
+      if (!isFinal) { interimKey = seqId; interimAt = nowS; } else interimKey = '';
+      lastMatch = { key: seq[0], label: seq.map((k) => VOICE_LABEL[k] || k).join(' → '), score: 100, ambiguous: false, confirm: false, text: cands[0].text, why: '두 스킬 연계' };
+      emit();
+      if (opts.onSkill) { opts.onSkill(seq[0], cands[0].text, r); setTimeout(() => { if (wantOn) opts.onSkill(seq[1], cands[0].text, r); }, 550); }
+      return true;
+    }
     if (!r.key || r.ambiguous) return false;        // 애매하면 표시만 하고 발동 안 함
     // 부분 인식은 확실할 때만 조기 발동, 최종 인식은 유사 발음 보정까지 허용
     if (!isFinal && r.score < 82) return false;

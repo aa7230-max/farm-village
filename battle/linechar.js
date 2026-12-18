@@ -53,10 +53,13 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; seg(Math.cos(a) * 0.55, 0.95 + Math.sin(a) * 0.55, Math.cos(a) * 0.78, 0.95 + Math.sin(a) * 0.78, 0.028, am, -0.05); }
   }
   let cape = null;
-  if (acc.cape !== 'off') {   // 🧣 망토: 짙은 갈색 판 + 플레이어 색 테두리
-    cape = shape([[-0.34, 1.24], [0.34, 1.24], [0.46, 0.34], [0.18, 0.44], [0, 0.3], [-0.2, 0.44], [-0.46, 0.34]],
-      mat(0x3d2412, { transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }), -0.16, 'cape');
-    seg(-0.44, 0.36, 0, 0.3, 0.025, gold, -0.15); seg(0, 0.3, 0.44, 0.36, 0.025, gold, -0.15);
+  if (acc.cape !== 'off') {   // 🧣 망토: 어깨(1.24)를 피벗으로 — 발밑 원점 회전이면 달릴 때 옷이 몸에서 떨어져 보여요(v66)
+    cape = new THREE.Group(); cape.position.set(0, 1.24, -0.16); cape.userData.part = 'cape'; inner.add(cape);
+    const capeMesh = shape([[-0.34, 0], [0.34, 0], [0.46, -0.9], [0.18, -0.8], [0, -0.94], [-0.2, -0.8], [-0.46, -0.9]],
+      mat(0x3d2412, { transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false }), 0, 'cape');
+    inner.remove(capeMesh); cape.add(capeMesh);
+    const trim1 = seg(-0.44, -0.88, 0, -0.94, 0.025, gold, 0.01); inner.remove(trim1); cape.add(trim1);
+    const trim2 = seg(0, -0.94, 0.44, -0.88, 0.025, gold, 0.01); inner.remove(trim2); cape.add(trim2);
   }
   // 다리: 엉덩이→무릎→발목 관절 + 검은 구두 (걸음마다 탄성으로 늘었다 줄어요)
   const legs = [];
@@ -75,7 +78,9 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
   }
   // 갈색 코트: 첨부 그림처럼 단순한 사다리꼴 + 검은 나비넥타이. 뒤 그림자 층으로 2.5D 깊이
   shape([[-0.24, 1.24], [0.3, 1.24], [0.38, 0.42], [-0.34, 0.42]], mat(0x2c1a0e,{transparent:true,opacity:.35,side:THREE.DoubleSide}), -0.045);
-  const coat = shape([[-0.27, 1.26], [0.27, 1.26], [0.34, 0.44], [0.1, 0.5], [0, 0.43], [-0.1, 0.5], [-0.34, 0.44]], brown, 0);
+  const coat = new THREE.Group(); coat.position.set(0, 1.26, 0); inner.add(coat);   // v66 코트 피벗=어깨
+  const coatMesh = shape([[-0.27, 0], [0.27, 0], [0.34, -0.82], [0.1, -0.76], [0, -0.83], [-0.1, -0.76], [-0.34, -0.82]], brown, 0);
+  inner.remove(coatMesh); coat.add(coatMesh);
   seg(-0.27, 1.26, -0.34, 0.44, 0.025, ink, 0.018); seg(0.27, 1.26, 0.34, 0.44, 0.025, ink, 0.018);
   shape([[-0.13, 1.2], [-0.02, 1.15], [-0.13, 1.09]], ink, 0.025); shape([[0.13, 1.2], [0.02, 1.15], [0.13, 1.09]], ink, 0.025); disc(0, 1.145, 0.032, ink, 0.03);
   // 팔: 어깨→팔꿈치→손목 관절, 흰 손(손가락 선 3개). 왼손엔 지팡이가 붙어 함께 흔들려요
@@ -263,9 +268,10 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
       + (fam === 'slash' ? -anti * 0.3 + act * 0.42 : 0) + hurtK * 0.18 + getupK * 0.25;
     inner.rotation.y = (fam === 'throw' ? -anti * 0.4 + act * 0.5 : fam === 'slash' ? -anti * 0.55 + act * 0.7 : 0) + anim.bank * 0.4;
     coat.scale.x = 1 + br * 0.045 + landSq * 0.08 + Math.abs(anim.capeFlap) * 0.03;
-    coat.rotation.z = anim.capeFlap * 0.05 + Math.sin(t * 3.1 - 0.9) * 0.012;   // 코트 자락 펄럭임
-    if (cape) { cape.rotation.x = Math.sin(t * 2.1 - 0.7) * 0.06 + anim.capeFlap * 0.34 + dashK * 0.5 + moveK * 0.16;
-      cape.rotation.z = anim.capeFlap * 0.1 + Math.sin(t * 4.3 - 1.6) * 0.03 * (0.4 + Math.abs(anim.wind)); }
+    coat.rotation.z = Math.max(-0.14, Math.min(0.14, anim.capeFlap * 0.05 + Math.sin(t * 3.1 - 0.9) * 0.012));   // 코트 자락 펄럭임(어깨 고정, 상한)
+    coat.rotation.x = Math.max(-0.1, Math.min(0.42, anim.capeFlap * 0.12 + dashK * 0.22 + moveK * 0.06));
+    if (cape) { cape.rotation.x = Math.max(-0.12, Math.min(0.72, Math.sin(t * 2.1 - 0.7) * 0.06 + anim.capeFlap * 0.3 + dashK * 0.42 + moveK * 0.14));
+      cape.rotation.z = Math.max(-0.2, Math.min(0.2, anim.capeFlap * 0.1 + Math.sin(t * 4.3 - 1.6) * 0.03 * (0.4 + Math.abs(anim.wind)))); }
     for (const [o, base, amp, lag] of sway) o.rotation.z = base + Math.sin(t * 2.3 - lag) * amp * (1 + Math.abs(anim.wind) * 0.9) - anim.leanVel * 0.04 + anim.hatFlap * amp * 1.6;
     // 👁️ 시선·깜빡임·표정: 눈이 천천히 돌아다니고, 놀람/집중/승리로 바뀌어요
     const blink = (t % 3.7) < 0.11 ? 0.12 : 1;
@@ -345,7 +351,7 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
       L.toe.rotation.x = -toeOff * (0.3 + runK * 0.65) * moveK + flyK * 0.3;
     }
   };
-  ring.onBeforeRender = breatheTick; coat.onBeforeRender = breatheTick;   // 그룹이 아닌 메시에 붙여야 렌더 때 불려요(시간 기반이라 중복 호출돼도 같아요)
+  ring.onBeforeRender = breatheTick; coatMesh.onBeforeRender = breatheTick;   // 그룹이 아닌 메시에 붙여야 렌더 때 불려요(시간 기반이라 중복 호출돼도 같아요)
   g.scale.setScalar(s);
   return g;
 }

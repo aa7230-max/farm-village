@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.65';
-import { createVoice } from './voice.js?v=2026.12.18.65';
-import { createVfx } from './vfx.js?v=2026.12.18.65';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.65';
-import { createHands } from './gesture.js?v=2026.12.18.65';
-import { Sfx } from './audio.js?v=2026.12.18.65';
-import { createCompass } from './radar.js?v=2026.12.18.65';
-import { createAtmos } from './atmos.js?v=2026.12.18.65';
-import { createWeaveHands } from './weave.js?v=2026.12.18.65';
-import { createNoTouch } from './notouch.js?v=2026.12.18.65';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.65';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.65';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.65';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.65';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.65';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.66';
+import { createVoice } from './voice.js?v=2026.12.18.66';
+import { createVfx } from './vfx.js?v=2026.12.18.66';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.66';
+import { createHands } from './gesture.js?v=2026.12.18.66';
+import { Sfx } from './audio.js?v=2026.12.18.66';
+import { createCompass } from './radar.js?v=2026.12.18.66';
+import { createAtmos } from './atmos.js?v=2026.12.18.66';
+import { createWeaveHands } from './weave.js?v=2026.12.18.66';
+import { createNoTouch } from './notouch.js?v=2026.12.18.66';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.66';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.66';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.66';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.66';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.66';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2187,6 +2187,33 @@ function castBigSlash(src = 'button') {
 /* 🐌 슬로우 + 공격 카운터: 큰 공격이 날아오면 시간을 늦추고, 그때 스킬을 쓰면
    날아오는 공격 자체를 부숴요(공격을 공격으로 파괴). */
 function battleSlowOn() { return performance.now() < (B.slowUntil || 0); }
+/* 📏 v66 거리 규칙: 고도 차이까지 포함한 3D 거리. 100m 안=온전한 데미지.
+   100m 밖=던지는 것(투사체·빔·운석·파편)만 닿되 거리만큼 약해지고, 소환·지면·즉발형은 닿지 않아요. */
+const FULL_RANGE = 100;
+const THROWN_KEYS = new Set(['fire','frost','meteor','volley','pierce','wave','blackhole','runebeam','zap','debris','bolt']);
+function dist3d(a, b) { return Math.hypot(a.pos.x - b.pos.x, (a.air || 0) - (b.air || 0), a.pos.z - b.pos.z); }
+function rangeFactor(caster, target, sk) {
+  if (!caster || !target || B.practice) return 1;
+  const d = dist3d(caster, target);
+  if (d <= FULL_RANGE) return 1;
+  const thrown = THROWN_KEYS.has(sk && sk.key) || ['projectile','volley','pierce','wave','meteor','bolt','zap','energywave'].includes(sk && sk.kind);
+  if (!thrown) return 0;
+  return Math.max(0.2, 1 - (d - FULL_RANGE) / 180);
+}
+function rangeToast(caster, target, sk) {
+  const d = Math.round(dist3d(caster, target)); if (d <= FULL_RANGE) return;
+  const f = rangeFactor(caster, target, sk);
+  toast(f === 0 ? `📏 너무 멀어요 (${d}m) — 소환·지면 스킬은 100m 안에서만 닿아요. 던지는 스킬이나 가까이 가세요` : `📏 먼 거리 (${d}m) — 던진 스킬만 닿고 위력이 ${Math.round(f * 100)}%로 줄어요`, 1700);
+}
+/* 🔗 v66 하늘 연계: 다른 스킬을 2.5초 안에 이어 쓰면 연계 카운트+기 소량 회복, 막기 성공 직후엔 반격 창 */
+function skyLink(key) {
+  if (!B.skyClash || !B.player) return;
+  const now = performance.now(), L = B.skyLinkState || (B.skyLinkState = { key: '', until: 0, n: 0 });
+  if (now < L.until && L.key && L.key !== key) { L.n = Math.min(5, L.n + 1); B.player.ki = Math.min(100, B.player.ki + 4 + L.n * 2);
+    dmgText(B.player.pos.clone().add(V(0, 2.6 + B.player.air, 0)), `🔗 연계 x${L.n + 1}!`, '#7fe8ff', true); }
+  else L.n = 0;
+  L.key = key; L.until = now + 2500;
+}
 function paintSlowBtn() { const b = el('mb-slow'); if (!b) return; const now = performance.now(); const cd = Math.max(0, (B.slowCdUntil || 0) - now) / 1000; b.classList.toggle('on', battleSlowOn()); b.classList.toggle('off', !battleSlowOn() && cd > 0.02); const c = b.querySelector('.cd'); if (c) c.textContent = !battleSlowOn() && cd > 0.02 ? cd.toFixed(1) : ''; }
 function incomingBig() {
   if (!B.player) return null;
@@ -2266,10 +2293,10 @@ function voiceFocusCast(key) {
   const E = B.enemy, P = B.player;
   if (!E || !E.alive) { B.lockId = null; return castTenSkill(key, 'voice'); }   // 대상 없어도 정면으로
   const dx = E.pos.x - P.pos.x, dz = E.pos.z - P.pos.z;
-  const dist = Math.hypot(dx, dz);
+  const dist = dist3d(P, E);   // v66 고도 차이 포함
   const fx = Math.sin(B.camYaw), fz = Math.cos(B.camYaw);
   const dot = dist > 0.01 ? (dx * fx + dz * fz) / dist : 1;
-  if (E.inside || E.seen === false || dot < 0.35 || dist > range) {
+  if (E.inside || E.seen === false || dot < 0.35 || dist > Math.max(range, FULL_RANGE)) { rangeToast(P, E, sk);
     B.lockId = null;   // 안 보이거나 거리 밖 — 자동 명중 없이 바라보는 쪽으로 발동
     return castTenSkill(key, 'voice');
   }
@@ -2312,7 +2339,7 @@ function castTenSkill(key, from = 'ten', chargeLv = null) { if(key==='shadow' &&
   const _now = performance.now();
   if (_now - (_tenCastGuard[key] || 0) < 750) return false;   // 버튼+음성+손 동시 입력도 한 번만
   _tenCastGuard[key] = _now;
-  counterIncoming(); // 슬로우 중 스킬(결계·1~13·영역 포함) = 날아오는 공격을 공격으로 파괴
+  counterIncoming(); skyLink(key); if (B.enemy && B.enemy.alive) rangeToast(B.player, B.enemy, SKILL_BY_KEY[key] || {}); // 슬로우 중 스킬 = 날아오는 공격 파괴 + 연계
   if (['voidgrip','kon','sinkhole','bigslash','aptdrop','tidal','domain','runebeam','firewave','terra'].includes(key) && performance.now() > (B.castSlowCd || 0)) { B.castSlowUntil = performance.now() + 450; B.castSlowCd = performance.now() + 2500; }   // 🎬 v63 필살 슬로우
   // ✨ 셰이더 링·얇은 궤적·소수 입자로 깔끔한 실루엣 (모델·텍스처 없음)
   const ct = currentTarget();
@@ -2355,7 +2382,7 @@ function castBarrier(from = 'button') {
   const pp = B.player.pos.clone();
   B.vfx.cleanFx && B.vfx.cleanFx(pp.clone().setY(0), 0x57b6ff, 4, 1.7);   // 다겹 마법진 돔
   B.vfx.castRing && B.vfx.castRing(pp, 0x9fe4ff);
-  B.vfx.ring(pp, 0xffd27a, 3.6, 0.6);
+  B.vfx.ring(pp, 0x19d7ff, 3.6, 0.6);
   B.vfx.burst(pp.clone().add(V(0, 1.1, 0)), 0x9fe4ff, 16, 0.7);
   toast(`🛡️ 결계! ${BARRIER.dur}초 동안 데미지를 막아요`, 1400);
   Sfx.ward && Sfx.ward(true); buzz(HAPTIC.skill || 18);
@@ -2379,10 +2406,12 @@ function blastAt(c, sk, power = 1, ground = null) { if (B.skyClash && B.arena &&
     hitBuilding(b, Math.round(sk.dmg * sk.bld * power * fall), V(b.x, Math.min(b.top * 0.45, 4), b.z), 'player', 1.7, !!b.cover);
   }
   if (B.enemy.alive && Math.hypot(B.enemy.pos.x - c.x, B.enemy.pos.z - c.z) <= sk.splash) {
-    if (isGround && isAirborne(B.enemy)) {   // 🌍 지면형 스킬은 하늘에 떠 있으면 데미지 없음
+    const rf = rangeFactor(B.player, B.enemy, sk);
+    if (rf === 0) { dmgText(B.enemy.pos.clone().add(V(0, 2.1 + (B.enemy.air || 0), 0)), '📏 너무 멀어 안 닿음!', '#dff6ff', true); }
+    else if (isGround && isAirborne(B.enemy)) {   // 🌍 지면형 스킬은 하늘에 떠 있으면 데미지 없음
       dmgText(B.enemy.pos.clone().add(V(0, 2.1 + (B.enemy.air || 0), 0)), '🪽 공중 회피!', '#dff6ff', true);
     } else {
-      damageUnit('enemy', Math.round(sk.dmg * power), 'player');
+      damageUnit('enemy', Math.round(sk.dmg * power * rf), 'player');
       knockUnit(B.enemy, sk, Math.max(power, 0.75), c);   // 맞은 방향·사선 넉백+회전+햅틱
     }
   }
@@ -2438,12 +2467,19 @@ function castExtra(key, from = 'button') {
     later(0.65, () => {
       if (!B.open || B.over || !B.player.alive) return;
       recoilToTarget(1.35); shake(1.1); buzz(HAPTIC.heavy); if (window.mangaSfx) mangaSfx('콰아아앙!');
-      const beamSk = { ...sk, kind: 'projectile', vis: 'beam', speed: 46, size: 2.65, splash: 7.5, range: 72 };
-      fly('player', beamSk, from.clone(), aim.clone(), (pos) => { B.vfx.explosion(pos, 0xd6b8ff, 1.7); blastAt(pos.clone().setY(0), sk, 0.95); }, { style: 'beam', speed: 46, hitR: 1.9, curve: 0 });
+      const beamSk = { ...sk, kind: 'projectile', vis: 'beam', speed: 52, size: 2.65, splash: 7.5, range: 120 };
+      // 🔮 길게 쏘는 에너지파: 손→상대 굵은 빔이 1초 이어지고, 빔 머리가 3연속으로 길게 날아가요
+      if (B.vfx.handBeam) B.vfx.handBeam(from.clone(), aim.clone(), 0x8a5cff, { radius: 0.55, dur: 1.05, maxLen: 130, palm: 3.2, ring: 1.9 });
+      if (B.vfx.cleanFx) B.vfx.cleanFx(from.clone().setY(B.player.air), 0x8a5cff, 2, 2.0, 'runebeam');
+      for (let i = 0; i < 3; i++) later(i * 0.28, () => {
+        if (!B.open || B.over || !B.player.alive) return;
+        const a2 = B.enemy && B.enemy.alive ? B.enemy.pos.clone().add(V(0, B.enemy.air + 1, 0)) : aim.clone();
+        fly('player', beamSk, from.clone(), a2, (pos) => { B.vfx.explosion(pos, i === 2 ? 0x8a5cff : 0x19d7ff, i === 2 ? 2.0 : 1.25); if (i === 2) blastAt(pos.clone().setY(0), sk, 0.95); else blastAt(pos.clone().setY(0), sk, 0.28); }, { style: 'beam', speed: 52, hitR: 2.1, curve: 0 });
+      });
     });
   }
   else if (key === 'firewave') { const d0 = dirTo(B.player, c); B.vfx.tetherThreads && B.vfx.tetherThreads(handOrigin(B.player, d0, B.player.air > 1.2), c.clone().setY(0.4), 0xff7a24, { n: 5, dur: 1.1 }); B.vfx.fireWave(c, 9.5, { onHit: hit }); }
-  else { const d0 = dirTo(B.player, c); B.vfx.tetherThreads && B.vfx.tetherThreads(handOrigin(B.player, d0, B.player.air > 1.2), c.clone().setY(0.4), 0xffd23e, { n: 5, dur: 1.1 }); B.vfx.terraSplit(c, 10, { onHit: hit }); }
+  else { const d0 = dirTo(B.player, c); B.vfx.tetherThreads && B.vfx.tetherThreads(handOrigin(B.player, d0, B.player.air > 1.2), c.clone().setY(0.4), 0xb44dff, { n: 5, dur: 1.1 }); B.vfx.terraSplit(c, 10, { onHit: hit }); }
   paintPractice(); return true;
 }
 /* 💀 영역전개 최종필살기 — 기 칸 4개 다에서만 버튼이 뜨고, 클릭/음성으로 발동 */
@@ -3477,10 +3513,10 @@ function makeAimMark() {
   if (B.aimMark) return B.aimMark;
   const g = new THREE.Group();
   const mkS = (col, op) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.30, 1.72, 44), mkS(0xfff3b0, 0));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.30, 1.72, 44), mkS(0x19d7ff, 0));
   const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 26), mkS(0xffffff, 0));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.35, 30), mkS(0xffc857, 0));
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.72, 7.2, 12, 1, true), mkS(0xffc857, 0));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.35, 30), mkS(0x8a5cff, 0));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.72, 7.2, 12, 1, true), mkS(0x8a5cff, 0));
   for (const m of [ring, ring2, disc]) m.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03; ring2.position.y = 0.05; disc.position.y = 0.02; beam.position.y = 3.6;
   for (const m of [ring, ring2, disc, beam]) { m.renderOrder = 6; g.add(m); }
@@ -3879,7 +3915,7 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
   const foe = foeOf(who);
   const from = handOrigin(P, V(Math.sin(P.face || 0), 0, Math.cos(P.face || 0)), P.air > 1.2);
   const reach = 1 + dpt * DEPTH.range;
-  const maxD = BASIC.range * reach;
+  const maxD = BASIC.range * reach * (B.skyClash ? 3.4 : 1);   // v66 하늘 기본 빔은 던지는 것이라 멀리 닿되 100m 밖은 약해요
   // 🎯 락온이 없으면 '내가 보는 쪽'으로 그냥 날아가요(수동 조준). 락온 중에도 예측 보정은 아주 약해요.
   const locked = isP ? (B.lockId === 'bot' || B.fp) && foe.alive : foe.alive;
   let aim;
@@ -3905,7 +3941,7 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
     B.basicCd = BASIC.cd;
     B.lastBasic = { power: +pw.toFixed(2), dmg: sk.dmg, depth: +dpt.toFixed(2), reach: +reach.toFixed(2), dist: Math.round(dist), src, t: Math.round(B.time) };
   }
-  P.castT = 0.18;
+  P.castT = 0.18; if (isP) skyLink('zap');
   B.vfx.castRing(P.pos.clone(), isP ? 0x7fd0ff : 0xff2038);
   Sfx.cast('thunder');
   if (isP) { buzz(HAPTIC.cast); el('mb-basic')?.classList.remove('tap'); void el('mb-basic')?.offsetWidth; el('mb-basic')?.classList.add('tap'); }
@@ -4222,6 +4258,7 @@ function wardSpark(pos, f, sk) {
   Sfx.ward(true);
   if (isP) buzz(HAPTIC.block);
   B.deflects = (B.deflects || 0) + 1;
+  if (isP && B.skyClash) { B.skyLinkState = { key: 'barrier', until: performance.now() + 2500, n: 0 }; toast('🛡️ 막기 성공! 지금 스킬로 연계 반격!', 1300); }
 }
 
 /* ── 날아가는 탄: 지나가는 길에 상대에 닿으면 터지고, 결계에 닿으면 튕겨 나가요 ── */
@@ -4476,7 +4513,7 @@ function lineHit(who, sk, mul, pos, dir, wide, hit) {
   const blocked = coverAt(pos, who);   // 🪨 돌담·바위·건물 벽에 가로막히면 그 뒤는 맞지 않아요
   if (f.alive && !blocked && !hit.has('u') && Math.hypot(f.pos.x - pos.x, f.pos.z - pos.z) < wide && Math.abs(pos.y - (f.air + 1)) < Math.max(1.8, wide)) {
     hit.add('u');
-    damageUnit(foeOf(who) === B.enemy ? 'enemy' : 'player', Math.round(sk.dmg * mul), who);
+    damageUnit(foeOf(who) === B.enemy ? 'enemy' : 'player', Math.round(sk.dmg * mul * rangeFactor(unitOf(who), f, sk)), who);
     knockUnit(f, sk, 0.9, pos.clone().addScaledVector(V(dir.x, 0, dir.z), -1));
     B.vfx.burst(f.pos.clone().add(V(0, 1, 0)), sk.glow, 8, 0.7);
   }
@@ -4611,7 +4648,7 @@ function spawnHole(who, sk, mul, c) {
 /* 착탄: 적 + 상대 진영 건물 범위 피해 */
 function impact(pos, sk, mul, who, power = 1, vertical = false) {
   B.lastImpact = { x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), z: +pos.z.toFixed(2), who, key: sk.key, t: Math.round(B.time) };   // 검증용 기록
-  const dmg = Math.round(sk.dmg * mul);
+  const dmg = Math.round(sk.dmg * mul * rangeFactor(unitOf(who), foeOf(who), sk));   // v66 100m 밖 던진 것만·약하게
   const f = foeOf(who);
   if (f.alive) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
@@ -4801,8 +4838,9 @@ function pickHuntHouse(real, bias = 0) {
 const SEARCH_T = 16;
 function blastAtBot(c, sk, power=1, ground=false){
   if(!B.player.alive || Math.hypot(B.player.pos.x-c.x,B.player.pos.z-c.z)>sk.splash) return;
+  const rf = rangeFactor(B.enemy, B.player, sk); if (rf === 0) { dmgText(B.player.pos.clone().add(V(0,2.1+(B.player.air||0),0)),'📏 너무 멀어 안 닿음!','#dff6ff',true); return; }
   if(ground && isAirborne(B.player)){ dmgText(B.player.pos.clone().add(V(0,2.1+(B.player.air||0),0)),'🪽 공중 회피!','#dff6ff',true); return; }
-  damageUnit('player', Math.round(sk.dmg*power*(B.stageDmg||1)), 'bot');
+  damageUnit('player', Math.round(sk.dmg*power*rf*(B.stageDmg||1)), 'bot');
   knockUnit(B.player, sk, Math.max(power,0.75), c);
 }
 function botDomainUlt(){
@@ -4945,7 +4983,8 @@ function botThink(dt) {
     if (e.flyFor <= 0 || e.energy < 0.08 || (!B.player.flying && e.air > B.player.air + 3 && Math.random() < dt * 0.8)) e.flyHold = false;
   } else if (e.energy > 0.55 && B.player.alive) {
     const chase = B.skyClash || (B.player.air > 2.5 && e.air < B.player.air - 1);
-    if (B.skyClash) { e.flyHold = true; e.flyFor = 2; e.flyMode = true; e.air += ((B.player.air + Math.sin(performance.now() * 0.0007 + 2) * 14) - e.air) * Math.min(1, dt * 0.9); } else if ((chase && Math.random() < dt * 1.4) || Math.random() < dt * 0.05) { e.flyHold = true; e.flyFor = chase ? 1.2 + B.player.air / (FLY.rise * 2.2) : 1.4 + Math.random() * 1.8; }   // 🪐 하늘 격돌: 적도 따라 올라와요
+    if (B.skyClash) { e.flyHold = true; e.flyFor = 2; e.flyMode = true; e.air += ((B.player.air + Math.sin(performance.now() * 0.0007 + 2) * 8) - e.air) * Math.min(1, dt * (dist3d(e, B.player) > 85 ? 2.2 : 1.1));   // v66 너무 멀어지면 고도부터 맞춰 다가와요
+    } else if ((chase && Math.random() < dt * 1.4) || Math.random() < dt * 0.05) { e.flyHold = true; e.flyFor = chase ? 1.2 + B.player.air / (FLY.rise * 2.2) : 1.4 + Math.random() * 1.8; }   // 🪐 하늘 격돌: 적도 따라 올라와요
   }
 
   if (e.ward <= 0 && ((B.chg && Math.random() < dt * 2.2) || Math.random() < dt * 0.14)) { e.ward = 1.6; B.vfx.burst(e.pos.clone().add(V(0, 1, 0)), 0xffb0b0, 8, 0.7); }
@@ -4993,7 +5032,7 @@ function botThink(dt) {
     if (sk.kind === 'blackhole' && (B.time > CFG.timeLimit - 20 || Math.random() > 0.35)) return;
     if (sk.kind === 'whirl' && td > sk.splash + (tgt.kind === 'building' ? tgt.b.radius : 0.5)) return;
     if (sk.kind === 'slam' && td > sk.range + (tgt.kind === 'building' ? tgt.b.radius : 2)) return;
-    if (td > (sk.range || 60)) return;
+    if (td > (sk.range || 60) || dist3d(e, B.player) > 100 && !THROWN_KEYS.has(sk.key)) return;   // v66 먼 거리 소환·즉발 금지
     usable.push(i);
   });
   if (!usable.length) {
@@ -5780,6 +5819,7 @@ function stepFly(u, dt) {
   if (u.flyHold && can) u.hoverT = HOVER;
   else if (u.hoverT > 0 && (u.air <= sup + 0.3 || !can)) u.hoverT = 0;
   let target = !can ? sup : (u === B.player && B.downBtn) ? sup : u.flyHold ? FLY.max : u.flyMode ? Math.max(FLY.cruise, sup) : sup;
+  if (B.skyClash && u === B.enemy && B.player) target = clamp(B.player.air + 6, 18, FLY.max);   // v66 하늘 적 고도 폭주(240m) 방지 — 내 고도 근처에서 격돌
   if (can && !u.flyHold && !u.flyMode && !(u === B.player && B.downBtn) && u.hoverT > 0) { u.hoverT = Math.max(0, u.hoverT - dt); target = u.air; }   // 8초 정지 체공
   if (target > sup + 0.05 && u.air < target - 0.05) {
     const boost = 1 + Math.min(0.8, u.air / 150);   // v61 최대 약 30m/s
