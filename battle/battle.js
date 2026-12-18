@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.75';
-import { createVoice } from './voice.js?v=2026.12.18.75';
-import { createVfx } from './vfx.js?v=2026.12.18.75';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.75';
-import { createHands } from './gesture.js?v=2026.12.18.75';
-import { Sfx } from './audio.js?v=2026.12.18.75';
-import { createCompass } from './radar.js?v=2026.12.18.75';
-import { createAtmos } from './atmos.js?v=2026.12.18.75';
-import { createWeaveHands } from './weave.js?v=2026.12.18.75';
-import { createNoTouch } from './notouch.js?v=2026.12.18.75';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.75';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.75';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.75';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.75';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.75';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.76';
+import { createVoice } from './voice.js?v=2026.12.18.76';
+import { createVfx } from './vfx.js?v=2026.12.18.76';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.76';
+import { createHands } from './gesture.js?v=2026.12.18.76';
+import { Sfx } from './audio.js?v=2026.12.18.76';
+import { createCompass } from './radar.js?v=2026.12.18.76';
+import { createAtmos } from './atmos.js?v=2026.12.18.76';
+import { createWeaveHands } from './weave.js?v=2026.12.18.76';
+import { createNoTouch } from './notouch.js?v=2026.12.18.76';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.76';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.76';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.76';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.76';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.76';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -32,7 +32,7 @@ const GEST_GUIDE = [
   ['☝️', '손가락 1~5개 = 아래 지정 스킬'],
   ['✊', '쥐면 차징 · 펴면 발동'],
   ['🖐️', '→ ✊ 전격(기본 공격)'],
-  ['🤙', '새끼 = 시선 이동 · 상대 초점'],
+  ['🤙', '새끼 = 십자선 초점 이동 · 빨개지면 명중'],
   ['👍', '번개 내리꽂기'],
   ['🤏', '엄지+검지 = 일반 빔'],
   ['✌️', '브이 후 ✊ 주먹 차징 = 에너지파'],
@@ -191,7 +191,7 @@ function speedMult() { return SPEED_MODES[speedMode()].mult; }
 function setSpeedMode(v) { if (!SPEED_MODES[v]) return speedMode(); try { localStorage.setItem('pot-speed', v); } catch (e) {} paintSpeed(); return v; }
 function paintSpeed() { const m = speedMode(); document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x.dataset.speed === m)); }
 // 🦘 점프: 땅에서만, 가볍게 1.4m쯤
-const HOVER = 8;   // 날고 손을 떼도 이 시간(초) 동안은 그 자리에 머물러요
+const HOVER = 6.5;   // v76 날개를 계속 누르지 않아도 6~7초는 그 고도에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
 const KI = { max: 100, start: 75, gather: 42, passive: 7 };   // v55 자연 회복 7/초 + 기 모으기 42/초 — 계속 모으지 않아도 교환 가능
@@ -629,11 +629,13 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-fly small{position:absolute;left:0;right:0;bottom:3px;font-size:7.5px;font-weight:900;pointer-events:none}
 #mb-fly.gesture{animation:mbWing .5s ease-out}
 @keyframes mbWing{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-4px)}100%{transform:scale(1)}}
-#mb-xh{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border:2px solid rgba(255,255,255,.92);border-radius:50%;display:none;z-index:6;pointer-events:none;box-shadow:0 0 6px #000a,inset 0 0 6px #0005}
+#mb-xh{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.95);border-radius:50%;display:none;z-index:6;pointer-events:none;box-shadow:0 0 7px #000a,inset 0 0 7px #0005;will-change:transform;transition:border-color .12s,box-shadow .12s}
+#mb-xh::before{content:'';position:absolute;left:50%;top:-9px;width:2px;height:48px;margin-left:-1px;background:linear-gradient(180deg,rgba(255,255,255,.95) 0 8px,transparent 8px 40px,rgba(255,255,255,.95) 40px);box-shadow:0 0 4px #0008}
 #mb-xh::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;background:#fff;border-radius:50%;box-shadow:0 0 4px #000}
 #mb-xh.on{display:block}
-#mb-xh.lock{border-color:#ff5a5a;box-shadow:0 0 10px #ff5a5a,inset 0 0 6px #ff5a5a88}
-#mb-xh.lock::after{background:#ff5a5a}
+#mb-xh.lock{border-color:#ff2a2a;box-shadow:0 0 14px #ff2a2a,inset 0 0 9px #ff2a2a99}
+#mb-xh.lock::before{background:linear-gradient(180deg,#ff2a2a 0 8px,transparent 8px 40px,#ff2a2a 40px)}
+#mb-xh.lock::after{background:#ff2a2a}
 #mb-camhelp{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(6,12,20,.72);backdrop-filter:blur(3px)}
 #mb-camhelp.on{display:flex}
 #mb-camhelp .card{background:#fff8ea;color:#4a3424;border-radius:20px;padding:18px 18px 16px;width:min(90vw,360px);box-shadow:0 18px 40px rgba(0,0,0,.45)}
@@ -712,6 +714,7 @@ const B = {
   time: CFG.timeLimit, raf: 0, last: 0, shake: 0,
   camYaw: 0, lookYaw: 0, lookPitch: 0, faceYaw: 0, facePitch: 0, freeYaw: Math.PI, zoom: ZOOM.def,
   aimOn: false, aimPos: null, aimMark: null, nightLight: null, pull: null,
+  aimRet: { x: 0, y: 0, tx: 0, ty: 0 },   // v76 오른손/새끼손가락으로 움직이는 스나이프 십자선(-1..1)
   cls: 'mage', enemyCls: 'warrior', colorIdx: 0, result: '',
   pressed: -1, handOn: false, hitFlash: 0,
   lite: false, dpr: 1, dprMax: 1.6, frameMs: 16, perfT: 0, hudT: 0, barT: 0, hudDirty: true,
@@ -1452,7 +1455,7 @@ function ensureDom() {
   el('mb-slow')?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { el('mb-slow').setPointerCapture(e.pointerId); } catch (err) {} toggleBattleSlow(); });
   el('mb-slow')?.addEventListener('contextmenu', (e) => e.preventDefault());
   el('mb-exit').addEventListener('click', () => close());
-  el('mb-look').addEventListener('click', () => { B.lookYaw = 0; B.lookPitch = 0; B.hands && B.hands.resetLook(); toast('🎥 시선을 처음대로', 800); });
+  el('mb-look').addEventListener('click', () => { B.lookYaw = 0; B.lookPitch = 0; B.aimRet.tx = 0; B.aimRet.ty = 0; B.hands && B.hands.resetLook(); toast('🎥 시선·십자선을 가운데로', 800); });
   // 🔎 줌 버튼 — 톡 누르면 한 단계 (확대 = 카메라가 나에게 가까이)
   el('mb-zoomin').addEventListener('click', () => { zoomBy(-ZOOM.step); buzz(HAPTIC.tap); });
   el('mb-zoomout').addEventListener('click', () => { zoomBy(ZOOM.step); buzz(HAPTIC.tap); });
@@ -2533,6 +2536,14 @@ function castDomainUlt(from = 'button') {
   };
   const onEnd = () => { if (redEl) redEl.style.opacity = '0'; toast(cls === 'warrior' ? '🌍 갈라진 지형이 원래대로 복구됐어요' : '🌤️ 하늘이 원래대로 돌아왔어요', 1400); };
   const RR = clamp(DOMAIN_ULT.splash * 0.85, 8, 12);
+  // v76 필살기 밀도: 시전자·대상 양쪽 다겹 마법진 + 시간차 충격 링·파편(입자 상한 안에서)
+  if (B.vfx) { const _pc = B.player.pos.clone().setY(B.player.air || 0);
+    B.vfx.cleanFx && B.vfx.cleanFx(_pc, 0xff2a4a, 4, 2.1, 'domain');
+    B.vfx.cleanFx && B.vfx.cleanFx(c.clone(), 0xff8a2a, 4, 2.4, 'domain');
+    for (let i = 0; i < 3; i++) B.timers.push({ t: 0.18 + i * 0.22, fn: () => { if (!B.vfx) return;
+      B.vfx.ring(c.clone().setY(Math.max(0.12, c.y - 1)), i % 2 ? 0x8a5cff : 0xff6a1a, RR * (0.7 + i * 0.45), 0.7);
+      B.vfx.burst(c.clone().add(V(0, 1.2, 0)), i % 2 ? 0xb98cff : 0xffa04a, B.lite ? 10 : 22, 1.1);
+      B.vfx.debris && B.vfx.debris(c.clone().setY(0.8), 0x4a3828, B.lite ? 6 : 14); } }); }
   if (cls === 'archer' && B.vfx.domainArcher) B.vfx.domainArcher(c, RR, { onHit, onEnd });
   else if (cls === 'warrior' && B.vfx.domainWarrior) B.vfx.domainWarrior(c, RR, { onHit, onEnd });
   else B.vfx.domainSkull(c, RR, { onBite: onHit, onEnd });
@@ -2725,7 +2736,8 @@ export async function open(opts = {}) {
       return;
     }
     if (B.ptrs.size > 2) { B.drag = null; return; }
-    B.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, fp: !!(B.fp || B.insideCam) };
+    B.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, fp: !!(B.fp || B.insideCam),
+      aim: (B.skyClash || B.practice || B.fp) && e.clientX > window.innerWidth * 0.52 };   // v76 오른손(오른쪽 화면) 드래그 = 십자선 초점
   });
   // 🎥 빈 화면을 끌면 좌우(요)·상하(피치)로 시선을 돌려요 — 1·3인칭 모두, 하늘 위부터 땅 아래까지
   canvas.addEventListener('pointermove', (e) => {
@@ -2742,6 +2754,11 @@ export async function open(opts = {}) {
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
     if (d.moved < 2) return;                        // 톡 누른 손떨림은 무시
+    if (d.aim) {   // 🎯 오른손으로 십자선을 상대에게 — 빨개지면 명중률 최대
+      B.aimRet.tx = clamp(B.aimRet.tx + dx / Math.max(180, window.innerWidth * 0.42), -0.78, 0.78);
+      B.aimRet.ty = clamp(B.aimRet.ty + dy / Math.max(180, window.innerHeight * 0.42), -0.62, 0.62);
+      return;
+    }
     B.lookYaw = clamp(B.lookYaw - dx * LOOK_YAW_SENS, -Math.PI * 1.6, Math.PI * 1.6);
     B.lookPitch = clamp(B.lookPitch + dy * LOOK_PITCH_SENS, PITCH.min, PITCH.max);
     markLook(true);
@@ -2912,7 +2929,7 @@ function resetMatch() {
   setWard(false, 'reset');
   B.lockId = ''; B.lockT = 0; B.target = null;
   B.handFocus = false; B.focusTick = 0; B.focusHand = false;
-  B.shake = 0; B.lookYaw = 0; B.lookPitch = 0; B.handLook = null;
+  B.shake = 0; B.lookYaw = 0; B.lookPitch = 0; B.handLook = null; B.aimRet = { x: 0, y: 0, tx: 0, ty: 0 }; B.heroVis = null; B.botVis = null;
   // 🎥 자유 시선의 새 기준 — 양 진영이 마주 보는 방향에서 시작
   B.freeYaw = Math.PI; B.camYaw = Math.PI; B.lookS = 0; B.faceS = 0; B.pitchS = 0; B.camSnap = 0;
   hideAim(); B.chg = null; B.chgFull = false; B.pull = null;
@@ -3438,10 +3455,15 @@ function drainIntents() {
         const d = it.d;
         if (d.source === 'face') { B.faceYaw = d.active ? d.yaw : 0; B.facePitch = d.active ? d.pitch : 0; }
         else if (d.source === 'hand') {
-          // 🤙 새끼손가락 시선 — 손은 '든 순간에서 옮긴 각도'를 보내요. 듣는 순간의 시선을 기준으로 삼아
-          //    기준 + 옮긴 각도로 화면을 돌려요(화면 끌기와 섞여도 서로 덮어쓰지 않아요).
-          //    손을 되돌리면 화면도 되돌아오고, 손을 내리면 그 자리에 멈춰요.
-          if (!d.active) { B.handLook = null; markLook(false); }
+          // 🤙 v76 노터치 새끼손가락 = 십자선 초점 이동(하늘·연습·1인칭). 손을 옮긴 만큼 초점이 따라가고,
+          //    상대 몸에 닿으면 빨개져요. 그 밖 모드에선 기존 시선 이동 그대로예요.
+          if (B.skyClash || B.practice || B.fp) {
+            if (d.active) {
+              B.aimRet.tx = clamp(-(d.yaw || 0) / 1.05, -0.78, 0.78);
+              B.aimRet.ty = clamp((d.pitch || 0) / 1.05, -0.62, 0.62);
+              markLook(true);
+            } else markLook(false);
+          } else if (!d.active) { B.handLook = null; markLook(false); }
           else if (d.start || !B.handLook) {
             B.handLook = { base: B.lookYaw, pbase: B.lookPitch, y: d.yaw || 0, p: d.pitch || 0 };
             markLook(true);
@@ -4402,7 +4424,15 @@ function aimQuality(who) {
   const dist = Math.hypot(dx, dz) || 1;
   const toYaw = Math.atan2(dx, dz);
   let ang;
-  if (who === 'player') {
+  if (who === 'player' && (B.skyClash || B.practice || B.fp) && B.camera && B.renderer) {
+    // 🎯 v76 스나이프: 십자선이 상대 몸(화면 좌표)에 가까울수록 명중률 최대, 닿으면 빨간 잠금
+    const sp = project(f.pos.clone().add(V(0, 1.05 + (f.air || 0), 0)));
+    if (sp.z > 1) return 0.08;
+    const w = B.renderer.domElement.clientWidth || window.innerWidth, h = B.renderer.domElement.clientHeight || window.innerHeight;
+    const rx = w * (0.5 + B.aimRet.x * 0.5), ry = h * (0.5 + B.aimRet.y * 0.5);
+    const dPx = Math.hypot(sp.x - rx, sp.y - ry) / Math.max(240, Math.min(w, h));
+    return clamp(1 - dPx / 0.42, 0.08, 1);
+  } else if (who === 'player') {
     let dy = toYaw - B.camYaw; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU;
     const elev = Math.atan2((f.air || 0) - (u.air || 0), dist);
     ang = Math.hypot(dy, elev + (B.pitchS || 0) * 0.55);
@@ -5764,7 +5794,7 @@ function moveStep(dt) {
       P.moveYaw = Math.atan2(tx, tz);
     } else P.moveYaw = null;
     if (!P.moveVel) P.moveVel = { x: 0, z: 0 };
-    const accel = (tx || tz) ? (P.air > 1 ? 7.5 : 7) : (P.air > 1 ? 5.2 : 9);   // v65 공중 반응·제동 빠르게
+    const accel = (tx || tz) ? (P.air > 1 ? 6.4 : 6.6) : (P.air > 1 ? 4.6 : 8);   // v76 고급스럽게 미끄러지는 가속·제동
     const k = 1 - Math.exp(-dt * accel);
     P.moveVel.x += (tx - P.moveVel.x) * k;
     P.moveVel.z += (tz - P.moveVel.z) * k;
@@ -5898,12 +5928,15 @@ function stepFly(u, dt) {
     if (u.air > SKY_CAP) u.air = SKY_CAP;
   }
   const can = u.alive && !B.over && u.energy > 0.02 && !(skyRule && (u.skyForce || u.skyCool > 0));
+  const flyInput = !!(u.flyHold || u.flyMode);
+  if (u._wasFly && !flyInput && can && u.air > sup + 1 && !(u === B.player && B.downBtn) && !u.landing) u.hoverT = Math.max(u.hoverT || 0, HOVER);   // v76 날개 떼도 6.5초 체공
+  u._wasFly = flyInput;
   if (u.flyHold && can) u.hoverT = HOVER;
   else if (u.hoverT > 0 && (u.air <= sup + 0.3 || !can)) u.hoverT = 0;
   let target = !can ? sup : (u === B.player && B.downBtn) ? sup : u.flyHold ? FLY.max : u.flyMode ? Math.max(FLY.cruise, sup) : sup;
   if (skyRule) target = Math.min(target, SKY_CAP);
   if (B.skyClash && u === B.enemy && B.player && can) target = clamp(B.player.air + 4, 8, SKY_CAP);   // v75 상대는 내 고도 근처·상한 안
-  if (can && !u.flyHold && !u.flyMode && !(u === B.player && B.downBtn) && u.hoverT > 0) { u.hoverT = Math.max(0, u.hoverT - dt); target = u.air; }   // 8초 정지 체공
+  if (can && !u.flyHold && !u.flyMode && !(u === B.player && B.downBtn) && u.hoverT > 0) { u.hoverT = Math.max(0, u.hoverT - dt); target = u.air; }   // v76 6.5초 정지 체공
   if (target > sup + 0.05 && u.air < target - 0.05) {
     const boost = 1 + Math.min(0.7, u.air / 170);   // v67 급상승 최대 약 58m/s
     const rapidUp = u === B.player && (B.upBtn || performance.now() < (B.voiceFlyUntil || 0));
@@ -6151,7 +6184,9 @@ function step(dt) {
   const idleFace = B.moveYaw != null ? B.moveYaw : B.camYaw;   // 가만히 있을 땐 내가 보는 쪽을 봐요
   P.face = lerpAngle(P.face, P.castT > 0 ? faceTarget : (P.moveYaw != null ? P.moveYaw : idleFace), Math.min(1, dt * 10));
 
-  B.hero.position.set(P.pos.x, P.air + Math.abs(Math.sin(P.bob)) * 0.06, P.pos.z);
+  { const _tgt = V(P.pos.x, P.air + Math.abs(Math.sin(P.bob)) * 0.06, P.pos.z);
+    if (!B.heroVis || B.heroVis.distanceTo(_tgt) > 6) B.heroVis = _tgt.clone();
+    B.heroVis.lerp(_tgt, 1 - Math.exp(-dt * 18)); B.hero.position.copy(B.heroVis); }   // v76 캐릭터 모션 부드럽게
   { const _fol = B.hands && B.hands.followInfo ? B.hands.followInfo() : null;
     B.hero.userData.handFollow = _fol && _fol.on ? { on: true, x: _fol.x, y: _fol.y, prepared: !!B.sealPrep } : null;
     const _levT = B.sealPrep ? 1 : 0;
@@ -6168,7 +6203,9 @@ function step(dt) {
   else { B.hero.rotation.x = lerp(B.hero.rotation.x, 0, dt * 8); B.hero.rotation.z = lerp(B.hero.rotation.z, 0, dt * 8); }
 
   const E = B.enemy;
-  B.bot.position.set(E.pos.x, E.air + Math.abs(Math.sin(performance.now() / 320)) * 0.05, E.pos.z);
+  { const _tgt = V(E.pos.x, E.air + Math.abs(Math.sin(performance.now() / 320)) * 0.05, E.pos.z);
+    if (!B.botVis || B.botVis.distanceTo(_tgt) > 6) B.botVis = _tgt.clone();
+    B.botVis.lerp(_tgt, 1 - Math.exp(-dt * 16)); B.bot.position.copy(B.botVis); }   // v76 상대 모션 부드럽게
   const eBase = (E.seen === false && E.scanYaw !== undefined) ? E.scanYaw : Math.atan2(P.pos.x - E.pos.x, P.pos.z - E.pos.z);
   const eFace = eBase + ((E.dizzy || 0) > 0 ? Math.sin(performance.now() / 140) * 0.9 : 0);
   E.face = lerpAngle(E.face, eFace, Math.min(1, dt * (E.seen === false ? 3 : 6)));
@@ -6257,7 +6294,7 @@ function step(dt) {
     //    👁 초점을 직접 잡았을 때만 상대 쪽으로 잠깐 정렬해요.
     : (((B.lockId === 'bot' || B.skyClash) && B.enemy.alive) ? Math.atan2(B.enemy.pos.x - look.x, B.enemy.pos.z - look.z) : B.freeYaw);   // v62 하늘 격돌 자동 프레이밍
   // 손·얼굴 시선은 인식 간격(15~30Hz)마다 값이 바뀌어요 — 매 프레임 부드럽게 이어 줘요
-  const sm = Math.min(1, dt * 9);
+  const sm = 1 - Math.exp(-dt * 10);   // v76 프레임률과 무관하게 부드러운 시선
   B.lookS = lerp(B.lookS, B.lookYaw, sm); B.faceS = lerp(B.faceS, B.faceYaw, sm);
   B.pitchS = lerp(B.pitchS, B.lookPitch + B.facePitch * 0.6, sm);
   const dz = B.dizzy;
@@ -6343,7 +6380,10 @@ function step(dt) {
   if (dizRoll) B.camera.rotateZ(dizRoll);
   B.camera.updateMatrixWorld();
 
-  { const xh = el('mb-xh'); if (xh) { const _on = B.fp || B.skyClash || B.practice; xh.classList.toggle('on', _on); if (_on) xh.classList.toggle('lock', aimQuality('player') > 0.72); } }   // v75 중앙 십자선·조준 잠금 표시
+  { const xh = el('mb-xh'); if (xh) { const _on = B.fp || B.skyClash || B.practice; xh.classList.toggle('on', _on);
+      const _k = 1 - Math.exp(-dt * 14); B.aimRet.x += (B.aimRet.tx - B.aimRet.x) * _k; B.aimRet.y += (B.aimRet.ty - B.aimRet.y) * _k;   // v76 부드럽게 따라오는 십자선
+      if (_on) { const _aq = aimQuality('player'); xh.classList.toggle('lock', _aq > 0.82);
+        xh.style.transform = `translate(${Math.round(B.aimRet.x * window.innerWidth * 0.5)}px,${Math.round(B.aimRet.y * window.innerHeight * 0.5)}px) scale(${_aq > 0.82 ? 0.86 : 1})`; } } }   // v76 오른손/새끼 십자선·빨간 잠금
   // 건물 HP 바: transform만 바꾸고, 화면 밖이면 감춰요 (두 프레임에 한 번)
   B.barT ^= 1;
   if (B.barT) {
@@ -6627,7 +6667,7 @@ export function debugState() {
     cls: B.cls, enemyCls: B.enemyCls, skills: B.skills.map((s) => s.key),
     ward: B.wardOn, cds: B.cds.map((c) => Math.round(c * 10) / 10),
     hands: B.hands ? B.hands.state() : null, sealPrep: B.sealPrep || null, notouch: B.noTouch ? B.noTouch.state() : null, noTouchMove: B.noTouchMove,
-    cam: { yaw: +B.camYaw.toFixed(3), look: +B.lookYaw.toFixed(3), face: +B.faceYaw.toFixed(3) },
+    cam: { yaw: +B.camYaw.toFixed(3), look: +B.lookYaw.toFixed(3), face: +B.faceYaw.toFixed(3) }, aimRet: { x: +B.aimRet.x.toFixed(3), y: +B.aimRet.y.toFixed(3), q: +aimQuality('player').toFixed(3) },
     camPos: B.camera ? { x: +B.camera.position.x.toFixed(2), y: +B.camera.position.y.toFixed(2), z: +B.camera.position.z.toFixed(2) } : null,
     fov: B.camera ? +B.camera.fov.toFixed(1) : 0,
     projectiles: B.projectiles.length, clashes: B.clashes || 0, holes: B.holes.length,

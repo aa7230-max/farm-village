@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.75';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.76';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -309,17 +309,34 @@ export function buildArena(THREE, opts = {}) {
     const grid = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.13, depthWrite: false }));
     group.add(grid);
   }
+  for (const [r, c, o] of [[ARENA_R * 0.42, 0x57b6ff, 0.3], [ARENA_R * 0.68, 0x8a5cff, 0.22], [ARENA_R * 0.9, 0xff8a2a, 0.26]]) {
+    const inlay = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.42, 72), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }));
+    inlay.rotation.x = -Math.PI / 2; inlay.position.y = 0.045; group.add(inlay); disposables.push(inlay.geometry, inlay.material);
+  }   // v76 광장 상감 고리
   const rim = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 0.5, ARENA_R + 1.1, 72), new THREE.MeshLambertMaterial({ color: 0x9a9080 }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03;
   group.add(rim);
   if (opts.sky) { // v69 영상 원리 재해석: 물 위 회색 격자 플랫폼 + 블록 탑/벽 (원본 에셋·코드 복제 없음)
     const water = new THREE.Mesh(new THREE.PlaneGeometry(620,620), new THREE.MeshLambertMaterial({color:0x2f7fb8,transparent:true,opacity:0.92}));
     water.rotation.x=-Math.PI/2; water.position.y=-0.55; group.add(water); disposables.push(water.geometry,water.material);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(190,1.1,190), new THREE.MeshLambertMaterial({color:0x8f97a3}));
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(190,1.1,190), new THREE.MeshLambertMaterial({color:0x39424e}));
     deck.position.y=-0.52; deck.receiveShadow=true; group.add(deck); disposables.push(deck.geometry,deck.material);
-    const pts=[]; for(let x=-95;x<=95;x+=9.5){pts.push(x,0.06,-95,x,0.06,95,-95,0.06,x,95,0.06,x);}
+    // v76 고급 바닥면: 체커 타일 패널(인스턴스 1번) + 테두리 빛줄기 + 중앙 문양 고리 — 드로우콜 최소
+    { const tileN=20, tileI=new THREE.InstancedMesh(new THREE.BoxGeometry(9.1,0.07,9.1),new THREE.MeshLambertMaterial({color:0xffffff}),tileN*tileN);
+      const cols=[0x4e5966,0x414b58,0x5a6574,0x47525f].map(c=>new THREE.Color(c)); const d3=new THREE.Object3D(); let ti2=0;
+      for(let ix=0;ix<tileN;ix++) for(let iz=0;iz<tileN;iz++){ d3.position.set(-90.25+ix*9.5,0.035,-90.25+iz*9.5); d3.rotation.set(0,0,0); d3.scale.set(1,1,1); d3.updateMatrix();
+        tileI.setMatrixAt(ti2,d3.matrix); tileI.setColorAt(ti2,cols[(ix+iz)%2?0:1]); if((ix*7+iz*13)%17===0) tileI.setColorAt(ti2,cols[2]); ti2++; }
+      tileI.receiveShadow=true; group.add(tileI); disposables.push(tileI.geometry,tileI.material);
+      const trimMat=new THREE.MeshBasicMaterial({color:0x57b6ff,transparent:true,opacity:0.75});
+      for(const [x,z,w,d] of [[0,-94.6,190,0.55],[0,94.6,190,0.55],[-94.6,0,0.55,190],[94.6,0,0.55,190]]){
+        const trim=new THREE.Mesh(new THREE.BoxGeometry(w,0.16,d),trimMat); trim.position.set(x,0.08,z); group.add(trim); disposables.push(trim.geometry); }
+      disposables.push(trimMat);
+      for(const [r,c,o] of [[30,0x57b6ff,0.28],[38,0x8a5cff,0.2],[12,0xff8a2a,0.3]]){
+        const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+0.5,72),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false}));
+        ring.rotation.x=-Math.PI/2; ring.position.y=0.1; group.add(ring); disposables.push(ring.geometry,ring.material); } }
+    const pts=[]; for(let x=-95;x<=95;x+=9.5){pts.push(x,0.09,-95,x,0.09,95,-95,0.09,x,95,0.09,x);}
     const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
-    group.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x6f7785,transparent:true,opacity:0.55})));
+    group.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0xaeb8c4,transparent:true,opacity:0.5})));
     const towerI=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),42);
     const cols=[0x9aa1ab,0xb7bdc7,0x878f9b,0xc6ccd6].map(c=>new THREE.Color(c)); const d2=new THREE.Object3D();
     const spots=[[-62,-58,10,34],[-38,-70,8,24],[42,-64,11,38],[68,-42,8,26],[-70,30,9,28],[64,52,10,32],[-48,68,8,22],[38,72,9,27],[-78,-8,7,20],[78,8,7,22],[0,-84,13,30],[0,84,13,26]];

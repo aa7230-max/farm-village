@@ -378,91 +378,30 @@ function loadSettings() { try { Object.assign(settings, JSON.parse(localStorage.
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { } }
 
 
-/* ================= 배경음악: 코드로 만든 잔잔한 마을 곡 · 전투 곡 (파일 없이 바로 재생) ================= */
-const MOODS = {
-  // 잔잔한 곡들 (마을·준비 시간)
-  field: [
-    { name: 'C 잔잔', bpm: 84, sets: [[[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], [[60, 64, 67], [53, 57, 60], [57, 60, 64], [55, 59, 62]]], pats: [[0, 1, 2, 1, 0, 2, 1, 2], [0, 2, 1, 2, 0, 1, 2, 1], [0, 1, 0, 2, 1, 2, 1, 0]], lead: 'triangle', leadVol: .07, pad: true, drums: false, bass: false },
-    { name: 'A 몽환', bpm: 74, sets: [[[57, 60, 64], [53, 57, 60], [60, 64, 67], [52, 55, 59]], [[57, 60, 64], [52, 55, 59], [53, 57, 60], [55, 59, 62]]], pats: [[0, 1, 2, 1, 2, 1, 0, 1], [0, 2, 1, 0, 2, 1, 2, 0]], lead: 'sine', leadVol: .06, pad: true, drums: false, bass: false },
-    { name: 'F 여유', bpm: 96, sets: [[[53, 57, 60], [48, 52, 55], [50, 53, 57], [55, 59, 62]], [[53, 57, 60], [57, 60, 64], [50, 53, 57], [48, 52, 55]]], pats: [[0, 2, 1, 2, 0, 1, 2, 1], [0, 1, 2, 2, 1, 0, 1, 2]], lead: 'triangle', leadVol: .07, pad: false, drums: true, bass: false }
-  ],
-  // 전투 곡들 (적이 살아 있을 때)
-  battle: [
-    { name: 'A 긴박', bpm: 140, sets: [[[57, 60, 64], [53, 57, 60], [48, 52, 55], [52, 56, 59]], [[57, 60, 64], [48, 52, 55], [53, 57, 60], [52, 56, 59]]], pats: [[0, 2, 1, 2, 0, 2, 1, 2], [0, 1, 2, 1, 0, 2, 0, 2]], lead: 'square', leadVol: .03, pad: false, drums: true, bass: true },
-    { name: 'D 긴장', bpm: 150, sets: [[[50, 53, 57], [58, 62, 65], [53, 57, 60], [57, 61, 64]], [[50, 53, 57], [53, 57, 60], [58, 62, 65], [57, 61, 64]]], pats: [[0, 1, 2, 1, 0, 2, 1, 2], [0, 2, 0, 2, 1, 2, 1, 0]], lead: 'sawtooth', leadVol: .025, pad: false, drums: true, bass: true },
-    { name: 'E 질주', bpm: 128, sets: [[[52, 55, 59], [48, 52, 55], [57, 60, 64], [59, 62, 66]], [[52, 55, 59], [57, 60, 64], [48, 52, 55], [59, 62, 66]]], pats: [[0, 2, 1, 2, 0, 2, 1, 2]], lead: 'square', leadVol: .03, pad: false, drums: true, bass: true }
-  ]
-};
-const KICKS = [[0, 4], [0, 2, 4, 6], [0, 3, 4, 6], [0, 4, 6]];
-const MUS = { cur: null, track: null, gain: null, timer: null, swap: null, next: 0, step: 0, noise: null, last: null, set: 0, pat: null, oct: 0, padOn: true, kicks: [0, 4], hatAll: false };
-const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+/* ================= 배경음악: 사용자가 준 두 곡 전체를 그대로 (다른 곡 만들지 않음) ================= */
+const MUS = { cur: null, el: null, url: null, swap: null, timer: null, track: null };
 function calmLevel(){try{var v=localStorage.getItem('mb-calm');return['quiet','normal','flashy'].includes(v)?v:'normal';}catch(e){return'normal';}}
-function musVol() { return settings.bgm / 100 * .22 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8) * (window.__potMicDuck ? .75 : 1); } // 🎙️ 음성 중 BGM 덕킹
-function musGain() {
-  const a = audio(); if (!a) return null;
-  if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.gain.value = 0; MUS.gain.connect(a.destination); }
-  return MUS.gain;
-}
-function musNote(t, midi, dur, type, vol, dest) {
-  const a = AC, o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.value = midiHz(midi);
-  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .025); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  o.connect(g).connect(dest); o.start(t); o.stop(t + dur + .05);
-}
-function musKick(t, dest) {
-  const a = AC, o = a.createOscillator(), g = a.createGain();
-  o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
-  g.gain.setValueAtTime(.8, t); g.gain.exponentialRampToValueAtTime(.0001, t + .18);
-  o.connect(g).connect(dest); o.start(t); o.stop(t + .2);
-}
-function musHat(t, dest) {
-  const a = AC;
-  if (!MUS.noise) { const b = a.createBuffer(1, a.sampleRate * .1 | 0, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; MUS.noise = b; }
-  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-  src.buffer = MUS.noise; f.type = 'highpass'; f.frequency.value = 7000;
-  g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.0001, t + .05);
-  src.connect(f).connect(g).connect(dest); src.start(t); src.stop(t + .06);
-}
-function pickTrack(name) {   // 같은 곡이 연달아 나오지 않게 골라요
-  const L = MOODS[name]; let T;
-  do { T = L[(Math.random() * L.length) | 0]; } while (L.length > 1 && T === MUS.last);
-  MUS.last = T; return T;
-}
-function musTick() { if (window.__farmPaused) return;
-  const T = MUS.track; if (!T || !AC) return;
-  const dest = musGain(); if (!dest) return;
-  const sd = 60 / T.bpm / 2;   // 8분음표 한 칸
-  while (MUS.next < AC.currentTime + .15) {
-    const s = MUS.step % 8, bar = Math.floor(MUS.step / 8), t = MUS.next;
-    if (s === 0) {   // 마디마다 조금씩 바뀌는 리믹스
-      if (bar % 4 === 0) MUS.set = (Math.random() * T.sets.length) | 0;
-      MUS.pat = T.pats[(Math.random() * T.pats.length) | 0];
-      const r = Math.random(); MUS.oct = r < .15 ? -12 : r < .3 ? 12 : 0;
-      MUS.padOn = Math.random() < .8;
-      MUS.kicks = KICKS[(Math.random() * KICKS.length) | 0];
-      MUS.hatAll = Math.random() < .3;
-    }
-    const ch = T.sets[MUS.set || 0][bar % 4];
-    if (s === 0 && T.pad && MUS.padOn) ch.forEach(n => musNote(t, n - 12, sd * 8 * 1.1, 'sine', .05, dest));
-    musNote(t, ch[MUS.pat[s]] + 12 + MUS.oct, sd * 1.8, T.lead, T.leadVol, dest);
-    if (T.bass && s % 2 === 0) musNote(t, ch[0] - 24, sd * 1.9, 'sawtooth', .045, dest);
-    if (T.drums) { if (MUS.kicks.includes(s)) musKick(t, dest); if (s % 2 === 1 || MUS.hatAll) musHat(t, dest); }
-    MUS.next += sd; MUS.step++;
-  }
-}
-function setTrack(name) {   // 'field' | 'battle' | null, 부드럽게 바꿔요
-  if (MUS.cur === name) return; MUS.cur = name;
-  const a = audio(); if (!a) return;   // 아직 소리가 허용되지 않았으면 조용히 기다려요
-  const g = musGain(); if (!g) return;
-  g.gain.cancelScheduledValues(a.currentTime); g.gain.setTargetAtTime(0, a.currentTime, .08);
+function musVol() { return Math.min(1, settings.bgm / 100 * .55 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8) * (window.__potMicDuck ? .75 : 1)); }
+function setTrack(name) {   // 'field'(준 곡 sky) | 'battle'(준 곡 battle) | null
+  if (MUS.cur === name) { if (name && MUS.el && MUS.el.paused && !window.__farmPaused) MUS.el.play().catch(()=>{}); return; }
+  MUS.cur = name; MUS.track = name;
   clearTimeout(MUS.swap);
+  if (!name) { if (MUS.el) MUS.el.pause(); return; }
   MUS.swap = setTimeout(() => {
-    MUS.track = name ? pickTrack(name) : null; MUS.step = 0; MUS.next = AC.currentTime + .1;
-    g.gain.setTargetAtTime(name ? musVol() : 0, AC.currentTime, .3);
-  }, 350);
-  if (!MUS.timer) MUS.timer = setInterval(musTick, 40);
+    import('./battle/bgm-data.js?v=2026.12.18.76').then((m) => {
+      if (MUS.cur !== name) return;
+      const bin = atob(name === 'battle' ? m.BGM_BATTLE : m.BGM_SKY);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (!MUS.el) { MUS.el = new Audio(); MUS.el.loop = true; MUS.el.preload = 'auto'; }
+      if (MUS.url) URL.revokeObjectURL(MUS.url);
+      MUS.url = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' }));
+      MUS.el.src = MUS.url; MUS.el.volume = musVol();
+      if (!window.__farmPaused) MUS.el.play().catch(()=>{});
+    }).catch(()=>{});
+  }, 120);
 }
-function applyMusicVol() { const a = AC, g = MUS.gain; if (g && a && MUS.track) g.gain.setTargetAtTime(musVol(), a.currentTime, .1); }
+function applyMusicVol() { if (MUS.el) MUS.el.volume = musVol(); }
 
 /* ================= 사운드 · 진동 ================= */
 let AC = null;
@@ -3874,7 +3813,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.18.75');
+      const mod = await import('./battle/voice.js?v=2026.12.18.76');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4117,7 +4056,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.18.75');
+      const mod = await import('./battle/gesture.js?v=2026.12.18.76');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -6006,8 +5945,8 @@ window.__farmPaused = false;
 function farmPause() {
   if (window.__farmPaused) return; window.__farmPaused = true;
   try { if (AC && AC.state === 'running') AC.suspend(); } catch (e) { }
-  if (MUS.timer) { clearInterval(MUS.timer); MUS.timer = null; }
   clearTimeout(MUS.swap);
+  try { MUS.el && MUS.el.pause(); } catch (e) { }
   try { advVoice && advVoice.stop(); paintAdvVoice(); } catch (e) { }
   try { window.FarmNativeVoice && window.FarmNativeVoice.stop(); } catch (e) { }
   window.dispatchEvent(new Event('farm-pause'));
@@ -6016,7 +5955,7 @@ function farmResume() {
   if (!window.__farmPaused) return; window.__farmPaused = false;
   last = performance.now();
   try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) { }
-  if (MUS.track) { MUS.next = (AC ? AC.currentTime : 0) + .1; if (!MUS.timer) MUS.timer = setInterval(musTick, 40); }
+  if (MUS.track && MUS.el) MUS.el.play().catch(()=>{});
   window.dispatchEvent(new Event('farm-resume'));
 }
 window.__farmPause = farmPause; window.__farmResume = farmResume;
@@ -6047,7 +5986,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.18.75';
+const APP_VERSION = '2026.12.18.76';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

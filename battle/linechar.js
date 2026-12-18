@@ -194,10 +194,10 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     anim.px = _wp.x; anim.py = _wp.y; anim.pz = _wp.z;
     const tele = Math.hypot(ivx, ivz) > 60;   // 순간이동·리스폰은 무시
     if (!tele) {
-      anim.vx += (ivx - anim.vx) * Math.min(1, dt * 10);
-      anim.vz += (ivz - anim.vz) * Math.min(1, dt * 10);
+      anim.vx += (ivx - anim.vx) * (1 - Math.exp(-dt * 9));   // v76 부드러운 속도 추종
+      anim.vz += (ivz - anim.vz) * (1 - Math.exp(-dt * 9));
       const prevVy = anim.vy;
-      anim.vy += (ivy - anim.vy) * Math.min(1, dt * 12);
+      anim.vy += (ivy - anim.vy) * (1 - Math.exp(-dt * 10));
       if (prevVy < -2.2 && anim.vy > -0.6) anim.land = 1;        // 착지 순간
       if (anim.vy > 2.4 && prevVy <= 2.4) anim.crouch = 1;       // 점프 직후 늘어남 준비
     }
@@ -210,7 +210,7 @@ export function createLineHero(THREE, color = 0x2b6cff, cls = 'mage', s = 1) {
     if (anim.yaw === null) anim.yaw = yawNow;
     let dyaw = yawNow - anim.yaw; while (dyaw > Math.PI) dyaw -= Math.PI * 2; while (dyaw < -Math.PI) dyaw += Math.PI * 2;
     anim.yaw = yawNow;
-    anim.yawVel += ((dyaw / dt) - anim.yawVel) * Math.min(1, dt * 8);
+    anim.yawVel += ((dyaw / dt) - anim.yawVel) * (1 - Math.exp(-dt * 7));   // v76 회전 관성 부드럽게
     [anim.bank, anim.bankVel] = spring(anim.bank, anim.bankVel, Math.max(-0.4, Math.min(0.4, -anim.yawVel * 0.16)) * (0.3 + moveK), 42, 7.5, dt);
     // 🛑 급정지 스키드: 달리다 멈추면 몸이 뒤로 젖혀지고 팔이 풍차처럼
     const decel = (anim.prevSp || 0) - sp; anim.prevSp = sp;
