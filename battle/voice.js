@@ -4,6 +4,7 @@
    켤 때 마이크 권한을 명시적으로 요청하고, 거부·미지원이면 이유와 해결법을 알려요. */
 
 export const VOICE_ALIASES = {
+  zoltraak: ['졸트라크', '졸트락', '졸트라그', '졸트', '풀차지', '대폭발'],
   fire: ['화염구', '화염', '불꽃', '불덩이', '파이어', '불꽂', '불꽃아', '불꼿', '화연', '불'],
   frost: ['서리 창', '서리창', '서리', '얼음 창', '얼음창', '얼음', '어름', '얼름', '얼은', '서리짱'],
   meteor: ['유성 낙하', '유성', '운석', '별똥별', '운색', '운석아'],
@@ -32,7 +33,7 @@ export const VOICE_ALIASES = {
   dive: ['급강하', '내려가', '하강', '떨어져'],
   land: ['착륙해', '착륙'], 
 };
-export const VOICE_LABEL = { barrier:'결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 에너지파', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우', rise:'상승', dive:'급강하', land:'착륙' };
+export const VOICE_LABEL = { zoltraak:'⚡ 졸트라크', barrier:'결계', fire:'1번 불꽃', frost:'2번 얼음', meteor:'3번 운석', blackhole:'4번 블랙홀', voidgrip:'5번 움켜쥠', kon:'6번 콘', sinkhole:'7번 싱크홀', bigslash:'8번 베기', aptdrop:'9번 아파트 낙하', tidal:'10번 차원 파도', runebeam:'11번 에너지파', firewave:'12번 화염 파도', terra:'13번 지형 가르기', shadow:'18번 그림자 이동', domain:'영역전개', dash:'대쉬', slow:'슬로우', rise:'상승', dive:'급강하', land:'착륙' };
 const norm = (s) => {
   let t = String(s || '').normalize('NFKC').replace(/[\s.,!?~·…"'“”‘’()[\]]/g, '').toLowerCase();
   t = t.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 65248));

@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.19.83';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.83';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.83';
-import { createVfx } from '../battle/vfx.js?v=2026.12.19.83';
-import { Sfx } from '../battle/audio.js?v=2026.12.19.83';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.83';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.83';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.83';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.83';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.83';
+import { createHands } from '../battle/gesture.js?v=2026.12.19.84';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.84';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.84';
+import { createVfx } from '../battle/vfx.js?v=2026.12.19.84';
+import { Sfx } from '../battle/audio.js?v=2026.12.19.84';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.84';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.84';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.84';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.84';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.84';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
