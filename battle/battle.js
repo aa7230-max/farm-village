@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.78';
-import { createVoice } from './voice.js?v=2026.12.19.78';
-import { createVfx } from './vfx.js?v=2026.12.19.78';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.78';
-import { createHands } from './gesture.js?v=2026.12.19.78';
-import { Sfx } from './audio.js?v=2026.12.19.78';
-import { createCompass } from './radar.js?v=2026.12.19.78';
-import { createAtmos } from './atmos.js?v=2026.12.19.78';
-import { createWeaveHands } from './weave.js?v=2026.12.19.78';
-import { createNoTouch } from './notouch.js?v=2026.12.19.78';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.78';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.78';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.78';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.78';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.78';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.79';
+import { createVoice } from './voice.js?v=2026.12.19.79';
+import { createVfx } from './vfx.js?v=2026.12.19.79';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.79';
+import { createHands } from './gesture.js?v=2026.12.19.79';
+import { Sfx } from './audio.js?v=2026.12.19.79';
+import { createCompass } from './radar.js?v=2026.12.19.79';
+import { createAtmos } from './atmos.js?v=2026.12.19.79';
+import { createWeaveHands } from './weave.js?v=2026.12.19.79';
+import { createNoTouch } from './notouch.js?v=2026.12.19.79';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.79';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.79';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.79';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.79';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.79';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -629,12 +629,12 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-fly small{position:absolute;left:0;right:0;bottom:3px;font-size:7.5px;font-weight:900;pointer-events:none}
 #mb-fly.gesture{animation:mbWing .5s ease-out}
 @keyframes mbWing{0%{transform:scale(1)}45%{transform:scale(1.16) translateY(-4px)}100%{transform:scale(1)}}
-#mb-xh{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid rgba(255,255,255,.95);border-radius:50%;display:none;z-index:6;pointer-events:none;box-shadow:0 0 7px #000a,inset 0 0 7px #0005;will-change:transform;transition:border-color .12s,box-shadow .12s}
-#mb-xh::before{content:'';position:absolute;left:50%;top:-9px;width:2px;height:48px;margin-left:-1px;background:linear-gradient(180deg,rgba(255,255,255,.95) 0 8px,transparent 8px 40px,rgba(255,255,255,.95) 40px);box-shadow:0 0 4px #0008}
+#mb-xh{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:2px solid rgba(255,255,255,.95);border-radius:50%;display:none;z-index:6;pointer-events:none;box-shadow:0 0 7px #000a,inset 0 0 7px #0005;will-change:transform;transition:border-color .12s,box-shadow .12s}
+#mb-xh::before{content:'';position:absolute;left:50%;top:-7px;width:2px;height:38px;margin-left:-1px;background:linear-gradient(180deg,rgba(255,255,255,.95) 0 6px,transparent 6px 32px,rgba(255,255,255,.95) 32px);box-shadow:0 0 4px #0008}
 #mb-xh::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;background:#fff;border-radius:50%;box-shadow:0 0 4px #000}
 #mb-xh.on{display:block}
 #mb-xh.lock{border-color:#ff2a2a;box-shadow:0 0 14px #ff2a2a,inset 0 0 9px #ff2a2a99}
-#mb-xh.lock::before{background:linear-gradient(180deg,#ff2a2a 0 8px,transparent 8px 40px,#ff2a2a 40px)}
+#mb-xh.lock::before{background:linear-gradient(180deg,#ff2a2a 0 6px,transparent 6px 32px,#ff2a2a 32px)}
 #mb-xh.lock::after{background:#ff2a2a}
 #mb-camhelp{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(6,12,20,.72);backdrop-filter:blur(3px)}
 #mb-camhelp.on{display:flex}
@@ -776,7 +776,7 @@ function gfxTier(gfx, lite) {
   if (gfx === 'high') return { lite: false, shadow: true, dpr: 2, q: 2, motes: 220, label: '고' };
   if (gfx === 'mid') return { lite: false, shadow: false, dpr: 1.6, q: 1, motes: 80, label: '중' };
   if (gfx === 'low') return { lite: true, shadow: false, dpr: 1.15, q: 0, motes: 40, label: '저' };
-  return lite ? { lite: true, shadow: false, dpr: 1.6, q: 1, motes: 40, label: '자동·선명' }   // v65 화질: 모바일도 선명하게(픽셀 예산+자동 하향으로 성능 캡)
+  return lite ? { lite: true, shadow: false, dpr: 1.85, q: 1, motes: 40, label: '자동·선명' }   // v65 화질: 모바일도 선명하게(픽셀 예산+자동 하향으로 성능 캡)
     : { lite: false, shadow: true, dpr: 2, q: 1, motes: 160, label: '자동·고' };
 }
 
@@ -2758,11 +2758,10 @@ export async function open(opts = {}) {
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
     if (d.moved < 2) return;                        // 톡 누른 손떨림은 무시
-    if (d.aim) {   // 🎯 오른손으로 십자선을 상대에게 — 빨개지면 명중률 최대
-      B.aimRet.tx = clamp(B.aimRet.tx + dx / Math.max(180, window.innerWidth * 0.42), -0.82, 0.82);
-      B.aimRet.ty = clamp(B.aimRet.ty + dy / Math.max(180, window.innerHeight * 0.42), -0.8, 0.72);
-      // v77 하늘에선 오른손을 위로 밀수록 시선도 하늘 끝까지 따라 올라가요(기존 약 30도 한계 해제)
-      if (B.skyClash) { B.lookPitch = clamp(B.lookPitch + dy * LOOK_PITCH_SENS * 1.15, PITCH.min, PITCH.max); markLook(true); }
+    if (d.aim) {   // 🎯 v79 오른손 = 자유 시선전환(하늘 느낌 전 모드·1대1 포함), 하얀 점은 화면 중간 고정
+      B.lookYaw = clamp(B.lookYaw - dx * LOOK_YAW_SENS * 1.15, -Math.PI * 1.6, Math.PI * 1.6);
+      B.lookPitch = clamp(B.lookPitch + dy * LOOK_PITCH_SENS * 1.15, PITCH.min, PITCH.max);
+      B.aimRet.tx = 0; B.aimRet.ty = 0; markLook(true);
       return;
     }
     B.lookYaw = clamp(B.lookYaw - dx * LOOK_YAW_SENS, -Math.PI * 1.6, Math.PI * 1.6);
@@ -2782,7 +2781,7 @@ export async function open(opts = {}) {
   canvas.addEventListener('pointercancel', dragEnd);
   B.renderer = new THREE.WebGLRenderer({ canvas, antialias: B.gfx !== 'low', alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });   // v65 AA 켜서 계단·뭉개짐 줄이기
   B.renderer.autoClear = true; B.renderer.setClearColor(0x8fd0ee, 1);   // v61 잔상 겹침 방지: 매 프레임 확실히 지워요
-  B.dprMax = Math.min(window.devicePixelRatio || 1, B.tier.dpr, Math.sqrt(2100000 / Math.max(1, window.innerWidth * window.innerHeight)));   // v65 총 픽셀 예산 2.1M 캡
+  B.dprMax = Math.min(window.devicePixelRatio || 1, B.tier.dpr, Math.sqrt((B.skyClash ? 3000000 : 2400000) / Math.max(1, window.innerWidth * window.innerHeight)));   // v79 하늘 화질 살리기 픽셀 예산 상향
   B.dpr = B.dprMax;
   B.renderer.setPixelRatio(B.dpr);
   B.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -3461,15 +3460,8 @@ function drainIntents() {
         const d = it.d;
         if (d.source === 'face') { B.faceYaw = d.active ? d.yaw : 0; B.facePitch = d.active ? d.pitch : 0; }
         else if (d.source === 'hand') {
-          // 🤙 v77 노터치 새끼손가락 = 전 배틀 모드 십자선 초점 이동. 상대 몸에 닿으면 빨개져요.
-          if (true) {
-            if (d.active) {
-              B.aimRet.tx = clamp(-(d.yaw || 0) / 1.05, -0.82, 0.82);
-              B.aimRet.ty = clamp((d.pitch || 0) / 1.05, -0.8, 0.72);
-              if (B.skyClash) B.lookPitch = clamp(-Math.abs(d.pitch || 0) * 0.9 + (d.pitch || 0) * 0.35, PITCH.min, PITCH.max);
-              markLook(true);
-            } else markLook(false);
-          } else if (!d.active) { B.handLook = null; markLook(false); }
+          // 🤙 v79 노터치 새끼손가락 = 시선전환(하얀 점 중간 고정, 상대가 영점에 들어오면 빨강)
+          if (!d.active) { B.handLook = null; markLook(false); }
           else if (d.start || !B.handLook) {
             B.handLook = { base: B.lookYaw, pbase: B.lookPitch, y: d.yaw || 0, p: d.pitch || 0 };
             markLook(true);
@@ -6503,14 +6495,15 @@ function autoQuality(raw) {
   if (B.perfT < 1) return;
   B.perfT = 0;
   const fxLoad = B.vfx && B.vfx.stats ? B.vfx.stats() : null;
-  if ((B.frameMs > 24 || (fxLoad && (fxLoad.fx > 70 || fxLoad.sparks > 240))) && B.dpr > 0.85) {   // v65 화질 바닥 0.85
-    B.dpr = Math.max(0.85, B.dpr - 0.1);
+  const _dprFloor = B.skyClash ? 1.25 : 1.0;   // v79 하늘 화질 바닥을 높여 뭉개짐 방지
+  if ((B.frameMs > 30 || (fxLoad && (fxLoad.fx > 90 || fxLoad.sparks > 300))) && B.dpr > _dprFloor) {
+    B.dpr = Math.max(_dprFloor, B.dpr - 0.08);
     B.renderer.setPixelRatio(B.dpr); resize();
     // 이펙트는 한 단계씩만 낮춰요(고→보통→경량). 손으로 '고'를 골랐으면 해상도만 낮추고 이펙트는 지켜요
     if (B.vfx.quality && (B.gfx === 'auto' || B.frameMs > 34)) B.vfx.setQuality(B.vfx.quality - 1);
     if (B.renderer.shadowMap.enabled) { B.renderer.shadowMap.enabled = false; B.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-  } else if (B.frameMs < 16 && B.dpr < B.dprMax) {
-    B.dpr = Math.min(B.dprMax, B.dpr + 0.15);   // v65 선명도 빠르게 회복
+  } else if (B.frameMs < 20 && B.dpr < B.dprMax) {
+    B.dpr = Math.min(B.dprMax, B.dpr + 0.2);   // v79 선명도 빠르게 회복
     B.renderer.setPixelRatio(B.dpr); resize();
   }
 }
