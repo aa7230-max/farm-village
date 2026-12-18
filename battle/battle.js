@@ -29,7 +29,7 @@ const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
 const GEST_GUIDE = [
-  ['🤙', '새끼 = 십자선 초점 이동 · 빨개지면 명중'],
+  ['🤙', '새끼 = 시선전환 · 하얀 점에 상대 들어오면 빨강·명중률↑'],
   ['🖐️', '오른손 1~5 손모양 = 아래 지정 스킬 장전'],
   ['✊', '주먹 차징 · 앞으로 밀면 멀리 · 뒤로 당기면 가까이 · 펴면 발동'],
   ['👍', '엄지 들기 유지 = 하늘날기'],
@@ -6561,7 +6561,7 @@ async function toggleHands() {
   B.handOn = ok;
   el('mb-video-wrap').classList.toggle('on', ok);
   if (!ok) el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
-  else toast('✋ 1~4 → 기술 장전 · ✊ 차징 · 🤟 → 날개 · ✋ 손바닥 → 대시 · 🤙 → 시선·초점 · 🖐️→✊ 전격', 3600);
+  else toast('✋ 오른손 1~5 장전 · ✊ 차징(밀면 멀리·당기면 가까이) 펴면 발동 · 👍 하늘날기 · 🤟 대시 · 🔺 양손 삼각형 영역전개', 3600);
   return ok;
 }
 

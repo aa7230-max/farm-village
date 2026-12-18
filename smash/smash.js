@@ -945,7 +945,7 @@ $('handBtn').addEventListener('click', async () => {
     handOn = await handApi.toggle();
     $('handBtn').classList.toggle('on', handOn);
     $('handBox').classList.toggle('on', handOn);
-    if (handOn) toast('✋ 손 켜짐 · 움직이면 거대한 손 · 주먹 쥐면 내려찍기 · 손가락 1~4 스킬 선택', 3400);
+    if (handOn) toast('✋ 손 켜짐 · 1인칭 양손 · 손모양으로 스킬 · 주먹 쥐면 내려찍기 · 손가락 1~4 스킬 선택', 3400);
   } catch (e) {
     toast('손 인식을 켜지 못했어요 · 터치로 계속해요', 2600);
   }
