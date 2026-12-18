@@ -7,12 +7,12 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.19.84';
-import { createWeaveHands } from './weave.js?v=2026.12.19.84';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.84';
-import { startPolish, setPolishToast } from './polish.js?v=2026.12.19.84';
-import { openStory } from './story.js?v=2026.12.19.84';
-import { startImpact } from './impact.js?v=2026.12.19.84';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.19.85';
+import { createWeaveHands } from './weave.js?v=2026.12.19.85';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.85';
+import { startPolish, setPolishToast } from './polish.js?v=2026.12.19.85';
+import { openStory } from './story.js?v=2026.12.19.85';
+import { startImpact } from './impact.js?v=2026.12.19.85';
 startImpact();   // ⚡ 모험(game.js)도 같은 임팩트 프레임·속도선 공유
 startPolish();
 window.FarmWeave = { createWeaveHands };
@@ -331,7 +331,7 @@ function openSky(e) {
 function wire() {
   const skb = $('bSkyClash');
   if (skb && !skb.dataset.mbWired) { skb.dataset.mbWired = '1'; skb.addEventListener('click', openSky); }
-  const sb=$('bStory'); if(sb&&!sb.dataset.storyWired){sb.dataset.storyWired='1';sb.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();openStory(()=>{const p=loadPref();open({cls:p.cls,color:p.color,diff:'normal',story:1});});});}
+  const sb=$('bStory'); if(sb&&!sb.dataset.storyWired){sb.dataset.storyWired='1';sb.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();openStory((n)=>{const p=loadPref();open({cls:p.cls,color:p.color,diff:'normal',story:n||1});});});}
   const pb = $('bPractice');
   if (pb && !pb.dataset.mbWired) { pb.dataset.mbWired = '1'; pb.addEventListener('click', openPractice); }
   for (const [id, preferNet] of [['bMagBattle', false], ['bMagB', false], ['bLobbyBattle', true]]) {

@@ -907,7 +907,7 @@ $('camBtn').classList.add('on');
 $('closeBtn').addEventListener('click', () => {
   try { handApi && handApi.stop(); } catch (e) {}
   if (window.parent !== window) parent.postMessage({ type: 'smash-close' }, '*');
-  else location.href = '../?v=2026.12.19.84';
+  else location.href = '../?v=2026.12.19.85';
 });
 $('startBtn').addEventListener('click', () => {
   started = true; audio();
@@ -920,7 +920,7 @@ let handApi = null, handOn = false, lastFistAt = 0;
 $('handBtn').addEventListener('click', async () => {
   try {
     if (!handApi) {
-      const mod = await import('../battle/gesture.js?v=2026.12.19.84');
+      const mod = await import('../battle/gesture.js?v=2026.12.19.85');
       handApi = mod.createHands({
         frameMs: () => 16,
         onLog: (msg) => { $('handState').textContent = msg; },
@@ -1175,7 +1175,7 @@ function animate(nowMs) {
 }
 requestAnimationFrame(animate);
 window.__potState = () => ({
-  mode: 'smash', version: '2026.12.19.84', started, score, wave, combo,
+  mode: 'smash', version: '2026.12.19.85', started, score, wave, combo,
   houses: houses.length, dead: houses.filter((h) => h.dead).length,
   skill: SKILLS[curSkill].key, hand: [handState.pos.x, handState.pos.z], quality,
 });

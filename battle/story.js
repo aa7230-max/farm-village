@@ -14,10 +14,14 @@ export const CHAPTERS = [
 export function loadStory(){ try{ const v=JSON.parse(localStorage.getItem(STORY_KEY)||'{}'); return {cleared:v.cleared||[], unlocked:v.unlocked||[], grades:v.grades||{}}; }catch(e){ return {cleared:[],unlocked:[],grades:{}}; } }
 export function saveStory(s){ try{ localStorage.setItem(STORY_KEY, JSON.stringify(s)); }catch(e){} return s; }
 export function storyUnlocked(key){ return loadStory().unlocked.includes(key); }
+export const DEMON_CHAPTERS=[
+  { n:101, town:'검정 구멍 1', boss:'용암 외눈 거인', em:'👁️', lines:[['뮤즈','하늘에 검정 구멍이 열렸어요… 저 안에서 거대한 게 나오고 있어요!'],['촌장','외눈 거인이에요! 눈이 불타는 동안은 조심하세요!']], clear:'용암 외눈 거인이 검정 구멍 속으로 가라앉았다. 하지만 구멍은 아직 닫히지 않았다…' },
+  { n:102, town:'검정 구멍 2', boss:'해골 촉수 마왕', em:'💀', lines:[['뮤즈','구멍이 더 커졌어요. 해골 마왕이 촉수를 뻗어 오고 있어요!'],['촌장','마지막이에요! 구멍을 닫아 주세요!']], clear:'해골 촉수 마왕이 무너지고, 하늘의 검정 구멍이 서서히 닫혔다.' },
+];
 export function clearChapter(n, hpPct=50){
-  const s=loadStory(), ch=CHAPTERS.find(c=>c.n===n); if(!ch) return s;
+  const s=loadStory(), ch=CHAPTERS.find(c=>c.n===n)||DEMON_CHAPTERS.find(c=>c.n===n); if(!ch) return s;
   if(!s.cleared.includes(n)) s.cleared.push(n);
-  const first=!s.unlocked.includes(ch.skill);
+  const first=!!ch.skill&&!s.unlocked.includes(ch.skill);
   if(first) s.unlocked.push(ch.skill);
   const grade=hpPct>=75?'S':hpPct>=50?'A':hpPct>=25?'B':'C';
   const rank={S:4,A:3,B:2,C:1}; if(!s.grades[n]||rank[grade]>rank[s.grades[n]]) s.grades[n]=grade;
@@ -30,11 +34,11 @@ function showUnlock(ch, grade, first){
   const w=document.createElement('div'); w.id='potUnlock';
   w.style.cssText='position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;background:rgba(5,3,18,.78);padding:14px;font-family:inherit';
   w.innerHTML=`<div style="width:min(430px,94vw);text-align:center;color:#fff6dc;background:linear-gradient(165deg,#17102e,#05030f);border:3px solid #ffd34d;border-radius:22px;padding:22px 18px;box-shadow:0 0 44px rgba(255,211,77,.45)">
-    <div style="font-size:13px;letter-spacing:.35em;opacity:.8">CHAPTER ${ch.n} CLEAR · ${grade}등급</div>
+    <div style="font-size:13px;letter-spacing:.35em;opacity:.8">${ch.n>100?'DEMON STAGE '+(ch.n-100):'CHAPTER '+ch.n} CLEAR · ${grade}등급</div>
     <div style="font-size:64px;margin:8px 0;filter:drop-shadow(0 0 18px #8a5cff)">${ch.em}</div>
-    <h2 style="margin:0;font-size:27px">${first?'새 기술 획득!':'다시 클리어!'}</h2>
-    <p style="font-weight:900;font-size:19px;margin:8px 0">${ch.skillN}번 ${ch.skillKr}</p>
-    <p style="opacity:.88;line-height:1.5">${ch.clear}<br>음성 “${ch.skillN}번” 또는 “${ch.skillKr}”로 전 모드에서 쓸 수 있어요.</p>
+    <h2 style="margin:0;font-size:27px">${ch.skill?(first?'새 기술 획득!':'다시 클리어!'):ch.boss+' 격파!'}</h2>
+    ${ch.skill?`<p style="font-weight:900;font-size:19px;margin:8px 0">${ch.skillN}번 ${ch.skillKr}</p>`:''}
+    <p style="opacity:.88;line-height:1.5">${ch.clear}${ch.skill?`<br>음성 “${ch.skillN}번” 또는 “${ch.skillKr}”로 전 모드에서 쓸 수 있어요.`:''}</p>
     <button id="potUnlockOk" style="padding:12px 26px;border-radius:999px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);font-weight:900;font-size:16px;cursor:pointer;font-family:inherit">좋아!</button></div>`;
   document.body.appendChild(w);
   w.querySelector('#potUnlockOk').onclick=()=>w.remove();
@@ -52,6 +56,15 @@ export function openStory(startBoss){
       <div style="display:flex;gap:9px;align-items:center"><span style="font-size:30px;${un?'':'filter:grayscale(1) brightness(.25)'}">${ch.em}</span>
       <span style="font-weight:900">${un?`${ch.skillN}번 ${ch.skillKr}`:`🔒 ${ch.skillN}번 ???`}<br><small style="opacity:.75">${un?'해금 완료 · 전 모드 사용 가능':'보스를 깨야만 얻을 수 있어요'}</small></span></div>
       ${ch.n===1?`<button data-boss="1" style="margin-top:9px;width:100%;padding:10px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ffd34d,#ff9f5a);font-weight:900;cursor:pointer;font-family:inherit">📖 이야기 듣고 보스전</button>`:`<div style="font-size:11.5px;opacity:.7;margin-top:8px">다음 업데이트에서 열려요</div>`}
+    </div>`;
+  }).join('') + DEMON_CHAPTERS.map(ch=>{
+    const openCh=ch.n===101||s.cleared.includes(ch.n-1), done=s.cleared.includes(ch.n);
+    return `<div style="border:2px solid ${done?'#ffd34d':'#ff5a3d'};border-radius:16px;padding:12px;background:linear-gradient(165deg,rgba(40,6,6,.85),rgba(8,2,14,.9));text-align:left">
+      <b>🕳️ ${ch.town}</b> <span style="float:right">${done?'✅ '+s.grades[ch.n]+'등급':openCh?'▶ 도전 가능':'🔒 잠김'}</span>
+      <div style="font-size:12.5px;opacity:.92;margin:5px 0">하늘 검정 구멍에서 나오는 거대한 마왕 · 보스: ${ch.boss}</div>
+      <div style="display:flex;gap:9px;align-items:center"><span style="font-size:34px;filter:drop-shadow(0 0 10px #ff5a18)">${ch.em}</span>
+      <span style="font-weight:900">${ch.boss}<br><small style="opacity:.78">하늘을 날며 싸우는 마왕전 · 체력이 아주 많아요</small></span></div>
+      ${openCh?`<button data-demon="${ch.n}" style="margin-top:9px;width:100%;padding:10px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ff5a3d,#ffd34d);font-weight:900;cursor:pointer;font-family:inherit">🕳️ 이야기 듣고 마왕전</button>`:`<div style="font-size:11.5px;opacity:.7;margin-top:8px">검정 구멍 1을 깨면 열려요</div>`}
     </div>`;
   }).join('') + (()=>{ const fin=s.cleared.includes(4); return `<div style="border:2px solid ${fin?'#ffd34d':'rgba(255,255,255,.25)'};border-radius:16px;padding:12px;background:rgba(255,255,255,.07);text-align:left">
       <b>최종 해금</b> <span style="float:right">${fin?'▶ 해금 가능':'🔒 잠김'}</span>
@@ -72,13 +85,18 @@ export function openStory(startBoss){
   document.body.appendChild(w);
   w.addEventListener('touchmove',e=>e.stopPropagation(),{passive:true});   // 전역 터치 차단이 모달 스크롤을 막지 않게
   w.querySelector('#potStoryClose').onclick=()=>w.remove();
-  w.querySelector('[data-boss]')?.addEventListener('click',()=>{
+  const showLines=(ch,tip)=>{
     const box=w.querySelector('#potStoryLines'); box.style.display='block';
-    box.innerHTML=CHAPTERS[0].lines.map(([who,line])=>`<div><b>${who}</b> “${line}”</div>`).join('')+
-      `<div style="margin-top:8px;opacity:.9">튜토리얼: 왼손 방향 · 오른손 수인 · 음성 번호. 보스 그림자 기사를 쓰러뜨리세요!</div>
-       <button id="potBossGo" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ff5a6a,#ffd34d);font-weight:900;font-size:16px;cursor:pointer;font-family:inherit">⚔️ 그림자 기사 보스전 시작</button>`;
+    box.innerHTML=ch.lines.map(([who,line])=>`<div><b>${who}</b> “${line}”</div>`).join('')+
+      `<div style="margin-top:8px;opacity:.9">${tip}</div>
+       <button id="potBossGo" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:2px solid #3b2a1a;background:linear-gradient(160deg,#ff5a6a,#ffd34d);font-weight:900;font-size:16px;cursor:pointer;font-family:inherit">⚔️ ${ch.boss} 보스전 시작</button>`;
     box.scrollIntoView({block:'nearest',behavior:'smooth'});
-    box.querySelector('#potBossGo').onclick=()=>{ w.remove(); startBoss && startBoss(1); };
-  });
+    box.querySelector('#potBossGo').onclick=()=>{ w.remove(); startBoss && startBoss(ch.n); };
+  };
+  w.querySelector('[data-boss]')?.addEventListener('click',()=>showLines(CHAPTERS[0],'튜토리얼: 왼손 방향 · 오른손 수인 · 음성 번호. 보스 그림자 기사를 쓰러뜨리세요!'));
+  w.querySelectorAll('[data-demon]').forEach(b=>b.addEventListener('click',()=>{
+    const ch=DEMON_CHAPTERS.find(c=>c.n===Number(b.dataset.demon));
+    if(ch) showLines(ch,'하늘 검정 구멍에서 마왕이 솟아올라요. 날아올라 싸우고, 스킬 예고 0.3초를 보고 피하세요!');
+  }));
 }
-window.PotStory={loadStory,storyUnlocked,clearChapter,openStory,CHAPTERS};
+window.PotStory={loadStory,storyUnlocked,clearChapter,openStory,CHAPTERS,DEMON_CHAPTERS};
