@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.64';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.64';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.64';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.64';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.64';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.64';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.64';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.64';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.64';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.64';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.65';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.65';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.65';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.65';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.65';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.65';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.65';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.65';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.65';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.65';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -26,8 +26,8 @@ const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WORLD = 310;
 const isPad = Math.min(innerWidth, innerHeight) > 700 || /iPad|Tablet/i.test(navigator.userAgent);
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: !isPad, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isPad ? 1.25 : 1.6));
+const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });   // v65 AA
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isPad ? 1.5 : 1.75, Math.sqrt(2100000 / Math.max(1, innerWidth * innerHeight))));
 renderer.shadowMap.enabled = !isPad;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
@@ -2260,10 +2260,9 @@ async function toggleVoice() {
   }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('이 기기에서는 음성 인식을 쓸 수 없어요 · 버튼/손으로 조작해 주세요', 2800); return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    stream.getTracks().forEach((t) => t.stop());
-  } catch (e) { toast('마이크 권한을 허용해 주세요', 2600); return; }
+  // v65 음악 끊김 방지: getUserMedia로 마이크를 미리 열지 않아요(오디오 포커스/BT 전환으로 음악이 멈춤).
+  // 인식기가 직접 권한을 묻고, 거부하면 onerror에서 알려요.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {}
   recognition = new SR();
   recognition.lang = 'ko-KR'; recognition.continuous = true; recognition.interimResults = true; recognition.maxAlternatives = 5;
   recognition.onresult = (e) => {
