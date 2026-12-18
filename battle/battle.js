@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.72';
-import { createVoice } from './voice.js?v=2026.12.18.72';
-import { createVfx } from './vfx.js?v=2026.12.18.72';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.72';
-import { createHands } from './gesture.js?v=2026.12.18.72';
-import { Sfx } from './audio.js?v=2026.12.18.72';
-import { createCompass } from './radar.js?v=2026.12.18.72';
-import { createAtmos } from './atmos.js?v=2026.12.18.72';
-import { createWeaveHands } from './weave.js?v=2026.12.18.72';
-import { createNoTouch } from './notouch.js?v=2026.12.18.72';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.72';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.72';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.72';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.72';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.72';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.73';
+import { createVoice } from './voice.js?v=2026.12.18.73';
+import { createVfx } from './vfx.js?v=2026.12.18.73';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.73';
+import { createHands } from './gesture.js?v=2026.12.18.73';
+import { Sfx } from './audio.js?v=2026.12.18.73';
+import { createCompass } from './radar.js?v=2026.12.18.73';
+import { createAtmos } from './atmos.js?v=2026.12.18.73';
+import { createWeaveHands } from './weave.js?v=2026.12.18.73';
+import { createNoTouch } from './notouch.js?v=2026.12.18.73';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.73';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.73';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.73';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.73';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.73';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -6191,7 +6191,7 @@ function step(dt) {
   safe('arena', () => B.arena.update(dt));
 
   // 카메라: 내 뒤에서 대상 쪽 + 시선 오프셋(🤙 손 · 👁️ 얼굴 · Z/C 키)
-  const look = V(P.pos.x, 0.9 + P.air * (0.85 + 0.15 * (B.skyHi || 0)), P.pos.z);
+  const look = V(P.pos.x, B.skyClash ? P.air + 0.9 : 0.9 + P.air * (0.85 + 0.15 * (B.skyHi || 0)), P.pos.z);   // v73 하늘 카메라 기준높이=내 고도(낮게 잡혀 위로 올려다보던 것 수정)
   const tgtAir = tgt && tgt.kind === 'unit' ? tgt.u.air : 0;
   const baseYaw = (B.insideCam && P.inside && P.inside.front)
     ? Math.atan2(P.inside.front.x, P.inside.front.z)        // 🏠 집 안에서는 출입구 쪽을 봐요(밖을 살피기)
@@ -6216,13 +6216,13 @@ function step(dt) {
   // 🎥 3인칭: 카메라가 나를 중심으로 괴도를 돌아요 — 위로 끌면 하늘, 아래로 끌면 발밑 땅까지(시선 0 = 지금까지의 기본 화면 그대로)
   const pitch = clamp(B.pitchS, PITCH.min, PITCH.max);
   const _skyDist = B.skyClash && B.enemy ? clamp(P.pos.distanceTo(B.enemy.pos) / 70, 0.7, 1.2) : 1;   // v65 멀어져도 카메라 과하게 안 빠짐
-  const baseBack = (narrow ? 12.4 : 9.4) * B.zoom * _skyDist * (B.skyClash ? 1.02 : 1) * (1 + clamp((P.speedNow || 0) / 60, 0, 0.35)), baseUp = (narrow ? 9.6 : 8.2) * B.zoom * _skyDist * (B.skyClash ? 0.6 : 1);   // v65 하늘: 가깝고 낮게(위에서 땅만 보이지 않게)
+  const baseBack = (narrow ? 12.4 : 9.4) * B.zoom * _skyDist * (B.skyClash ? 0.82 : 1) * (1 + clamp((P.speedNow || 0) / 60, 0, B.skyClash ? 0.12 : 0.35)), baseUp = (narrow ? 9.6 : 8.2) * B.zoom * _skyDist * (B.skyClash ? 0.42 : 1);   // v73 하늘: 가깝고 낮게, 속도 따라 멀어지지 않게
   const orbit = Math.hypot(baseBack, baseUp);
   const elev0 = Math.atan2(baseUp, baseBack);
   const elev = clamp(elev0 * (1 - 0.58 * (B.skyHi || 0)) + pitch * 0.95, 0.06, B.skyClash ? 0.82 : 1.45);   // v65 하늘 내려다보기 각도 상한   // 🪐 고고도에선 카메라가 낮아져 지평선·행성이 화면에 들어와요
   const camBack = Math.cos(elev) * orbit;
   const camUp = Math.sin(elev) * orbit;
-  const camSide = narrow ? 0.7 : 1.6;
+  const camSide = B.skyClash ? 0 : (narrow ? 0.7 : 1.6);   // v73 하늘: 옆으로 비켜 캐릭터가 중심에서 밀리지 않게
   const camPos = look.clone().addScaledVector(toward, -camBack).add(V(0, camUp, 0));
   camPos.x += toward.z * camSide; camPos.z -= toward.x * camSide;
   // 🎥 인칭 전환은 뚝 끊지 않고 fpK(0=3인칭 … 1=1인칭)로 0.2초쯤 미끄러져요 — 누르자마자 눈이 되고,
@@ -6249,7 +6249,10 @@ function step(dt) {
   const fpHead = eye.clone().addScaledVector(V(fwd.x, 0, fwd.z).normalize(), 0.3);
   // 🎥 3인칭: 위에서 내려다볼수록 목표점을 나에게 가까이 당겨 나를 화면 가운데에 둡니다
   const fwdOff = 6.5 * (1 - 0.62 * clamp(pitch, 0, 1.3) / 1.3);
-  const tpLook = look.clone().add(B.skyClash && B.enemy && B.enemy.alive ? B.enemy.pos.clone().sub(look).multiplyScalar(0.16).setY(0) : V(0,0,0)).addScaledVector(toward, fwdOff * (B.skyClash ? 0.35 : 1)).setY(0.85 + P.air * (0.85 + 0.17 * (B.skyHi || 0)) + clamp((tgtAir - P.air) * 0.45, B.skyClash ? -4 : -14, B.skyClash ? 4 : 14) + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4));   // 🪐 고고도 지평선 시선
+  // v73 하늘: 시선 목표를 내 캐릭터 중심으로 고정(적 쪽으로 끌면 내가 화면 밖으로 밀림). 적 방향은 camYaw가 담당.
+  const tpLook = B.skyClash
+    ? V(look.x, P.air + 1.05, look.z)
+    : look.clone().addScaledVector(toward, fwdOff).setY(0.85 + P.air * (0.85 + 0.17 * (B.skyHi || 0)) + clamp((tgtAir - P.air) * 0.45, -14, 14) + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4));
   const fpLook = fpHead.clone().addScaledVector(fwd, 10);
   if (fpK < 0.02) {
     // 순수 3인칭 — 벽에 끼지 않게 밀어내고 부드럽게 따라가요
@@ -6261,8 +6264,8 @@ function step(dt) {
     }
     camPos.y = Math.max(1.15, camPos.y);   // v68 카메라 땅 밑으로 안 들어감
     const _cd = B.camera.position.distanceTo(camPos);
-    if (_cd > 28) B.camera.position.copy(camPos);   // v68 순간이동·급상승 뒤 시점 튐 방지(스냅)
-    else B.camera.position.lerp(camPos, Math.min(1, dt * (7 + Math.min(10, _cd * 1.6))));   // v68 멀수록 빨리 따라잡아 캐릭터가 화면 밖으로 안 밀림
+    if (_cd > (B.skyClash ? 14 : 28)) B.camera.position.copy(camPos);   // v73 하늘 급상승(34m/s)에도 뒤처지지 않게
+    else B.camera.position.lerp(camPos, Math.min(1, dt * (B.skyClash ? 16 + Math.min(14, _cd * 2.5) : 7 + Math.min(10, _cd * 1.6))));
     B.camera.lookAt(tpLook);
   } else if (fpK > 0.98) {
     // 순수 1인칭 — 눈이 곧 카메라예요
