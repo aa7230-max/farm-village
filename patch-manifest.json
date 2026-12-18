@@ -1,7 +1,7 @@
 {
   "version": "2026.12.18.69",
   "count": 47,
-  "total": 4448236,
+  "total": 4448783,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/cover/pot-game-cover.svg", "size": 180678, "sha256": "cf26d4111760f929ffce8406476afd58aeb1c5444f04090247e65c09cbe0d731"},
@@ -41,9 +41,9 @@
     {"path": "manifest.webmanifest", "size": 668, "sha256": "be44548b6476218177d71e06d109132958126216cfb3558df58e74233e00dfcc"},
     {"path": "pwa.js", "size": 3228, "sha256": "9b0d7c0c54d4047a1e92c7ff6f8ac66880a725163f77371e25eec07a56114f67"},
     {"path": "sw.js", "size": 2615, "sha256": "fe2214d6b3d8b6eb330b8fa048b88576d3b6951de0b9249817268d474b49add3"},
-    {"path": "titan/index.html", "size": 7219, "sha256": "cea3c104ac680a70c263e59b2345a3ffdeb40346f2535490b00c18c9f8fa96c7"},
+    {"path": "titan/index.html", "size": 7333, "sha256": "85fca62dfe57823d8500f59860d6a6cef10da182130412b3940d02d54845014a"},
     {"path": "titan/styles.css", "size": 17697, "sha256": "5da02bbc2f5f795a4c0da1e6903d2cb2d5278334b2b3ad3c69855f6666578816"},
-    {"path": "titan/titan.js", "size": 164144, "sha256": "2b16ef31735db2631806fc5a274f69a0e3db39a634b6a8130767dd0575da79f6"},
+    {"path": "titan/titan.js", "size": 164577, "sha256": "230d7a3d27d2443972071464dc45cdfa8205a3c2244cc93d3e215c37e6d7b2d9"},
     {"path": "vendor/FBXLoader.js", "size": 100686, "sha256": "a5732b0dcdf530ecfd5ff21eb96e9343fc8e40dd75e548730352e6cfb79342b1"},
     {"path": "vendor/GLTFLoader.js", "size": 96550, "sha256": "5c15967ba830918a9caea6338712c994c354bccd4edc4569bde411c3ec06a3e6"},
     {"path": "vendor/SkeletonUtils.js", "size": 11872, "sha256": "cc2e2e1a3183ab55169d185565f86f43f80c6dfafe73610d991e741ea990ac1a"},

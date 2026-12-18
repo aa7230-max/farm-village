@@ -831,7 +831,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;   // 키 꾹 눌러도 스킬 한 번만
   if (e.code === 'KeyE' || e.code === 'KeyQ') toggleWire();
   if (e.code === 'KeyF' || e.code === 'KeyJ') slash();
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') dash();
+  if (e.code === 'KeyX') dash(); // Shift=달리기
   if (e.code === 'KeyT' || e.code === 'KeyV' || e.code === 'ControlLeft') toggleSlow();
   if (e.code === 'Space') { S.gasHeld = true; e.preventDefault(); }
   if (/^Digit[0-9]$/.test(e.code)) { const n = Number(e.code.slice(5));
@@ -851,6 +851,9 @@ function holdButton(id, down, up) {
 $('wireBtn').addEventListener('click', toggleWire);
 $('slashBtn').addEventListener('click', slash);
 $('dashBtn').addEventListener('click', dash);
+function playerJump(){ if(!S.running||S.over) return; const gy=groundHeight(S.pos); if(S.pos.y<=gy+0.4){ S.vel.y=13.5; vibrate(18); burst(S.pos.clone().add(V3(0,.2,0)),0xffffff,10,3,.4,1.2);} }
+$('jumpBtn')?.addEventListener('click', playerJump);
+holdButton('runBtn',()=>{S.runHeld=true;},()=>{S.runHeld=false;}); // v69 꾹 누르면 달리기
 $('slowBtn')?.addEventListener('click', () => toggleSlow());
 $('tapFlyBtn').addEventListener('click', () => setTapMode('fly'));
 $('tapLinkBtn').addEventListener('click', () => setTapMode('link'));
@@ -1963,7 +1966,7 @@ function updatePlayer(dt) {
       toast('🏠 하늘 레일 도착!'); updateHud();
     }
   }
-  S.vel.addScaledVector(move, (airborne ? 20 : 42) * dt * (gathering ? .25 : 1));
+  S.vel.addScaledVector(move, (airborne ? 20 : 42) * dt * (gathering ? .25 : 1) * ((S.runHeld||S.keys.ShiftLeft||S.keys.ShiftRight) && !airborne ? 1.85 : 1)); // v69 달리기 버튼
 
   if (S.wire) {
     const hip = S.pos.clone().add(V3(0, 1.2, 0));
