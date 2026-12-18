@@ -907,7 +907,7 @@ $('camBtn').classList.add('on');
 $('closeBtn').addEventListener('click', () => {
   try { handApi && handApi.stop(); } catch (e) {}
   if (window.parent !== window) parent.postMessage({ type: 'smash-close' }, '*');
-  else location.href = '../?v=2026.12.19.82';
+  else location.href = '../?v=2026.12.19.83';
 });
 $('startBtn').addEventListener('click', () => {
   started = true; audio();
@@ -920,7 +920,7 @@ let handApi = null, handOn = false, lastFistAt = 0;
 $('handBtn').addEventListener('click', async () => {
   try {
     if (!handApi) {
-      const mod = await import('../battle/gesture.js?v=2026.12.19.82');
+      const mod = await import('../battle/gesture.js?v=2026.12.19.83');
       handApi = mod.createHands({
         frameMs: () => 16,
         onLog: (msg) => { $('handState').textContent = msg; },
@@ -945,7 +945,7 @@ $('handBtn').addEventListener('click', async () => {
     handOn = await handApi.toggle();
     $('handBtn').classList.toggle('on', handOn);
     $('handBox').classList.toggle('on', handOn);
-    if (handOn) toast('✋ 손 켜짐 · 움직이면 거대한 손 · 주먹 쥐면 내려찍기 · 손가락 1~4 스킬 선택', 3400);
+    if (handOn) toast('✋ 손 켜짐 · 1인칭 양손 · 손모양으로 스킬 · 주먹 쥐면 내려찍기 · 손가락 1~4 스킬 선택', 3400);
   } catch (e) {
     toast('손 인식을 켜지 못했어요 · 터치로 계속해요', 2600);
   }
@@ -1175,7 +1175,7 @@ function animate(nowMs) {
 }
 requestAnimationFrame(animate);
 window.__potState = () => ({
-  mode: 'smash', version: '2026.12.19.82', started, score, wave, combo,
+  mode: 'smash', version: '2026.12.19.83', started, score, wave, combo,
   houses: houses.length, dead: houses.filter((h) => h.dead).length,
   skill: SKILLS[curSkill].key, hand: [handState.pos.x, handState.pos.z], quality,
 });

@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.82';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.83';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -144,7 +144,7 @@ function canvasTex(THREE, draw, size = 128) {   // v65 텍스처 해상도 2배
   draw(g, size);
   const t = new THREE.CanvasTexture(c);
   t.encoding = THREE.sRGBEncoding;
-  t.anisotropy = 8;   // v65 비스듬히 봐도 선명
+  t.anisotropy = 16;   // v83 비스듬한 바닥 선명도 최대 (GPU 샘플링이라 렉 영향 작음)   // v65 비스듬히 봐도 선명
   return t;
 }
 function makeTextures(THREE) {
@@ -248,7 +248,7 @@ export function buildArena(THREE, opts = {}) {
   const tex = (file, repeat) => {
     const t = loader.load('assets/world/' + file);
     t.encoding = THREE.sRGBEncoding;
-    t.anisotropy = 8;   // v65 땅 텍스처 비스듬한 각도 선명도
+    t.anisotropy = 16;   // v83 비스듬한 바닥 선명도 최대 (GPU 샘플링이라 렉 영향 작음)   // v65 땅 텍스처 비스듬한 각도 선명도
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); }
     disposables.push(t);
     return t;
