@@ -17,9 +17,9 @@ function gameCanvas(){ return document.querySelector('#mb-canvas, canvas:not(#po
 function punch(strength){
   const el = gameCanvas(); if (!el || calm() === 'quiet') return;
   const shakeOff = (() => { try { return !!JSON.parse(localStorage.getItem('pot-access-v1') || '{}').shakeOff; } catch(e){ return false; } })();
-  const sh = feelOn('shake') && !shakeOff ? Math.min(5, strength * 4) : 0;
-  const sq = feelOn('squash') ? Math.min(0.035, strength * 0.028) : 0;
-  const zm = feelOn('zoompunch') ? Math.min(0.03, strength * 0.024) : 0;
+  const sh = feelOn('shake') && !shakeOff ? Math.min(1.6, strength * 1.3) : 0; // v67 화면 흔들림 축소
+  const sq = feelOn('squash') ? Math.min(0.014, strength * 0.011) : 0;
+  const zm = feelOn('zoompunch') ? Math.min(0.012, strength * 0.01) : 0;
   if (!sh && !sq && !zm) return;
   const dx = (Math.random() * 2 - 1) * sh, dy = (Math.random() * 2 - 1) * sh * 0.7;
   el.style.transform = `translate(${dx}px,${dy}px) scale(${1 + zm},${1 + zm - sq})`;

@@ -163,11 +163,11 @@ const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → �
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
-  let rec = null, on = false, wantOn = false, lastFireAt = 0, lastText = '', lastMatch = null; const lastKeyAt = {}; const firedResults = new Set(); let interimKey = '', interimAt = 0;
+  let rec = null, on = false, wantOn = false, pausedKeep = false, restartTimer = null, lastFireAt = 0, lastText = '', lastMatch = null; const lastKeyAt = {}; const firedResults = new Set(); let interimKey = '', interimAt = 0;
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
-  let restartWait = 2600;   // v65 재시작 간격 늘려 음악 끊김·띠롱 줄이기   // 웹 인식 재시작마다 브라우저 띠롱 소리 — 조용하면 간격을 늘려 횟수를 줄여요
+  let restartWait = 120;   // v67 음성 계속 켜기: 끊기면 바로 재시작(켰다 꺼졌다 인식 공백 제거)
   const coolMs = opts.coolMs ?? 1700;   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
   function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, lastMatch, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
@@ -238,6 +238,7 @@ export function createVoice(opts = {}) {
       else if (st === 'requesting') { status = 'requesting'; }
       else if (st === 'rms') { level = Math.max(0, Math.min(1, ((+extra || 0) + 2) / 12)); }
       else if (st === 'reason') { reason = String(extra || ''); }
+      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, 150); } // v67 네이티브도 계속 켜짐
       emit();
     };
     window.__farmVoiceError = (code) => {
@@ -266,7 +267,7 @@ export function createVoice(opts = {}) {
         const r = e.results[i];
         const alts = [...r].map((a) => ({ text: (a.transcript || '').trim(), confidence: a.confidence || 0 })).filter((a) => a.text);
         if (!alts.length) continue;
-        restartWait = 2600;
+        restartWait = 120;
         const fired = handleText(alts, !!r.isFinal);
         if (fired) firedResults.add(i);   // 같은 발화 부분→최종 중복 발동 방지
       }
@@ -275,15 +276,15 @@ export function createVoice(opts = {}) {
       const err = (e && e.error) || 'error';
       if (err === 'not-allowed' || err === 'service-not-allowed') { fail('denied', DENIED_MSG); return; }
       if (err === 'audio-capture') { fail('no-mic', '마이크를 찾지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); return; }
-      if (err === 'network') { lastError = 'network'; status = 'error'; if (opts.onError) opts.onError('network', '음성 인식 서버 연결이 끊겼어요. 인터넷 확인 후 다시 눌러 주세요.'); emit(); return; }
+      if (err === 'network') { lastError = 'network'; reason = 'network'; status = 'listening'; emit(); return; } // v67 끊겨도 계속 재시도
       if (err === 'no-speech' || err === 'aborted') { /* 조용하면 브라우저가 끊어요 — onend에서 다시 시작 */ }
       else { lastError = err; if (opts.onError) opts.onError(err, `음성 인식 오류 (${err}). 다시 눌러 보세요.`); }
       emit();
     };
     rec.onend = () => {
       on = false;
-      if (wantOn) { status = 'listening'; emit(); const w = restartWait; restartWait = Math.min(9000, restartWait * 1.8); setTimeout(() => { if (wantOn && !on) startRec(); }, w); } // 재시작 띠롱 줄이기: 조용할수록 간격↑
-      else { if (status === 'listening') status = 'idle'; emit(); }
+      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = restartWait; restartWait = Math.min(700, restartWait * 1.6 + 40); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v67 바로 다시 듣기
+      else { if (status === 'listening' && !wantOn) status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }
     catch (err) { on = false; return fail('error', '음성 인식을 시작하지 못했어요. 다시 눌러 보세요.'); }
@@ -291,7 +292,7 @@ export function createVoice(opts = {}) {
   async function start() {
     if (!SR && !native) return fail('unsupported', unsupportedMsg());
     if (wantOn) return true;
-    wantOn = true; try { opts.onDuck && opts.onDuck(true); } catch (e) {} status = 'requesting'; reason = ''; lastHeardAt = performance.now(); emit();
+    wantOn = true; pausedKeep = false; restartWait = 120; try { opts.onDuck && opts.onDuck(true); } catch (e) {} status = 'requesting'; reason = ''; lastHeardAt = performance.now(); emit();
     clearInterval(silenceTimer);
     silenceTimer = setInterval(() => { if (wantOn && performance.now() - lastHeardAt > 7000 && !reason) { reason = 'no-speech'; emit(); } }, 1000);
     if (native) return startNative();   // 앱: 네이티브가 RECORD_AUDIO 권한 요청 + 인식
@@ -300,15 +301,27 @@ export function createVoice(opts = {}) {
     try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {}
     return startRec();
   }
+  function pauseKeep() { // v67 백그라운드: 켜짐 의도는 유지하고 세션만 잠깐 멈춤
+    pausedKeep = true; on = false; clearTimeout(restartTimer);
+    try { native && native.stop(); } catch (e) {}
+    try { rec && rec.abort(); } catch (e) {}
+    emit();
+  }
+  function resumeKeep() {
+    if (!wantOn) return false;
+    pausedKeep = false; restartWait = 120;
+    if (native) return startNative();
+    return startRec();
+  }
   function stop() {
     try { opts.onDuck && opts.onDuck(false); } catch (e) {}
-    wantOn = false; on = false; status = (SR || native) ? 'idle' : 'unsupported'; reason = ''; level = 0; clearInterval(silenceTimer);
+    wantOn = false; pausedKeep = false; clearTimeout(restartTimer); on = false; status = (SR || native) ? 'idle' : 'unsupported'; reason = ''; level = 0; clearInterval(silenceTimer);
     try { native && native.stop(); } catch (e) { }
     try { rec && rec.abort(); } catch (e) { try { rec && rec.stop(); } catch (e2) { } }
     rec = null; emit();
   }
   return {
-    start, stop,
+    start, stop, pauseKeep, resumeKeep,
     toggle: async () => (wantOn ? (stop(), false) : start()),
     state, get on() { return wantOn; }, get supported() { return !!(SR || native); },
   };
