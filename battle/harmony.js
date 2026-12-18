@@ -17,14 +17,14 @@ export function paperTone(fogHex = 0xcfe9f5) { return blendHex(0xf6efdd, fogHex,
    속성색을 게임 팔레트(먹선·종이·노을 금빛)에 맞춰 살짝 눌러 맵과 한 그림처럼 보이게.
    manifest 숫자·pivot·정수 확대 원리는 픽셀 이펙트(12×12 맵·NearestFilter)에 이미 반영. */
 export const FX_PALETTE = {
-  fire: 0xff7a24, fireHi: 0xff7a24, frost: 0x8fd8ff, frostHi: 0xe8fbff,
-  arcane: 0x9fe4ff, rune: 0xffe9a8, danger: 0xff3b30, ink: 0x2b1d12, paper: 0xf6efdd,
+  fire: 0xff7a24, fireHi: 0xff7a24, frost: 0x8fd8ff, frostHi: 0x7a5cff,
+  arcane: 0x8a5cff, rune: 0xff8a2a, danger: 0xff3b30, ink: 0x2b1d12, paper: 0xf6efdd,
 };
 /* 속성색을 맵 안개색 쪽으로 14% 당기고 종이색을 6% 섞어 과포화를 눌러요.
    위험 예고색(붉은색)은 회피 가독성 때문에 건드리지 않아요. */
 export function paletteTone(color, fogHex = 0xcfe9f5) {
   if (color === FX_PALETTE.danger || color === 0xff2a2a || color === 0xff102e) return color;
-  return blendHex(blendHex(color, fogHex, 0.14), FX_PALETTE.paper, 0.06);
+  return blendHex(color, fogHex, 0.05); // v67 밝은 하늘에서 하얗게 바래지 않게 종이색 혼합 제거
 }
 /* 부드러운 접지 그림자: 바닥색 섞은 타원 + 옅은 해칭 (딱딱한 검은 빗금 대신) */
 export function softShadow(THREE, scale = 1, fogHex = 0xcfe9f5, groundHex = 0x6b8f4a) {
@@ -71,14 +71,14 @@ export function mergedBoxEdges(THREE, boxes, color = 0x2b1d12, opacity = 0.20) {
    원본 에셋·스프라이트·코드는 복사하지 않고, 아래 팔레트로 절차 이펙트 색만 바꿔요(용량 증가 최소).
    추천 8종: 번개 사슬·보라 소용돌이·에너지파·육각 베리어·그림자 잔상·얼음 가시·화염 소용돌이·치유 빛. */
 export const FX_SKINS = {
-  chain:   { kr: '번개 사슬', base: 0x19d7ff, hi: 0xffffff, accent: 0x8a5cff },
-  vortex:  { kr: '보라 소용돌이', base: 0x7a3cff, hi: 0xd6b8ff, accent: 0x2a1a4a },
-  energy:  { kr: '에너지파', base: 0x8a5cff, hi: 0xffffff, accent: 0x9fe4ff },
-  barrier: { kr: '육각 베리어', base: 0x57b6ff, hi: 0xe8fbff, accent: 0xffe9a8 },
+  chain:   { kr: '번개 사슬', base: 0x7a3cff, hi: 0xff8a2a, accent: 0xff5a1e },
+  vortex:  { kr: '보라 소용돌이', base: 0x7a3cff, hi: 0xff8a2a, accent: 0x3a1a7a },
+  energy:  { kr: '에너지파', base: 0x8a5cff, hi: 0xff8a2a, accent: 0xff5a1e },
+  barrier: { kr: '육각 베리어', base: 0x7a3cff, hi: 0xff8a2a, accent: 0xff6a1a },
   shadow:  { kr: '그림자 잔상', base: 0x1a1030, hi: 0xb98cff, accent: 0x8a5cff },
-  ice:     { kr: '얼음 가시', base: 0x8fd8ff, hi: 0xffffff, accent: 0x3a9ad8 },
-  fire:    { kr: '화염 소용돌이', base: 0xff5a1e, hi: 0xffd23e, accent: 0xffffff },
-  heal:    { kr: '치유 빛', base: 0x7ed957, hi: 0xffffff, accent: 0xffe9a8 },
+  ice:     { kr: '얼음 가시', base: 0x5a7cff, hi: 0xb44dff, accent: 0xff8a2a },
+  fire:    { kr: '화염 소용돌이', base: 0xff5a1e, hi: 0xff8a2a, accent: 0x8a5cff },
+  heal:    { kr: '치유 빛', base: 0x3aa655, hi: 0xff8a2a, accent: 0x8a5cff },
 };
 const SKIN_BY_SKILL = { chain: 'chain', blackhole: 'vortex', sinkhole: 'vortex', voidgrip: 'vortex', runebeam: 'energy', barrier: 'barrier', shadow: 'shadow', frost: 'ice', fire: 'fire', firewave: 'fire', kon: 'fire', heal: 'heal' };
 export function skinForSkill(key) { return FX_SKINS[SKIN_BY_SKILL[key]] || null; }

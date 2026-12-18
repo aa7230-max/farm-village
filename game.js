@@ -1234,7 +1234,7 @@ function dropGems(x, z, n) {
   }
 }
 // 화면 흔들림 · 히트스톱
-function hitFx(strength) { if (window.PotPolish && window.PotPolish.access.shakeOff) strength = 0; shake = Math.max(shake, strength); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'쿠와아 !':'쾅 !', strength>=1.15?1:.6); }
+function hitFx(strength) { if (window.PotPolish && window.PotPolish.access.shakeOff) strength = 0; shake = Math.min(.3, Math.max(shake, strength * .35)); if (strength >= .95 && window.mangaFx) mangaFx(strength>=1.15?'쿠와아 !':'쾅 !', strength>=1.15?1:.6); }
 let hitStopCd = 0;
 function hitStop(sec) { const now = performance.now(); if (now < hitStopCd) return; hitStopCd = now + 450; hitstop = Math.min(0.045, sec); if (sec >= 0.05 && window.PotImpact) PotImpact.impactFrame(sec >= 0.08 ? 1 : 0.7); }   // ⚡ 임팩트 프레임 전 모드 공통   // 연속 스킬에도 시야 안 멈추게
 
@@ -3874,7 +3874,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.18.66');
+      const mod = await import('./battle/voice.js?v=2026.12.18.67');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -3891,8 +3891,9 @@ async function toggleAdvVoice() {
     } catch (e) { toast('🎙️ 음성 모듈을 못 불러왔어요. 버튼으로 공격해 주세요.'); return; }
   }
   paintAdvVoice();
-  const on = await advVoice.toggle();   // 마이크 권한 명시 요청
-  if (on) toast('🎙️ 음성 켜짐 — “결계”, “1번”~“13번”, “대쉬”, “영역전개”라고 말해 보세요');
+  const on = await advVoice.toggle();   // v67 계속 켜짐 유지
+  try { localStorage.setItem('pot-voice-always', on ? '1' : '0'); } catch (e) {}
+  if (on) toast('🎙️ 음성 계속 켜짐 — “결계”, “1번”~“13번”, “대쉬”, “영역전개”라고 말해 보세요');
   else if (advVoice.state().status === 'idle') toast('🎙️ 음성 공격 꺼짐');
   paintAdvVoice();
 }
@@ -4116,7 +4117,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.18.66');
+      const mod = await import('./battle/gesture.js?v=2026.12.18.67');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5995,7 +5996,7 @@ function tick(now) {
   }
   stepTweens(dt);
   updateCam(dt, walking);
-  if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .5; camera.position.y += rnd(-1, 1) * shake * .3; shake = Math.max(0, shake - rawDt * 2.2); }
+  if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * .22; camera.position.y += rnd(-1, 1) * shake * .14; shake = Math.max(0, shake - rawDt * 4.5); } // v67
   frameNo++; renderer.shadowMap.needsUpdate = shadowOn() && (frameNo % (perfTier >= 2 ? 6 : IS_COARSE ? 4 : 2) === 0);
   renderer.render(scene, camera);
 }
@@ -6046,7 +6047,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.18.66';
+const APP_VERSION = '2026.12.18.67';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.66';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.66';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.66';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.66';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.66';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.66';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.66';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.66';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.66';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.66';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.67';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.67';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.67';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.67';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.67';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.67';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.67';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.67';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.67';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.67';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -36,7 +36,7 @@ scene.fog = new THREE.Fog(0xd98d63, 190, 700);
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 1100);
 
 /* 마법대결 vfx.js를 그대로 공유 — 거인방어도 같은 스킬 연출(맵/적만 다름) */
-const vfx = createVfx(THREE, scene, { quality: isPad ? 0 : 1, onShake: (v) => { S.shake = Math.max(S.shake, v * .6); } });
+const vfx = createVfx(THREE, scene, { quality: isPad ? 0 : 1, onShake: (v) => { S.shake = Math.min(0.28, Math.max(S.shake, v * .18)); } }); // v67 흔들림 축소
 vfx.warmup(renderer, camera);   // 첫 스킬 멈춤 방지(셰이더 미리 컴파일)
 const weave = createWeaveHands(THREE, camera, scene);   // 🧶 1인칭 귀여운 손 원소 빚기
 const vfxShots = [];
@@ -2123,7 +2123,7 @@ function updatePlayer(dt) {
   if (S.fp) {
     const eye = S.pos.clone().add(V3(0, 1.72, 0));
     camera.position.copy(eye);
-    if (S.shake > 0) { camera.position.x += rand(-S.shake, S.shake) * .4; camera.position.y += rand(-S.shake, S.shake) * .25; S.shake = Math.max(0, S.shake - dt * 1.8); }
+    if (S.shake > 0) { camera.position.x += rand(-S.shake, S.shake) * .16; camera.position.y += rand(-S.shake, S.shake) * .1; S.shake = Math.max(0, S.shake - dt * 4); }
     const cp = Math.cos(S.camPitch);
     camera.lookAt(eye.clone().add(V3(-Math.sin(S.camYaw) * cp * 12, Math.sin(S.camPitch) * 12, -Math.cos(S.camYaw) * cp * 12)));
     S.cameraKick = Math.max(0, S.cameraKick - dt * 2.1);
@@ -2146,8 +2146,8 @@ function updatePlayer(dt) {
   if (camera.position.distanceTo(camPos) > 42) camera.position.copy(camPos); // 순간이동·착지 뒤 건물 속을 지나오지 않게
   else camera.position.lerp(camPos, 1 - Math.pow(.00001, dt));
   if (S.shake > 0) {
-    camera.position.x += rand(-S.shake, S.shake); camera.position.y += rand(-S.shake, S.shake) * .6;
-    S.shake = Math.max(0, S.shake - dt * 1.8);
+    camera.position.x += rand(-S.shake, S.shake) * .35; camera.position.y += rand(-S.shake, S.shake) * .2;
+    S.shake = Math.max(0, S.shake - dt * 4); // v67
   }
   camera.lookAt(S.pos.clone().add(V3(0, 2.6 + (S.camPitch - .18) * 15, 0)).addScaledVector(f, 5.5));
   S.cameraKick = Math.max(0, S.cameraKick - dt * 2.1);
@@ -2271,7 +2271,7 @@ async function toggleVoice() {
       voiceCommand(cands, e.results[i].isFinal); // 후보 5개 동시 점수화 + 부분 인식 조기 실행
     }
   };
-  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 180; recognition._wait = Math.min(1200, w * 1.4); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // 재시작 띠롱 줄이기: 조용할수록 간격↑
+  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 120; recognition._wait = Math.min(700, w * 1.5 + 40); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // v67 음성 계속 켜기: 바로 재시작
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} recognition.start();
   toast('음성 켜짐 · “슬로우 / 결계·1번~13번 / 영역전개 / 와이어 / 베기”');

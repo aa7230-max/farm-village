@@ -100,7 +100,7 @@ export function createSky(THREE, { scene, lite = false }) {
     const tickGeo = new THREE.PlaneGeometry(.05, .16);
     for (let i = 0; i < (lite ? 12 : 22); i++) {
       const g = new THREE.Group();
-      const mat = new THREE.MeshBasicMaterial({ color: 0xc9a6ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      const mat = new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
       for (const geo of ringGeo) g.add(new THREE.Mesh(geo, mat));
       for (let k = 0; k < 12; k++) {
         const tick = new THREE.Mesh(tickGeo, mat);
@@ -109,7 +109,7 @@ export function createSky(THREE, { scene, lite = false }) {
         g.add(tick);
       }
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(.06, .16, 1, 8, 1, true),
-        new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+        new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
       beam.position.y = -.5; g.add(beam);
       g.visible = false; g.frustumCulled = false; scene.add(g);
       circles.push({ g, mat, beam: beam.material, t: 0, dur: 0, delay: 0, size: 10, spin: 1 });
