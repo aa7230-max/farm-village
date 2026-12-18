@@ -1,7 +1,7 @@
 {
   "version": "2026.12.19.82",
   "count": 50,
-  "total": 6938126,
+  "total": 6941688,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/cover/pot-game-cover.svg", "size": 180678, "sha256": "cf26d4111760f929ffce8406476afd58aeb1c5444f04090247e65c09cbe0d731"},
@@ -14,7 +14,7 @@
     {"path": "assets/models/hinyoningyo.js", "size": 30205, "sha256": "172e438d62e5cf0e704ccfdc1d7ec00bd9c0aa1b2bc3b0d5024051eb22ef3a3c"},
     {"path": "assets/models/player.js", "size": 320790, "sha256": "58bdf64fee646232466fbe2d31021c2324e80ea159ffc4eaebd76f85c0a20824"},
     {"path": "assets/models/village.js", "size": 515372, "sha256": "c4abe6e197d8259a15efc1d1fa068b92c69bd8e997e1100d810cfe3f9b3a2969"},
-    {"path": "battle/arena.js", "size": 88070, "sha256": "51a1ec20e7db4067c68609312eb6916ea9f20c112c1d108887ab861161faf2fe"},
+    {"path": "battle/arena.js", "size": 91632, "sha256": "6df7f8e4f81db613b7b520d5c6e5e5dbf2bf3963acac9c7336124d0bfafa0cee"},
     {"path": "battle/atmos.js", "size": 11301, "sha256": "8ff665167350d468a701b216a96acc69580ec9eb088916974810390a457c9f62"},
     {"path": "battle/audio.js", "size": 11834, "sha256": "3405b46566417eab279c7a01e322e6823c27f7628225e52b7851db798c34e6a4"},
     {"path": "battle/battle.js", "size": 458578, "sha256": "fdef4072fff4161438f08ca052010b61aa16f472f8f7231c856453fe91d40bf9"},
