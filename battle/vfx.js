@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.73';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.74';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -123,7 +123,7 @@ export function createVfx(THREE, scene, opts = {}) {
     _flashOffCache = { t: now, v };
     return v;
   };
-  const fxAlpha = () => (flashOff() ? 0.25 : calm === 'quiet' ? 0.42 : calm === 'flashy' ? 0.8 : 0.68);   // v63 밝기 하향 — 정신없지 않게   // 가산 이펙트 알파 배율 상한
+  const fxAlpha = () => (flashOff() ? 0.35 : calm === 'quiet' ? 0.6 : calm === 'flashy' ? 1 : 0.92); // v74 뚜렷하게   // v63 밝기 하향 — 정신없지 않게   // 가산 이펙트 알파 배율 상한
   const lightCap = () => (flashOff() ? 1.8 : calm === 'quiet' ? 2.6 : calm === 'flashy' ? 5.5 : 3.8);   // v63 점광원도 낮춤   // 점광원 세기 상한
   const Q0 = Q; let frameEma = 16, qCool = 0;   // 프레임이 느려지면 자동으로 품질을 낮춰요               // 0 = 경량, 1 = 보통, 2 = 고화질(빛·입자 더 많이)
   const fx = [];
@@ -268,8 +268,8 @@ export function createVfx(THREE, scene, opts = {}) {
   /* ── 일반 메시 이펙트 (공유 기하 + 이펙트마다 재질 하나) ── */
   function meshFx(geo, matOpts, pos, o = {}) {
     if (fx.length > Math.round((Q >= 2 ? 84 : Q ? 56 : 34) * calmMul())) return { kind:'mesh', m:{visible:false,position:pos,rotation:{},scale:{setScalar(){}},material:{opacity:0,dispose(){}}}, t:0, dur:0.01, a0:0, grow:0, s0:1, spin:0 };
-    const cappedOp = Math.min(matOpts.opacity ?? 0.9, 0.8) * fxAlpha();   // 🌑 노출 캡
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }, matOpts, { opacity: cappedOp })));
+    const cappedOp = Math.min(matOpts.opacity ?? 0.95, 0.96) * fxAlpha();
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide }, matOpts, { opacity: cappedOp, color: pal(matOpts.color ?? 0xffffff) }))); // v74 가산=하늘에서 바램 → 일반 블렌딩 진한 색
     m.position.copy(pos);
     if (o.flat) m.rotation.x = -Math.PI / 2;
     if (o.scale) m.scale.setScalar(o.scale);
@@ -313,7 +313,8 @@ export function createVfx(THREE, scene, opts = {}) {
     return meshFx(G.ring, { color: pal(color), opacity: 0.95 }, pos.clone().setY(Math.max(0.08, pos.y || 0)), { flat: true, scale: 0.75, grow: maxR - 0.75, dur });
   }
   function castRing(pos, color) {
-    const _cy = Math.max(0.06, pos.y || 0);   // v73 공중 시전 링은 캐릭터 발밑 높이에
+    const _cy = Math.max(0.06, pos.y || 0);
+    meshFx(G.ring, { color: 0x14081f, opacity: 0.55 }, pos.clone().setY(_cy - 0.02), { flat: true, scale: 1.02, grow: 2.3, dur: 0.55, spin: 3 }); // v74 먹선 테두리   // v73 공중 시전 링은 캐릭터 발밑 높이에
     meshFx(G.ring, { color, opacity: 0.95 }, pos.clone().setY(_cy), { flat: true, scale: 0.9, grow: 2.2, dur: 0.55, spin: 3 });
     meshFx(G.thinRing, { color: 0xff8a2a, opacity: 0.85 }, pos.clone().setY(_cy + 0.02), { flat: true, scale: 1.35, grow: 1.5, dur: 0.62, spin: -4 });
     meshFx(G.hex, { color: 0x8a5cff, opacity: 0.65 }, pos.clone().setY(_cy + 0.01), { flat: true, scale: 1.05, grow: 0.9, dur: 0.6, spin: 2 });
@@ -338,7 +339,7 @@ export function createVfx(THREE, scene, opts = {}) {
     _lastClean = { t: _nowC, x: pos.x, z: pos.z };
     const uA = fxAlpha() * (_stacked ? 0.35 : 1);   // 🌑 같은 자리 연속 시전은 밝기를 확 낮춰 과노출 방지
     const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide,
       uniforms: { uC: { value: new THREE.Color(pal(color)) }, uT: { value: 0 }, uM: { value: mode }, uA: { value: uA } },
       vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: `varying vec2 vP; uniform vec3 uC; uniform float uT; uniform float uM;
@@ -370,7 +371,7 @@ export function createVfx(THREE, scene, opts = {}) {
           else if (uM > 4.5) pat = step(0.55, abs(sin(a * 4.0 + r * 6.0)));
           float glow = smoothstep(1.0, 0.0, r) * 0.18;
           float gold = ticks + ticks2 + hex * 0.8 + arc1 + arc2 * 0.8;
-          float alpha = min(((outer + mid + inner) * pat * 0.9 + core + gold * 0.85 + spokes * 0.35 + rays * 0.4 + halo * 0.6 + glow * 0.4) * (1.0 - uT), 0.5) * uA; // v67 하얀 돔 과노출 방지   // 🌑 노출 캡
+          float alpha = min(((outer + mid + inner) * pat * 1.15 + core + gold + spokes * 0.5 + rays * 0.55 + halo * 0.7 + glow * 0.25) * (1.0 - uT * 0.75), 0.92) * uA; // v74 뚜렷한 마법진 // v67 하얀 돔 과노출 방지   // 🌑 노출 캡
           if (alpha < 0.01) discard;
           vec3 col = mix(uC, vec3(1.0, 0.45, 0.08), clamp(gold, 0.0, 1.0) * 0.85); // v67 주황 룬
           if (uC.r > 0.7 && uC.g < 0.75 && uC.b < 0.45) col = mix(mix(vec3(1.0,0.42,0.06), vec3(0.55,0.22,1.0), smoothstep(0.0,0.45,uT)), vec3(0.85,0.16,0.05), smoothstep(0.45,1.0,uT));   // v67 불꽃 주황→보라
@@ -1372,7 +1373,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const sh = new THREE.Mesh(G.spike, orbShardMat);
     orbOrbit.add(sh); orbShards.push(sh);
   }
-  orb.add(orbShell, orbWire, orbRingA, orbRingB, orbOrbit, orbCore);
+  const orbSun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: 0xffd23e, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); orb.add(orbShell, orbWire, orbRingA, orbRingB, orbOrbit, orbCore, orbSun); // v74 햇빛 반응
   function charge(dt, o) {
     const on = !!(o && o.on);
     aimLine.visible = aimRing.visible = aimDot.visible = chRing.visible = chRing2.visible = on;
@@ -1382,14 +1383,14 @@ export function createVfx(THREE, scene, opts = {}) {
     const deep = new THREE.Color(col).multiplyScalar(0.8);
     [aimLine, aimRing, aimDot, chRing, chRing2].forEach((m) => m.material.color.copy(lv >= 0.999 ? new THREE.Color(0xff6a2a) : deep));
     // 발밑 마법진
-    chRing.position.set(o.from.x, 0.07, o.from.z); chRing2.position.copy(chRing.position);
+    const hand = o.from.clone().setY(o.from.y + 1.4); // v74 hand 먼저(기존 TDZ 오류) + 공중 높이 유지
+    chRing.position.set(o.from.x, Math.max(0.07, o.from.y + 0.07), o.from.z); chRing2.position.copy(chRing.position);
     chRing.scale.setScalar(0.9 + lv * 1.1 + Math.sin(chT * 10) * 0.05); chRing.rotation.z += dt * (2 + lv * 6);
     chRing.material.opacity = 0.55 + lv * 0.45;   // ✏️ 차징할수록 선이 굵고 진하게 (링 스케일+불투명도)
     if (lv > 0.55 && Math.random() < dt * (calm === 'quiet' ? 3 : 7)) spark(hand.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.5, 0.9), rnd(-0.9, 0.9))), inkCol(), { normal: true, g: 0, life: 0.32, s: 0.16 + lv * 0.3, a: 0.8, bounce: false, shrink: 0.2 }); // 떨리는 먹선
     chRing2.scale.setScalar(0.8 + lv * 1.0); chRing2.rotation.z -= dt * (1.5 + lv * 4);
     chRing2.material.opacity = 0.12 + lv * 0.25;
     // 빛이 손 쪽으로 모여요
-    const hand = o.from.clone().setY(o.from.y + 1.4);
     const n = (Q ? 2 : 1) + Math.round(lv * (Q ? 3 : 1));
     for (let i = 0; i < n; i++) {
       const a = rnd(0, TAU), r = rnd(1.4, 2.4);
@@ -1433,17 +1434,17 @@ export function createVfx(THREE, scene, opts = {}) {
         if (fire) { sh.scale.set(R * 0.2, R * (0.7 + 1.05 * e), R * 0.2); sh.rotation.set(Math.PI / 2 + Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); }
         else { sh.scale.set(R * 0.2, R * (0.55 + 0.9 * e), R * 0.2); sh.rotation.set(0, 0, a - Math.PI / 2); }
       });
-      if (e > 0.65) onShake(0.012 * e);   // 풀차징 직전 미세 흔들림
+      orbSun.scale.setScalar(R * (2.2 + 3.2 * e) * (1 + 0.18 * Math.sin(chT * 16))); orbSun.material.opacity = 0.25 + 0.65 * e; orbSun.material.color.setHex(fire ? 0xffb02e : 0xbfeaff); if (e > 0.65) onShake(0.012 * e);
     } else orb.visible = false;
     // 조준: 떨어질 자리 + 포물선
     const to = o.to, r0 = o.radius || 2;
-    aimRing.position.set(to.x, 0.09, to.z); aimRing.scale.setScalar(r0 * (0.9 + 0.1 * Math.sin(chT * 8)));
-    aimDot.position.set(to.x, 0.08, to.z); aimDot.scale.setScalar(r0 * 0.85); aimDot.rotation.z += dt;
+    aimRing.position.set(to.x, Math.max(0.09, to.y - 0.95), to.z); // v74 조준 링은 상대 발밑 높이 aimRing.scale.setScalar(r0 * (0.9 + 0.1 * Math.sin(chT * 8)));
+    aimDot.position.set(to.x, Math.max(0.08, to.y - 0.96), to.z); aimDot.scale.setScalar(r0 * 0.85); aimDot.rotation.z += dt;
     const from = hand, h = 1.5 + from.distanceTo(to) * 0.12;
     for (let i = 0; i < AIM_N; i++) {
       const k = i / (AIM_N - 1);
       aimArr[i * 3] = from.x + (to.x - from.x) * k;
-      aimArr[i * 3 + 1] = from.y + (0.3 - from.y) * k + Math.sin(k * Math.PI) * h;
+      aimArr[i * 3 + 1] = from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * h * 0.45; // v74 궤적이 땅으로 떨어지지 않고 상대에게 직접
       aimArr[i * 3 + 2] = from.z + (to.z - from.z) * k;
     }
     aimGeo.attributes.position.needsUpdate = true;
@@ -1793,7 +1794,7 @@ export function createVfx(THREE, scene, opts = {}) {
   let konLive = null;
   function konFox(pos, R = 6, o = {}) {
     if (konLive) konLive.t = konLive.dur;
-    const g = new THREE.Group(); g.position.copy(pos); g.position.y = 0;
+    const g = new THREE.Group(); g.position.copy(pos); // v74 상대 고도에서 나타남(땅 강제 제거)
     const mats = [];
     const lam = (c, e = 0) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: e }); mats.push(m); return m; };
     const bas = (c, op = 0.95) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); mats.push(m); return m; };
