@@ -118,6 +118,7 @@ let profile = { nick: '', cls: 'mage', color: 0 };
 let settings = { sfx: true, vib: true, bgm: 50, sfxVol: 100, camDist: 19, animSlow: false };   // bgm·sfxVol: 0~100
 let world, scene, camera, renderer, cv, app;
 let xhOn = true;
+let aimRet = { x: 0, y: 0, tx: 0, ty: 0 };   // v77 모험 오른손 스나이프 십자선(-1..1)
 let coreObj = null, coreRing = null, coreHalo = null, coreGem = null, coreHit = 0;
 function ensureCore() {
   if (coreObj || !scene) return;
@@ -388,7 +389,7 @@ function setTrack(name) {   // 'field'(준 곡 sky) | 'battle'(준 곡 battle) |
   clearTimeout(MUS.swap);
   if (!name) { if (MUS.el) MUS.el.pause(); return; }
   MUS.swap = setTimeout(() => {
-    import('./battle/bgm-data.js?v=2026.12.18.76').then((m) => {
+    import('./battle/bgm-data.js?v=2026.12.19.77').then((m) => {
       if (MUS.cur !== name) return;
       const bin = atob(name === 'battle' ? m.BGM_BATTLE : m.BGM_SKY);
       const bytes = new Uint8Array(bin.length);
@@ -2280,7 +2281,7 @@ function aimTarget(maxD) {
     v.project(camera);
     if (v.z > 1 || v.z < -1) continue;
     const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H;
-    const d = Math.hypot(sx - W / 2, sy - H / 2);
+    const d = Math.hypot(sx - W * (0.5 + aimRet.x * 0.5), sy - H * (0.5 + aimRet.y * 0.5));   // v77 움직이는 십자선 기준
     const R = 40 + Math.min(40, 220 / Math.max(1, dist));   // 가까우면 조금 관대, 멀면 조준선 근처만
     if (d > R) continue;
     const sc = d + dist * 1.5;
@@ -3813,7 +3814,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.18.76');
+      const mod = await import('./battle/voice.js?v=2026.12.19.77');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4056,7 +4057,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.18.76');
+      const mod = await import('./battle/gesture.js?v=2026.12.19.77');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -4742,7 +4743,7 @@ app.addEventListener('pointerdown', e => {
     if (e.target.closest('button,#palette,#dialog,.modal,#pad,input')) return;
     camPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (camPtrs.size === 2) { const [a,b] = [...camPtrs.values()]; pinchD = Math.hypot(a.x-b.x, a.y-b.y); ptr = null; return; }   // 🤏 두 손가락 핀치 = 카메라 줌
-    ptr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), mv: false };
+    ptr = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, t0: performance.now(), mv: false, aim: !buildMode && e.clientX > innerWidth * 0.52 };   // v77 오른쪽 드래그=십자선, 왼쪽=카메라
     if (buildMode && !fpMode) { const p = pickGround(e.clientX, e.clientY); if (p) setBuildTarget(p.x, p.z); }
   });
   window.addEventListener('pointermove', e => {
@@ -4754,7 +4755,8 @@ app.addEventListener('pointerdown', e => {
     if (!ptr || e.pointerId !== ptr.id) return;
     const dx = e.clientX - ptr.lx, dy = e.clientY - ptr.ly;
     if (Math.hypot(e.clientX - ptr.sx, e.clientY - ptr.sy) > 8) ptr.mv = true;
-    if (ptr.mv) { camYawT = null; camYaw -= dx * .0065; camPitch = clamp(camPitch - dy * .0045, -.5, 1.25); lastDrag = gameT; }
+    if (ptr.mv && ptr.aim) { aimRet.tx = clamp(aimRet.tx + dx / Math.max(180, innerWidth * .42), -.82, .82); aimRet.ty = clamp(aimRet.ty + dy / Math.max(180, innerHeight * .42), -.8, .72); camPitch = clamp(camPitch - dy * .0022, -.5, 1.42); lastDrag = gameT; }
+    else if (ptr.mv) { camYawT = null; camYaw -= dx * .0065; camPitch = clamp(camPitch - dy * .0045, -.5, 1.42); lastDrag = gameT; }
     ptr.lx = e.clientX; ptr.ly = e.clientY;
   });
   window.addEventListener('pointerup', e => {
@@ -5116,7 +5118,10 @@ function updateCam(dt, moving) {
     if (xh) {
       const play = mode === 'FIELD' && !modalOpen && !buildMode;
       xh.style.opacity = !xhOn && !sniper && !scopeOn() ? 0 : (sniper || scopeOn()) ? 1 : (play ? .8 : 0);
-      xh.classList.toggle('lock', !!(play && G && CLS[G.cls] && aimTarget(CLS[G.cls].rng + 14)));
+      const _ak = 1 - Math.exp(-dt * 14); aimRet.x += (aimRet.tx - aimRet.x) * _ak; aimRet.y += (aimRet.ty - aimRet.y) * _ak;
+      const _lock = !!(play && G && CLS[G.cls] && aimTarget(CLS[G.cls].rng + 14));
+      xh.classList.toggle('lock', _lock);
+      xh.style.transform = `translate(${Math.round(aimRet.x * innerWidth * .5)}px,${Math.round(aimRet.y * innerHeight * .5)}px) scale(${_lock ? 1.25 : 1})`;
     } }
   const el = sniper ? .32 : clamp(.55 - camPitch * .6, .3, 1.25), dist = sniper ? 6.5 : clamp(settings.camDist || 19, 12, 30);   // 3인칭 거리는 설정에서 조절
   tpP.set(px + Math.sin(camYaw) * Math.cos(el) * dist, py + 1.2 + Math.sin(el) * dist, pz + Math.cos(camYaw) * Math.cos(el) * dist);
@@ -5986,7 +5991,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.18.76';
+const APP_VERSION = '2026.12.19.77';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

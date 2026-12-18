@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.76';
-import { createVoice } from './voice.js?v=2026.12.18.76';
-import { createVfx } from './vfx.js?v=2026.12.18.76';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.76';
-import { createHands } from './gesture.js?v=2026.12.18.76';
-import { Sfx } from './audio.js?v=2026.12.18.76';
-import { createCompass } from './radar.js?v=2026.12.18.76';
-import { createAtmos } from './atmos.js?v=2026.12.18.76';
-import { createWeaveHands } from './weave.js?v=2026.12.18.76';
-import { createNoTouch } from './notouch.js?v=2026.12.18.76';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.76';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.76';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.76';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.76';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.76';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.77';
+import { createVoice } from './voice.js?v=2026.12.19.77';
+import { createVfx } from './vfx.js?v=2026.12.19.77';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.77';
+import { createHands } from './gesture.js?v=2026.12.19.77';
+import { Sfx } from './audio.js?v=2026.12.19.77';
+import { createCompass } from './radar.js?v=2026.12.19.77';
+import { createAtmos } from './atmos.js?v=2026.12.19.77';
+import { createWeaveHands } from './weave.js?v=2026.12.19.77';
+import { createNoTouch } from './notouch.js?v=2026.12.19.77';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.77';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.77';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.77';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.77';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.77';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -184,14 +184,14 @@ const SPAWN_Z = 12;   // 🗺️ 넓어진 투기장(1.45배)에 맞춰 양쪽�
 //    기운(energy 0~1)이 닳으면 더 못 올라가요 — 땅에서 다시 차요.
 //    버튼을 톡 누르면 '비행 모드'(순항 고도까지 빠르게 올라 머물러요), 한 번 더 누르면 착륙해요.
 const FLY = { rise: 34, max: SKY_MAX, cruise: 8, glide: 30, drain: 0.012, hover: 0.005, regen: 0.3, airRegen: 0.05, land: 64 };
-const SKY_CAP = 42, SKY_STAY = 8.5, SKY_COOL = 4;   // v75 하늘·연습 고도 상한 42m, 체류 8.5초 자동 하강, 땅 4초 쿨 // v67 상승·하강 급속   // v61 상승·하강 훨씬 빠르게   // 🪐 v55 상승·하강 더 빠르게, 가속 곡선으로 조종감 유지
+const SKY_CAP = 42, SKY_STAY = 14, SKY_COOL = 4;   // v77 공중전 재밌게 하늘 체류 14초로 연장, 땅 4초 쿨 유지 // v67 상승·하강 급속   // v61 상승·하강 훨씬 빠르게   // 🪐 v55 상승·하강 더 빠르게, 가속 곡선으로 조종감 유지
 const SPEED_MODES = { slow: { label: '느리게', mult: 0.72 }, normal: { label: '보통', mult: 1 }, fast: { label: '빠르게', mult: 1.22 } };
 function speedMode() { try { const v = localStorage.getItem('pot-speed'); return SPEED_MODES[v] ? v : 'normal'; } catch (e) { return 'normal'; } }
 function speedMult() { return SPEED_MODES[speedMode()].mult; }
 function setSpeedMode(v) { if (!SPEED_MODES[v]) return speedMode(); try { localStorage.setItem('pot-speed', v); } catch (e) {} paintSpeed(); return v; }
 function paintSpeed() { const m = speedMode(); document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x.dataset.speed === m)); }
 // 🦘 점프: 땅에서만, 가볍게 1.4m쯤
-const HOVER = 6.5;   // v76 날개를 계속 누르지 않아도 6~7초는 그 고도에 머물러요
+const HOVER = 10;   // v77 날개를 계속 누르지 않아도 10초는 그 고도에 머물러요
 const JUMP = { v: 8.4, g: 24 };
 // ⚡ 기: 스킬을 쓰려면 기가 있어야 해요. ⚡ 버튼을 꾹 누르면 초당 +25, 가만히 있어도 조금씩 차요.
 const KI = { max: 100, start: 75, gather: 42, passive: 7 };   // v55 자연 회복 7/초 + 기 모으기 42/초 — 계속 모으지 않아도 교환 가능
@@ -218,7 +218,7 @@ const DEPTH = { range: 0.95, speed: 0.5, size: 0.35, aim: 0.95 };
 const PULL = { dead: 10, max: 118, min: 0.14, lat: 0.24 };
 const FIND_HOLD = 700;               // 👁 상대 찾기: 이만큼 눌러야 락온 (짧게 누르면 안내)
 // 🎥 시선(카메라) 상하 각도 — 빈 화면을 끌어 하늘 위부터 발밑 땅까지 둘러봐요 (+ = 아래 보기)
-const PITCH = { min: -1.35, max: 1.3 };
+const PITCH = { min: -1.52, max: 1.3 };   // v77 하늘까지 올려다보기(약 87도)
 const LOOK_YAW_SENS = 0.0068, LOOK_PITCH_SENS = 0.005;
 // 난이도: 상대 AI의 세기
 const DIFFS = {
@@ -2372,6 +2372,10 @@ function castTenSkill(key, from = 'ten', chargeLv = null) { if(key==='shadow' &&
   const cp = ct && ct.pos ? ct.pos.clone().setY(ct.u ? ct.u.air : Math.max(0, ct.pos.y - 1)) : B.player.pos.clone().setY(B.player.air); // v74 마법진 상대 높이
   const csk = SKILL_BY_KEY[key];
   B.vfx.cleanFx && B.vfx.cleanFx(cp, csk ? csk.glow : 0xff8a2a, CLEAN_MODE[key] ?? 0, key === 'kon' || key === 'domain' || key === 'aptdrop' || key === 'tidal' || key === 'runebeam' || key === 'firewave' || key === 'terra' ? 1.7 : key === 'voidgrip' || key === 'bigslash' ? 1.4 : 1, key);
+  // v77 밀도 발전: 시전자 발밑 다겹 마법진 + 대상 이중 링을 겹쳐 필살기 질감을 전 스킬로 확장(입자 상한 안)
+  if (B.vfx) { const _c = csk ? csk.glow : 0xff8a2a, _pp = B.player.pos.clone().setY(B.player.air + 0.08);
+    B.vfx.ring(_pp, _c, 2.6, 0.55); B.vfx.ring(_pp.clone().setY(B.player.air + 0.55), _c, 1.7, 0.45);
+    B.vfx.ring(cp.clone().setY(cp.y + 0.1), _c, 3.2, 0.5); B.vfx.burst(cp.clone().setY(cp.y + 1), _c, B.lite ? 8 : 16, 0.7); }
   const _tenFn = { shadow: castShadow, barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
   if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
     const ok = _tenFn ? _tenFn(from) : castExtra(key, from);
@@ -2737,7 +2741,7 @@ export async function open(opts = {}) {
     }
     if (B.ptrs.size > 2) { B.drag = null; return; }
     B.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, fp: !!(B.fp || B.insideCam),
-      aim: (B.skyClash || B.practice || B.fp) && e.clientX > window.innerWidth * 0.52 };   // v76 오른손(오른쪽 화면) 드래그 = 십자선 초점
+      aim: e.clientX > window.innerWidth * 0.52 };   // v77 전 배틀 모드 오른손(오른쪽 화면) 드래그 = 스나이프 십자선
   });
   // 🎥 빈 화면을 끌면 좌우(요)·상하(피치)로 시선을 돌려요 — 1·3인칭 모두, 하늘 위부터 땅 아래까지
   canvas.addEventListener('pointermove', (e) => {
@@ -2755,8 +2759,10 @@ export async function open(opts = {}) {
     d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
     if (d.moved < 2) return;                        // 톡 누른 손떨림은 무시
     if (d.aim) {   // 🎯 오른손으로 십자선을 상대에게 — 빨개지면 명중률 최대
-      B.aimRet.tx = clamp(B.aimRet.tx + dx / Math.max(180, window.innerWidth * 0.42), -0.78, 0.78);
-      B.aimRet.ty = clamp(B.aimRet.ty + dy / Math.max(180, window.innerHeight * 0.42), -0.62, 0.62);
+      B.aimRet.tx = clamp(B.aimRet.tx + dx / Math.max(180, window.innerWidth * 0.42), -0.82, 0.82);
+      B.aimRet.ty = clamp(B.aimRet.ty + dy / Math.max(180, window.innerHeight * 0.42), -0.8, 0.72);
+      // v77 하늘에선 오른손을 위로 밀수록 시선도 하늘 끝까지 따라 올라가요(기존 약 30도 한계 해제)
+      if (B.skyClash) { B.lookPitch = clamp(B.lookPitch + dy * LOOK_PITCH_SENS * 1.15, PITCH.min, PITCH.max); markLook(true); }
       return;
     }
     B.lookYaw = clamp(B.lookYaw - dx * LOOK_YAW_SENS, -Math.PI * 1.6, Math.PI * 1.6);
@@ -3455,12 +3461,12 @@ function drainIntents() {
         const d = it.d;
         if (d.source === 'face') { B.faceYaw = d.active ? d.yaw : 0; B.facePitch = d.active ? d.pitch : 0; }
         else if (d.source === 'hand') {
-          // 🤙 v76 노터치 새끼손가락 = 십자선 초점 이동(하늘·연습·1인칭). 손을 옮긴 만큼 초점이 따라가고,
-          //    상대 몸에 닿으면 빨개져요. 그 밖 모드에선 기존 시선 이동 그대로예요.
-          if (B.skyClash || B.practice || B.fp) {
+          // 🤙 v77 노터치 새끼손가락 = 전 배틀 모드 십자선 초점 이동. 상대 몸에 닿으면 빨개져요.
+          if (true) {
             if (d.active) {
-              B.aimRet.tx = clamp(-(d.yaw || 0) / 1.05, -0.78, 0.78);
-              B.aimRet.ty = clamp((d.pitch || 0) / 1.05, -0.62, 0.62);
+              B.aimRet.tx = clamp(-(d.yaw || 0) / 1.05, -0.82, 0.82);
+              B.aimRet.ty = clamp((d.pitch || 0) / 1.05, -0.8, 0.72);
+              if (B.skyClash) B.lookPitch = clamp(-Math.abs(d.pitch || 0) * 0.9 + (d.pitch || 0) * 0.35, PITCH.min, PITCH.max);
               markLook(true);
             } else markLook(false);
           } else if (!d.active) { B.handLook = null; markLook(false); }
@@ -4424,7 +4430,7 @@ function aimQuality(who) {
   const dist = Math.hypot(dx, dz) || 1;
   const toYaw = Math.atan2(dx, dz);
   let ang;
-  if (who === 'player' && (B.skyClash || B.practice || B.fp) && B.camera && B.renderer) {
+  if (who === 'player' && B.camera && B.renderer) {   // v77 전 모드 스나이프 십자선 명중률
     // 🎯 v76 스나이프: 십자선이 상대 몸(화면 좌표)에 가까울수록 명중률 최대, 닿으면 빨간 잠금
     const sp = project(f.pos.clone().add(V(0, 1.05 + (f.air || 0), 0)));
     if (sp.z > 1) return 0.08;
@@ -6314,7 +6320,7 @@ function step(dt) {
   const _zoomEff = B.skyClash ? clamp(B.zoom, 0.98, 1.3) : B.zoom; const baseBack = (narrow ? 12.4 : 9.4) * _zoomEff * _skyDist * (B.skyClash ? 1.04 : 1) * (1 + clamp((P.speedNow || 0) / 60, 0, B.skyClash ? 0.12 : 0.35)), baseUp = (narrow ? 9.6 : 8.2) * _zoomEff * _skyDist * (B.skyClash ? 0.5 : 1); // v74 최소 거리 보장   // v73 하늘: 가깝고 낮게, 속도 따라 멀어지지 않게
   const orbit = Math.hypot(baseBack, baseUp);
   const elev0 = Math.atan2(baseUp, baseBack);
-  const elev = clamp(elev0 * (1 - 0.58 * (B.skyHi || 0)) + pitch * 0.95, 0.06, B.skyClash ? 0.82 : 1.45);   // v65 하늘 내려다보기 각도 상한   // 🪐 고고도에선 카메라가 낮아져 지평선·행성이 화면에 들어와요
+  const elev = clamp(elev0 * (1 - 0.58 * (B.skyHi || 0)) + pitch * 0.95, B.skyClash ? -1.08 : 0.06, B.skyClash ? 0.82 : 1.45);   // v77 하늘: 카메라가 아래로 내려가 하늘 끝까지 올려다봄   // 🪐 고고도에선 카메라가 낮아져 지평선·행성이 화면에 들어와요
   const camBack = Math.cos(elev) * orbit;
   const camUp = Math.sin(elev) * orbit;
   const camSide = B.skyClash ? 0 : (narrow ? 0.7 : 1.6);   // v73 하늘: 옆으로 비켜 캐릭터가 중심에서 밀리지 않게
@@ -6346,7 +6352,7 @@ function step(dt) {
   const fwdOff = 6.5 * (1 - 0.62 * clamp(pitch, 0, 1.3) / 1.3);
   // v73 하늘: 시선 목표를 내 캐릭터 중심으로 고정(적 쪽으로 끌면 내가 화면 밖으로 밀림). 적 방향은 camYaw가 담당.
   const tpLook = B.skyClash
-    ? V(look.x, P.air + 1.05, look.z)
+    ? V(look.x, P.air + 1.05 + Math.max(0, -pitch) * 16, look.z)   // v77 위로 볼수록 시선 목표가 하늘로 올라가 상대·하늘이 화면에 들어옴
     : look.clone().addScaledVector(toward, fwdOff).setY(0.85 + P.air * (0.85 + 0.17 * (B.skyHi || 0)) + clamp((tgtAir - P.air) * 0.45, -14, 14) + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4));
   const fpLook = fpHead.clone().addScaledVector(fwd, 10);
   if (fpK < 0.02) {
@@ -6380,7 +6386,7 @@ function step(dt) {
   if (dizRoll) B.camera.rotateZ(dizRoll);
   B.camera.updateMatrixWorld();
 
-  { const xh = el('mb-xh'); if (xh) { const _on = B.fp || B.skyClash || B.practice; xh.classList.toggle('on', _on);
+  { const xh = el('mb-xh'); if (xh) { const _on = true;   // v77 전 배틀 모드 십자선 표시 xh.classList.toggle('on', _on);
       const _k = 1 - Math.exp(-dt * 14); B.aimRet.x += (B.aimRet.tx - B.aimRet.x) * _k; B.aimRet.y += (B.aimRet.ty - B.aimRet.y) * _k;   // v76 부드럽게 따라오는 십자선
       if (_on) { const _aq = aimQuality('player'); xh.classList.toggle('lock', _aq > 0.82);
         xh.style.transform = `translate(${Math.round(B.aimRet.x * window.innerWidth * 0.5)}px,${Math.round(B.aimRet.y * window.innerHeight * 0.5)}px) scale(${_aq > 0.82 ? 0.86 : 1})`; } } }   // v76 오른손/새끼 십자선·빨간 잠금
