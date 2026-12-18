@@ -1,4 +1,4 @@
-/* 🔊 배틀 효과음 — Web Audio API로 그 자리에서 합성해요 (오디오 파일 0개, 용량 0).
+/* 🔊 배틀 효과음 — Web Audio 합성 + 배경음악 파일 2개(assets/audio/*.ogg, 합쳐 약 217KB, opus 압축).
    ────────────────────────────────────────────────────────────────────────
    · 전격(지직) · 할퀴기(휙) · 강타/내려찍기(쾅) · 유성/폭발(펑) · 블랙홀(웅~) ·
      저스트 패링(쨍!) · 은신 진입 · 기 탈진(숨고르기) · 승/패 까지 한 곳에서 만들어요.
@@ -82,7 +82,7 @@ export const Sfx = {
   setMuted(v) {
     muted = !!v;
     try { localStorage.setItem(SOUND_KEY, muted ? '0' : '1'); } catch (e) { }
-    if (master) master.gain.value = muted ? 0 : CALM[calm].vol * (micDuck ? MIC_DUCK : 1);
+    if (master) master.gain.value = muted ? 0 : CALM[calm].vol * (micDuck ? MIC_DUCK : 1); if (Sfx._bgmEl) { Sfx._bgmEl.volume = muted ? 0 : (Sfx._bgmVol ? Sfx._bgmVol() : 0.3); if (!muted && Sfx._bgmKind) Sfx._bgmEl.play().catch(() => {}); }
     return muted;
   },
   toggle() { return Sfx.setMuted(!muted); },
@@ -91,10 +91,10 @@ export const Sfx = {
   setCalm(v) { if (CALM[v]) { calm = v; try { localStorage.setItem(CALM_KEY, v); } catch (e) {} duck(); } return calm; },
   cycleCalm() { const order = ['quiet', 'normal', 'flashy']; return Sfx.setCalm(order[(order.indexOf(calm) + 1) % 3]); },
   state() { return { calm, voices, cap: CALM[calm].cap, vol: CALM[calm].vol, muted, micDuck }; },
-  setMicDuck(v) { micDuck = !!v; duck(); return micDuck; },
+  setMicDuck(v) { micDuck = !!v; duck(); if (Sfx._bgmEl && Sfx._bgmVol) Sfx._bgmEl.volume = muted ? 0 : Sfx._bgmVol(); return micDuck; },
   unlock,
-  suspend() { suspendedByPause = true; if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); },
-  resume() { suspendedByPause = false; if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); },
+  suspend() { suspendedByPause = true; if (Sfx._bgmEl) { try { Sfx._bgmEl.pause(); } catch (e) {} } if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); },
+  resume() { suspendedByPause = false; if (Sfx._bgmEl && Sfx._bgmKind && !muted) Sfx._bgmEl.play().catch(() => {}); if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { }); },
   /* 지금 소리를 낼 수 있는 상태인지(첫 터치 전이면 'suspended') — 진단용. 오디오 문맥을 만들지 않아요 */
   ready() { return ctx ? ctx.state : 'none'; },
 
@@ -120,19 +120,41 @@ export const Sfx = {
   },
   boom(pan = 0) { if(!gate('boom',2,140))return; panNext = pan; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); tone(60, 32, 0.55, 0.12, 'sine'); tone(392, 392, 0.5, calm === 'quiet' ? 0.02 : 0.045, 'triangle'); tone(587, 587, 0.45, calm === 'quiet' ? 0.015 : 0.035, 'triangle'); noise(0.12, 0.08, 5200, 'highpass'); panNext = 0; },
   clash() { if(!gate('clash',3,180))return; tone(880, 1320, 0.28, 0.12, 'triangle'); tone(1320, 1760, 0.24, 0.08, 'sine'); noise(0.3, 0.18, 900); tone(70, 34, 0.5, 0.14, 'sine'); },
-  bgm(on = true) { // v69 긴박한 전투 음악: 142BPM D단조 드라이빙 베이스+북+현 오스티나토 (벨소리식 멜로디 제거, 파일 0)
-    if (!on) { if (Sfx._bgmT) clearInterval(Sfx._bgmT); Sfx._bgmT = null; return; }
+  bgm(on = true, kind = 'battle') { // v72 배경음악 파일 2개: battle(142BPM 긴박) / sky(96BPM 하늘) — opus 32~40kbps 모노, 합쳐 약 217KB
+    if (!on) { if (Sfx._bgmT) clearInterval(Sfx._bgmT); Sfx._bgmT = null;
+      if (Sfx._bgmEl) { try { Sfx._bgmEl.pause(); } catch (e) {} } Sfx._bgmKind = null; return; }
+    if (muted) return;
+    const vol = () => (calm === 'quiet' ? 0.16 : calm === 'flashy' ? 0.42 : 0.3) * (micDuck ? MIC_DUCK : 1);
+    try {
+      if (!Sfx._bgmEl) { Sfx._bgmEl = new Audio(); Sfx._bgmEl.loop = true; Sfx._bgmEl.preload = 'auto';
+        Sfx._bgmEl.addEventListener('error', () => { Sfx._bgmFileOk = false; Sfx.bgmProc(); }); }
+      if (Sfx._bgmKind !== kind) { Sfx._bgmKind = kind;
+        import('./bgm-data.js?v=2026.12.18.72').then((m) => { if (Sfx._bgmKind !== kind) return;
+          const bin = atob(kind === 'sky' ? m.BGM_SKY : m.BGM_BATTLE); const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          if (Sfx._bgmUrl) URL.revokeObjectURL(Sfx._bgmUrl);
+          Sfx._bgmUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' }));
+          Sfx._bgmEl.src = Sfx._bgmUrl; Sfx._bgmEl.volume = vol();
+          if (!muted) Sfx._bgmEl.play().catch(() => Sfx.bgmProc());
+        }).catch(() => Sfx.bgmProc());
+      }
+      Sfx._bgmEl.volume = vol(); Sfx._bgmVol = vol;
+      const pr = Sfx._bgmEl.play(); if (pr && pr.catch) pr.catch(() => Sfx.bgmProc());
+      return;
+    } catch (e) { Sfx.bgmProc(); }
+  },
+  bgmProc() { // 파일이 없거나 재생이 막히면 기존 절차 음악으로 폴백
     if (Sfx._bgmT || muted) return;
-    const roots=[73.42,58.27,87.31,55]; // D2 Bb1 F2 A1
+    const roots=[73.42,58.27,87.31,55];
     const ost=[293.66,349.23,440,349.23, 233.08,293.66,349.23,293.66, 349.23,440,523.25,440, 220,277.18,329.63,277.18];
     let step=0; const vol=()=>calm==='quiet'?0.35:calm==='flashy'?1:0.75;
     const play=()=>{ if(muted) return; const bar=Math.floor(step/16)%4, st=step%16, v=vol();
-      if(st%4===0){ tone(72,38,0.22,0.20*v,'sine',0); noise(0.08,0.05*v,240,'lowpass',1,0); } // 큰북
-      if(st===4||st===12) noise(0.11,0.075*v,1800,'bandpass',1.2,0); // 스네어
-      if(st%2===0) noise(0.035,0.022*v,6500,'highpass',1,0); // 하이햇
-      tone(roots[bar]*(st%8===6?1.5:1),roots[bar]*(st%8===6?1.5:1),0.16,0.085*v,'sawtooth',0); // 드라이빙 베이스 8분
-      if(st%2===0) tone(ost[bar*4+(st/2)%4],ost[bar*4+(st/2)%4],0.18,0.030*v,'triangle',0); // 현 오스티나토
-      if(st===0) tone(roots[bar]*4,roots[bar]*4,1.55,0.018*v,'triangle',0); // 낮은 패드
+      if(st%4===0){ tone(72,38,0.22,0.20*v,'sine',0); noise(0.08,0.05*v,240,'lowpass',1,0); }
+      if(st===4||st===12) noise(0.11,0.075*v,1800,'bandpass',1.2,0);
+      if(st%2===0) noise(0.035,0.022*v,6500,'highpass',1,0);
+      tone(roots[bar]*(st%8===6?1.5:1),roots[bar]*(st%8===6?1.5:1),0.16,0.085*v,'sawtooth',0);
+      if(st%2===0) tone(ost[bar*4+(st/2)%4],ost[bar*4+(st/2)%4],0.18,0.030*v,'triangle',0);
+      if(st===0) tone(roots[bar]*4,roots[bar]*4,1.55,0.018*v,'triangle',0);
       step++; };
     play(); Sfx._bgmT=setInterval(play,60000/142/4); },
   crash(pan = 0) { if(!gate('crash',3,200))return; panNext = pan; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); tone(48, 28, 0.9, 0.13, 'sine'); panNext = 0; },
@@ -149,7 +171,7 @@ export const Sfx = {
   },
   /* ⚡ 기 모으기 시작 — 낮게 차오르는 웅 */
   gather() { if(!gate('gather',1,500))return; tone(180, 420, 0.5, 0.05, 'sine'); },
-  start() { tone(72,38,0.35,0.22,'sine',3); noise(0.18,0.10,500,'lowpass',1,3); Sfx.bgm(true); }, // v69 시작 벨소리 제거, 큰북 한 번
+  start(kind = 'battle') { tone(72,38,0.35,0.22,'sine',3); noise(0.18,0.10,500,'lowpass',1,3); Sfx.bgm(true, kind); }, // v69 시작 벨소리 제거, 큰북 한 번
   win() { if(!gate('win',3,800))return; [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, f, 0.22, 0.12, 'triangle'), i * 130)); },
   lose() { if(!gate('lose',3,800))return; [440, 349, 262].forEach((f, i) => setTimeout(() => tone(f, f * 0.9, 0.3, 0.13, 'sine'), i * 170)); },
 };
