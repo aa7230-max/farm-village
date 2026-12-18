@@ -17,7 +17,7 @@ export function paperTone(fogHex = 0xcfe9f5) { return blendHex(0xf6efdd, fogHex,
    속성색을 게임 팔레트(먹선·종이·노을 금빛)에 맞춰 살짝 눌러 맵과 한 그림처럼 보이게.
    manifest 숫자·pivot·정수 확대 원리는 픽셀 이펙트(12×12 맵·NearestFilter)에 이미 반영. */
 export const FX_PALETTE = {
-  fire: 0xff7a24, fireHi: 0xff7a24, frost: 0x8fd8ff, frostHi: 0x7a5cff,
+  fire: 0xff2a1a, fireHi: 0xff6a1a, frost: 0x8fd8ff, frostHi: 0x7a5cff,
   arcane: 0x8a5cff, rune: 0xff8a2a, danger: 0xff3b30, ink: 0x2b1d12, paper: 0xf6efdd,
 };
 /* 속성색을 맵 안개색 쪽으로 14% 당기고 종이색을 6% 섞어 과포화를 눌러요.
@@ -73,11 +73,11 @@ export function mergedBoxEdges(THREE, boxes, color = 0x2b1d12, opacity = 0.20) {
 export const FX_SKINS = {
   chain:   { kr: '번개 사슬', base: 0x7a3cff, hi: 0xff8a2a, accent: 0xff5a1e },
   vortex:  { kr: '보라 소용돌이', base: 0x7a3cff, hi: 0xff8a2a, accent: 0x3a1a7a },
-  energy:  { kr: '에너지파', base: 0x8a5cff, hi: 0xff8a2a, accent: 0xff5a1e },
+  energy:  { kr: '에너지파', base: 0xff7a1a, hi: 0xffb03a, accent: 0xff2a1a },
   barrier: { kr: '육각 베리어', base: 0x7a3cff, hi: 0xff8a2a, accent: 0xff6a1a },
   shadow:  { kr: '그림자 잔상', base: 0x1a1030, hi: 0xb98cff, accent: 0x8a5cff },
   ice:     { kr: '얼음 가시', base: 0x5a7cff, hi: 0xb44dff, accent: 0xff8a2a },
-  fire:    { kr: '화염 소용돌이', base: 0xff5a1e, hi: 0xff8a2a, accent: 0x8a5cff },
+  fire:    { kr: '화염 소용돌이', base: 0xff2a1a, hi: 0xff6a1a, accent: 0xd81a08 },
   heal:    { kr: '치유 빛', base: 0x3aa655, hi: 0xff8a2a, accent: 0x8a5cff },
 };
 const SKIN_BY_SKILL = { chain: 'chain', blackhole: 'vortex', sinkhole: 'vortex', voidgrip: 'vortex', runebeam: 'energy', barrier: 'barrier', shadow: 'shadow', frost: 'ice', fire: 'fire', firewave: 'fire', kon: 'fire', heal: 'heal' };

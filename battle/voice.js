@@ -147,13 +147,11 @@ export function parseVoiceSequence(text, allowedKeys = null) {
     const bi = hits.findIndex((h) => h.key === 'barrier'); if (bi >= 0) hits.splice(bi, 1); }
   return hits.sort((a, b) => a.idx - b.idx || b.score - a.score).slice(0, 2).map((h) => h.key);
 }
-/* 🎯 v70 선택/발동 분리: "1번"만 외치면 기술 선택만, "1번 스킬"(또는 발동/공격해)까지 외쳐야 나갑니다.
-   결계·대시·슬로우·영역전개·비행은 방어·이동이라 바로 발동해요. */
-const FIRE_WORDS = /(스킬|발동|공격해|공격|쏴줘|쏴|나가라|써줘)/;
-const INSTANT_KEYS = new Set(['barrier','dash','slow','domain','rise','dive','land']);
+/* 🎯 v75 번호 즉시 발동: "1번"만 외쳐도 바로 나갑니다. "선택"이라고 할 때만 선택만 해요. */
 export function voiceIntent(text, key) {
-  if (!key || INSTANT_KEYS.has(key)) return 'fire';
-  return FIRE_WORDS.test(String(text||'')) ? 'fire' : 'select';
+  const t = String(text || '');
+  if (/선택|준비/.test(t) && !/스킬|발동|공격|쏴/.test(t)) return 'select';
+  return 'fire';
 }
 export function matchVoiceSkill(text, allowedKeys = null) {
   const r = parseVoiceCandidates([text], allowedKeys);
@@ -176,7 +174,7 @@ export function createVoice(opts = {}) {
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
   let restartWait = 120, heardThisSession = false;   // v68 말한 뒤엔 바로, 조용할 땐 오래 기다려 켜졌다꺼졌다 효과음(시스템 띠롱) 횟수 줄이기
-  const coolMs = opts.coolMs ?? 700;   // v73 같은 스킬 연속 입력 빠르게   // v68 같은 스킬 연속 입력 더 빠르게   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
+  const coolMs = opts.coolMs ?? 450;   // v75 같은 스킬 연속 입력 짧게   // v73 같은 스킬 연속 입력 빠르게   // v68 같은 스킬 연속 입력 더 빠르게   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
   function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, lastMatch, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
   function fail(kind, msg) {
@@ -230,7 +228,7 @@ export function createVoice(opts = {}) {
     if (!r.key || r.ambiguous) return false;        // 애매하면 표시만 하고 발동 안 함
     const intent = voiceIntent(r.text, r.key); r.intent = intent;
     // v70 선택은 무해하니 부분인식 낮은 점수도 바로 선택, 발동은 확실할 때만
-    if (!isFinal && r.score < (intent === 'select' ? 55 : 68)) return false;   // v73 부분인식 바로 발동
+    if (!isFinal && r.score < (intent === 'select' ? 55 : 62)) return false;   // v75 부분인식 62점부터 즉시 발동(신속)
     if (isFinal && r.score < 56) return false;
     const key = r.key, now = performance.now(), sig = key + ':' + intent;
     if (isFinal && interimKey === sig && now - interimAt < 3500) { interimKey = ''; return true; }
@@ -248,7 +246,7 @@ export function createVoice(opts = {}) {
       else if (st === 'requesting') { status = 'requesting'; }
       else if (st === 'rms') { level = Math.max(0, Math.min(1, ((+extra || 0) + 2) / 12)); }
       else if (st === 'reason') { reason = String(extra || ''); }
-      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, heardThisSession ? 80 : 250); heardThisSession = false; }   // v73 바로 다시 듣기 // v68 네이티브도 조용하면 간격 늘려 효과음 줄이기
+      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, heardThisSession ? 60 : 180); heardThisSession = false; }   // v73 바로 다시 듣기 // v68 네이티브도 조용하면 간격 늘려 효과음 줄이기
       emit();
     };
     window.__farmVoiceError = (code) => {
@@ -294,7 +292,7 @@ export function createVoice(opts = {}) {
     };
     rec.onend = () => {
       on = false;
-      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = heardThisSession ? 80 : restartWait; heardThisSession = false; restartWait = Math.min(250, restartWait * 1.4 + 60); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v68 조용하면 재시작 간격 늘려 띠롱 줄이고, 말한 직후엔 바로 다시 듣기
+      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = heardThisSession ? 60 : restartWait; heardThisSession = false; restartWait = Math.min(180, restartWait * 1.3 + 40); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v68 조용하면 재시작 간격 늘려 띠롱 줄이고, 말한 직후엔 바로 다시 듣기
       else { if (status === 'listening' && !wantOn) status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }

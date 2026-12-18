@@ -43,9 +43,10 @@ assert.equal(TEN_SKILLS.find((s) => s.key === 'runebeam').kr, '에너지파');
 console.log('voice-domain tests passed');
 // v70 선택/발동 분리
 import { voiceIntent } from '../battle/voice.js';
-assert.equal(voiceIntent('1번', 'fire'), 'select');
+assert.equal(voiceIntent('1번', 'fire'), 'fire');   // v75 번호 즉시 발동
 assert.equal(voiceIntent('1번 스킬', 'fire'), 'fire');
-assert.equal(voiceIntent('불꽃', 'fire'), 'select');
+assert.equal(voiceIntent('불꽃', 'fire'), 'fire');
+assert.equal(voiceIntent('1번 선택', 'fire'), 'select');
 assert.equal(voiceIntent('불꽃 스킬', 'fire'), 'fire');
 assert.equal(voiceIntent('결계', 'barrier'), 'fire');
 assert.equal(voiceIntent('대시', 'dash'), 'fire');
