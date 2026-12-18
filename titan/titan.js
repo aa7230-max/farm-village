@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.76';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.76';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.76';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.76';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.76';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.76';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.76';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.76';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.76';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.76';
+import { createHands } from '../battle/gesture.js?v=2026.12.19.77';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.77';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.77';
+import { createVfx } from '../battle/vfx.js?v=2026.12.19.77';
+import { Sfx } from '../battle/audio.js?v=2026.12.19.77';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.77';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.77';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.77';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.77';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.77';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -810,11 +810,19 @@ const joyEnd = (e) => { if (e.pointerId !== joyPointer) return; joyPointer = nul
 joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
 
 let camPointer = null, camLast = null, camStart = null;
-$('game').addEventListener('pointerdown', (e) => { camPointer = e.pointerId; camLast = { x: e.clientX, y: e.clientY }; camStart = { x: e.clientX, y: e.clientY, at: performance.now() }; });
+const titanAimRet = { x: 0, y: 0, tx: 0, ty: 0 };   // v77 오른손 스나이프 십자선
+$('game').addEventListener('pointerdown', (e) => { camPointer = e.pointerId; camLast = { x: e.clientX, y: e.clientY }; camStart = { x: e.clientX, y: e.clientY, at: performance.now(), aim: e.clientX > innerWidth * .52 }; });
 addEventListener('pointermove', (e) => {
   if (e.pointerId !== camPointer || !camLast) return;
-  S.camYaw -= (e.clientX - camLast.x) * .006;
-  S.camPitch = clamp(S.camPitch - (e.clientY - camLast.y) * .0052, -1.28, 1.42); // 넓은 시선 범위: 하늘까지 올려다보고 발밑까지 내려다봐요
+  const dx = e.clientX - camLast.x, dy = e.clientY - camLast.y;
+  if (camStart && camStart.aim) {   // v77 오른쪽 드래그=십자선+시선, 왼쪽=카메라
+    titanAimRet.tx = clamp(titanAimRet.tx + dx / Math.max(180, innerWidth * .42), -.82, .82);
+    titanAimRet.ty = clamp(titanAimRet.ty + dy / Math.max(180, innerHeight * .42), -.8, .72);
+    S.camYaw -= dx * .0022; S.camPitch = clamp(S.camPitch - dy * .0032, -1.28, 1.5);
+  } else {
+    S.camYaw -= dx * .006;
+    S.camPitch = clamp(S.camPitch - dy * .0052, -1.28, 1.5);
+  }
   camLast = { x: e.clientX, y: e.clientY };
 });
 addEventListener('pointerup', (e) => {
@@ -1239,8 +1247,12 @@ function skillTargetPoint() {
       const to = cand.clone().sub(S.pos), dist = to.length();
       if (dist > 185) continue;
       const dot = to.normalize().dot(f);
-      const score = dot * 2.4 - dist / 160 + (cand === nape ? .12 : 0);
-      if (dot > .28 && score > bestScore) { bestScore = score; best = { titan: t, point: cand.clone(), dist, locked: dot > .82 }; }
+      // v77 십자선(화면 좌표)에 가까운 목덜미·몸통을 우선, 닿으면 빨간 잠금
+      const _v = cand.clone().project(camera);
+      const _dPx = _v.z > 1 ? 9 : Math.hypot((_v.x - titanAimRet.x) * innerWidth * .5, (-_v.y - titanAimRet.y) * innerHeight * .5) / Math.max(240, Math.min(innerWidth, innerHeight));
+      const _ret = clamp(1 - _dPx / .42, 0, 1);
+      const score = dot * 1.6 + _ret * 1.8 - dist / 160 + (cand === nape ? .12 : 0);
+      if (dot > .28 && score > bestScore) { bestScore = score; best = { titan: t, point: cand.clone(), dist, locked: dot > .82 || _ret > .82 }; }
     }
   }
   if (best) { S.lockTitan = best.titan; return best; }
@@ -2437,6 +2449,10 @@ function loop(nowMs) {
     level: titanChg ? clamp((performance.now() - titanChg.t0) / 1200, 0, 1) : 0,
     hand: (handOn && hands && hands.chargeInfo && hands.chargeInfo()) ? (() => { const ci = hands.chargeInfo(); return { on: true, x: ci.ax || 0, y: ci.ay || 0, spread: clamp(0.5 + (ci.depth || 0) * 0.35, 0, 1) }; })() : null,
     moving: !!(S.vel && S.vel.length() > 4) });
+  { const xh = $('titanXh'); if (xh) { const k = 1 - Math.exp(-dt * 14); titanAimRet.x += (titanAimRet.tx - titanAimRet.x) * k; titanAimRet.y += (titanAimRet.ty - titanAimRet.y) * k;
+      xh.style.opacity = S.playing && !S.over ? '1' : '0';
+      xh.classList.toggle('lock', !!(S.playing && skillTargetPoint().locked));
+      xh.style.transform = `translate(${Math.round(titanAimRet.x * innerWidth * .5)}px,${Math.round(titanAimRet.y * innerHeight * .5)}px)`; } }
   updateParticles(dt * (isSlow() ? .4 : 1));
   if (!(S.playing && !S.over)) vfx.update(dt);
   if (!(S.playing && !S.over)) updateFx(dt);
