@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.70';
-import { createVoice } from './voice.js?v=2026.12.18.70';
-import { createVfx } from './vfx.js?v=2026.12.18.70';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.70';
-import { createHands } from './gesture.js?v=2026.12.18.70';
-import { Sfx } from './audio.js?v=2026.12.18.70';
-import { createCompass } from './radar.js?v=2026.12.18.70';
-import { createAtmos } from './atmos.js?v=2026.12.18.70';
-import { createWeaveHands } from './weave.js?v=2026.12.18.70';
-import { createNoTouch } from './notouch.js?v=2026.12.18.70';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.70';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.70';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.70';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.70';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.70';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.71';
+import { createVoice } from './voice.js?v=2026.12.18.71';
+import { createVfx } from './vfx.js?v=2026.12.18.71';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.71';
+import { createHands } from './gesture.js?v=2026.12.18.71';
+import { Sfx } from './audio.js?v=2026.12.18.71';
+import { createCompass } from './radar.js?v=2026.12.18.71';
+import { createAtmos } from './atmos.js?v=2026.12.18.71';
+import { createWeaveHands } from './weave.js?v=2026.12.18.71';
+import { createNoTouch } from './notouch.js?v=2026.12.18.71';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.71';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.71';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.71';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.71';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.71';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -434,7 +434,8 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 @media (max-width:520px){#mb-zoom #mb-view{width:52px;height:31px;font-size:9.5px}}
 #mb-video-wrap.low #mb-video{filter:brightness(1.5) contrast(1.1) saturate(.9)}
 @media (max-width:520px){#mb-zoom{right:8px;top:calc(env(safe-area-inset-top,0px) + 144px)}#mb-zoom button{width:30px;height:28px;font-size:13px}}
-#mb-toast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,32,.78);border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:10px 18px;font-size:14px;font-weight:900;opacity:0;transition:opacity .18s;pointer-events:none;text-align:center;max-width:76vw;line-height:1.4}
+#mb-toast{position:absolute;right:8px;top:31%;z-index:9;background:rgba(12,20,32,.42);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:5px 8px;font-size:10.5px;font-weight:800;opacity:0;transition:opacity .18s;pointer-events:none;text-align:left;max-width:34vw;line-height:1.35;backdrop-filter:blur(3px)} /* v71 중앙 알림→오른쪽 작은 투명 상자, 중간 화면 안 가림 */
+#mb.left #mb-toast{right:auto;left:8px}
 #mb-toast.on{opacity:1}
 #mb-fps{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);z-index:8;background:rgba(10,16,28,.62);border-radius:8px;padding:1px 8px;font:800 10.5px/1.5 ui-monospace,monospace;color:#9dffb0;pointer-events:none;display:none;white-space:nowrap}
 #mb-fps.on{display:block}
