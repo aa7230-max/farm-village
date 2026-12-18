@@ -51,3 +51,6 @@ assert.equal(voiceIntent('불꽃 스킬', 'fire'), 'fire');
 assert.equal(voiceIntent('결계', 'barrier'), 'fire');
 assert.equal(voiceIntent('대시', 'dash'), 'fire');
 console.log('voice intent tests passed');
+assert.equal(matchVoiceSkill('졸트라크'), 'zoltraak');   // v84
+assert.equal(matchVoiceSkill('풀차지'), 'zoltraak');
+console.log('zoltraak voice tests passed');

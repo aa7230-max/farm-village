@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.83';
-import { createVoice } from './voice.js?v=2026.12.19.83';
-import { createVfx } from './vfx.js?v=2026.12.19.83';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.83';
-import { createHands } from './gesture.js?v=2026.12.19.83';
-import { Sfx } from './audio.js?v=2026.12.19.83';
-import { createCompass } from './radar.js?v=2026.12.19.83';
-import { createAtmos } from './atmos.js?v=2026.12.19.83';
-import { createWeaveHands } from './weave.js?v=2026.12.19.83';
-import { createNoTouch } from './notouch.js?v=2026.12.19.83';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.83';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.83';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.83';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.83';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.83';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.84';
+import { createVoice } from './voice.js?v=2026.12.19.84';
+import { createVfx } from './vfx.js?v=2026.12.19.84';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.84';
+import { createHands } from './gesture.js?v=2026.12.19.84';
+import { Sfx } from './audio.js?v=2026.12.19.84';
+import { createCompass } from './radar.js?v=2026.12.19.84';
+import { createAtmos } from './atmos.js?v=2026.12.19.84';
+import { createWeaveHands } from './weave.js?v=2026.12.19.84';
+import { createNoTouch } from './notouch.js?v=2026.12.19.84';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.84';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.84';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.84';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.84';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.84';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -193,7 +193,7 @@ const KI = { max: 100, start: 75, gather: 42, passive: 7 };   // v55 자연 회�
 const EXHAUST = { dur: 1.0, slow: 0.45, regen: 0.55 };
 const KI_COST = [5, 8, 12, 20];   // 1·2·3·4번 스킬 (v55: 기보다 쿨타임 3~4초로 같은 스킬 연속 방지)
 // ⚡ 기본 전격 공격(모험 모드의 손끝 전기와 같은 결) — 아주 약한 견제용 (차징해도 최대 4)
-const BASIC = { cd: 0.24, base: 2, per: 2, splash: 1.8, range: 30, speed: 46 };
+const BASIC = { cd: 0.34, base: 8, per: 14, splash: 2.3, range: 34, speed: 58 };   // v84 졸트라크: 탭도 확실히 보이는 빔·차징은 대폭발
 const BASIC_CHG = 0.9;               // 이만큼 모으면 최대
 const BASIC_KI = 2;                  // ⚡ 한 발마다 기를 조금씩 써요 (무한 난사 방지)
 // 🐾 때리기(손 할퀴기): 톡톡 연속 3타 · 꾹 모으면 강타(멀리 날려버려요)
@@ -859,7 +859,7 @@ function ensureDom() {
         <button id="mb-melee" title="🐾 때리기 — 톡 누르면 연속 할퀴기 · 꾹 누르면 강타 (R)"><span class="chg"></span>🐾<small>때리기</small></button>
       </div>
       <div id="mb-skillwrap">
-        <button id="mb-basic" title="⚡ 공격 — 번호를 외쳐 고른 기술을 톡=발동, 길게=차징 공격 (B)"><span class="en2"></span><span id="mb-basic-em">⚡</span><small id="mb-basic-label">공격</small></button>
+        <button id="mb-basic" title="⚡ 졸트라크 — 톡=하늘색 빔, 길게=차징 대폭발 (B)"><span class="en2"></span><span id="mb-basic-em">⚡</span><small id="mb-basic-label">졸트라크</small></button>
         <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">🔋<small>기모으기</small></button>
         <button id="mb-dash" title="대시 (V) — 가장 많이 쓰는 버튼이라 오른엄지 자리 · 공중에서는 빠르게 날아가요">💨<small>대시</small><span class="cd"></span></button>
       </div>
@@ -2261,7 +2261,7 @@ function counterIncoming() {
   p.dead = true; p.countered = true;
   B.projectiles = B.projectiles.filter((x) => x !== p);
   try { p.dispose && p.dispose(); } catch (e) {}
-  safe('counterFx', () => { B.vfx.explosion(pos, 0x9fe8ff, 1.25); B.vfx.explosion(pos, 0xffdd88, .8); });
+  safe('counterFx', () => { B.vfx.explosion(pos, 0x9fe8ff, 1.25); B.vfx.explosion(pos, 0xffdd88, .8); explosionWave(pos, 6.5, 0.8); });   // v84 상쇄 폭발에도 날아가요
   dmgText(pos.clone().add(V(0, 1.2, 0)), '💥 스킬로 잘라냄!', '#9fe8ff', true); B.clashes = (B.clashes || 0) + 1;
   // 🪨 중력 파편 반격: 잘라낸 파편을 잡아 적에게 던져요 (긴박한 카메라 킥 포함)
   if (B.enemy && B.enemy.alive) { const rockSk = { key: 'debris', kr: '파편', dmg: 14, splash: 3.2, size: 1.25, speed: 34, range: 64, col: 0x8a7a68, glow: 0xffd23e, vis: 'orb' };
@@ -2287,6 +2287,7 @@ function selectSkill(key, quiet = false) {
   return true;
 }
 function voiceSkill(key, text, meta) {
+  if (key === 'zoltraak') { const full = /풀차지|대폭발/.test(text || ''); B.voiceMatch = full ? '⚡ 졸트라크 대폭발' : '⚡ 졸트라크'; paintVoice(); basicAttack(full ? 1 : 0.55, 'voice', handDepth()); toast(full ? '⚡ 졸트라크 대폭발!' : '⚡ 졸트라크!', 900); return; }   // v84 음성 졸트라크
   if (key === 'slow') { toggleBattleSlow(); return; }
   if (key === 'rise' || key === 'dive' || key === 'land') {   // 🪐 음성 비행
     const P = B.player; if (!P || !P.alive) return;
@@ -2447,6 +2448,7 @@ function blastAt(c, sk, power = 1, ground = null) { if (B.skyClash && B.arena &&
   }
   B.arena.blast(c.x, 1.6, c.z, sk.splash, 1.3 * power, null, B.lite ? 34 : 80);
   B.arena.groundHit(c.x, c.z, sk.splash * 0.72, 1.4 * power);
+  explosionWave(c, sk.splash + 2.6, 0.5 + 0.6 * power);   // v84
 }
 function castAptDrop(from = 'button') {
   if (!B.ready || B.over || !B.player.alive) return false;
@@ -2569,7 +2571,7 @@ function bookBlast(c, sk, power = 1) {
 function ensureVoice() {
   if (B.voice) return B.voice;
   B.voice = createVoice({
-    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain', 'dash', 'slow', 'rise', 'dive', 'land'])],
+    allowedKeys: () => [...new Set([...B.skills.map((s) => s.key), ...TEN_SKILLS.map((x) => x.key), 'domain', 'dash', 'slow', 'rise', 'dive', 'land', 'zoltraak'])],
     onSkill: voiceSkill,
     onDuck: (v) => { try { Sfx.setMicDuck(v); } catch (e) {} },
     onError: (kind, msg) => { toast('🎙️ ' + msg, 2600); paintVoice(); },
@@ -4000,25 +4002,33 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
   const dist = from.distanceTo(aim);
   if (dist > maxD && !aimAt) aim = from.clone().add(aim.clone().sub(from).setLength(maxD));
   const sk = {
-    key: 'zap', kr: '기본 전격', kind: 'zap', zap: true, vis: 'orb',
-    dmg: Math.round(BASIC.base + BASIC.per * pw), splash: BASIC.splash + 0.6 * pw, bld: 0.35,
-    col: isP ? 0x7fd0ff : 0xff2038, glow: isP ? 0x3a9fff : 0xb80f2e, size: 0.22 + 0.14 * pw,
+    key: 'zap', kr: '졸트라크', kind: 'zap', zap: true, vis: 'zoltraak',
+    dmg: Math.round(BASIC.base + BASIC.per * pw), splash: BASIC.splash + 1.1 * pw, bld: 0.9 + pw,
+    col: isP ? 0x35b6ff : 0xff2038, glow: isP ? 0x9fe4ff : 0xb80f2e, size: 0.5 + 0.42 * pw,
     speed: BASIC.speed * (1 + dpt * DEPTH.speed), range: Math.max(maxD, dist),
   };
   if (isP) {
     B.basicCd = BASIC.cd;
     B.lastBasic = { power: +pw.toFixed(2), dmg: sk.dmg, depth: +dpt.toFixed(2), reach: +reach.toFixed(2), dist: Math.round(dist), src, t: Math.round(B.time) };
   }
-  P.castT = 0.18; if (isP) { skyLink('zap'); kiGroundBombs(aim, sk); }   // v82 기모아 기본공격도 대지 폭탄
-  B.vfx.castRing(P.pos.clone(), isP ? 0x7fd0ff : 0xff2038);
+  P.castT = 0.3; if (isP) { skyLink('zap'); kiGroundBombs(aim, sk); }   // v82 기모아 기본공격도 대지 폭탄
+  // ⚡ v84 졸트라크: 손 앞 3겹 룬 마법진에서 하늘색 빔이 즉시 뻗어 나가요 (탭도 확실히 보여요)
+  if (B.vfx.handBeam) B.vfx.handBeam(from.clone(), aim.clone(), isP ? 0x35b6ff : 0xff2038, { radius: 0.2 + 0.26 * pw, dur: 0.42 + 0.3 * pw, maxLen: Math.max(18, dist), palm: 1.5 + 1.1 * pw, ring: 1.05 + 0.55 * pw, rings: 3, coreColor: 0xffffff, solid: true });
+  if (B.vfx.cleanFx) B.vfx.cleanFx(from.clone(), isP ? 0x35b6ff : 0xff2038, 0, 0.55 + 0.35 * pw);
+  B.vfx.castRing(P.pos.clone().setY(P.air + 0.08), isP ? 0x35b6ff : 0xff2038);
+  if (pw >= 0.85) dmgText(P.pos.clone().add(V(0, 2.7 + P.air, 0)), '⚡ 졸트라크 대폭발!', '#bfeaff', true);
   Sfx.cast('thunder');
   if (isP) { buzz(HAPTIC.cast); el('mb-basic')?.classList.remove('tap'); void el('mb-basic')?.offsetWidth; el('mb-basic')?.classList.add('tap'); }
   const p = fly(who, sk, from, aim, (pos) => {
-    if (pw >= 0.65) earthExplosion(pos, sk, pw);   // v75 차징 기본공격 대지 폭발
-    B.vfx.zap(pos, isP ? 0x7fd0ff : 0xff2038, 0.4 + pw);
-    B.arena.groundHit(pos.x, pos.z, 0.9 + pw * 0.8, 0.35 + pw * 0.5);
-    impact(pos, sk, 1, who, 0.45 + pw * 0.55); // v70 착탄 높이 그대로 판정
-  }, { style: 'beam', noExtend: true, hitR: 1.15 + 0.35 * pw, speed: sk.speed * 1.35 });   // v62 일반 공격=작은 빔
+    // ⚡ v84 착탄: 하늘색 폭발 + 크레이터, 풀차징은 빛기둥·돔·충격파 대폭발
+    B.vfx.explosion(pos, isP ? 0x35b6ff : 0xff2038, 0.9 + 1.3 * pw);
+    B.vfx.zap(pos, isP ? 0x9fe4ff : 0xff2038, 0.7 + pw);
+    if (pw >= 0.65) earthExplosion(pos, sk, 0.7 + pw);
+    if (pw >= 0.85) { B.vfx.ring(pos.clone().setY(Math.max(0.12, pos.y)), 0x9fe4ff, 9, 0.8); B.vfx.ring(pos.clone().setY(Math.max(0.12, pos.y) + 1.2), 0xffffff, 6, 0.65); if (B.arena.crater) B.arena.crater(pos.x, pos.z, 4.2, 2.2); shake(0.85); Sfx.boom && Sfx.boom(); }
+    B.arena.groundHit(pos.x, pos.z, 1.4 + pw * 1.6, 0.6 + pw);
+    impact(pos, sk, 1, who, 0.65 + pw * 0.75);
+    explosionWave(pos, 4.5 + 5 * pw, 0.45 + pw * 0.85);   // 💥 v84 폭발 충격파에 캐릭터가 날아가요
+  }, { style: 'zoltraak', noExtend: true, hitR: 1.35 + 0.45 * pw, speed: sk.speed * 1.5 });
   if (p) p.owner = who;
   if (isP && netOn()) netSend({ k: 'zap', p: +pw.toFixed(2), a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)] });
   B.hudDirty = true;
@@ -4233,6 +4243,43 @@ function knockUnit(f, sk, power = 1, pos = null) {
   else { shake(0.1 + 0.28 * kp); }
   if (tier >= 1 && Sfx.calm !== 'quiet') B.vfx.burst(f.pos.clone().add(V(0, 0.15, 0)), 0xe8dcc4, tier === 2 ? 7 : 4, 0.45);
 }
+/* 💥 v84 폭발 충격파: 데미지와 별개로, 폭발 반경 안 캐릭터(내 캐릭터 포함)가
+   바깥쪽+위로 날아가 땅에 처박혀요. 같은 폭발의 중복 호출은 합쳐서 한 번만 세게. */
+function explosionWave(pos, radius = 6, power = 1) {
+  if (!pos || !B.player) return;
+  const now = performance.now();
+  for (const u of [B.player, B.enemy]) {
+    if (!u || !u.alive || u.capture) continue;
+    if (u === B.enemy && netOn()) continue;   // 온라인 상대 위치는 상대 화면이 정해요
+    const dx = u.pos.x - pos.x, dz = u.pos.z - pos.z;
+    const dy = (u.air + 0.9) - (pos.y || 0);
+    const d = Math.hypot(dx, dz, dy * 0.7);
+    if (d > radius) continue;
+    const fall = 1 - d / radius;
+    const strength = clamp(power, 0.1, 1.8) * (0.3 + 0.7 * fall);
+    if (strength < 0.22) continue;
+    if (u._blastT && now - u._blastT < 150 && Math.hypot(u._blastX - pos.x, u._blastZ - pos.z) < 3.5 && strength <= (u._blastS || 0) + 0.25) continue;
+    u._blastT = now; u._blastX = pos.x; u._blastZ = pos.z; u._blastS = strength;
+    let dir = V(dx, 0, dz);
+    if (dir.lengthSq() < 0.04) dir = V(Math.sin(u.face || 0), 0, Math.cos(u.face || 0)).multiplyScalar(-1);
+    dir.normalize();
+    const spd = 6 + 17 * strength;
+    u.kv.addScaledVector(dir, spd);
+    if (u.kv.length() > 27) u.kv.setLength(27);
+    u.kvY = Math.max(u.kvY || 0, 3.5 + 9.5 * strength);   // 위로 솟구쳐 날아가요
+    const tier = strength >= 0.5 ? 2 : 1;
+    u.phys = { tier, t: 0, dur: tier === 2 ? 1.5 : 0.8, dx: dir.x, dz: dir.z, down: 0, downDur: 0.95, kp: clamp(strength, 0, 1.2) };
+    u.stun = Math.max(u.stun || 0, tier === 2 ? 0.85 : 0.45);
+    u.spinV = (u.spinV || 0) + (tier === 2 ? 11 : 5) * (Math.random() < 0.5 ? -1 : 1);
+    u.jumping = false; u.jv = 0; u.slam = null; u.landing = null;
+    if (tier === 2) { u.flyMode = false; u.flyHold = false; u.hoverT = 0; }
+    if (u.moveVel) { u.moveVel.x *= 0.25; u.moveVel.z *= 0.25; }
+    if (u === B.player) { shake(0.35 + 0.65 * strength); buzz(HAPTIC.heavy); hitVignette(0.45 * strength);
+      if (strength >= 0.55) dmgText(u.pos.clone().add(V(0, 2.6 + u.air, 0)), '💥 폭발에 날아감!', '#ffb066', true); }
+    else if (strength >= 0.55) dmgText(u.pos.clone().add(V(0, 2.6 + u.air, 0)), '💥 날아감!', '#ffe28a', true);
+    if (B.vfx && Sfx.calm !== 'quiet') B.vfx.burst(u.pos.clone().add(V(0, u.air + 0.4, 0)), 0xffb066, tier === 2 ? 10 : 5, 0.7);
+  }
+}
 /* 🛡️ 막기 물리: 데미지 대신 공격이 사라질 때까지 계속 밀려나고 발이 땅을 긁어요 */
 function blockPush(f, sk, pos = null, power = 1) { if (f === B.player) polishRecord('blocks', 1);
   if (!f || !f.alive) return;
@@ -4403,6 +4450,7 @@ function deflect(p, who, sk, pos, onHit, o) {
   });
 }
 function explodeFor(sk, pos, isP, power = 1) {
+  explosionWave(pos, (sk.splash || 3) + 3.2, 0.55 * power + 0.25);   // v84 폭발에 날아가기
   if (sk.vis === 'fire') B.vfx.fireBurst(pos, (sk.splash > 3 ? 1.2 : 0.95) * power);
   else if (sk.vis === 'frost') B.vfx.frostBurst(pos, sk.splash * (0.9 + 0.5 * clamp(sk.charge || 0, 0, 1)));
   else B.vfx.explosion(pos, isP ? sk.glow : 0xff8f8f, (sk.splash > 3 ? 1.2 : 0.95) * power);
@@ -4447,7 +4495,7 @@ function earthExplosion(pos, sk, power = 1) {
   const g = V(pos.x, 0.15, pos.z), pw = clamp(power, 0.5, 1.8);
   if (B.arena) { B.arena.groundHit(pos.x, pos.z, 2.2 + 2.4 * pw, 0.9 + 0.6 * pw); B.arena.blast(pos.x, 0.5, pos.z, 3 + 3 * pw, 0.9 * pw, null, B.lite ? 24 : 60, true); if (B.arena.debrisBurst) B.arena.debrisBurst(pos.x, pos.z, Math.round(14 * pw), 2 + pw); }
   if (B.vfx) { B.vfx.explosion(g.clone().setY(0.6), sk && sk.key === 'frost' ? 0x9fe4ff : 0xff4a1a, 1.1 * pw); B.vfx.ring(g, 0xff6a1a, 5 + 4 * pw, 0.7); B.vfx.debris(g.clone().setY(0.8), 0x8a6a4a, Math.round(12 * pw)); }
-  shake(0.4 * pw);
+  shake(0.4 * pw); explosionWave(pos, 5 + 4.5 * pw, pw);   // v84 대지 폭발 충격파
 }
 function kiGroundBombs(aim, sk) {
   // 💣 v82 기모아 공격: 모은 기 20 이상(또는 풀기)이면 조준 주변 땅에서 폭탄이 연달아 터져요
@@ -4816,6 +4864,7 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
   B.arena.groundHit(pos.x, pos.z, gr, 0.45 + 0.55 * power);
   B.arena.blast(pos.x, Math.max(0.4, Math.min(pos.y, 1.8)), pos.z, sk.splash * 0.9, 0.55 * power, null, B.lite ? 18 : 42, false);
   if (power > 0.9) B.vfx.debris(pos.clone().setY(0.7), 0x9a8a76, 10);
+  if (power >= 0.85 || sk.splash >= 3.2) explosionWave(pos, sk.splash + 2.8, 0.45 + 0.55 * power);   // v84 큰 폭발은 주변을 날려요
 }
 
 function hitBuilding(b, dmg, pos, who, power = 1, quiet = false) {
@@ -4976,7 +5025,7 @@ function blastAtBot(c, sk, power=1, ground=false){
   const rf = rangeFactor(B.enemy, B.player, sk); if (rf === 0) { dmgText(B.player.pos.clone().add(V(0,2.1+(B.player.air||0),0)),'📏 너무 멀어 안 닿음!','#dff6ff',true); return; }
   if(ground && isAirborne(B.player)){ dmgText(B.player.pos.clone().add(V(0,2.1+(B.player.air||0),0)),'🪽 공중 회피!','#dff6ff',true); return; }
   damageUnit('player', Math.round(sk.dmg*power*rf*(B.stageDmg||1)), 'bot');
-  knockUnit(B.player, sk, Math.max(power,0.75), c);
+  knockUnit(B.player, sk, Math.max(power,0.75), c); explosionWave(c, sk.splash + 2.6, 0.5 + 0.6 * power);   // v84
 }
 function botDomainUlt(){
   const e=B.enemy; if(!e.alive||!B.player.alive||netOn()||B.practice) return false;
@@ -6876,6 +6925,8 @@ export const BattleDebug = {
   damageBot: (dmg) => hitBot(dmg),
   knockFoe: (dmg = 60) => knockUnit(B.enemy, { dmg }, 1.2, B.player.pos.clone()),
   knockMe: (dmg = 60) => knockUnit(B.player, { dmg }, 1.2, B.enemy.pos.clone()),
+  blastMe: (pw = 1) => { explosionWave(B.player.pos.clone().setY(B.player.air + 0.5), 7, pw); return { kv: +B.player.kv.length().toFixed(2), kvY: +(B.player.kvY || 0).toFixed(2) }; },
+  blastFoe: (pw = 1) => { explosionWave(B.enemy.pos.clone().setY(B.enemy.air + 0.5), 7, pw); return { kv: +B.enemy.kv.length().toFixed(2), kvY: +(B.enemy.kvY || 0).toFixed(2) }; },
   blockMe: (dmg = 60) => { castBarrier('debug'); blockPush(B.player, { dmg }, B.enemy.pos.clone(), 1.2); },
   recoilMe: () => recoilUnit(B.player, V(Math.sin(B.player.face || 0), 0, Math.cos(B.player.face || 0)), 1.5),
   damagePlayer: (dmg, quiet = false) => hitPlayer(dmg, quiet),

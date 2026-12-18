@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.19.83';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.19.84';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -654,7 +654,7 @@ export function createVfx(THREE, scene, opts = {}) {
     const len = Math.min(total, o.maxLen || 26);
     const g = new THREE.Group(); const mats = [];
     const outer = beamMesh(a, dir, len, o.radius || 0.16, color, 0.88, false); // v67 보통 섞기
-    const core = beamMesh(a, dir, len, (o.radius || 0.16) * 0.5, 0xff6a1a, 0.98, false); // v67 빔 코어 진주황
+    const core = beamMesh(a, dir, len, (o.radius || 0.16) * 0.5, o.coreColor ?? 0xff6a1a, 0.98, false); // v84 졸트라크는 흰 코어
     if (o.solid) { outer.material.opacity = 0.92; core.material.opacity = 1; } // v70 에너지파 줄기는 노출 캡에 바래지 않게
     mats.push(outer.material, core.material);
     const palm = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: pal(color), transparent: true, opacity: 0.95 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -662,7 +662,9 @@ export function createVfx(THREE, scene, opts = {}) {
     const ringM = new THREE.Mesh(G.thinRing, new THREE.MeshBasicMaterial({ color: pal(color), transparent: true, opacity: 0.9 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     ringM.position.copy(a).addScaledVector(dir, 0.25); ringM.scale.setScalar(o.ring || 0.85);
     ringM.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); mats.push(ringM.material);
-    g.add(outer, core, palm, ringM); scene.add(g);
+    g.add(outer, core, palm, ringM);
+    if (o.rings > 1) for (let i = 1; i < o.rings; i++) { const rm = new THREE.Mesh(G.thinRing, new THREE.MeshBasicMaterial({ color: pal(i % 2 ? 0xffffff : color), transparent: true, opacity: 0.92 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); rm.position.copy(a).addScaledVector(dir, 0.25 + i * 0.55); rm.scale.setScalar((o.ring || 0.85) * (1 - i * 0.18)); rm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); mats.push(rm.material); g.add(rm); }   // v84 졸트라크 3겹 룬 마법진
+    scene.add(g);
     const e = { kind: 'handbeam', m: g, mats, outer, core, palm, ringM, a, dir, len, radius: o.radius || 0.16, t: 0, dur: o.dur || 0.55 };
     fx.push(e);
     for (let i = 0; i < (Q ? 5 : 3); i++) { const p = a.clone().addScaledVector(dir, 0.4 + i * 0.55); spark(p, i % 2 ? 0xff8a2a : color, { vx: dir.x * 5, vy: dir.y * 5, vz: dir.z * 5, g: 0, life: 0.4, s: 0.3, bounce: false }); }
@@ -812,6 +814,22 @@ export function createVfx(THREE, scene, opts = {}) {
       core.userData.frostPop = 0;
       ring(from.clone(), FX_PALETTE.frost, skill.size * 2.2, 0.35);
       for (let i = 0; i < (Q ? 6 : 3); i++) { const a = (i / 6) * TAU; spark(from.clone(), i % 2 ? 0xffffff : FX_PALETTE.frost, { vx: Math.cos(a) * 2.4, vy: rnd(0.5, 2), vz: Math.sin(a) * 2.4, g: 2, life: 0.4, s: 0.22, bounce: false }); }
+    } else if (style === 'zoltraak') {
+      // ⚡ v84 졸트라크: 흰 코어 + 하늘색 외피 + 룬 고리 3겹 — 밝은 하늘 배경에서도 또렷하게 (보통 섞기)
+      const head = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      head.scale.set(skill.size * 0.62, skill.size * 0.62, skill.size * 1.5);
+      const coreBeam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: 0xeaf7ff, transparent: true, opacity: 1, depthWrite: false }));
+      coreBeam.scale.set(skill.size * 0.30, skill.size * 16, skill.size * 0.30); coreBeam.rotation.x = Math.PI / 2; coreBeam.position.z = -skill.size * 8.2;
+      const outerBeam = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: skill.col, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide }));
+      outerBeam.scale.set(skill.size * 0.58, skill.size * 17, skill.size * 0.58); outerBeam.rotation.x = Math.PI / 2; outerBeam.position.z = -skill.size * 8.7;
+      const ink = new THREE.Mesh(G.cyl, new THREE.MeshBasicMaterial({ color: 0x0b2a5e, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+      ink.scale.set(skill.size * 0.72, skill.size * 17, skill.size * 0.72); ink.rotation.x = Math.PI / 2; ink.position.z = -skill.size * 8.7;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: skill.glow, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.scale.setScalar(skill.size * 4.2);
+      const rings = new THREE.Group();
+      for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(G.torusA, new THREE.MeshBasicMaterial({ color: i === 1 ? 0xffffff : skill.col, transparent: true, opacity: 0.95, depthWrite: false })); r.scale.setScalar(skill.size * (1.15 - i * 0.22)); r.position.z = -skill.size * (0.7 + i * 1.15); rings.add(r); mats.push(r.material); }
+      core.add(ink, outerBeam, coreBeam, head, halo, rings); mats.push(head.material, coreBeam.material, outerBeam.material, ink.material, halo.material);
+      core.userData.beam = { coreBeam, outerBeam, rings, halo };
     } else if (style === 'beam') {
       // 🌟 에너지파: 굵은 빔 머리 + 길게 끌리는 코어/외피 (양손 차징 뒤 발사)
       const head = new THREE.Mesh(G.sphere, new THREE.MeshBasicMaterial({ color: 0xff8a2a })); // v67 에너지파 머리 주황
@@ -895,7 +913,7 @@ export function createVfx(THREE, scene, opts = {}) {
       for (let i = 0; i < tailN; i++) {
         if (style === 'orb') { spark(core.position, skill.glow, { life: 0.8, s: skill.size * rnd(1.8, 3.0), g: -1.5, a: 0.9, bounce: false }); spark(core.position.clone().addScaledVector(dir, -skill.size * 1.6), 0xff8a2a, { life: 0.5, s: skill.size * 1.1, g: 0, a: 0.85, bounce: false }); }
         else if (style === 'pierce') spark(core.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), rnd(-0.3, 0.3), rnd(-0.3, 0.3))), skill.glow, { life: 0.65, s: rnd(0.4, 0.9), g: 0, a: 0.8, bounce: false });
-        else if (style === 'beam') { const bm = core.userData.beam; if (bm) { const w = 0.9 + Math.sin(L.t * 42) * 0.14; bm.outerBeam.scale.x = bm.outerBeam.scale.z = skill.size * 0.62 * w; bm.rings.rotation.z += dt * 9; } spark(core.position.clone().addScaledVector(dir, -skill.size * rnd(1, 4)), Math.random() < 0.5 ? 0xff8a2a : 0x8a5cff, { life: 0.32, s: skill.size * rnd(0.7, 1.3), g: 0, a: 0.8, bounce: false }); } else spark(core.position, skill.glow, { life: 0.45, s: 0.65, g: 0, a: 0.9, bounce: false });
+        else if (style === 'beam' || style === 'zoltraak') { const bm = core.userData.beam; if (bm) { const w = 0.9 + Math.sin(L.t * 42) * 0.14; bm.outerBeam.scale.x = bm.outerBeam.scale.z = skill.size * 0.62 * w; bm.rings.rotation.z += dt * 9; } spark(core.position.clone().addScaledVector(dir, -skill.size * rnd(1, 4)), style === 'zoltraak' ? (Math.random() < 0.5 ? 0xffffff : skill.col) : (Math.random() < 0.5 ? 0xff8a2a : 0x8a5cff), { life: 0.32, s: skill.size * rnd(0.7, 1.3), g: 0, a: 0.8, bounce: false }); } else spark(core.position, skill.glow, { life: 0.45, s: 0.65, g: 0, a: 0.9, bounce: false });
       }
       if (L.t > 3.4) { L.dead = true; return false; }
       return true;
