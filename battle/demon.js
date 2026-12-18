@@ -1,8 +1,8 @@
 /* 🕳️ 검정 구멍 마왕 — 사용자가 준 이미지의 실루엣(외눈·용암 균열 / 해골·촉수)만
    절차 지오메트리로 재해석. 원본 이미지·에셋은 쓰지 않음. 텍스처·모델 0, 공유 재질. */
 export const DEMON_STAGES = {
-  101: { n: 101, name: '용암 외눈 거인', em: '👁️', hpMul: 2.6, scale: 1.28 },
-  102: { n: 102, name: '해골 촉수 마왕', em: '💀', hpMul: 3.4, scale: 1.42 },
+  101: { n: 101, name: '용암 외눈 거인', em: '👁️', hpMul: 2.6, scale: 12.8, radius: 19, chestY: 40, height: 82 },   // v86 기존보다 10배
+  102: { n: 102, name: '해골 촉수 마왕', em: '💀', hpMul: 3.4, scale: 14.2, radius: 22, chestY: 38, height: 92 },   // v86 기존보다 10배
 };
 export function isDemonStage(n) { return !!DEMON_STAGES[n]; }
 
@@ -139,14 +139,15 @@ export function createDemon(THREE, stage) {
     sh.position.set(Math.cos(a) * rr, Math.sin(a) * rr, -.4); sh.rotation.z = a - Math.PI / 2; hole.add(sh); }
 
   root.scale.setScalar(info.scale);
+  hole.scale.setScalar(7.2);   // v86 10배 마왕 뒤 검정 구멍도 거대하게
   let born = 0;
   return {
     info, group: root, hole,
     tick(t, dt, enemy, playerPos) {
       if (!born) born = t;
       const k = Math.min(1, (t - born) / 2.2), ease = 1 - Math.pow(1 - k, 3);   // 구멍에서 솟아오르기
-      const bob = Math.sin(t * 1.15) * .22;
-      root.position.set(enemy.pos.x, Math.min(enemy.air || 0, 4) * .35 - (1 - ease) * 7.5 + bob, enemy.pos.z);   // 거대해서 고도는 눌러 보여요(화면 밖으로 안 나가게)
+      const bob = Math.sin(t * 1.15) * 1.1;
+      root.position.set(enemy.pos.x, info.scale * .62 - (1 - ease) * info.scale * 5.6 + bob, enemy.pos.z);   // v86 발이 땅에 닿게 + 구멍/땅에서 거대하게 솟아올라요
       root.rotation.y = enemy.face || 0;
       root.visible = enemy.alive;
       const pulse = 1 + Math.sin(t * 5.2) * .09;
@@ -155,8 +156,8 @@ export function createDemon(THREE, stage) {
       tentacles.forEach((tb, i) => { tb.rotation.y = Math.sin(t * 1.25 + i * 1.7) * .055; tb.position.y = Math.sin(t * 1.7 + i) * .07; });
       /* 구멍은 적 뒤쪽 하늘에 떠서 플레이어를 향해 열려 있어요 */
       const dx = enemy.pos.x - playerPos.x, dz = enemy.pos.z - playerPos.z, d = Math.hypot(dx, dz) || 1;
-      hole.position.set(enemy.pos.x + dx / d * 13, 13.5 + Math.sin(t * .7) * .8, enemy.pos.z + dz / d * 13);
-      hole.lookAt(playerPos.x, 5, playerPos.z);
+      hole.position.set(enemy.pos.x + dx / d * 58, 52 + Math.sin(t * .7) * 2.2, enemy.pos.z + dz / d * 58);   // v86 거대 구멍은 마왕 뒤 하늘 멀리
+      hole.lookAt(playerPos.x, 24, playerPos.z);
       hole.rotation.z = t * .12;
       rim.scale.setScalar(1 + Math.sin(t * 3.1) * .025);
       hole.visible = true;

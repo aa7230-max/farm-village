@@ -6,22 +6,22 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.85';
-import { createVoice } from './voice.js?v=2026.12.19.85';
-import { createVfx } from './vfx.js?v=2026.12.19.85';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.85';
-import { createHands } from './gesture.js?v=2026.12.19.85';
-import { Sfx } from './audio.js?v=2026.12.19.85';
-import { createCompass } from './radar.js?v=2026.12.19.85';
-import { createAtmos } from './atmos.js?v=2026.12.19.85';
-import { createWeaveHands } from './weave.js?v=2026.12.19.85';
-import { createNoTouch } from './notouch.js?v=2026.12.19.85';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.85';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.85';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.85';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.85';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.85';   // 🪐 광활 하늘·행성·지면 곡률
-import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.85';   // 🕳️ 검정 구멍 마왕 실루엣
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.86';
+import { createVoice } from './voice.js?v=2026.12.19.86';
+import { createVfx } from './vfx.js?v=2026.12.19.86';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.86';
+import { createHands } from './gesture.js?v=2026.12.19.86';
+import { Sfx } from './audio.js?v=2026.12.19.86';
+import { createCompass } from './radar.js?v=2026.12.19.86';
+import { createAtmos } from './atmos.js?v=2026.12.19.86';
+import { createWeaveHands } from './weave.js?v=2026.12.19.86';
+import { createNoTouch } from './notouch.js?v=2026.12.19.86';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.86';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.86';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.86';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.86';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.86';   // 🪐 광활 하늘·행성·지면 곡률
+import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.86';   // 🕳️ 검정 구멍 마왕 실루엣
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -738,6 +738,8 @@ const findHold = { at: 0, raf: 0, down: null, up: null };
 const skillHold = { t0: 0, pid: null, open: false, timer: 0, hover: -1 };
 function foeName() { return netOn() ? (B.net.peerNick || '친구') : isDemonStage(B.story) ? DEMON_STAGES[B.story].name : B.story===1 ? '그림자 기사' : B.skyClash ? `1대1 하늘 ${CLASS_LABEL[B.enemyCls]}` : (B.practice?`AI ${CLASS_LABEL[B.enemyCls]}`:`${B.stage||1}단계 ${stageForm().name}`); }
 function foeIcon() { return netOn() ? '👥' : isDemonStage(B.story) ? DEMON_STAGES[B.story].em : '🤖'; }
+const demonInfo = () => isDemonStage(B.story) ? DEMON_STAGES[B.story] : null;   // v86 10배 마왕 판정·조준 높이
+const unitAimY = (u) => (u === B.enemy && demonInfo()) ? demonInfo().chestY : 1.05 + (u.air || 0);
 function netOn() { return !!(B.net && !B.net.fallback); }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -2439,7 +2441,7 @@ function blastAt(c, sk, power = 1, ground = null) { if (B.skyClash && B.arena &&
     hitBuilding(b, Math.round(sk.dmg * sk.bld * power * fall), V(b.x, Math.min(b.top * 0.45, 4), b.z), 'player', 1.7, !!b.cover);
   }
   const _dy = Math.abs((c.y || 0) - ((B.enemy.air || 0) + 0.9));
-  if (B.enemy.alive && Math.hypot(B.enemy.pos.x - c.x, B.enemy.pos.z - c.z) <= sk.splash && _dy <= Math.max(2.4, sk.splash * 0.8)) { // v70 땅에 떨어진 스킬이 공중 상대를 때리던 문제
+  if (B.enemy.alive && Math.hypot(B.enemy.pos.x - c.x, B.enemy.pos.z - c.z) <= sk.splash + (demonInfo() ? demonInfo().radius : 0) && (demonInfo() ? (c.y || 0) <= demonInfo().height + sk.splash : _dy <= Math.max(2.4, sk.splash * 0.8))) { // v86 거대 보스 범위 폭발
     const rf = rangeFactor(B.player, B.enemy, sk);
     if (rf === 0) { dmgText(B.enemy.pos.clone().add(V(0, 2.1 + (B.enemy.air || 0), 0)), '📏 너무 멀어 안 닿음!', '#dff6ff', true); }
     else if (isGround && isAirborne(B.enemy)) {   // 🌍 지면형 스킬은 하늘에 떠 있으면 데미지 없음
@@ -2897,14 +2899,14 @@ export async function open(opts = {}) {
     B.lockId = 'pr_aptB';   // 정면 아파트부터 조준 (건물 탭·Tab으로 바꿔요)
     paintPractice();
   }
-  if (isDemonStage(B.story)) { B.player.pos.set(0,0,18); B.player.last.copy(B.player.pos); B.enemy.pos.set(0,0,-17); B.enemy.last.copy(B.enemy.pos); B.lookPitch=-0.16; }   // 🕳️ 등장 장면이 한 화면에
+  if (isDemonStage(B.story)) { B.player.pos.set(0,0,52); B.player.last.copy(B.player.pos); B.enemy.pos.set(0,0,-48); B.enemy.last.copy(B.enemy.pos); B.enemy.air=0; B.enemy.flyMode=false; B.lookPitch=-0.34; }   // v86 10배 마왕이 한 화면에 들어오게 멀리서 시작
   B.ready = true;
   el('mb-load').classList.add('hide');
   el('mb-handcard').classList.add('wide');
   el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 손 기술은 🖐️ 가이드에 있어요</span>';
   el('mb-face').classList.add('hide');
   if (B.net) safe('net', netConnect);
-  toast(isDemonStage(B.story) ? `🕳️ 검정 구멍 마왕전 — 하늘 구멍에서 ${foeName()} 등장! 날아올라 싸우고, 0.3초 스킬 예고를 보고 피하세요!` : B.skyClash ? '☁️ 1대1 하늘 마법대결 — 땅에서 시작해 날아오르고, 오른손 시선·하얀 영점(빨개지면 명중↑), 기 모아 공격하면 주변 대지 폭탄!' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
+  toast(isDemonStage(B.story) ? `🕳️ 검정 구멍 마왕전 — 10배 거대해진 ${foeName()} 등장! 졸트라크를 길게 모아 쏘면 착탄 폭발이 터져요!` : B.skyClash ? '☁️ 1대1 하늘 마법대결 — 땅에서 시작해 날아오르고, 오른손 시선·하얀 영점(빨개지면 명중↑), 기 모아 공격하면 주변 대지 폭탄!' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
   B.last = performance.now();
   B.loopGen = (B.loopGen || 0) + 1; loop(B.last, B.loopGen);
   // 🖐️ 손 조작은 기본 켜짐 — 배틀이 자리 잡은 뒤 너무 이르지 않게(0.45초) 알아서 켜고,
@@ -3526,7 +3528,7 @@ const foeSide = (who) => (who === 'player' ? 'enemy' : 'player');
 const unitOf = (who) => (who === 'player' ? B.player : B.enemy);
 const foeOf = (who) => (who === 'player' ? B.enemy : B.player);
 
-function unitTarget(u, id) { return { kind: 'unit', u, pos: u.pos.clone().add(V(0, 1.05 + u.air, 0)), id }; }
+function unitTarget(u, id) { return { kind: 'unit', u, pos: u.pos.clone().add(V(0, unitAimY(u), 0)), id }; }
 function buildingTarget(b) { return { kind: 'building', b, pos: b.pos.clone(), id: b.id }; }
 
 function frontTarget() {
@@ -3851,7 +3853,7 @@ function hideAim() {
 
 /* 건물을 노릴 때는 쏜 사람 쪽 벽면을 노려요 (속이 빈 집도 앞벽이 부서지게) */
 function aimPoint(tgt, from) {
-  if (tgt.kind === 'unit') return tgt.u.pos.clone().add(V(0, 1.05 + tgt.u.air, 0));
+  if (tgt.kind === 'unit') return tgt.u.pos.clone().add(V(0, unitAimY(tgt.u), 0));
   if (tgt.kind === 'point') return tgt.pos.clone();
   const b = tgt.b;
   const dx = from.x - b.x, dz = from.z - b.z, d = Math.hypot(dx, dz) || 1;
@@ -4008,7 +4010,7 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
   if (dist > maxD && !aimAt) aim = from.clone().add(aim.clone().sub(from).setLength(maxD));
   const sk = {
     key: 'zap', kr: '졸트라크', kind: 'zap', zap: true, vis: 'zoltraak',
-    dmg: Math.round(BASIC.base + BASIC.per * pw), splash: BASIC.splash + 1.1 * pw, bld: 0.9 + pw,
+    dmg: Math.round(BASIC.base + BASIC.per * pw + (pw >= 0.35 ? 10 * pw : 0)), splash: BASIC.splash + 1.1 * pw + (pw >= 0.35 ? 3.4 * pw : 0), bld: 0.9 + pw,   // v86 기모은 졸트라크는 폭발 범위·피해까지 커져요
     col: isP ? 0x35b6ff : 0xff2038, glow: isP ? 0x9fe4ff : 0xb80f2e, size: 0.5 + 0.42 * pw,
     speed: BASIC.speed * (1 + dpt * DEPTH.speed), range: Math.max(maxD, dist),
   };
@@ -4021,18 +4023,26 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
   if (B.vfx.handBeam) B.vfx.handBeam(from.clone(), aim.clone(), isP ? 0x35b6ff : 0xff2038, { radius: 0.2 + 0.26 * pw, dur: 0.42 + 0.3 * pw, maxLen: Math.max(18, dist), palm: 1.5 + 1.1 * pw, ring: 1.05 + 0.55 * pw, rings: 3, coreColor: 0xffffff, solid: true });
   if (B.vfx.cleanFx) B.vfx.cleanFx(from.clone(), isP ? 0x35b6ff : 0xff2038, 0, 0.55 + 0.35 * pw);
   B.vfx.castRing(P.pos.clone().setY(P.air + 0.08), isP ? 0x35b6ff : 0xff2038);
-  if (pw >= 0.85) dmgText(P.pos.clone().add(V(0, 2.7 + P.air, 0)), '⚡ 졸트라크 대폭발!', '#bfeaff', true);
+  if (pw >= 0.35) dmgText(P.pos.clone().add(V(0, 2.7 + P.air, 0)), pw >= 0.85 ? '⚡ 졸트라크 대폭발!' : '⚡ 졸트라크 폭발!', '#bfeaff', true);   // v86 조금만 모아도 폭발 예고
   Sfx.cast('thunder');
   if (isP) { buzz(HAPTIC.cast); el('mb-basic')?.classList.remove('tap'); void el('mb-basic')?.offsetWidth; el('mb-basic')?.classList.add('tap'); }
   const p = fly(who, sk, from, aim, (pos) => {
     // ⚡ v84 착탄: 하늘색 폭발 + 크레이터, 풀차징은 빛기둥·돔·충격파 대폭발
-    B.vfx.explosion(pos, isP ? 0x35b6ff : 0xff2038, 0.9 + 1.3 * pw);
+    const charged = pw >= 0.35;   // v86 톡(0.3)은 빔, 길게 기모으면 착탄 폭발
+    B.vfx.explosion(pos, isP ? 0x35b6ff : 0xff2038, charged ? 1.5 + 2.3 * pw : 0.9 + 1.3 * pw);
     B.vfx.zap(pos, isP ? 0x9fe4ff : 0xff2038, 0.7 + pw);
-    if (pw >= 0.65) earthExplosion(pos, sk, 0.7 + pw);
-    if (pw >= 0.85) { B.vfx.ring(pos.clone().setY(Math.max(0.12, pos.y)), 0x9fe4ff, 9, 0.8); B.vfx.ring(pos.clone().setY(Math.max(0.12, pos.y) + 1.2), 0xffffff, 6, 0.65); if (B.arena.crater) B.arena.crater(pos.x, pos.z, 4.2, 2.2); shake(0.85); Sfx.boom && Sfx.boom(); }
-    B.arena.groundHit(pos.x, pos.z, 1.4 + pw * 1.6, 0.6 + pw);
-    impact(pos, sk, 1, who, 0.65 + pw * 0.75);
-    explosionWave(pos, 4.5 + 5 * pw, 0.45 + pw * 0.85);   // 💥 v84 폭발 충격파에 캐릭터가 날아가요
+    if (charged) {
+      earthExplosion(pos, sk, 0.75 + 1.05 * pw);
+      B.vfx.ring(pos.clone().setY(Math.max(0.12, pos.y)), 0x9fe4ff, 5.5 + 6 * pw, 0.8);
+      B.vfx.ring(pos.clone().setY(Math.max(0.12, pos.y) + 1.2), 0xffffff, 3.8 + 4 * pw, 0.65);
+      if (B.arena.crater) B.arena.crater(pos.x, pos.z, 2.8 + 3.2 * pw, 1.4 + 1.6 * pw);
+      if (B.vfx.debris) B.vfx.debris(pos.clone().setY(Math.max(0.6, pos.y)), 0x9fe4ff, Math.round(10 + 18 * pw));
+      shake(0.45 + 0.65 * pw); Sfx.boom && Sfx.boom(); if (isP) buzz(HAPTIC.heavy);
+      dmgText(pos.clone().add(V(0, 2.8, 0)), pw >= 0.85 ? '💥 졸트라크 대폭발!' : '💥 졸트라크 폭발!', '#bfeaff', true);
+    }
+    B.arena.groundHit(pos.x, pos.z, 1.4 + pw * 2.6, 0.6 + pw);
+    impact(pos, sk, 1, who, 0.65 + pw * 0.95);
+    explosionWave(pos, charged ? 7 + 8 * pw : 4.5 + 5 * pw, charged ? 0.75 + 1.05 * pw : 0.45 + pw * 0.85);   // 💥 기모은 폭발 충격파에 캐릭터가 날아가요
   }, { style: 'zoltraak', noExtend: true, hitR: 1.35 + 0.45 * pw, speed: sk.speed * 1.5 });
   if (p) p.owner = who;
   if (isP && netOn()) netSend({ k: 'zap', p: +pw.toFixed(2), a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)] });
@@ -4194,13 +4204,13 @@ const comboBonus = () => Math.min(0.4, Math.max(0, B.combo - 1) * 0.05);
 
 /* ── 예측 조준: 상대가 움직이는 방향으로 '아주 조금만' 앞서 겨눠요(자동 보정 약화 — 직접 예측해야 잘 맞아요) ── */
 function leadPoint(u, from, speed, acc) {
-  const p = u.pos.clone(); p.y = 1.05 + u.air;
+  const p = u.pos.clone(); p.y = unitAimY(u);
   const t = p.distanceTo(from) / Math.max(1, speed); // v74 고도 포함 거리
   p.addScaledVector(u.vel, t * acc * 0.55);
   const err = (1 - acc) * 1.6;
   p.x += (Math.random() - 0.5) * err; p.z += (Math.random() - 0.5) * err;
   // 오르내리는 중이면 그 높이 변화도 약하게 예측해요(공중전)
-  p.y = 1.05 + clamp(u.air + (u.airV || 0) * t * acc * 0.5, 0, FLY.max);
+  p.y = (u === B.enemy && demonInfo()) ? demonInfo().chestY : 1.05 + clamp(u.air + (u.airV || 0) * t * acc * 0.5, 0, FLY.max);
   return p;
 }
 
@@ -4226,6 +4236,7 @@ function smokeAt(u) {
    약한 전격은 살짝 밀리는 정도, 화염·유성·강타는 크게 날아가요. 결계로 만 것은 부르지 않아요. */
 function knockUnit(f, sk, power = 1, pos = null) {
   if (!f || !f.alive) return;
+  if (f === B.enemy && demonInfo()) { shake(0.22); return; }   // v86 10배 마왕은 폭발에도 안 날아가고 버텨요
   const kp = clamp(((sk.dmg || 0) / 40) * clamp(power, 0, 1.6), 0, 1.4);
   // 🥊 피격 물리 단계: 약하면 움찔·한 걸음, 중간이면 미끄러짐, 세면 날아가 눕고 굴러 일어나요
   const tier = kp < 0.22 ? 0 : kp < 0.58 ? 1 : 2;
@@ -4255,7 +4266,7 @@ function explosionWave(pos, radius = 6, power = 1) {
   const now = performance.now();
   for (const u of [B.player, B.enemy]) {
     if (!u || !u.alive || u.capture) continue;
-    if (u === B.enemy && netOn()) continue;   // 온라인 상대 위치는 상대 화면이 정해요
+    if (u === B.enemy && (netOn() || demonInfo())) continue;   // 온라인 상대·10배 마왕은 충격파로 안 날아가요
     const dx = u.pos.x - pos.x, dz = u.pos.z - pos.z;
     const dy = (u.air + 0.9) - (pos.y || 0);
     const d = Math.hypot(dx, dz, dy * 0.7);
@@ -4400,11 +4411,12 @@ function fly(who, sk, from, to, onHit, o = {}) {
       if (!o.noCover && coverAt(pos, who, prev)) return false;   // 엄폐물에 막혀요
       if (!f.alive) return true;
       const hd = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
-      const dy = Math.abs(pos.y - (f.air + 1.0));
+      const _dm = f === B.enemy ? demonInfo() : null;
+      const dy = _dm ? (pos.y >= -2 && pos.y <= _dm.height ? 0 : 99) : Math.abs(pos.y - (f.air + 1.0));   // v86 거대 몸통 어디든 맞으면 닿아요
       const warded = f === B.player ? (B.wardOn || barrierActive()) : f.ward > 0;
       if (!o.noWard && warded && hd < 1.7 && dy < 1.9) { p.deflected = true; return false; }
       if (f === B.player && !p.nearMiss && hd > 1.1 && hd < 3.4 && dy < 2.2) { p.nearMiss = true; B.fovKick = Math.max(B.fovKick || 0, 0.55); speedLinesFx(0.8, 300); dmgText(f.pos.clone().add(V(0, 2.3, 0)), '아슬아슬!', '#ff8a8a', true); }   // v62 근접 회피 긴박감(캡 안)
-      if (hd < (o.hitR || 0.95) && dy < (f.air > 1 ? 1.8 : 1.5)) {
+      if (hd < Math.max(o.hitR || 0.95, _dm ? _dm.radius : 0) && dy < (f.air > 1 ? 1.8 : 1.5)) {
         if (f.inv > 0) {
           if (!p.missed) { p.missed = true; dmgText(f.pos.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true); }
           return true;
@@ -4843,7 +4855,7 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
     const dy = vertical ? Math.max(0, (f.air || 0) - sk.splash) : Math.abs(pos.y - (f.air + 0.9)); // v70 유성·번개도 너무 높은 공중은 안 닿음
     const warded = f === B.player ? (B.wardOn || barrierActive()) : (f.ward || 0) > 0;
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
-    const inR = dU < sk.splash + 1.2 + extra && dy < Math.max(2.4, sk.splash * 0.8);
+    const _dm = f === B.enemy ? demonInfo() : null; const inR = _dm ? (dU < sk.splash + _dm.radius && pos.y <= _dm.height + sk.splash) : (dU < sk.splash + 1.2 + extra && dy < Math.max(2.4, sk.splash * 0.8));   // v86 거대 보스 폭발 판정
     if (inR && warded && sk.kind === 'zap') {
       // 🛡 결계가 켜져 있으면 기본 전격은 완전히 막혀요 — 피해 0, 스파크만 튕겨요
       wardSpark(pos, f, sk);
@@ -5116,7 +5128,7 @@ function botThink(dt) {
   }
 
   if(e.wantT===undefined||(e.wantT-=dt)<=0){e.wantT=1.6+Math.random()*2.4;e.wantJ=(Math.random()-0.5)*5;e.feint=Math.random()<0.22;}
-  const want = (B.skyClash ? 31 : (BOT_RANGE[B.enemyCls] || 10)) + (e.wantJ||0);   // v75 거리 벌려 전개 느리게
+  const want = demonInfo() ? 64 : (B.skyClash ? 31 : (BOT_RANGE[B.enemyCls] || 10)) + (e.wantJ||0);   // v86 거대 마왕은 멀리서 천천히 압박
   // 찾는 중: 뒤질 집의 문 앞으로 직접 가서 살펴봐요 / 아니면 마지막 본 자리 주변을 엉뚱하게 배회
   let seenPos;
   if (e.seen === false) {
@@ -5146,10 +5158,10 @@ function botThink(dt) {
   }
   mv.add(V(-dir.z, 0, dir.x).multiplyScalar(e.strafe * (e.seen === false ? 0.35 : B.skyClash ? 0.42 : 0.7)));
   e.strafeT=(e.strafeT||0)-dt; if(e.strafeT<=0){e.strafeT=(B.skyClash?1.1:0.9)+Math.random()*(B.skyClash?1.6:1.8); if(Math.random()<0.65)e.strafe*=-1;}   // v75 좌우 흔들림 느리게
-  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (B.skyClash ? 2.5 : 1) * (1 + Math.min(0.7, e.air / 170)) * (e.seen === false ? 0.75 : 1) * (e.slowT > 0 ? 0.55 : 1) * (e.chg ? 0.6 : 1) * (e.gather ? 0.5 : 1) * (isTired(e) ? EXHAUST.slow : 1));
+  if (mv.lengthSq() > 0.0001) mv.normalize().multiplyScalar(CFG.botSpeed * (demonInfo() ? 0.34 : B.skyClash ? 2.5 : 1) * (1 + Math.min(0.7, e.air / 170)) * (e.seen === false ? 0.75 : 1) * (e.slowT > 0 ? 0.55 : 1) * (e.chg ? 0.6 : 1) * (e.gather ? 0.5 : 1) * (isTired(e) ? EXHAUST.slow : 1));
   if (!e.moveVel) e.moveVel = V(); e.moveVel.lerp(mv, 1 - Math.exp(-dt * 3.4)); mv.copy(e.moveVel).multiplyScalar(dt);   // v83 적도 무게감 있게 가속·제동
   // 날아오는 내 탄을 보면 가끔 옆으로 대시해 피해요
-  if (e.dashCd <= 0 && !e.dash) {
+  if (!demonInfo() && e.dashCd <= 0 && !e.dash) {   // v86 거대 마왕은 대시 회피 안 해요
     for (const p of B.projectiles) {
       if (p.owner !== 'player' || !p.core || p.dead) continue;
       const pp = p.core.position;
@@ -5167,7 +5179,8 @@ function botThink(dt) {
   limitPos(e.pos, e.air);
 
   // 🪽 AI 날기: 내가 날면 따라 올라오고, 가끔은 먼저 날아올라 위에서 공격해요
-  if (e.flyHold) {
+  if (demonInfo()) { e.flyHold = false; e.flyMode = false; e.air = 0; }
+  else if (e.flyHold) {
     e.flyFor -= dt;
     if (e.flyFor <= 0 || e.energy < 0.08 || (!B.player.flying && e.air > B.player.air + 3 && Math.random() < dt * 0.8)) e.flyHold = false;
   } else if (e.energy > 0.55 && B.player.alive) {
