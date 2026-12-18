@@ -191,7 +191,7 @@ let attackHeld = false, pointerFired = false;
 let atkCd = 0, skillCd = 0, spawnQ = 0, spawnT = 0, prevNight = false, bossSpawned = false;
 let flameTex = null; const flamePool = [];
 let perfTier = (() => { try { return localStorage.getItem('farm-quality') === 'light' ? 2 : 0; } catch (e) { return 0; } })(), perfAcc = 0, perfFrames = 0, perfCooldown = 0, castPoseT = 0, advFly = false, advGatherBtn = false, advGatherHand = false;
-const advGathering = () => advGatherBtn || advGatherHand;   // 버튼·손 어느 쪽이든 기 모으기 (서로 안 끔)
+const advGathering = () => advGatherBtn || advGatherHand || advNoTouchGather;   // 버튼·손 어느 쪽이든 기 모으기 (서로 안 끔)
 let midGiantDone = false, giantRef = null, camYawT = null;
 let pendingRelicDay = null, storyQueue = [], lineIdx = 0, mode = 'FIELD';
 let buildMode = false, selType = 'HOUSE', buildTarget = null, ghostB = null, ghost = null;
@@ -389,7 +389,7 @@ function setTrack(name) {   // 'field'(준 곡 sky) | 'battle'(준 곡 battle) |
   clearTimeout(MUS.swap);
   if (!name) { if (MUS.el) MUS.el.pause(); return; }
   MUS.swap = setTimeout(() => {
-    import('./battle/bgm-data.js?v=2026.12.19.80').then((m) => {
+    import('./battle/bgm-data.js?v=2026.12.19.81').then((m) => {
       if (MUS.cur !== name) return;
       const bin = atob(name === 'battle' ? m.BGM_BATTLE : m.BGM_SKY);
       const bytes = new Uint8Array(bin.length);
@@ -2760,7 +2760,7 @@ function advCounterIncoming() {
   advSlowUntil = Math.min(advSlowUntil, performance.now() + 700);
   return true;
 }   // advKonCd는 castAdvKon 옆에 선언   // 🌑 공허의 움켜쥠 · 🎙️ 음성 공격 (연습장·1:1과 같은 정의/모듈)
-let advIntents = [], advLookBase = null, advFocus = false, advSealPrep = null;
+let advIntents = [], advLookBase = null, advFocus = false, advSealPrep = null, advNoTouch = null, advNoTouchMove = { x:0, z:0, vert:0, active:false }, advNoTouchGather = false;
 function advSkills() { return [...(ADV_SKILLS[G && G.cls] || ADV_SKILLS.mage), ADV_BLACKHOLE]; }
 /* 🔥❄️ 차징 (모험) — battle/skills.js chargeScale과 같은 배율표. 꾹 누르면 손 앞 구체가 커지고 떼면 발사. */
 function advChargeScale(level) { const lv = clamp(+level || 0, 0, 1), e = lv * lv * (3 - 2 * lv);
@@ -3814,7 +3814,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.19.80');
+      const mod = await import('./battle/voice.js?v=2026.12.19.81');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4038,6 +4038,7 @@ function processAdvIntents() {
       else if (e.kind === 'cast') { advSealPrep = null; if (window.mangaFx) mangaFx(e.kr, e.power >= .85 ? 1 : .6); if (e.seal !== 'fist') castAdvTen(e.key); }
       else if (e.kind === 'cancel' && advSealPrep && advSealPrep.seal === e.seal) advSealPrep = null;
     }
+    else if (it.k === 'ntShape') { ({ triangle: () => castAdvDomainUlt(), circle: () => castAdvTen('barrier'), cross: () => castAdvTen('bigslash'), spread: () => castAdvTen('tidal') }[it.shape] || (() => {}))(); }
     else if (it.k === 'dash') advDash();
     else if (it.k === 'zap') advZap();
     else if (it.k === 'land') { advFly = false; vib('land'); toast('🪂 하강'); }
@@ -4057,8 +4058,18 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.19.80');
+      const mod = await import('./battle/gesture.js?v=2026.12.19.81');
+      const ntMod = await import('./battle/notouch.js?v=2026.12.19.81');
+      advNoTouch = ntMod.createNoTouch({
+        onMove: m => { advNoTouchMove = m; },
+        onShape: shape => advIntents.push({ k:'ntShape', shape }),
+        onGather: on => { advNoTouchGather = !!on; if (on) toast('🙏 합장 · 기를 모으는 중…'); },
+        onDash: () => advIntents.push({ k:'dash' }),
+        onLog: m => { if (m) toast(m); },
+        onAir: () => {},
+      });
       advHands = mod.createHands({
+        rightHandSkills: true,
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
         onCast: (slot, power, side, depth) => advIntents.push({ k:'cast', slot, power, depth }),
@@ -4069,7 +4080,8 @@ async function toggleAdvHands() {
         onFocus: on => advIntents.push({ k:'focus', on }),
         onSeal: e => advIntents.push({ k:'seal', e }),
         onLook: d => advIntents.push({ k:'look', d }),
-        onFly: on => { advFly = !!on; if (on) { vib('dash'); toast('✋ 날개·비행'); } },
+        onFly: on => { advFly = !!on; if (on) { vib('dash'); toast('👍 엄지 하늘날기 · 유지하면 떠올라요'); } },
+        noTouch: { enabled: () => true, update: (h, t) => advNoTouch.update(h, t), reset: () => { advNoTouch.reset(); advNoTouchMove = { x:0, z:0, vert:0, active:false }; advNoTouchGather = false; }, state: () => advNoTouch.state() },
         onGather: on => { advGatherHand = !!on; const gb2=$('advGatherBtn'); if(gb2)gb2.classList.toggle('loaded',advGathering()); if (on) { vib('gather'); toast('👌 손으로 기 모으기 · 기 칸이 차올라요'); } },
         onCam: (kind, msg) => { if (msg) toast(msg); },
         onState: st => { const el = $('advHandState'); if (el && st) { const h = st.right.present ? st.right : st.left; el.textContent = h.present ? `손 인식 중 · 손가락 ${h.fingers}개` : '손을 보여 주세요'; } }
@@ -4081,13 +4093,13 @@ async function toggleAdvHands() {
     $('advHandCard').classList.toggle('show', advHandOn);
     $('advHandBtn').classList.toggle('on', advHandOn);
     $('advHandBtn').textContent = advHandOn ? '✋ 손 켬' : '✋ 손';
-    if (advHandOn) toast('✋ 모험 손 조작 켬 · 손가락 1~5 장전, ✊ 쥐고 펴면 발동 · 👌 기 모으기 · 🤟 비행 · ✋ 대시');
+    if (advHandOn) toast('✋ 모험 손 조작 켬 · 오른손 1~5 장전, ✊ 차징(밀면 멀리·당기면 가까이) · 👍 하늘날기 · 🤟 대시 · 양손 삼각형 영역전개');
   } catch (e) { toast('손 조작을 불러오지 못했어요. 버튼으로 놀아 주세요.'); }
   advHandBusy = false;
 }
 function stopAdvHands() {
   try { if (advHands) advHands.stop(); } catch (e) {}
-  advHandOn = false; advFly = false; advGatherHand = false; advFocus = false; advLoaded = -1;
+  advHandOn = false; advFly = false; advGatherHand = false; advFocus = false; advLoaded = -1; advNoTouchMove = { x:0, z:0, vert:0, active:false }; advNoTouchGather = false;
   const card = $('advHandCard'), btn = $('advHandBtn');
   if (card) card.classList.remove('show');
   if (btn) { btn.classList.remove('on'); btn.textContent = '✋ 손'; }
@@ -5710,8 +5722,8 @@ function tick(now) {
     camPitch = clamp(camPitch + ((keys.arrowup ? 1 : 0) - (keys.arrowdown ? 1 : 0)) * dt * 1.2, -.5, 1.25);
     lastDrag = gameT;
   }
-  let ix = joy.x + (!lookMode && keys.arrowright ? 1 : 0) - (!lookMode && keys.arrowleft ? 1 : 0);
-  let iz = joy.z + (!lookMode && keys.arrowdown ? 1 : 0) - (!lookMode && keys.arrowup ? 1 : 0);
+  let ix = joy.x + (advNoTouchMove.active ? advNoTouchMove.x : 0) + (!lookMode && keys.arrowright ? 1 : 0) - (!lookMode && keys.arrowleft ? 1 : 0);
+  let iz = joy.z + (advNoTouchMove.active ? advNoTouchMove.z : 0) + (!lookMode && keys.arrowdown ? 1 : 0) - (!lookMode && keys.arrowup ? 1 : 0);
   const il = Math.hypot(ix, iz); const inMag = Math.min(1, il);
   const canMove = running && mode === 'FIELD' && !modalOpen && !freeze && !(G && G.down);
   let tvx = 0, tvz = 0;
@@ -5991,7 +6003,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.19.80';
+const APP_VERSION = '2026.12.19.81';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
