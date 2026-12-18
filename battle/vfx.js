@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.75';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.76';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -401,6 +401,12 @@ export function createVfx(THREE, scene, opts = {}) {
     pixelFx(pos, color, mode, scale);
     if (mode === 2) for (let i = 0; i < (Q ? 12 : 6); i++) { const a = i / 12 * TAU; spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 2.4 * scale, 0.5 + i * 0.08, Math.sin(a) * 2.4 * scale)), skin ? skin.hi : 0xd6b8ff, { vx: -Math.sin(a) * 4 - Math.cos(a) * 2, vz: Math.cos(a) * 4 - Math.sin(a) * 2, vy: 1.2, g: 0, life: 0.55, s: 0.32, bounce: false }); } // 🌀 소용돌이 나선
     if (mode === 3) for (let i = -1; i <= 1; i++) meshFx(G.crescent, { color, opacity: 0.85 }, pos.clone().add(new THREE.Vector3(i * 0.9 * scale, 1.1, 0)), { scale: 0.55 * scale, grow: 0.5 * scale, dur: 0.42, spin: i * 2.2 });
+    if (mode === 4) {   // v76 필살기 밀도: 이중 나선 룬 + 솟는 기둥 파편(상한 안에서)
+      for (let i = 0; i < (Q ? 18 : 9); i++) { const a = i / 18 * TAU * 2;
+        spark(pos.clone().add(new THREE.Vector3(Math.cos(a) * 2.6 * scale, 0.2 + i * 0.16 * scale, Math.sin(a) * 2.6 * scale)), i % 2 ? 0xff8a2a : color,
+          { vx: -Math.sin(a) * 3, vz: Math.cos(a) * 3, vy: 2.6, g: -1.2, life: 0.8, s: 0.42, bounce: false }); }
+      meshFx(G.thinRing, { color: 0xff8a2a, opacity: 0.8 }, pos.clone().setY(Math.max(0.4, pos.y || 0)), { flat: true, scale: 1.6 * scale, grow: 1.6 * scale, dur: 0.9, spin: -1.6 });
+    }
   }
 
   /* 🎮 픽셀 VFX 레이어 — Leira PixelFX 릴스(무료 픽셀 이펙트)의 연출 원리만 재해석.

@@ -1,4 +1,4 @@
-/* 🔊 배틀 효과음 — Web Audio 합성 + 배경음악 파일 2개(assets/audio/*.ogg, 합쳐 약 217KB, opus 압축).
+/* 🔊 배틀 효과음 — Web Audio 합성 + 배경음악은 사용자가 준 두 곡 전체(opus 40kbps로 용량만 가볍게).
    ────────────────────────────────────────────────────────────────────────
    · 전격(지직) · 할퀴기(휙) · 강타/내려찍기(쾅) · 유성/폭발(펑) · 블랙홀(웅~) ·
      저스트 패링(쨍!) · 은신 진입 · 기 탈진(숨고르기) · 승/패 까지 한 곳에서 만들어요.
@@ -120,43 +120,31 @@ export const Sfx = {
   },
   boom(pan = 0) { if(!gate('boom',2,140))return; panNext = pan; noise(0.36, 0.22, 620); tone(150, 45, 0.4, 0.16, 'sine'); tone(60, 32, 0.55, 0.12, 'sine'); tone(392, 392, 0.5, calm === 'quiet' ? 0.02 : 0.045, 'triangle'); tone(587, 587, 0.45, calm === 'quiet' ? 0.015 : 0.035, 'triangle'); noise(0.12, 0.08, 5200, 'highpass'); panNext = 0; },
   clash() { if(!gate('clash',3,180))return; tone(880, 1320, 0.28, 0.12, 'triangle'); tone(1320, 1760, 0.24, 0.08, 'sine'); noise(0.3, 0.18, 900); tone(70, 34, 0.5, 0.14, 'sine'); },
-  bgm(on = true, kind = 'battle') { // v72 배경음악 파일 2개: battle(142BPM 긴박) / sky(96BPM 하늘) — opus 32~40kbps 모노, 합쳐 약 217KB
-    if (!on) { if (Sfx._bgmT) clearInterval(Sfx._bgmT); Sfx._bgmT = null;
-      if (Sfx._bgmEl) { try { Sfx._bgmEl.pause(); } catch (e) {} } Sfx._bgmKind = null; return; }
+  bgm(on = true, kind = 'battle') { // v76 사용자가 준 두 곡 전체를 그대로 — 다른 곡·절차 음악으로 바꾸지 않아요
+    if (!on) { if (Sfx._bgmEl) { try { Sfx._bgmEl.pause(); } catch (e) {} } Sfx._bgmKind = null; return; }
     if (muted) return;
     const vol = () => (calm === 'quiet' ? 0.16 : calm === 'flashy' ? 0.42 : 0.3) * (micDuck ? MIC_DUCK : 1);
+    Sfx._bgmVol = vol;
     try {
-      if (!Sfx._bgmEl) { Sfx._bgmEl = new Audio(); Sfx._bgmEl.loop = true; Sfx._bgmEl.preload = 'auto';
-        Sfx._bgmEl.addEventListener('error', () => { Sfx._bgmFileOk = false; Sfx.bgmProc(); }); }
-      if (Sfx._bgmKind !== kind) { Sfx._bgmKind = kind;
-        import('./bgm-data.js?v=2026.12.18.75').then((m) => { if (Sfx._bgmKind !== kind) return;
-          const bin = atob(kind === 'sky' ? m.BGM_SKY : m.BGM_BATTLE); const bytes = new Uint8Array(bin.length);
+      if (!Sfx._bgmEl) { Sfx._bgmEl = new Audio(); Sfx._bgmEl.loop = true; Sfx._bgmEl.preload = 'auto'; }
+      if (Sfx._bgmKind !== kind) {
+        Sfx._bgmKind = kind;
+        import('./bgm-data.js?v=2026.12.18.76').then((m) => {
+          if (Sfx._bgmKind !== kind) return;
+          const bin = atob(kind === 'sky' ? m.BGM_SKY : m.BGM_BATTLE);
+          const bytes = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
           if (Sfx._bgmUrl) URL.revokeObjectURL(Sfx._bgmUrl);
           Sfx._bgmUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/ogg' }));
           Sfx._bgmEl.src = Sfx._bgmUrl; Sfx._bgmEl.volume = vol();
-          if (!muted) Sfx._bgmEl.play().catch(() => Sfx.bgmProc());
-        }).catch(() => Sfx.bgmProc());
+          if (!muted) Sfx._bgmEl.play().catch(() => {});
+        }).catch(() => {});
+      } else {
+        Sfx._bgmEl.volume = vol();
+        const pr = Sfx._bgmEl.play(); if (pr && pr.catch) pr.catch(() => {});
       }
-      Sfx._bgmEl.volume = vol(); Sfx._bgmVol = vol;
-      const pr = Sfx._bgmEl.play(); if (pr && pr.catch) pr.catch(() => Sfx.bgmProc());
-      return;
-    } catch (e) { Sfx.bgmProc(); }
+    } catch (e) {}
   },
-  bgmProc() { // 파일이 없거나 재생이 막히면 기존 절차 음악으로 폴백
-    if (Sfx._bgmT || muted) return;
-    const roots=[73.42,58.27,87.31,55];
-    const ost=[293.66,349.23,440,349.23, 233.08,293.66,349.23,293.66, 349.23,440,523.25,440, 220,277.18,329.63,277.18];
-    let step=0; const vol=()=>calm==='quiet'?0.35:calm==='flashy'?1:0.75;
-    const play=()=>{ if(muted) return; const bar=Math.floor(step/16)%4, st=step%16, v=vol();
-      if(st%4===0){ tone(72,38,0.22,0.20*v,'sine',0); noise(0.08,0.05*v,240,'lowpass',1,0); }
-      if(st===4||st===12) noise(0.11,0.075*v,1800,'bandpass',1.2,0);
-      if(st%2===0) noise(0.035,0.022*v,6500,'highpass',1,0);
-      tone(roots[bar]*(st%8===6?1.5:1),roots[bar]*(st%8===6?1.5:1),0.16,0.085*v,'sawtooth',0);
-      if(st%2===0) tone(ost[bar*4+(st/2)%4],ost[bar*4+(st/2)%4],0.18,0.030*v,'triangle',0);
-      if(st===0) tone(roots[bar]*4,roots[bar]*4,1.55,0.018*v,'triangle',0);
-      step++; };
-    play(); Sfx._bgmT=setInterval(play,60000/142/4); },
   crash(pan = 0) { if(!gate('crash',3,200))return; panNext = pan; noise(0.7, 0.24, 420); tone(90, 35, 0.7, 0.16, 'sine'); tone(48, 28, 0.9, 0.13, 'sine'); panNext = 0; },
   ward(on) { tone(on ? 660 : 330, on ? 990 : 220, 0.22, 0.1, 'triangle'); },
   /* ✨ 저스트 패링 — 쨍! 하는 쇳소리 */
