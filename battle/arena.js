@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.81';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.82';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -342,6 +342,14 @@ export function buildArena(THREE, opts = {}) {
     const spots=[[-62,-58,10,34],[-38,-70,8,24],[42,-64,11,38],[68,-42,8,26],[-70,30,9,28],[64,52,10,32],[-48,68,8,22],[38,72,9,27],[-78,-8,7,20],[78,8,7,22],[0,-84,13,30],[0,84,13,26]];
     let ti=0; for(const [x,z,w,h] of spots){ for(let k=0;k<3 && ti<42;k++){ d2.position.set(x+(k-1)*w*0.55,h*(0.28+k*0.24),z+(k%2?w*0.3:-w*0.2)); d2.rotation.set(0,k*0.18,0); d2.scale.set(w,h*(0.55+k*0.28),w); d2.updateMatrix(); towerI.setMatrixAt(ti,d2.matrix); towerI.setColorAt(ti,cols[ti%4]); ti++; } }
     towerI.count=ti; towerI.castShadow=!lite; group.add(towerI);
+    // v82 아티팩트식 맵: 떠 있는 바위섬·빛 기둥(인스턴스 2번, 가볍게) — 공중전 깊이감
+    { const rockI=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),26);
+      const rc=[0x8d99a8,0xa7b2c0,0x778391].map(c=>new THREE.Color(c)); const d4=new THREE.Object3D();
+      for(let i=0;i<26;i++){ const a=i/26*Math.PI*2, r=52+(i%4)*16; d4.position.set(Math.cos(a)*r,7+(i%5)*5.5,Math.sin(a)*r); d4.rotation.set(i*0.7,i*1.3,0); const s=2.2+(i%3)*1.4; d4.scale.set(s,s*0.62,s); d4.updateMatrix(); rockI.setMatrixAt(i,d4.matrix); rockI.setColorAt(i,rc[i%3]); }
+      group.add(rockI); disposables.push(rockI.geometry,rockI.material);
+      const pilI=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32,0.55,26,6),new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:0.34,depthWrite:false}),12);
+      for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; d4.position.set(Math.cos(a)*44,13,Math.sin(a)*44); d4.rotation.set(0,0,0); d4.scale.set(1,1,1); d4.updateMatrix(); pilI.setMatrixAt(i,d4.matrix); }
+      group.add(pilI); disposables.push(pilI.geometry,pilI.material); }
     // 육각 결계 느낌의 얇은 파란 고리 장식(중앙)
     for(const [r,c,o] of [[18,0x57b6ff,0.5],[24,0x8a5cff,0.35]]){ const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+0.45,6),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.rotation.z=Math.PI/6; ring.position.y=0.09; group.add(ring); }
   }
@@ -1356,6 +1364,7 @@ export function buildArena(THREE, opts = {}) {
     c.m.rotation.z = c.rim.rotation.z = c.lip.rotation.z = c.seed;
     c.m.material.opacity = 0.8 + 0.2 * clamp(power, 0, 1);
     debrisBurst(x, z, Math.round(4 + 10 * clamp(power, 0, 1.6)), s);
+    breakTerrain(x, z, s, power);   // v82 지형 입체 파괴
     return c;
   }
   /** 그을림: 검은 자국 (불·전격이 스친 자리) */
@@ -1425,6 +1434,64 @@ export function buildArena(THREE, opts = {}) {
     }
     debrisMesh.instanceMatrix.needsUpdate = true;
   }
+
+  /* 🧱 v82 지형 입체 파괴: 바닥을 청크(인스턴스 1번)로 나눠 폭발 자리 청크가 패이고 기울고 튀어올라 가라앉아요 */
+  const T_N = lite ? 26 : 34, T_SIZE = 5.6, T_OFF = (T_N - 1) * T_SIZE / 2;
+  const terrainMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(T_SIZE * 0.96, 0.9, T_SIZE * 0.96),
+    new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), T_N * T_N);
+  terrainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  terrainMesh.receiveShadow = true; terrainMesh.frustumCulled = false;
+  group.add(terrainMesh);
+  const tCols = (opts.sky ? [0x4e5966, 0x414b58, 0x5a6574, 0x47525f] : [0x7fae56, 0x6f9e4a, 0x8fbc62, 0x779f52]).map(c => new THREE.Color(c));
+  const tDark = new THREE.Color(0x2c2118);
+  const terrain = [];
+  const _td = new THREE.Object3D();
+  function writeChunk(c) {
+    _td.position.set(c.x, -0.36 + c.y, c.z); _td.rotation.set(c.rx, 0, c.rz); _td.scale.set(1, 1, 1); _td.updateMatrix();
+    terrainMesh.setMatrixAt(c.i, _td.matrix);
+  }
+  for (let ix = 0; ix < T_N; ix++) for (let iz = 0; iz < T_N; iz++) {
+    const c = { i: terrain.length, x: ix * T_SIZE - T_OFF, z: iz * T_SIZE - T_OFF, y: 0, ty: 0, rx: 0, rz: 0, trx: 0, trz: 0, vy: 0, hp: 2, broken: false, active: false };
+    terrain.push(c); writeChunk(c); terrainMesh.setColorAt(c.i, tCols[(ix + iz) % 2 ? 0 : 1]);
+  }
+  terrainMesh.instanceMatrix.needsUpdate = true;
+  if (terrainMesh.instanceColor) terrainMesh.instanceColor.needsUpdate = true;
+  let terrainBroken = 0;
+  function breakTerrain(x, z, r = 2, power = 1) {
+    const R = Math.max(3.2, r * 1.9);
+    for (const c of terrain) {
+      const d = Math.hypot(c.x - x, c.z - z);
+      if (d > R) continue;
+      const k = Math.max(0, 1 - d / R) * clamp(power, 0.4, 1.8);
+      c.hp -= k * 1.6;
+      c.ty = Math.min(c.ty, -0.25 - k * 1.5);            // 중심일수록 깊이 패임
+      c.trx = clamp(c.trx + (Math.random() - 0.5) * k * 0.55, -0.42, 0.42);
+      c.trz = clamp(c.trz + (Math.random() - 0.5) * k * 0.55, -0.42, 0.42);
+      if (k > 0.45) c.vy = Math.max(c.vy, k * rnd(2.5, 5.5));   // 튀어올랐다 가라앉음
+      if (!c.broken && c.hp <= 0.4) { c.broken = true; terrainBroken++; terrainMesh.setColorAt(c.i, tDark); if (terrainMesh.instanceColor) terrainMesh.instanceColor.needsUpdate = true; }
+      c.active = true;
+    }
+  }
+  function stepTerrain(dt) {
+    let any = false;
+    for (const c of terrain) {
+      if (!c.active) continue;
+      any = true;
+      if (c.vy !== 0 || c.y > c.ty + 0.02) { c.vy -= 18 * dt; c.y += c.vy * dt; if (c.y <= c.ty) { c.y = c.ty; c.vy = Math.abs(c.vy) > 1.4 ? -c.vy * 0.28 : 0; } }
+      else c.y += (c.ty - c.y) * Math.min(1, dt * 7);
+      c.rx += (c.trx - c.rx) * Math.min(1, dt * 6); c.rz += (c.trz - c.rz) * Math.min(1, dt * 6);
+      writeChunk(c);
+      if (c.vy === 0 && Math.abs(c.y - c.ty) < 0.015 && Math.abs(c.rx - c.trx) < 0.01) c.active = false;
+    }
+    if (any) terrainMesh.instanceMatrix.needsUpdate = true;
+  }
+  function resetTerrain() {
+    terrainBroken = 0;
+    for (const c of terrain) { c.y = c.ty = c.rx = c.rz = c.trx = c.trz = c.vy = 0; c.hp = 2; c.broken = false; c.active = false; writeChunk(c); terrainMesh.setColorAt(c.i, tCols[((c.x + T_OFF) / T_SIZE + (c.z + T_OFF) / T_SIZE) % 2 ? 0 : 1]); }
+    terrainMesh.instanceMatrix.needsUpdate = true;
+    if (terrainMesh.instanceColor) terrainMesh.instanceColor.needsUpdate = true;
+  }
+
   /** 폭발 한 번에 흔적을 다 남기는 편의 함수 (지면 적중) */
   function groundHit(x, z, r = 1.4, power = 1) {
     crater(x, z, r, power);
@@ -1490,7 +1557,7 @@ export function buildArena(THREE, opts = {}) {
   }
 
   function reset() {
-    restoreTrees();
+    restoreTrees(); resetTerrain();
     for (const c of craters) { c.m.visible = c.rim.visible = c.lip.visible = false; if (c.crack) c.crack.visible = false; c.t = 99; }
     for (const c of scorches) { c.m.visible = false; c.t = 99; }
     for (let i = 0; i < debrisMax; i++) { debrisPool[i].on = false; _bm.makeScale(0, 0, 0); debrisMesh.setMatrixAt(i, _bm); }
@@ -1522,7 +1589,7 @@ export function buildArena(THREE, opts = {}) {
     stepCollapse(dt);
     stepBlocks(dt);
     stepCut(dt);
-    stepDebris(dt);
+    stepDebris(dt); stepTerrain(dt);
   }
 
   function dispose() {
@@ -1537,11 +1604,11 @@ export function buildArena(THREE, opts = {}) {
     disposables.forEach((t) => t.dispose && t.dispose());
   }
 
-  const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length, craters: craters.filter((c) => c.m.visible).length, scorch: scorches.filter((c) => c.m.visible).length, debris: debrisOn,
+  const stats = () => ({ blocks: blocks.length, awake: awakeN, loose: blocks.filter((k) => k.loose).length, terrainBroken, craters: craters.filter((c) => c.m.visible).length, scorch: scorches.filter((c) => c.m.visible).length, debris: debrisOn,
     cut: { id: cutB ? cutB.id : null, anim: cutList.length, hidden: cutB ? cutB.blocks.filter((k) => (k.cut == null ? 1 : k.cut) < 0.5).length : 0, total: cutB ? cutB.blocks.length : 0 } });
   return Promise.resolve({
     group, buildings, blocks, clouds, ARENA_R, FIELD_Z, WALK_RX, WALK_RZ,
     update, dispose, reset, blast, pull, gust, chip, collapse, crackStage, stats, sky, sun, hemi, setCut,
-    crater, scorch, groundHit, debrisBurst, burnTrees, enterables: () => buildings.filter((b) => b.enter),
+    crater, scorch, groundHit, debrisBurst, breakTerrain, burnTrees, enterables: () => buildings.filter((b) => b.enter),
   });
 }
