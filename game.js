@@ -397,7 +397,7 @@ const KICKS = [[0, 4], [0, 2, 4, 6], [0, 3, 4, 6], [0, 4, 6]];
 const MUS = { cur: null, track: null, gain: null, timer: null, swap: null, next: 0, step: 0, noise: null, last: null, set: 0, pat: null, oct: 0, padOn: true, kicks: [0, 4], hatAll: false };
 const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
 function calmLevel(){try{var v=localStorage.getItem('mb-calm');return['quiet','normal','flashy'].includes(v)?v:'normal';}catch(e){return'normal';}}
-function musVol() { return settings.bgm / 100 * .22 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8) * (window.__potMicDuck ? .3 : 1); } // 🎙️ 음성 중 BGM 덕킹
+function musVol() { return settings.bgm / 100 * .22 * (calmLevel()==='quiet'?.45:calmLevel()==='flashy'?1:.8) * (window.__potMicDuck ? .75 : 1); } // 🎙️ 음성 중 BGM 덕킹
 function musGain() {
   const a = audio(); if (!a) return null;
   if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.gain.value = 0; MUS.gain.connect(a.destination); }
@@ -620,11 +620,11 @@ function perfPixelRatio() {
   const q = qualityMode();
   let budget, cap;
   if (q === 'high' && !IS_COARSE) { budget = [2800000, 2200000, 1700000, 1200000][perfTier]; cap = 2; }        // 노트북 고품질
-  else if (q === 'light') { budget = [850000, 680000, 520000, 420000][perfTier]; cap = IS_PAD ? 0.9 : 1.0; }  // 가볍게
-  else if (IS_PAD) { budget = [950000, 760000, 580000, 460000][perfTier]; cap = 1.0; }                          // 패드 자동: 엄격
-  else if (IS_COARSE) { budget = [1150000, 900000, 680000, 500000][perfTier]; cap = 1.15; }
+  else if (q === 'light') { budget = [1100000, 900000, 700000, 550000][perfTier]; cap = IS_PAD ? 1.1 : 1.25; }  // 가볍게(v65 선명)
+  else if (IS_PAD) { budget = [1600000, 1300000, 1000000, 750000][perfTier]; cap = 1.35; }                          // 패드 자동(v65)
+  else if (IS_COARSE) { budget = [2000000, 1600000, 1200000, 900000][perfTier]; cap = 1.6; }   // v65 모바일 화질 상향
   else { budget = [1900000, 1500000, 1150000, 850000][perfTier]; cap = 1.6; }
-  return clamp(Math.sqrt(budget / (w * h)), .5, Math.min(window.devicePixelRatio || 1, cap));
+  return clamp(Math.sqrt(budget / (w * h)), .75, Math.min(window.devicePixelRatio || 1, cap));   // v65 바닥 0.75
 }
 function shadowOn() {
   const q = qualityMode();
@@ -653,7 +653,7 @@ function perfGovernor(rawDt) {
 /* ================= 씬 · 렌더러 · 조명 ================= */
 function initScene() {
   cv = $('c'); app = $('app');
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !IS_COARSE, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });   // v65 AA
   // 화면이 검게 멈추면(그래픽 문맥 손실) 자동으로 다시 그려요
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); toast('화면을 다시 그리는 중이에요…'); setTimeout(() => location.reload(), 600); }, false);
   const big = window.innerWidth > 900;
@@ -3874,7 +3874,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.18.64');
+      const mod = await import('./battle/voice.js?v=2026.12.18.65');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4116,7 +4116,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.18.64');
+      const mod = await import('./battle/gesture.js?v=2026.12.18.65');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -6046,7 +6046,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.18.64';
+const APP_VERSION = '2026.12.18.65';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요

@@ -23,10 +23,11 @@ let ctx = null;
 let suspendedByPause = false;
 let master = null;
 let voices = 0;
-let micDuck = false;   // 🎙️ 음성 인식 중 게임 소리가 마이크에 섞이지 않게 낮춰요
+let micDuck = false;   // 🎙️ 음성 인식 중 게임 소리만 살짝 낮춰요(v65 이어폰이면 안 겹치니 약하게, 외부 음악은 건드리지 않음)
+const MIC_DUCK = 0.72;
 
 function ac() {
-  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); } catch (e) { ctx = null; } }
   if (ctx && ctx.state === 'suspended' && !suspendedByPause) ctx.resume().catch(() => { });
   return ctx;
 }
@@ -39,7 +40,7 @@ function out(c) {
   }
   return master;
 }
-function duck(){ if(master&&ctx) master.gain.setTargetAtTime(muted?0:CALM[calm].vol/(1+Math.max(0,voices-2)*0.22)*(micDuck?0.32:1),ctx.currentTime,0.03); }
+function duck(){ if(master&&ctx) master.gain.setTargetAtTime(muted?0:CALM[calm].vol/(1+Math.max(0,voices-2)*0.22)*(micDuck?MIC_DUCK:1),ctx.currentTime,0.03); }
 let panNext = 0;
 function tone(f1, f2, dur, vol = 0.14, type = 'sine', prio = 1) {
   const c = ac(); if (!c || (voices >= CALM[calm].cap && prio < 3)) return;
@@ -81,7 +82,7 @@ export const Sfx = {
   setMuted(v) {
     muted = !!v;
     try { localStorage.setItem(SOUND_KEY, muted ? '0' : '1'); } catch (e) { }
-    if (master) master.gain.value = muted ? 0 : CALM[calm].vol * (micDuck ? 0.32 : 1);
+    if (master) master.gain.value = muted ? 0 : CALM[calm].vol * (micDuck ? MIC_DUCK : 1);
     return muted;
   },
   toggle() { return Sfx.setMuted(!muted); },

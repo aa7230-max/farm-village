@@ -146,7 +146,7 @@ export function createVoice(opts = {}) {
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
-  let restartWait = 1400;   // 웹 인식 재시작마다 브라우저 띠롱 소리 — 조용하면 간격을 늘려 횟수를 줄여요
+  let restartWait = 2600;   // v65 재시작 간격 늘려 음악 끊김·띠롱 줄이기   // 웹 인식 재시작마다 브라우저 띠롱 소리 — 조용하면 간격을 늘려 횟수를 줄여요
   const coolMs = opts.coolMs ?? 1700;   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
   function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, lastMatch, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
@@ -232,7 +232,7 @@ export function createVoice(opts = {}) {
         const r = e.results[i];
         const alts = [...r].map((a) => ({ text: (a.transcript || '').trim(), confidence: a.confidence || 0 })).filter((a) => a.text);
         if (!alts.length) continue;
-        restartWait = 1400;
+        restartWait = 2600;
         const fired = handleText(alts, !!r.isFinal);
         if (fired) firedResults.add(i);   // 같은 발화 부분→최종 중복 발동 방지
       }
@@ -248,7 +248,7 @@ export function createVoice(opts = {}) {
     };
     rec.onend = () => {
       on = false;
-      if (wantOn) { status = 'listening'; emit(); const w = restartWait; restartWait = Math.min(6000, restartWait * 1.8); setTimeout(() => { if (wantOn && !on) startRec(); }, w); } // 재시작 띠롱 줄이기: 조용할수록 간격↑
+      if (wantOn) { status = 'listening'; emit(); const w = restartWait; restartWait = Math.min(9000, restartWait * 1.8); setTimeout(() => { if (wantOn && !on) startRec(); }, w); } // 재시작 띠롱 줄이기: 조용할수록 간격↑
       else { if (status === 'listening') status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }
@@ -261,8 +261,9 @@ export function createVoice(opts = {}) {
     clearInterval(silenceTimer);
     silenceTimer = setInterval(() => { if (wantOn && performance.now() - lastHeardAt > 7000 && !reason) { reason = 'no-speech'; emit(); } }, 1000);
     if (native) return startNative();   // 앱: 네이티브가 RECORD_AUDIO 권한 요청 + 인식
-    const ok = await requestMic();
-    if (!ok || !wantOn) { wantOn = false; emit(); return false; }
+    // v65 음악 끊김 방지: getUserMedia로 마이크를 미리 열고 닫으면 오디오 포커스·블루투스 이어폰
+    // 모드가 바뀌어 듣던 음악이 멈춰요. 인식기가 직접 권한을 묻도록 두고, 세션은 재생+녹음 믹싱으로.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (e) {}
     return startRec();
   }
   function stop() {

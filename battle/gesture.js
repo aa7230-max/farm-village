@@ -1,5 +1,5 @@
-import { assignHandSides } from './notouch.js?v=2026.12.18.64';
-import { createSealTracker } from './seal.js?v=2026.12.18.64';
+import { assignHandSides } from './notouch.js?v=2026.12.18.65';
+import { createSealTracker } from './seal.js?v=2026.12.18.65';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
@@ -662,7 +662,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.18.64', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.18.65', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
