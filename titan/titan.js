@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.19.79';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.79';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.79';
-import { createVfx } from '../battle/vfx.js?v=2026.12.19.79';
-import { Sfx } from '../battle/audio.js?v=2026.12.19.79';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.79';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.79';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.79';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.79';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.79';
+import { createHands } from '../battle/gesture.js?v=2026.12.19.81';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.81';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.81';
+import { createVfx } from '../battle/vfx.js?v=2026.12.19.81';
+import { Sfx } from '../battle/audio.js?v=2026.12.19.81';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.81';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.81';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.81';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.81';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.81';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -2303,6 +2303,7 @@ let hands = null, handOn = false, sealPrep = null;
 function setupHands() {
   if (hands) return hands;
   hands = createHands({
+    rightHandSkills: true,
     frameMs: () => 16,
     onLog: (msg) => { $('handState').textContent = msg; },
     onCam: (kind, msg) => { if (msg) toast(msg, 3000); },
@@ -2341,7 +2342,7 @@ $('handBtn').addEventListener('click', async () => {
   handOn = await h.toggle();
   $('handBtn').classList.toggle('on', handOn);
   $('handBox').classList.toggle('on', handOn);
-  if (handOn) toast('손 켜짐 · 손가락 1 와이어 · 2 가스 · 3 베기 · 4 대시 · 🤟 가스 분사', 3200);
+  if (handOn) toast('손 켜짐 · 오른손 1 와이어 · 2 가스 · 3 베기 · 4 대시 · 👍 하늘날기(가스) · 🤟 대시', 3200);
 });
 
 /* ---------- 시작/종료/루프 ---------- */
