@@ -8,7 +8,7 @@
     python3 tools/make-patch-manifest.py --check    # 지금 파일이 최신인지만 확인(다르면 종료코드 1)
 
 목록에 넣는 것: 화면·코드 파일만 (index.html, game.js, pwa.js, sw.js, manifest.webmanifest,
-version.json, battle/**, titan/**, vendor/*.js, assets 안의 *.js)
+version.json, battle/**, titan/**, smash/**, vendor/*.js, assets 안의 *.js)
 목록에서 빼는 것: 손 인식 모델·큰 그림·3D 모델 같은 무거운 파일(약 40MB)과 문서(*.md, *.txt)
 → 무거운 파일은 APK 안(assets/www)에 그대로 두고, 바뀐 코드만 받으므로 패치가 가벼워요.
 
@@ -33,7 +33,7 @@ ROOT_FILES = [
     "integrations.js",
 ]
 CODE_EXT = {".html", ".js", ".mjs", ".css", ".json", ".webmanifest", ".svg"}
-SCAN_DIRS = ["battle", "titan", "vendor", "assets"]
+SCAN_DIRS = ["battle", "titan", "smash", "vendor", "assets"]
 SKIP_DIR_NAMES = {"node_modules", ".git", "__pycache__"}
 # 큰 파일이 들어 있는 폴더 — 코드가 아니라 모델·그림·음원이라 패치에 넣지 않아요
 SKIP_PREFIXES = ("vendor/mediapipe/",)

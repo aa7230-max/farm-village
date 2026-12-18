@@ -1,5 +1,5 @@
-import { assignHandSides } from './notouch.js?v=2026.12.19.77';
-import { createSealTracker } from './seal.js?v=2026.12.19.77';
+import { assignHandSides } from './notouch.js?v=2026.12.19.78';
+import { createSealTracker } from './seal.js?v=2026.12.19.78';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
@@ -662,7 +662,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.19.77', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.19.78', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -914,7 +914,7 @@ export function createHands(opts = {}) {
   }
   function state() {
     const r = S.hands.Right, l = S.hands.Left;
-    const hs = (h) => ({ present: h.present, score: +(h.score||0).toFixed(2), sideConf: +(h.sideConf||0).toFixed(2), uncertain: !!h.uncertain, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, zone: h.zone, phase: h.phase, speed: +(h.speed||0).toFixed(2), throwPow: +(h.throwPow||0).toFixed(2), pinchOn: !!h.pinchOn, drawLen: +(h.drawLen||0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
+    const hs = (h) => ({ present: h.present, score: +(h.score||0).toFixed(2), sideConf: +(h.sideConf||0).toFixed(2), uncertain: !!h.uncertain, fingers: h.fingers, shape: h.shape, loaded: h.loaded, charging: h.charging, basic: !!h.basic, face: h.face, reach: +(h.reach || 0).toFixed(2), depth: +(h.depth || 0).toFixed(2), far: +(h.far || 0).toFixed(2), size: +(h.size || 0).toFixed(3), sizeRef: +(h.sizeRef || 0).toFixed(3), blade: !!h.blade, zone: h.zone, phase: h.phase, speed: +(h.speed||0).toFixed(2), throwPow: +(h.throwPow||0).toFixed(2), pinchOn: !!h.pinchOn, sx: +(h.sx ?? 0.5).toFixed(3), sy: +(h.sy ?? 0.5).toFixed(3), svx: +(h.svx || 0).toFixed(2), svy: +(h.svy || 0).toFixed(2), drawLen: +(h.drawLen||0).toFixed(2), conf: h.conf.map((c) => Math.round(c * 100) / 100) });
     return {
       on: S.on, cam: S.cam, ward: S.wardOn, handed: S.handed, ms: S.detectMs, every: S.inferEvery, err: S.lastErr || '', frames: S.frames || 0,
       mode: S.workerReady ? 'worker' : (S.mainDetector ? 'main' : 'none'), recog: S.recog, inferSize: S.inferSize,
