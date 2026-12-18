@@ -15,6 +15,12 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;font-family:-apple-system,'Apple SD Gothic Neo','Pretendard','Malgun Gothic',sans-serif;background:#9fd7ea;color:#263238;user-select:none;-webkit-user-select:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;pointer-events:none;width:26px;height:26px}
+#crosshair i{position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(38,50,56,.55),0 0 10px rgba(255,255,255,.8);transform:translate(-50%,-50%);transition:background .12s}
+#crosshair:before,#crosshair:after{content:'';position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 3px rgba(38,50,56,.6)}
+#crosshair:before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+#crosshair:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+#crosshair.lock i{background:#ff2a2a;box-shadow:0 0 0 2px rgba(120,0,0,.6),0 0 14px rgba(255,42,42,.95)}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(20,40,60,.22) 100%)}
 .hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;display:flex;gap:8px;z-index:5}
 .card{background:rgba(255,252,240,.88);border:2px solid rgba(90,70,40,.25);border-radius:16px;padding:8px 12px;font-weight:900;box-shadow:0 4px 14px rgba(30,50,70,.18);backdrop-filter:blur(4px)}
@@ -23,7 +29,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 #toast{position:fixed;right:10px;top:64px;z-index:5;max-width:46vw;background:rgba(38,50,56,.72);color:#fff8e6;border-radius:12px;padding:7px 10px;font-size:12px;font-weight:800;opacity:0;transition:opacity .25s;pointer-events:none;text-align:right}
 #dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:6;display:flex;gap:6px;padding:6px;background:rgba(255,252,240,.82);border:2px solid rgba(90,70,40,.22);border-radius:20px;box-shadow:0 6px 18px rgba(30,50,70,.2);max-width:98vw;overflow-x:auto;scrollbar-width:none}
 #dock::-webkit-scrollbar{display:none}
-.sk{flex:0 0 auto;width:56px;height:56px;border-radius:16px;border:2px solid rgba(90,70,40,.2);background:#fffdf4;font-size:22px;cursor:pointer;position:relative;padding:0}
+.sk{touch-action:none;flex:0 0 auto;width:56px;height:56px;border-radius:16px;border:2px solid rgba(90,70,40,.2);background:#fffdf4;font-size:22px;cursor:pointer;position:relative;padding:0}
 .sk small{display:block;font-size:9px;white-space:nowrap;overflow:hidden;font-weight:900;color:#5a4632}
 .sk.on{border-color:#e65100;background:#ffe0b2;box-shadow:0 0 0 3px rgba(255,138,42,.45)}
 .sk .cd{position:absolute;inset:auto 0 0 0;height:0;background:rgba(38,50,56,.35);border-radius:0 0 14px 14px;pointer-events:none}
@@ -51,6 +57,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 <body>
 <canvas id="game"></canvas>
 <div id="vig"></div>
+<div id="crosshair" aria-hidden="true"><i></i></div>
 <div class="hud">
   <div class="card"><small>🏚️ 부순 건물</small><span id="score">0 / 0</span></div>
   <div class="card"><small>🔥 콤보</small><span id="combo">x1</span></div>
@@ -61,6 +68,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
 <div id="charge"><i></i></div>
 <div id="handBox"><video id="handVideo" playsinline muted></video><span id="handState">손 조작 꺼짐</span></div>
 <div id="side">
+  <button id="castBtn" title="선택한 스킬 발사" style="background:#ffe0b2;border-color:#e65100">💥</button>
   <button id="handBtn" title="카메라 손 인식">✋</button>
   <button id="camBtn" title="카메라 돌리기">🔄</button>
   <button id="rebuildBtn" title="마을 다시 짓기">🏘️</button>
@@ -70,10 +78,10 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-ac
   <div class="panel">
     <div style="font-size:44px">🖐️💥</div>
     <h1>손 파괴</h1>
-    <p>거대한 마법 손으로 소드월드 마을을 부숴요.<br>손을 빠르게 휘두르면 건물이 깨지고, 스킬은 이펙트 가득하게 터져요.</p>
+    <p>1인칭 양손으로 소드월드 마을을 부숴요.<br>스킬마다 손 모양이 바뀌고, 손바닥에서 스킬이 나가요.</p>
     <div class="how">
-      <span>👆 움직이면 손 이동</span><span>💨 빠르게 휘두르면 후려치기</span>
-      <span>⏱️ 꾹 누르면 차징</span><span>👆 떼면 스킬 발사</span>
+      <span>👆 움직이면 조준 이동</span><span>🎯 영점이 빨개지면 명중 범위</span>
+      <span>🔥 아래 스킬 버튼 누르면 바로 발사</span><span>⏱️ 화면 꾹 눌렀다 떼면 차징 발사</span>
       <span>✋ 카메라 손: 움직이면 손 · 주먹=내려찍기 · 손가락 1~4=스킬 선택</span>
       <span>⌨️ 1~8 스킬 · 스페이스 발사</span>
     </div>

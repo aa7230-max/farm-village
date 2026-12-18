@@ -1,7 +1,7 @@
 {
   "version": "2026.12.19.81",
   "count": 50,
-  "total": 6914825,
+  "total": 6935254,
   "note": "핫패치 대상 웹 코드 파일 목록 — tools/make-patch-manifest.py 로 다시 만들어요",
   "files": [
     {"path": "assets/cover/pot-game-cover.svg", "size": 180678, "sha256": "cf26d4111760f929ffce8406476afd58aeb1c5444f04090247e65c09cbe0d731"},
@@ -41,8 +41,8 @@
     {"path": "integrations.js", "size": 7086, "sha256": "62970b1d361627c2c0703150fe1e707240eb6d44e26da5517958e57f35dbf684"},
     {"path": "manifest.webmanifest", "size": 668, "sha256": "bbcdf2bd5192a61fdd70587a4f22a8a97082ab9c946250ad03de102c58e87363"},
     {"path": "pwa.js", "size": 3228, "sha256": "9b0d7c0c54d4047a1e92c7ff6f8ac66880a725163f77371e25eec07a56114f67"},
-    {"path": "smash/index.html", "size": 7226, "sha256": "d24ec6bd5d4bf4d494c57e8140ac8ef22bc629c5d673af22cc167e24053a4bcb"},
-    {"path": "smash/smash.js", "size": 43402, "sha256": "4f00a688b7c84ff812272164d52913548db0fec59e59f51226b45ae9be088fe8"},
+    {"path": "smash/index.html", "size": 8202, "sha256": "c9390ca003cd897ccdf2de2b6d5d5d3c6b0d85e243973862c4933571a3517865"},
+    {"path": "smash/smash.js", "size": 62855, "sha256": "787b0c2dcc6a22a7be8ec627d4a41a4892cc8ac58381df79afcadb8c419bf41b"},
     {"path": "sw.js", "size": 2615, "sha256": "6453ee1a7e45eb66352e87861baf0aaf91b579e6827c948a1e8d4258acc52a83"},
     {"path": "titan/index.html", "size": 7377, "sha256": "f3c4fd48a4821f3fed3ca158e124ec0213b5154123a40e0e0f608620f677424c"},
     {"path": "titan/styles.css", "size": 18369, "sha256": "fb05ce7b8ca474bf587e4ce26180e6c582abb06b479eae97a234fda3556016bc"},
