@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.68';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.69';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -1165,6 +1165,16 @@ export function createVfx(THREE, scene, opts = {}) {
     const frost = meshFx(G.circle, { color: 0x8fd4ff, opacity: 0.5, blending: THREE.NormalBlending }, ground, { flat: true, scale: radius * 0.4, grow: radius * 0.75, dur: 1.6 });
     frost.m.renderOrder = 1;
     ring(pos, 0xbfeaff, radius + 1.6, 0.45);
+    ring(pos, 0xffffff, radius * 2.3, 0.6); // v69 ④ 충격파
+    // v69 아이스 릴스 4단계 ① 땅에 먼저 금: 부채꼴+두 갈래 금이 가시보다 먼저 갈라져요
+    { const pts=[]; for(let i=0;i<9;i++){ const a=(i/9)*TAU+rnd(-0.2,0.2), L=radius*rnd(1.1,1.9);
+        pts.push(0,0,0, Math.cos(a)*L,0,Math.sin(a)*L);
+        const fx=Math.cos(a)*L*0.55, fz=Math.sin(a)*L*0.55, fa=a+rnd(0.4,0.7)*(i%2?1:-1);
+        pts.push(fx,0,fz, fx+Math.cos(fa)*L*0.45,0,fz+Math.sin(fa)*L*0.45); }
+      const cg=new THREE.BufferGeometry(); cg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+      const cracks=new THREE.LineSegments(cg,new THREE.LineBasicMaterial({color:0xeaf7ff,transparent:true,opacity:0.9}));
+      cracks.position.copy(pos).setY(0.09); scene.add(cracks);
+      fx.push({kind:'cracks',m:cracks,mat:cracks.material,t:0,dur:1.1}); }
     const grp = new THREE.Group();
     grp.position.copy(ground);
     const mat = new THREE.MeshLambertMaterial({ color: 0x5ec4ff, emissive: 0x1a5a8a, transparent: true, opacity: 0.9 });
@@ -1181,7 +1191,7 @@ export function createVfx(THREE, scene, opts = {}) {
       const hi = new THREE.Mesh(G.spike, matHi);
       hi.scale.set(0.45, 0.92, 0.45);
       sp.add(hi);
-      sp.userData.full = new THREE.Vector3(w, h, w);
+      sp.userData.full = new THREE.Vector3(w, h * rnd(0.75, 1.35), w); sp.userData.delay = 0.07 + (r / Math.max(0.1, radius)) * 0.28; // v69 ② 가까운 가시부터 차례로 ③ 키 엇갈림
       sp.scale.set(w, 0.01, w);
       grp.add(sp); spikes.push(sp);
     }
@@ -3020,9 +3030,8 @@ export function createVfx(THREE, scene, opts = {}) {
         e.m.scale.set(sc, sc * 0.7, sc);
         if (done) { if (e.pooled) { e.m.visible = false; chunkPool.push(e.m); chunkLive--; } else scene.remove(e.m); }
       } else if (e.kind === 'spikes') {
-        const grow = Math.min(1.18, (e.t / 0.12)) * (e.t > 0.2 ? 1 - Math.min(0.18, (e.t - 0.2) * 0.9) : 1);   // ❄️ ⑥ 오버슈트 후 가라앉음
         const out = e.t > e.dur - 0.25 ? (e.dur - e.t) / 0.25 : 1;
-        for (const sp of e.spikes) sp.scale.set(sp.userData.full.x * Math.max(0.01, out), sp.userData.full.y * grow * Math.max(0.01, out), sp.userData.full.z * Math.max(0.01, out));
+        for (const sp of e.spikes) { const lt = Math.max(0, e.t - (sp.userData.delay || 0)); const grow = Math.min(1.18, lt / 0.12) * (lt > 0.2 ? 1 - Math.min(0.18, (lt - 0.2) * 0.9) : 1); sp.scale.set(sp.userData.full.x * Math.max(0.01, out), Math.max(0.01, sp.userData.full.y * grow * out), sp.userData.full.z * Math.max(0.01, out)); } // v69 순차 솟음
         for (const cr of (e.creep || [])) { const cg = clamp((e.t - 0.08 - cr.userData.delay) / 0.16, 0, 1); cr.scale.set(cr.userData.w * Math.max(0.01, out), Math.max(0.01, cr.userData.h * cg * out), cr.userData.w * Math.max(0.01, out)); }
         if (!e.broke && e.t > e.dur - 0.25) { e.broke = true; shatter(e.at); }
         if (done) { scene.remove(e.m); e.mat.dispose(); e.mat2.dispose(); }

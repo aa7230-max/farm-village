@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.68';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.18.69';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -241,7 +241,7 @@ const PALETTE = {
 
 export function buildArena(THREE, opts = {}) {
   const lite = !!opts.lite;
-  const DEFS = opts.practice ? PRACTICE_DEFS : BUILDING_DEFS;   // 🎯 연습장은 표적 배치만 바꿔요
+  const DEFS = opts.practice ? PRACTICE_DEFS : opts.sky ? BUILDING_DEFS.filter(d=>d.cover) : BUILDING_DEFS; // v69 하늘은 마을 없이 블록 엄폐물만   // 🎯 연습장은 표적 배치만 바꿔요
   const group = new THREE.Group();
   const disposables = [];
   const loader = new THREE.TextureLoader();
@@ -312,6 +312,22 @@ export function buildArena(THREE, opts = {}) {
   const rim = new THREE.Mesh(new THREE.RingGeometry(ARENA_R + 0.5, ARENA_R + 1.1, 72), new THREE.MeshLambertMaterial({ color: 0x9a9080 }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.03;
   group.add(rim);
+  if (opts.sky) { // v69 영상 원리 재해석: 물 위 회색 격자 플랫폼 + 블록 탑/벽 (원본 에셋·코드 복제 없음)
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(620,620), new THREE.MeshLambertMaterial({color:0x2f7fb8,transparent:true,opacity:0.92}));
+    water.rotation.x=-Math.PI/2; water.position.y=-0.55; group.add(water); disposables.push(water.geometry,water.material);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(190,1.1,190), new THREE.MeshLambertMaterial({color:0x8f97a3}));
+    deck.position.y=-0.52; deck.receiveShadow=true; group.add(deck); disposables.push(deck.geometry,deck.material);
+    const pts=[]; for(let x=-95;x<=95;x+=9.5){pts.push(x,0.06,-95,x,0.06,95,-95,0.06,x,95,0.06,x);}
+    const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+    group.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x6f7785,transparent:true,opacity:0.55})));
+    const towerI=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),42);
+    const cols=[0x9aa1ab,0xb7bdc7,0x878f9b,0xc6ccd6].map(c=>new THREE.Color(c)); const d2=new THREE.Object3D();
+    const spots=[[-62,-58,10,34],[-38,-70,8,24],[42,-64,11,38],[68,-42,8,26],[-70,30,9,28],[64,52,10,32],[-48,68,8,22],[38,72,9,27],[-78,-8,7,20],[78,8,7,22],[0,-84,13,30],[0,84,13,26]];
+    let ti=0; for(const [x,z,w,h] of spots){ for(let k=0;k<3 && ti<42;k++){ d2.position.set(x+(k-1)*w*0.55,h*(0.28+k*0.24),z+(k%2?w*0.3:-w*0.2)); d2.rotation.set(0,k*0.18,0); d2.scale.set(w,h*(0.55+k*0.28),w); d2.updateMatrix(); towerI.setMatrixAt(ti,d2.matrix); towerI.setColorAt(ti,cols[ti%4]); ti++; } }
+    towerI.count=ti; towerI.castShadow=!lite; group.add(towerI);
+    // 육각 결계 느낌의 얇은 파란 고리 장식(중앙)
+    for(const [r,c,o] of [[18,0x57b6ff,0.5],[24,0x8a5cff,0.35]]){ const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+0.45,6),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.rotation.z=Math.PI/6; ring.position.y=0.09; group.add(ring); }
+  }
 
   /* ── 나무·꽃·바위: 전부 인스턴스로 (그리기 호출 ≈ 6번) ── */
   const dummy = new THREE.Object3D();
