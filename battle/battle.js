@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.71';
-import { createVoice } from './voice.js?v=2026.12.18.71';
-import { createVfx } from './vfx.js?v=2026.12.18.71';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.71';
-import { createHands } from './gesture.js?v=2026.12.18.71';
-import { Sfx } from './audio.js?v=2026.12.18.71';
-import { createCompass } from './radar.js?v=2026.12.18.71';
-import { createAtmos } from './atmos.js?v=2026.12.18.71';
-import { createWeaveHands } from './weave.js?v=2026.12.18.71';
-import { createNoTouch } from './notouch.js?v=2026.12.18.71';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.71';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.71';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.71';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.71';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.71';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.72';
+import { createVoice } from './voice.js?v=2026.12.18.72';
+import { createVfx } from './vfx.js?v=2026.12.18.72';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.72';
+import { createHands } from './gesture.js?v=2026.12.18.72';
+import { Sfx } from './audio.js?v=2026.12.18.72';
+import { createCompass } from './radar.js?v=2026.12.18.72';
+import { createAtmos } from './atmos.js?v=2026.12.18.72';
+import { createWeaveHands } from './weave.js?v=2026.12.18.72';
+import { createNoTouch } from './notouch.js?v=2026.12.18.72';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.72';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.72';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.72';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.72';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.72';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2898,7 +2898,7 @@ function resetMatch() {
     u.obj.visible = true; u.obj.rotation.set(0, z > 0 ? Math.PI : 0, 0);
   }
   B.enemy.nextCast = 1.8;
-  Sfx.start();   // ⚔️ 시작 알림음 (첫 터치 전이면 조용히 넘어가요)
+  Sfx.start(B.skyClash ? 'sky' : 'battle');   // 🎵 하늘=sky 곡, 그 외=battle 곡 (첫 터치 전이면 조용히 넘어가요)
   setWard(false, 'reset');
   B.lockId = ''; B.lockT = 0; B.target = null;
   B.handFocus = false; B.focusTick = 0; B.focusHand = false;
