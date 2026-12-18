@@ -1795,18 +1795,19 @@ function updateTitans(dt, now) {
     t.mesh.root.scale.set(1 - t.squash * .10, 1 + t.squash * .14, 1 - t.squash * .10);
     t.mesh.root.rotation.y = t.yaw;
     t.mesh.root.rotation.x = t.mode === 'climb' ? .38 : t.state === 'crouch' ? .34 : t.state === 'jump' ? clamp(-t.vy * .018, -.28, .34) : clamp(stride * .17 + accelLean, -.08, .42);
-    t.mesh.root.rotation.z = Math.sin(t.gait) * .045 * (0.4 + stride) + clamp(-t.yawVel * .12, -.22, .22);   // 방향 틀 때 몸이 기울어요
+    t.mesh.root.rotation.z = Math.sin(t.gait + (t.seed||0)) * .055 * (0.4 + stride) + clamp(-t.yawVel * .12, -.22, .22) + Math.sin(now*.0009+(t.seed||0)*3)*.018; // v69 체중 이동·개체별 비대칭
+    t.mesh.torso.rotation.y = Math.sin(t.gait + (t.seed||0)) * .14 * (0.3+stride); // 골반과 반대 몸통 비틀림
     // 다리: 허벅지→무릎 체인. 무릎은 다리가 앞으로 나갈 때만 굽어 자연스러운 보행이 돼요.
     t.mesh.limbs.legs.forEach((leg, li) => {
       const ph = t.gait + li * Math.PI;
-      leg.rotation.x = t.state === 'jump' ? (li ? -.75 : .55) : t.state === 'crouch' ? -.55 : Math.sin(ph) * (.28 + stride * .62);
+      leg.rotation.x = t.state === 'jump' ? (li ? -.75 : .55) : t.state === 'crouch' ? -.55 : Math.sin(ph + (li?0.12:-0.05)) * (.28 + stride * .62) * (li?0.94:1.06); leg.rotation.z = (li?1:-1)*(.03+stride*.04);
       const knee = t.mesh.limbs.knees[li];
       if (knee) knee.rotation.x = t.state === 'jump' ? .85 : t.state === 'crouch' ? .95 : Math.max(0, -Math.cos(ph)) * (.25 + stride * .85);
     });
     // 팔: 다리와 반대 위상 + 팔꿈치 지연(follow-through)
     t.mesh.limbs.arms.forEach((arm, ai) => {
       const side = ai % 2 ? 1 : -1;
-      arm.rotation.x = -Math.sin(t.gait + (ai % 2) * Math.PI) * (.22 + stride * .58) + (t.aggro ? -.55 : 0);
+      arm.rotation.x += ((-Math.sin(t.gait + (ai % 2) * Math.PI + (ai?0.35:-0.15)) * (.22 + stride * .58) * (ai?0.9:1.1) + (t.aggro ? -.55 : 0)) - arm.rotation.x) * Math.min(1, dt*7); // 팔 지연
       arm.rotation.z = side * (.16 + Math.sin(t.gait * .5 + ai) * .07 + stride * .08);
       const elbow = t.mesh.limbs.elbows[ai];
       if (elbow) elbow.rotation.x = -.28 - Math.max(0, Math.sin(t.gait + (ai % 2) * Math.PI - .7)) * (.35 + stride * .55);
