@@ -25,7 +25,7 @@ export const CLASS_SKILLS = {
     },
     {
       key: 'meteor', kr: '유성 낙하', krShort: '유성', em: '☄️', kind: 'meteor', dmg: 42, splash: 4.6, bld: 1.6,
-      cd: 4, speed: 18, size: 1.7, col: 0xff5a1a, glow: 0xe83a08, range: 70,
+      cd: 4, speed: 18, size: 1.7, col: 0xff2a14, glow: 0xd81a08, range: 70,
       desc: '하늘에서 떨어지는 별 조각 — 건물을 통째로 부숴요',
     },
   ],
@@ -153,7 +153,7 @@ export const DOMAIN_ULT = {
    Small Magic 연출 원리(모으기·던지기·소용돌이·베기 궤적·창 던지기)를 팟 게임식으로 재해석. */
 export const RUNE_BEAM = {
   key: 'runebeam', kr: '에너지파', krShort: '에너지파', em: '🌟', kind: 'energywave',
-  dmg: 70, splash: 7.5, bld: 2.1, cd: 7, ki: 20, speed: 0, size: 2.0, col: 0xd6b8ff, glow: 0x8a5cff, range: 64,
+  dmg: 70, splash: 7.5, bld: 2.1, cd: 7, ki: 20, speed: 0, size: 2.0, col: 0xff7a1a, glow: 0xff5a0a, range: 64,
   desc: '하늘 룬 원이 열리고 에너지 빔이 내리꽂혀요 (11번)',
 };
 export const FIRE_WAVE = {

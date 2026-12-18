@@ -129,7 +129,7 @@ export const Sfx = {
       if (!Sfx._bgmEl) { Sfx._bgmEl = new Audio(); Sfx._bgmEl.loop = true; Sfx._bgmEl.preload = 'auto';
         Sfx._bgmEl.addEventListener('error', () => { Sfx._bgmFileOk = false; Sfx.bgmProc(); }); }
       if (Sfx._bgmKind !== kind) { Sfx._bgmKind = kind;
-        import('./bgm-data.js?v=2026.12.18.74').then((m) => { if (Sfx._bgmKind !== kind) return;
+        import('./bgm-data.js?v=2026.12.18.75').then((m) => { if (Sfx._bgmKind !== kind) return;
           const bin = atob(kind === 'sky' ? m.BGM_SKY : m.BGM_BATTLE); const bytes = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
           if (Sfx._bgmUrl) URL.revokeObjectURL(Sfx._bgmUrl);
