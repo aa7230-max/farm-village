@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.69';
-import { createVoice } from './voice.js?v=2026.12.18.69';
-import { createVfx } from './vfx.js?v=2026.12.18.69';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.69';
-import { createHands } from './gesture.js?v=2026.12.18.69';
-import { Sfx } from './audio.js?v=2026.12.18.69';
-import { createCompass } from './radar.js?v=2026.12.18.69';
-import { createAtmos } from './atmos.js?v=2026.12.18.69';
-import { createWeaveHands } from './weave.js?v=2026.12.18.69';
-import { createNoTouch } from './notouch.js?v=2026.12.18.69';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.69';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.69';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.69';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.69';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.69';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.70';
+import { createVoice } from './voice.js?v=2026.12.18.70';
+import { createVfx } from './vfx.js?v=2026.12.18.70';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.70';
+import { createHands } from './gesture.js?v=2026.12.18.70';
+import { Sfx } from './audio.js?v=2026.12.18.70';
+import { createCompass } from './radar.js?v=2026.12.18.70';
+import { createAtmos } from './atmos.js?v=2026.12.18.70';
+import { createWeaveHands } from './weave.js?v=2026.12.18.70';
+import { createNoTouch } from './notouch.js?v=2026.12.18.70';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.70';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.70';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.70';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.70';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.70';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -680,7 +680,7 @@ body.mb-open #intro,body.mb-open #toast,body.mb-open #load,body.mb-open #bPadAtk
 #mb-energy{display:none;position:relative;width:var(--basic);height:var(--basic);border-radius:50%;border:2px solid rgba(255,255,255,.92);font-size:18px;z-index:8;touch-action:none;padding:0;align-items:center;justify-content:center;color:#2a1a5a;background:radial-gradient(circle at 36% 30%,#ffffff,#e6dcff 55%,#b79cff);box-shadow:0 3px 0 rgba(70,40,140,.4),inset 0 1px 0 #fff}
 #mb-energy small{position:absolute;left:0;right:0;bottom:4px;font-size:7.5px;font-weight:900;opacity:.85}
 #mb.sky #mb-energy{display:flex}
-#mb.sky #mb-ward,#mb.sky #mb-skill,#mb.sky #mb-slow,#mb.sky #mb-melee,#mb.sky #mb-gather,#mb.sky #mb-domain-ult,#mb.sky #mb-radar,#mb.sky #mb-obj,#mb.sky #mb-practice{display:none!important}
+#mb.sky #mb-ward,#mb.sky #mb-skill,#mb.sky #mb-slow,#mb.sky #mb-melee,#mb.sky #mb-domain-ult,#mb.sky #mb-radar,#mb.sky #mb-obj,#mb.sky #mb-practice{display:none!important}
 #mb.sky #mb-acts{grid-template-columns:repeat(2,var(--btn))}
 #mb.sky .mb-sub{display:none}
 #mb.left #mb-dock{right:auto;left:var(--pad);flex-direction:row-reverse}
@@ -854,10 +854,10 @@ function ensureDom() {
       <div id="mb-cast">
         <button id="mb-energy" title="🔮 에너지파 — 양손 모아 차징 빔 (11번 · 음성 “11번”)">🔮<small>에너지파</small></button>
         <button id="mb-melee" title="🐾 때리기 — 톡 누르면 연속 할퀴기 · 꾹 누르면 강타 (R)"><span class="chg"></span>🐾<small>때리기</small></button>
-        <button id="mb-basic" title="⚡ 공격 — 작은 빔 연사 · 누른 채 당기면 사거리 조준 (B)"><span class="en2"></span>⚡<small>공격</small></button>
       </div>
       <div id="mb-skillwrap">
-        <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">⚡<small>기</small></button>
+        <button id="mb-basic" title="⚡ 공격 — 번호를 외쳐 고른 기술을 톡=발동, 길게=차징 공격 (B)"><span class="en2"></span><span id="mb-basic-em">⚡</span><small id="mb-basic-label">공격</small></button>
+        <button id="mb-gather" title="꾹 누르면 기를 모아요 (G)">🔋<small>기모으기</small></button>
         <button id="mb-dash" title="대시 (V) — 가장 많이 쓰는 버튼이라 오른엄지 자리 · 공중에서는 빠르게 날아가요">💨<small>대시</small><span class="cd"></span></button>
       </div>
     </div>
@@ -1243,7 +1243,14 @@ function ensureDom() {
   });
   // ⚡ 기본 전격 — 톡 누르면 바로, 꾹 누르면 차징
   const bb = el('mb-basic');
-  const bDown = (e) => { e.preventDefault(); e.stopPropagation(); try { bb.setPointerCapture(e.pointerId); } catch (err) { } beginPull(e, bb, B.skillSlot, 'basic'); beginBasic('button', e.pointerId); };
+  const bDown = (e) => { e.preventDefault(); e.stopPropagation(); try { bb.setPointerCapture(e.pointerId); } catch (err) { }
+    if (B.selectedSkill) { // v70 고른 기술 차징 — 길게 누를수록 세게, 떼면 발동
+      B.atkChg = { t0: performance.now(), pid: e.pointerId, key: B.selectedSkill };
+      bb.classList.add('chg');
+      const tick = () => { if (!B.atkChg) return; bb.style.setProperty('--lv', clamp((performance.now() - B.atkChg.t0) / 1100, 0, 1).toFixed(3)); B.atkChg.raf = requestAnimationFrame(tick); };
+      tick(); buzz(10); return;
+    }
+    beginPull(e, bb, B.skillSlot, 'basic'); beginBasic('button', e.pointerId); };
   const bUp = (e) => {
     const p = B.pull;
     const mine = !!(p && e.pointerId === p.pid);
@@ -1255,6 +1262,12 @@ function ensureDom() {
     }
     if (mine) endPullVisual();
     if (aim) hideAim();
+    if (B.atkChg && B.atkChg.pid === e.pointerId) {
+      const held = (performance.now() - B.atkChg.t0) / 1000, key = B.atkChg.key;
+      cancelAnimationFrame(B.atkChg.raf); B.atkChg = null; bb.classList.remove('chg'); bb.style.setProperty('--lv', '0');
+      if (e.type !== 'pointercancel') castTenSkill(key, 'attackbtn', held < 0.16 ? 0.15 : clamp(held / 1.1, 0.2, 1));
+      return;
+    }
     if (B.basicChg && B.basicChg.pid === e.pointerId) releaseBasic('button', e.type === 'pointercancel', aim);
   };
   bb.addEventListener('pointerdown', bDown);
@@ -2256,7 +2269,22 @@ function counterIncoming() {
   buzz([35, 30, 70]); shake(.45);
   return true;
 }
-function voiceSkill(key, text) {
+/* 🎯 v70 선택된 기술 — "1번"=선택만, "1번 스킬"=발동, 공격 버튼 길게=차징 공격 */
+function paintSelected() {
+  const em = el('mb-basic-em'), lb = el('mb-basic-label'), bb = el('mb-basic');
+  const ten = B.selectedSkill ? TEN_BY_KEY[B.selectedSkill] : null;
+  if (em) em.textContent = ten ? ten.em : '⚡';
+  if (lb) lb.textContent = ten ? `${ten.n}번 ${ten.kr}` : '공격';
+  if (bb) bb.classList.toggle('arming', !!ten);
+}
+function selectSkill(key, quiet = false) {
+  if (!TEN_BY_KEY[key]) return false;
+  B.selectedSkill = key; paintSelected();
+  if (!quiet) { toast(`🎯 ${skillNameLabel(TEN_BY_KEY[key])} 선택 — 공격 버튼 길게 차징, 또는 “${TEN_BY_KEY[key].n}번 스킬”`, 1500); buzz(12);
+    if (B.player && B.vfx) B.vfx.ring(B.player.pos.clone().setY(B.player.air + 0.15), 0xff8a2a, 2.4, 0.5); }
+  return true;
+}
+function voiceSkill(key, text, meta) {
   if (key === 'slow') { toggleBattleSlow(); return; }
   if (key === 'rise' || key === 'dive' || key === 'land') {   // 🪐 음성 비행
     const P = B.player; if (!P || !P.alive) return;
@@ -2271,6 +2299,8 @@ function voiceSkill(key, text) {
   const ten = TEN_BY_KEY[key];
   B.voiceMatch = key === 'domain' ? '영역전개' : ten ? skillNameLabel(ten) : (SKILL_BY_KEY[key] ? SKILL_BY_KEY[key].kr : key);
   paintVoice();
+  if (ten && meta && meta.intent === 'select') { selectSkill(key); return; } // v70 번호만 = 선택
+  if (ten) selectSkill(key, true);
   voiceFocusCast(key);
 }
 /* 🎯 음성 전투 규칙 — 앞에 대상이 있으면 초점 명중, 없어도 바라보는 쪽으로 나가요.
@@ -2394,7 +2424,8 @@ function blastAt(c, sk, power = 1, ground = null) { if (B.skyClash && B.arena &&
     const fall = clamp(1.15 - d / (sk.splash * 1.5), 0.35, 1.15);
     hitBuilding(b, Math.round(sk.dmg * sk.bld * power * fall), V(b.x, Math.min(b.top * 0.45, 4), b.z), 'player', 1.7, !!b.cover);
   }
-  if (B.enemy.alive && Math.hypot(B.enemy.pos.x - c.x, B.enemy.pos.z - c.z) <= sk.splash) {
+  const _dy = Math.abs((c.y || 0) - ((B.enemy.air || 0) + 0.9));
+  if (B.enemy.alive && Math.hypot(B.enemy.pos.x - c.x, B.enemy.pos.z - c.z) <= sk.splash && _dy <= Math.max(2.4, sk.splash * 0.8)) { // v70 땅에 떨어진 스킬이 공중 상대를 때리던 문제
     const rf = rangeFactor(B.player, B.enemy, sk);
     if (rf === 0) { dmgText(B.enemy.pos.clone().add(V(0, 2.1 + (B.enemy.air || 0), 0)), '📏 너무 멀어 안 닿음!', '#dff6ff', true); }
     else if (isGround && isAirborne(B.enemy)) {   // 🌍 지면형 스킬은 하늘에 떠 있으면 데미지 없음
@@ -2456,14 +2487,14 @@ function castExtra(key, from = 'button') {
     later(0.45, () => { // v69 빠른 차징
       if (!B.open || B.over || !B.player.alive) return;
       recoilToTarget(1.35); shake(1.1); buzz(HAPTIC.heavy); if (window.mangaSfx) mangaSfx('콰아아앙!');
-      const beamSk = { ...sk, kind: 'projectile', vis: 'beam', speed: 88, size: 3.1, splash: 8.5, range: 170 }; // v69 영상처럼 빠르고 굵은 연속 빔
+      const beamSk = { ...sk, kind: 'projectile', vis: 'beam', speed: 62, size: 3.6, splash: 8.5, range: 170 }; // v69 영상처럼 빠르고 굵은 연속 빔
       // 🔮 길게 쏘는 에너지파: 손→상대 굵은 빔이 1초 이어지고, 빔 머리가 3연속으로 길게 날아가요
-      if (B.vfx.handBeam) B.vfx.handBeam(from.clone(), aim.clone(), 0x8a5cff, { radius: 0.85, dur: 1.85, maxLen: 170, palm: 3.8, ring: 2.4 }); buzz([0,18,24,18,24,28]);
+      if (B.vfx.handBeam) { B.vfx.handBeam(from.clone(), aim.clone(), 0x8a5cff, { radius: 1.3, dur: 2.4, maxLen: 170, palm: 4.2, ring: 2.8, solid: true }); B.vfx.handBeam(from.clone(), aim.clone(), 0xff6a1a, { radius: 0.62, dur: 2.4, maxLen: 170, palm: 2.6, ring: 1.8, solid: true }); } // v70 보라 외피+주황 코어 줄기 buzz([0,18,24,18,24,28]);
       if (B.vfx.cleanFx) B.vfx.cleanFx(from.clone().setY(B.player.air), 0x8a5cff, 2, 2.0, 'runebeam');
       for (let i = 0; i < 6; i++) later(i * 0.16, () => { // v69 끊기지 않는 에너지파 6연속
         if (!B.open || B.over || !B.player.alive) return;
         const a2 = aim.clone();   // v68 처음 조준한 자리로 끝까지 — 대시하면 데미지만 회피
-        fly('player', beamSk, from.clone(), a2, (pos) => { B.vfx.explosion(pos, i === 5 ? 0x8a5cff : 0xff8a2a, i === 5 ? 2.6 : 1.35); if (i === 5) blastAt(pos.clone().setY(0), sk, 1.0); else if (i % 2 === 0) blastAt(pos.clone().setY(0), sk, 0.22); }, { style: 'beam', speed: 88, hitR: 2.6, curve: 0 });
+        fly('player', beamSk, from.clone(), a2, (pos) => { B.vfx.explosion(pos, i === 5 ? 0x8a5cff : 0xff8a2a, i === 5 ? 2.8 : 1.6); Sfx.boom && Sfx.boom(); if (i === 5) blastAt(pos.clone(), sk, 1.0); else if (i % 2 === 0) blastAt(pos.clone(), sk, 0.22); }, { style: 'beam', speed: 62, hitR: 2.6, curve: 0 });
       });
     });
   }
@@ -2831,7 +2862,7 @@ export async function open(opts = {}) {
   el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 손 기술은 🖐️ 가이드에 있어요</span>';
   el('mb-face').classList.add('hide');
   if (B.net) safe('net', netConnect);
-  toast(B.skyClash ? '☁️ 하늘 격돌 — ⚡빔 🔮에너지파 💨대시 버튼만! 결계·슬로우·번호 스킬은 음성, 🤏빔 ✌️→✊에너지파 🤟대시' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
+  toast(B.skyClash ? '☁️ 하늘 격돌 — “1번”=선택, “1번 스킬”=발동, 대시 위 공격 버튼 길게=차징! 결계·슬로우는 음성 바로' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
   B.last = performance.now();
   B.loopGen = (B.loopGen || 0) + 1; loop(B.last, B.loopGen);
   // 🖐️ 손 조작은 기본 켜짐 — 배틀이 자리 잡은 뒤 너무 이르지 않게(0.45초) 알아서 켜고,
@@ -3951,7 +3982,7 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
   const p = fly(who, sk, from, aim, (pos) => {
     B.vfx.zap(pos, isP ? 0x7fd0ff : 0xff2038, 0.4 + pw);
     B.arena.groundHit(pos.x, pos.z, 0.9 + pw * 0.8, 0.35 + pw * 0.5);
-    impact(pos.setY(1), sk, 1, who, 0.45 + pw * 0.55);
+    impact(pos, sk, 1, who, 0.45 + pw * 0.55); // v70 착탄 높이 그대로 판정
   }, { style: 'beam', noExtend: true, hitR: 1.15 + 0.35 * pw, speed: sk.speed * 1.35 });   // v62 일반 공격=작은 빔
   if (p) p.owner = who;
   if (isP && netOn()) netSend({ k: 'zap', p: +pw.toFixed(2), a: [+aim.x.toFixed(2), +aim.y.toFixed(2), +(-aim.z).toFixed(2)] });
@@ -4364,7 +4395,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   let aim = o.aim ? o.aim.clone() : aimPoint(tgt, u.pos);
   // 🎯 초점(락온)이 있으면 조준이 정렬돼 정확도가 확실히 올라가요 / 없으면 수동 조준(산포 있음)
   const manual = tgt.kind === 'point';
-  if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from0, sk.speed || 30, isP ? 0.52 : 0.34);
+  if (!o.aim && tgt.kind === 'unit' && (sk.kind === 'projectile' || sk.kind === 'volley' || sk.kind === 'blackhole')) aim = leadPoint(tgt.u, from0, sk.speed || 30, isP ? 0.88 : 0.34); // v70 내 스킬은 캐릭터를 향해
   if (manual) {
     if (!o.precise) { aim.x += (Math.random() - 0.5) * 0.55; aim.z += (Math.random() - 0.5) * 0.55; }   // 초점 없음 = 아주 약한 산포(내 앞으로만)
   }
@@ -4655,10 +4686,10 @@ function impact(pos, sk, mul, who, power = 1, vertical = false) {
   const f = foeOf(who);
   if (f.alive) {
     const dU = Math.hypot(pos.x - f.pos.x, pos.z - f.pos.z);
-    const dy = vertical ? 0 : Math.abs(pos.y - (f.air + 0.9));
+    const dy = vertical ? Math.max(0, (f.air || 0) - sk.splash) : Math.abs(pos.y - (f.air + 0.9)); // v70 유성·번개도 너무 높은 공중은 안 닿음
     const warded = f === B.player ? (B.wardOn || barrierActive()) : (f.ward || 0) > 0;
     const extra = (f === B.player && B.wardOn) ? 0.6 : 0;
-    const inR = dU < sk.splash + 1.2 + extra && dy < sk.splash + 2;
+    const inR = dU < sk.splash + 1.2 + extra && dy < Math.max(2.4, sk.splash * 0.8);
     if (inR && warded && sk.kind === 'zap') {
       // 🛡 결계가 켜져 있으면 기본 전격은 완전히 막혀요 — 피해 0, 스파크만 튕겨요
       wardSpark(pos, f, sk);

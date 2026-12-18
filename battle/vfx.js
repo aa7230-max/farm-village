@@ -8,7 +8,7 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.69';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.18.70';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -456,10 +456,10 @@ export function createVfx(THREE, scene, opts = {}) {
     burst(pos, 0xff8a2a, Math.round(4 * power), power * 0.8);
     // 💥 스타일라이즈드 폭발(영상 원리 재해석): 흰 코어 섬광→불규칙 화염 조각→어두운 연기→충격 링. 원본 복제 없음, 풀 입자만.
     for (let i = 0; i < Math.round((Q ? 10 : 6) * power); i++) { const a = rnd(0, TAU), sp = rnd(4, 9) * power;
-      spark(pos.clone().add(new THREE.Vector3(rnd(-0.4,0.4), rnd(0,0.8), rnd(-0.4,0.4)) * power), i % 3 ? color : 0x8a5cff,
+      spark(pos.clone().add(new THREE.Vector3(rnd(-0.4,0.4)*power, rnd(0,0.8)*power, rnd(-0.4,0.4)*power)), i % 3 ? color : 0x8a5cff,
         { vx: Math.cos(a) * sp, vy: rnd(1.5, 6) * power, vz: Math.sin(a) * sp, g: 7, life: rnd(0.35, 0.7), s: rnd(0.5, 1.1) * power, a: 0.95, bounce: true, shrink: 0.6 }); }
     for (let i = 0; i < Math.round((Q ? 6 : 3) * power); i++)
-      spark(pos.clone().add(new THREE.Vector3(rnd(-1,1), rnd(0.4,1.6), rnd(-1,1)) * power), 0x2e2620,
+      spark(pos.clone().add(new THREE.Vector3(rnd(-1,1)*power, rnd(0.4,1.6)*power, rnd(-1,1)*power)), 0x2e2620,
         { normal: true, vx: rnd(-1.2,1.2), vy: rnd(1.2,2.6), vz: rnd(-1.2,1.2), g: -0.8, life: rnd(0.7,1.2), s: rnd(1.1,2.0) * power, a: 0.34, bounce: false, shrink: -1.1 });
     meshFx(G.sphere, { color, opacity: 0.55 }, pos, { scale: 0.4 * power, grow: 2.2 * power, dur: 0.28 });
     ring(pos, color, 3.4 + 3.6 * power, 0.62);
@@ -479,7 +479,7 @@ export function createVfx(THREE, scene, opts = {}) {
       }
     }
     if (calm !== 'quiet') for (let i = 0; i < (Q ? 5 : 3); i++) { const a = rnd(0, TAU); spark(pos.clone().add(new THREE.Vector3(Math.cos(a)*0.4*power, 0.5, Math.sin(a)*0.4*power)), i % 2 ? 0xff8a2a : 0x8a5cff, { vx: Math.cos(a)*rnd(4,8)*power, vy: rnd(5,9)*power, vz: Math.sin(a)*rnd(4,8)*power, g: 3, life: rnd(0.3,0.55), s: rnd(0.8,1.4)*power, a: 0.38, bounce: false, shrink: -0.4 }); } // 빛줄기, 노출 캡
-    groundCrack(pos, power);
+    if (pos.y < 2.2) groundCrack(pos, power); // v70 공중 폭발에 땅 균열 금지
     debrisChunks(pos, color, power);   // 🧱 폭발 파편: 풀링·동시 상한
     onShake(0.35 + 0.45 * power);
   }
@@ -644,8 +644,10 @@ export function createVfx(THREE, scene, opts = {}) {
     const a = from.clone(), dir = to.clone().sub(a); const total = dir.length() || 1; dir.divideScalar(total);
     const len = Math.min(total, o.maxLen || 26);
     const g = new THREE.Group(); const mats = [];
-    const outer = beamMesh(a, dir, len, o.radius || 0.16, color, 0.88, false); // v67 보통 섞기: 밝은 배경에서도 보라/주황이 안 바램 mats.push(outer.material);
-    const core = beamMesh(a, dir, len, (o.radius || 0.16) * 0.45, 0xff6a1a, 0.98, false); // v67 빔 코어 진주황 mats.push(core.material);
+    const outer = beamMesh(a, dir, len, o.radius || 0.16, color, 0.88, false); // v67 보통 섞기
+    const core = beamMesh(a, dir, len, (o.radius || 0.16) * 0.5, 0xff6a1a, 0.98, false); // v67 빔 코어 진주황
+    if (o.solid) { outer.material.opacity = 0.92; core.material.opacity = 1; } // v70 에너지파 줄기는 노출 캡에 바래지 않게
+    mats.push(outer.material, core.material);
     const palm = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: pal(color), transparent: true, opacity: 0.95 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending }));
     palm.position.copy(a); palm.scale.setScalar(o.palm || 1.5); mats.push(palm.material);
     const ringM = new THREE.Mesh(G.thinRing, new THREE.MeshBasicMaterial({ color: pal(color), transparent: true, opacity: 0.9 * fxAlpha(), depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
@@ -664,7 +666,7 @@ export function createVfx(THREE, scene, opts = {}) {
       mesh.scale.set(r * (0.7 + 0.5 * fade), Math.max(0.01, len), r * (0.7 + 0.5 * fade));
       mesh.position.copy(e.a).addScaledVector(e.dir, len / 2);
     }
-    e.mats.forEach((m, i) => { m.opacity = (i === 0 ? 0.88 : i === 1 ? 0.98 : i === 2 ? 0.95 : 0.9) * (i < 2 ? Math.max(fxAlpha(), 0.85) : fxAlpha()) * fade; });
+    e.mats.forEach((m, i) => { m.opacity = (i === 0 ? 0.92 : i === 1 ? 1 : i === 2 ? 0.95 : 0.9) * (i < 2 ? 1 : fxAlpha()) * fade; });
     e.palm.scale.setScalar(1.5 * (0.75 + 0.45 * fade));
     e.ringM.rotation.z += dt * 7;
     if (e.t >= e.dur) { scene.remove(e.m); e.mats.forEach((m) => m.dispose()); return true; }

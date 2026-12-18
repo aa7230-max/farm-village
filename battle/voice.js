@@ -147,6 +147,14 @@ export function parseVoiceSequence(text, allowedKeys = null) {
     const bi = hits.findIndex((h) => h.key === 'barrier'); if (bi >= 0) hits.splice(bi, 1); }
   return hits.sort((a, b) => a.idx - b.idx || b.score - a.score).slice(0, 2).map((h) => h.key);
 }
+/* 🎯 v70 선택/발동 분리: "1번"만 외치면 기술 선택만, "1번 스킬"(또는 발동/공격해)까지 외쳐야 나갑니다.
+   결계·대시·슬로우·영역전개·비행은 방어·이동이라 바로 발동해요. */
+const FIRE_WORDS = /(스킬|발동|공격해|공격|쏴줘|쏴|나가라|써줘)/;
+const INSTANT_KEYS = new Set(['barrier','dash','slow','domain','rise','dive','land']);
+export function voiceIntent(text, key) {
+  if (!key || INSTANT_KEYS.has(key)) return 'fire';
+  return FIRE_WORDS.test(String(text||'')) ? 'fire' : 'select';
+}
 export function matchVoiceSkill(text, allowedKeys = null) {
   const r = parseVoiceCandidates([text], allowedKeys);
   return r.key && !r.ambiguous && r.score >= 56 ? r.key : null;
@@ -163,7 +171,7 @@ const DENIED_MSG = '마이크 권한이 꺼져 있어요. 앱이면 설정 → �
 export function createVoice(opts = {}) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const native = window.FarmNativeVoice || null;   // 📱 새 APK 네이티브 음성 인식 브릿지
-  let rec = null, on = false, wantOn = false, pausedKeep = false, restartTimer = null, lastFireAt = 0, lastText = '', lastMatch = null; const lastKeyAt = {}; const firedResults = new Set(); let interimKey = '', interimAt = 0;
+  let rec = null, on = false, wantOn = false, pausedKeep = false, restartTimer = null, lastFireAt = 0, lastText = '', lastMatch = null; const lastKeyAt = {}; const firedResults = new Map(); let interimKey = '', interimAt = 0;
   let status = (SR || native) ? 'idle' : 'unsupported';
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
@@ -207,6 +215,7 @@ export function createVoice(opts = {}) {
     emit();
     // 🎙️🎙️ 연달아 두 스킬: 가장 좋은 후보에서 순서 추출, 0.55초 간격으로 이어서 발동(연계)
     const seq = parseVoiceSequence(cands[0].text, keys);
+    const seqIntent = voiceIntent(cands[0].text, seq[0]);
     if (seq.length >= 2 && (isFinal || seq.every((k) => k !== 'domain'))) {
       const nowS = performance.now(), seqId = seq.join('+');
       if (isFinal && interimKey === seqId && nowS - interimAt < 3500) { interimKey = ''; return true; }
@@ -215,18 +224,19 @@ export function createVoice(opts = {}) {
       if (!isFinal) { interimKey = seqId; interimAt = nowS; } else interimKey = '';
       lastMatch = { key: seq[0], label: seq.map((k) => VOICE_LABEL[k] || k).join(' → '), score: 100, ambiguous: false, confirm: false, text: cands[0].text, why: '두 스킬 연계' };
       emit();
-      if (opts.onSkill) { opts.onSkill(seq[0], cands[0].text, r); setTimeout(() => { if (wantOn) opts.onSkill(seq[1], cands[0].text, r); }, 550); }
+      if (opts.onSkill) { const m={...r,intent:seqIntent}; opts.onSkill(seq[0], cands[0].text, m); setTimeout(() => { if (wantOn) opts.onSkill(seq[1], cands[0].text, m); }, 550); }
       return true;
     }
     if (!r.key || r.ambiguous) return false;        // 애매하면 표시만 하고 발동 안 함
-    // 부분 인식은 확실할 때만 조기 발동, 최종 인식은 유사 발음 보정까지 허용
-    if (!isFinal && r.score < 76) return false;   // v68 부분인식 더 빨리 발동
+    const intent = voiceIntent(r.text, r.key); r.intent = intent;
+    // v70 선택은 무해하니 부분인식 낮은 점수도 바로 선택, 발동은 확실할 때만
+    if (!isFinal && r.score < (intent === 'select' ? 62 : 76)) return false;
     if (isFinal && r.score < 56) return false;
-    const key = r.key, now = performance.now();
-    if (isFinal && interimKey === key && now - interimAt < 3500) { interimKey = ''; return true; }
-    if (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs) return true;
-    lastFireAt = now; lastKeyAt[key] = now;
-    if (!isFinal) { interimKey = key; interimAt = now; } else interimKey = '';
+    const key = r.key, now = performance.now(), sig = key + ':' + intent;
+    if (isFinal && interimKey === sig && now - interimAt < 3500) { interimKey = ''; return true; }
+    if (intent === 'fire' && (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs)) return true;
+    if (intent === 'fire') { lastFireAt = now; lastKeyAt[key] = now; }
+    if (!isFinal) { interimKey = sig; interimAt = now; } else interimKey = '';
     if (opts.onSkill) opts.onSkill(key, r.text, r);
     return true;
   }
@@ -238,7 +248,7 @@ export function createVoice(opts = {}) {
       else if (st === 'requesting') { status = 'requesting'; }
       else if (st === 'rms') { level = Math.max(0, Math.min(1, ((+extra || 0) + 2) / 12)); }
       else if (st === 'reason') { reason = String(extra || ''); }
-      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, heardThisSession ? 150 : 1600); heardThisSession = false; } // v68 네이티브도 조용하면 간격 늘려 효과음 줄이기
+      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, heardThisSession ? 150 : 700); heardThisSession = false; } // v68 네이티브도 조용하면 간격 늘려 효과음 줄이기
       emit();
     };
     window.__farmVoiceError = (code) => {
@@ -263,13 +273,14 @@ export function createVoice(opts = {}) {
     rec.maxAlternatives = 5;
     rec.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (firedResults.has(i)) continue;
         const r = e.results[i];
         const alts = [...r].map((a) => ({ text: (a.transcript || '').trim(), confidence: a.confidence || 0 })).filter((a) => a.text);
         if (!alts.length) continue;
+        const sig = alts[0].text.replace(/\s/g,'');
+        if (firedResults.get(i) === sig) continue;   // v70 같은 글자만 중복 방지 — "1번" 뒤 "스킬"이 붙으면 다시 처리
         restartWait = 150;
         const fired = handleText(alts, !!r.isFinal);
-        if (fired) firedResults.add(i);   // 같은 발화 부분→최종 중복 발동 방지
+        if (fired) firedResults.set(i, sig);
       }
     };
     rec.onerror = (e) => {
@@ -283,7 +294,7 @@ export function createVoice(opts = {}) {
     };
     rec.onend = () => {
       on = false;
-      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = heardThisSession ? 150 : restartWait; heardThisSession = false; restartWait = Math.min(3200, restartWait * 1.9 + 250); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v68 조용하면 재시작 간격 늘려 띠롱 줄이고, 말한 직후엔 바로 다시 듣기
+      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = heardThisSession ? 150 : restartWait; heardThisSession = false; restartWait = Math.min(900, restartWait * 1.5 + 150); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v68 조용하면 재시작 간격 늘려 띠롱 줄이고, 말한 직후엔 바로 다시 듣기
       else { if (status === 'listening' && !wantOn) status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }
