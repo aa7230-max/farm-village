@@ -123,7 +123,7 @@ export function parseVoiceCandidates(cands, allowedKeys = null) {
     top = { ...domainHit, score: Math.max(domainHit.score, barrierHit.score + 1), why: '영역전개 우선 확인', label: '영역전개 ✓확인' };
     second = barrierHit; confirm = true;
   }
-  const ambiguous = !confirm && !!second && top.score < 92 && (top.score - second.score) < 7;
+  const ambiguous = !confirm && !!second && top.score < 80 && (top.score - second.score) < 4;   // v73 애매 판정 완화 — 바로 듣기
   return { ...top, ambiguous, confirm, second: second || null, ranked };
 }
 /** 🎙️🎙️ 두 스킬 연달아 부르기: "1번 2번"·"불꽃 얼음"·"결계 에너지파" 순서대로 최대 2개.
@@ -176,7 +176,7 @@ export function createVoice(opts = {}) {
   let reason = '', level = 0, lastHeardAt = 0, silenceTimer = null;
   let lastError = (SR || native) ? '' : 'unsupported';
   let restartWait = 120, heardThisSession = false;   // v68 말한 뒤엔 바로, 조용할 땐 오래 기다려 켜졌다꺼졌다 효과음(시스템 띠롱) 횟수 줄이기
-  const coolMs = opts.coolMs ?? 1200;   // v68 같은 스킬 연속 입력 더 빠르게   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
+  const coolMs = opts.coolMs ?? 700;   // v73 같은 스킬 연속 입력 빠르게   // v68 같은 스킬 연속 입력 더 빠르게   // 부분인식→최종인식이 1초 뒤 다시 와도 한 번만 (스킬 쿨 0.9초보다 길게)
   function state() { return { supported: !!(SR || native), native: !!native, on, wantOn, lastText, lastMatch, status, lastError, reason, level, webview: isWebView() }; }
   function emit() { if (opts.onState) opts.onState(state()); }
   function fail(kind, msg) {
@@ -230,11 +230,11 @@ export function createVoice(opts = {}) {
     if (!r.key || r.ambiguous) return false;        // 애매하면 표시만 하고 발동 안 함
     const intent = voiceIntent(r.text, r.key); r.intent = intent;
     // v70 선택은 무해하니 부분인식 낮은 점수도 바로 선택, 발동은 확실할 때만
-    if (!isFinal && r.score < (intent === 'select' ? 62 : 76)) return false;
+    if (!isFinal && r.score < (intent === 'select' ? 55 : 68)) return false;   // v73 부분인식 바로 발동
     if (isFinal && r.score < 56) return false;
     const key = r.key, now = performance.now(), sig = key + ':' + intent;
     if (isFinal && interimKey === sig && now - interimAt < 3500) { interimKey = ''; return true; }
-    if (intent === 'fire' && (now - lastFireAt < 220 || now - (lastKeyAt[key] || 0) < coolMs)) return true;
+    if (intent === 'fire' && (now - lastFireAt < 120 || now - (lastKeyAt[key] || 0) < coolMs)) return true;
     if (intent === 'fire') { lastFireAt = now; lastKeyAt[key] = now; }
     if (!isFinal) { interimKey = sig; interimAt = now; } else interimKey = '';
     if (opts.onSkill) opts.onSkill(key, r.text, r);
@@ -248,7 +248,7 @@ export function createVoice(opts = {}) {
       else if (st === 'requesting') { status = 'requesting'; }
       else if (st === 'rms') { level = Math.max(0, Math.min(1, ((+extra || 0) + 2) / 12)); }
       else if (st === 'reason') { reason = String(extra || ''); }
-      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, heardThisSession ? 150 : 700); heardThisSession = false; } // v68 네이티브도 조용하면 간격 늘려 효과음 줄이기
+      else if ((st === 'stopped' || st === 'ended' || st === 'idle') && wantOn && !pausedKeep) { on = false; status = 'listening'; clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (wantOn && !pausedKeep) { try { native.start(); } catch (e) {} } }, heardThisSession ? 80 : 250); heardThisSession = false; }   // v73 바로 다시 듣기 // v68 네이티브도 조용하면 간격 늘려 효과음 줄이기
       emit();
     };
     window.__farmVoiceError = (code) => {
@@ -278,7 +278,7 @@ export function createVoice(opts = {}) {
         if (!alts.length) continue;
         const sig = alts[0].text.replace(/\s/g,'');
         if (firedResults.get(i) === sig) continue;   // v70 같은 글자만 중복 방지 — "1번" 뒤 "스킬"이 붙으면 다시 처리
-        restartWait = 150;
+        restartWait = 80;
         const fired = handleText(alts, !!r.isFinal);
         if (fired) firedResults.set(i, sig);
       }
@@ -294,7 +294,7 @@ export function createVoice(opts = {}) {
     };
     rec.onend = () => {
       on = false;
-      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = heardThisSession ? 150 : restartWait; heardThisSession = false; restartWait = Math.min(900, restartWait * 1.5 + 150); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v68 조용하면 재시작 간격 늘려 띠롱 줄이고, 말한 직후엔 바로 다시 듣기
+      if (wantOn && !pausedKeep) { status = 'listening'; emit(); const w = heardThisSession ? 80 : restartWait; heardThisSession = false; restartWait = Math.min(250, restartWait * 1.4 + 60); setTimeout(() => { if (wantOn && !on && !pausedKeep) startRec(); }, w); } // v68 조용하면 재시작 간격 늘려 띠롱 줄이고, 말한 직후엔 바로 다시 듣기
       else { if (status === 'listening' && !wantOn) status = 'idle'; emit(); }
     };
     try { rec.start(); on = true; status = 'listening'; lastError = ''; emit(); return true; }
