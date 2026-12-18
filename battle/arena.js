@@ -1,4 +1,4 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.81';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.82';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -342,6 +342,14 @@ export function buildArena(THREE, opts = {}) {
     const spots=[[-62,-58,10,34],[-38,-70,8,24],[42,-64,11,38],[68,-42,8,26],[-70,30,9,28],[64,52,10,32],[-48,68,8,22],[38,72,9,27],[-78,-8,7,20],[78,8,7,22],[0,-84,13,30],[0,84,13,26]];
     let ti=0; for(const [x,z,w,h] of spots){ for(let k=0;k<3 && ti<42;k++){ d2.position.set(x+(k-1)*w*0.55,h*(0.28+k*0.24),z+(k%2?w*0.3:-w*0.2)); d2.rotation.set(0,k*0.18,0); d2.scale.set(w,h*(0.55+k*0.28),w); d2.updateMatrix(); towerI.setMatrixAt(ti,d2.matrix); towerI.setColorAt(ti,cols[ti%4]); ti++; } }
     towerI.count=ti; towerI.castShadow=!lite; group.add(towerI);
+    // v82 아티팩트식 맵: 떠 있는 바위섬·빛 기둥(인스턴스 2번, 가볍게) — 공중전 깊이감
+    { const rockI=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),26);
+      const rc=[0x8d99a8,0xa7b2c0,0x778391].map(c=>new THREE.Color(c)); const d4=new THREE.Object3D();
+      for(let i=0;i<26;i++){ const a=i/26*Math.PI*2, r=52+(i%4)*16; d4.position.set(Math.cos(a)*r,7+(i%5)*5.5,Math.sin(a)*r); d4.rotation.set(i*0.7,i*1.3,0); const s=2.2+(i%3)*1.4; d4.scale.set(s,s*0.62,s); d4.updateMatrix(); rockI.setMatrixAt(i,d4.matrix); rockI.setColorAt(i,rc[i%3]); }
+      group.add(rockI); disposables.push(rockI.geometry,rockI.material);
+      const pilI=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32,0.55,26,6),new THREE.MeshBasicMaterial({color:0x9fe4ff,transparent:true,opacity:0.34,depthWrite:false}),12);
+      for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; d4.position.set(Math.cos(a)*44,13,Math.sin(a)*44); d4.rotation.set(0,0,0); d4.scale.set(1,1,1); d4.updateMatrix(); pilI.setMatrixAt(i,d4.matrix); }
+      group.add(pilI); disposables.push(pilI.geometry,pilI.material); }
     // 육각 결계 느낌의 얇은 파란 고리 장식(중앙)
     for(const [r,c,o] of [[18,0x57b6ff,0.5],[24,0x8a5cff,0.35]]){ const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+0.45,6),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,depthWrite:false})); ring.rotation.x=-Math.PI/2; ring.rotation.z=Math.PI/6; ring.position.y=0.09; group.add(ring); }
   }

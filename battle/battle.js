@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.81';
-import { createVoice } from './voice.js?v=2026.12.19.81';
-import { createVfx } from './vfx.js?v=2026.12.19.81';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.81';
-import { createHands } from './gesture.js?v=2026.12.19.81';
-import { Sfx } from './audio.js?v=2026.12.19.81';
-import { createCompass } from './radar.js?v=2026.12.19.81';
-import { createAtmos } from './atmos.js?v=2026.12.19.81';
-import { createWeaveHands } from './weave.js?v=2026.12.19.81';
-import { createNoTouch } from './notouch.js?v=2026.12.19.81';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.81';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.81';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.81';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.81';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.81';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.82';
+import { createVoice } from './voice.js?v=2026.12.19.82';
+import { createVfx } from './vfx.js?v=2026.12.19.82';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.82';
+import { createHands } from './gesture.js?v=2026.12.19.82';
+import { Sfx } from './audio.js?v=2026.12.19.82';
+import { createCompass } from './radar.js?v=2026.12.19.82';
+import { createAtmos } from './atmos.js?v=2026.12.19.82';
+import { createWeaveHands } from './weave.js?v=2026.12.19.82';
+import { createNoTouch } from './notouch.js?v=2026.12.19.82';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.82';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.82';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.82';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.82';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.82';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -735,7 +735,7 @@ export const PLAYER_COL = [0xffd34d, 0xff8fb8, 0x7fd0ff, 0x8fe08a, 0xb99cff, 0xf
 const findHold = { at: 0, raf: 0, down: null, up: null };
 /* ✨ 통합 스킬 슬롯의 길게 누르기 상태 */
 const skillHold = { t0: 0, pid: null, open: false, timer: 0, hover: -1 };
-function foeName() { return netOn() ? (B.net.peerNick || '친구') : B.skyClash ? `하늘 격돌 ${CLASS_LABEL[B.enemyCls]}` : (B.practice?`AI ${CLASS_LABEL[B.enemyCls]}`:`${B.stage||1}단계 ${stageForm().name}`); }
+function foeName() { return netOn() ? (B.net.peerNick || '친구') : B.skyClash ? `1대1 하늘 ${CLASS_LABEL[B.enemyCls]}` : (B.practice?`AI ${CLASS_LABEL[B.enemyCls]}`:`${B.stage||1}단계 ${stageForm().name}`); }
 function foeIcon() { return netOn() ? '👥' : '🤖'; }
 function netOn() { return !!(B.net && !B.net.fallback); }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -2370,6 +2370,7 @@ function castTenSkill(key, from = 'ten', chargeLv = null) { if(key==='shadow' &&
   if (B.vfx) { const _c = csk ? csk.glow : 0xff8a2a, _pp = B.player.pos.clone().setY(B.player.air + 0.08);
     B.vfx.ring(_pp, _c, 2.6, 0.55); B.vfx.ring(_pp.clone().setY(B.player.air + 0.55), _c, 1.7, 0.45);
     B.vfx.ring(cp.clone().setY(cp.y + 0.1), _c, 3.2, 0.5); B.vfx.burst(cp.clone().setY(cp.y + 1), _c, B.lite ? 8 : 16, 0.7); }
+  kiGroundBombs(cp.clone().setY(Math.max(0, cp.y)), csk);   // v82 기모아 번호스킬 대지 폭탄
   const _tenFn = { shadow: castShadow, barrier: castBarrier, voidgrip: castVoidGrip, kon: castKon, sinkhole: castSinkhole, bigslash: castBigSlash, aptdrop: castAptDrop, tidal: castTidal, domain: castDomainUlt }[key];
   if (_tenFn || key === 'runebeam' || key === 'firewave' || key === 'terra') {
     const ok = _tenFn ? _tenFn(from) : castExtra(key, from);
@@ -2656,7 +2657,8 @@ export async function open(opts = {}) {
   // 손 조작 자동 시작 상태를 매 판 새로 (이전 판의 '껐음·건너뜀'을 끌고 오지 않게)
   B.handAutoDone = false; B.handSkip = false; B.camNote = null; B.camQuiet = false;
   if (B.handRetryFn) { try { el('mb').removeEventListener('pointerdown', B.handRetryFn, true); } catch (e) { } B.handRetryFn = null; B.handRetry = false; }
-  B.practice = !!opts.practice; B.skyClash = !!opts.sky; B.story = opts.story||0; B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
+  B.practice = !!opts.practice; B.story = opts.story||0; B.unified = !B.practice && !B.story; B.skyClash = !!opts.sky || B.unified;   // v82 1대1+하늘 합침: 한 맵·한 카메라·한 규칙(무거움/중복 제거)
+  B.stage = 1; B.stageDmg = 1; B.stageDecor = null;
   B.voidCd = 0; B.konCd = 0; B.sinkCd = 0; B.slashCd = 0;
   B.cls = ['mage', 'archer', 'warrior'].includes(opts.cls) ? opts.cls : 'mage';
   B.net = opts.net && opts.net.match ? { ...opts.net, fallback: false, ch: null, started: false, rxAt: 0, sendT: 0, hiT: 0, tgt: null, sent: {} } : null;
@@ -2890,7 +2892,7 @@ export async function open(opts = {}) {
   el('mb-handcard').innerHTML = '<b>✋ 손 조작 꺼짐</b><span>버튼으로도 다 돼요 · 손 기술은 🖐️ 가이드에 있어요</span>';
   el('mb-face').classList.add('hide');
   if (B.net) safe('net', netConnect);
-  toast(B.skyClash ? '☁️ 하늘 격돌 — “1번”=선택, “1번 스킬”=발동, 대시 위 공격 버튼 길게=차징! 결계·슬로우는 음성 바로' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
+  toast(B.skyClash ? '☁️ 1대1 하늘 마법대결 — 땅에서 시작해 날아오르고, 오른손 시선·하얀 영점(빨개지면 명중↑), 기 모아 공격하면 주변 대지 폭탄!' : B.practice ? '🎯 기술 연습장 — 🌑5 🦊6 🕳️7 🗡️8키 · 음성 “싱크홀·베기”' : `⚔️ ${CLASS_EM[B.cls]} ${CLASS_LABEL[B.cls]} vs ${foeIcon()} ${foeName()} — 양쪽이 각자 집에 숨어서 시작해요! 적 건물 ${B.buildings.filter((b) => b.side === 'enemy').length}채를 부수거나 적을 쓰러뜨리세요`, 3400);
   B.last = performance.now();
   B.loopGen = (B.loopGen || 0) + 1; loop(B.last, B.loopGen);
   // 🖐️ 손 조작은 기본 켜짐 — 배틀이 자리 잡은 뒤 너무 이르지 않게(0.45초) 알아서 켜고,
@@ -3275,7 +3277,7 @@ function stepKi(dt) {
   const g = P.alive && !B.over && !tired && (B.gatherBtn || B.gatherKey || B.handGather || B.noTouchGather);
   P.gather = !!g;
   const before = P.ki;
-  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive + (B.skyClash ? 6 : 0)) * dt);   // v55 자연 회복 + 기 모으기
+  P.ki = Math.min(KI.max, P.ki + (g ? KI.gather : KI.passive + (B.skyClash ? 6 : 0)) * dt); if (g && P.ki > before) B.gatheredKi = Math.min(100, (B.gatheredKi || 0) + (P.ki - before));   // v82 기모은 양 기록→공격 시 대지 폭탄
   if (P.ki !== before) B.hudDirty = true;
   if (before < KI.max - 0.5 && P.ki >= KI.max - 0.5) armKiCombo(true);
   if (g && P.ki < KI.max) {
@@ -4002,7 +4004,7 @@ function basicAttack(power = 0.3, src = 'button', depth = 0, who = 'player', aim
     B.basicCd = BASIC.cd;
     B.lastBasic = { power: +pw.toFixed(2), dmg: sk.dmg, depth: +dpt.toFixed(2), reach: +reach.toFixed(2), dist: Math.round(dist), src, t: Math.round(B.time) };
   }
-  P.castT = 0.18; if (isP) skyLink('zap');
+  P.castT = 0.18; if (isP) { skyLink('zap'); kiGroundBombs(aim, sk); }   // v82 기모아 기본공격도 대지 폭탄
   B.vfx.castRing(P.pos.clone(), isP ? 0x7fd0ff : 0xff2038);
   Sfx.cast('thunder');
   if (isP) { buzz(HAPTIC.cast); el('mb-basic')?.classList.remove('tap'); void el('mb-basic')?.offsetWidth; el('mb-basic')?.classList.add('tap'); }
@@ -4442,6 +4444,22 @@ function earthExplosion(pos, sk, power = 1) {
   if (B.vfx) { B.vfx.explosion(g.clone().setY(0.6), sk && sk.key === 'frost' ? 0x9fe4ff : 0xff4a1a, 1.1 * pw); B.vfx.ring(g, 0xff6a1a, 5 + 4 * pw, 0.7); B.vfx.debris(g.clone().setY(0.8), 0x8a6a4a, Math.round(12 * pw)); }
   shake(0.4 * pw);
 }
+function kiGroundBombs(aim, sk) {
+  // 💣 v82 기모아 공격: 모은 기 20 이상(또는 풀기)이면 조준 주변 땅에서 폭탄이 연달아 터져요
+  const g = B.gatheredKi || 0, full = B.player && B.player.ki >= 99;
+  if (g < 20 && !full) return false;
+  const pw = clamp(0.55 + g / 90, 0.7, 1.6), n = B.lite ? 5 : 8;
+  B.gatheredKi = 0;
+  dmgText(aim.clone().add(V(0, 2.6, 0)), '💣 기모아 대지 폭탄!', '#ffb066', true);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + Math.random() * 0.5, r = 2.2 + (i % 3) * 2.1;
+    const p = V(aim.x + Math.cos(a) * r, 0.2, aim.z + Math.sin(a) * r);
+    if (B.vfx) B.vfx.ring(p.clone().setY(0.12), 0xff6a1a, 1.6, 0.5);   // 터지기 전 예고 링
+    later(0.12 + i * 0.09, () => { earthExplosion(p, sk || { key: 'fire', splash: 3, dmg: 26, bld: 0.7 }, pw); if (sk) blastAt(p.clone().setY(0.4), { ...sk, splash: 3.2, dmg: Math.round((sk.dmg || 26) * 0.45) }, pw * 0.8, true); Sfx.boom && Sfx.boom(); });
+  }
+  buzz(HAPTIC.heavy); shake(0.5 * pw);
+  return true;
+}
 function castSkill(who, sk, power, tgt, o = {}) {
   if (who === 'player') counterIncoming(); // 슬로우 중 스킬 = 날아오는 공격 파괴
   // 🎬 v63 영상 분석: 공격 순간 1초 안 되는 슬로우로 필살기처럼 — 강한 스킬만, 2.5초에 한 번, 세상만 느리고 나는 덜 느려요
@@ -4479,6 +4497,7 @@ function castSkill(who, sk, power, tgt, o = {}) {
   B.vfx.castRing(u.pos.clone().setY(u.air), isP ? sk.col : 0xff2038);
   if (B.vfx.cleanFx) { B.vfx.cleanFx(u.pos.clone().setY(u.air), isP ? sk.glow : 0xb80f2e, 0, clamp(0.9 + (sk.dmg || 20) / 70, 1, 1.7)); B.vfx.cleanFx(aim.clone().setY(Math.max(0, (tgt.u ? tgt.u.air : 0))), isP ? 0xff8f8f : 0x7fd0ff, 1, clamp(0.8 + (sk.splash || 2) / 4, 0.9, 1.6)); } // 내 주변+상대 주변 마법진
   if (B.vfx.handBeam && ['projectile','volley','pierce','wave','bolt','meteor','rain'].includes(sk.kind)) B.vfx.handBeam(from, aim, tint, { radius: sk.kind === 'pierce' ? 0.26 : 0.2, dur: 0.75, maxLen: from.distanceTo(aim) + 6, solid: true }); // v74 궤적이 상대까지 닿음
+  if (isP) kiGroundBombs(aim, sk);   // v82 기모아 공격 대지 폭탄
   if (isP) { B.vfx.ring(aim.clone().setY(Math.max(0.1, aim.y - 1)), 0xff6a1a, 1.7, 0.55); dmgText(from.clone().add(V(0, 1.5, 0)), `▶ ${sk.kr} 발사!`, '#ffb066', true); } // v74 발사 표시   // ✋ 손→상대 빔 트레일
   if (!isP && B.vfx.focusLines) B.vfx.focusLines(u.pos.clone().add(V(0, 1.4 + u.air, 0)), 0xff3b4e, 3.6, 0.4);   // 적 시전도 화려하게, 붉은색 구분
   if (isP) B.fovKick = Math.max(B.fovKick || 0, clamp((sk.dmg || 20) / 90, 0.15, 0.8));   // 🎥 시전 FOV 킥
@@ -6354,7 +6373,7 @@ function step(dt) {
     const _cd = B.camera.position.distanceTo(camPos);
     if (_cd > (B.skyClash ? 14 : 28)) B.camera.position.copy(camPos);   // v73 하늘 급상승(34m/s)에도 뒤처지지 않게
     else B.camera.position.lerp(camPos, Math.min(1, dt * (B.skyClash ? 16 + Math.min(14, _cd * 2.5) : 7 + Math.min(10, _cd * 1.6))));
-    B.camera.lookAt(tpLook);
+    if (!B.lookSm) B.lookSm = tpLook.clone(); B.lookSm.lerp(tpLook, Math.min(1, dt * 18)); B.camera.lookAt(B.lookSm);   // v82 시선 부드럽게
   } else if (fpK > 0.98) {
     // 순수 1인칭 — 눈이 곧 카메라예요
     const cpos = fpHead.clone();
