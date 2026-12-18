@@ -389,7 +389,7 @@ function setTrack(name) {   // 'field'(준 곡 sky) | 'battle'(준 곡 battle) |
   clearTimeout(MUS.swap);
   if (!name) { if (MUS.el) MUS.el.pause(); return; }
   MUS.swap = setTimeout(() => {
-    import('./battle/bgm-data.js?v=2026.12.19.77').then((m) => {
+    import('./battle/bgm-data.js?v=2026.12.19.78').then((m) => {
       if (MUS.cur !== name) return;
       const bin = atob(name === 'battle' ? m.BGM_BATTLE : m.BGM_SKY);
       const bytes = new Uint8Array(bin.length);
@@ -3814,7 +3814,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.19.77');
+      const mod = await import('./battle/voice.js?v=2026.12.19.78');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4057,7 +4057,7 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.19.77');
+      const mod = await import('./battle/gesture.js?v=2026.12.19.78');
       advHands = mod.createHands({
         onLoad: slot => advIntents.push({ k:'load', slot }),
         onCharge: slot => { advLoaded = slot; updAdvSkills(); },
@@ -5991,7 +5991,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.19.77';
+const APP_VERSION = '2026.12.19.78';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
@@ -7319,4 +7319,30 @@ function hsInvitePrompt(p) {
   const b = document.getElementById(id);
   if (b) b.onclick = () => { if (id === 'bPauseHide') closePause(); openHideSeek(false); };
 });
+/* 🖐️ 손 파괴: 별도 칸(smash/)이라 메인 로딩에 영향 없이 열 때만 받아요 */
+let smashFrame = null, smashFreeze0 = false, smashModal0 = false;
+function openSmash() {
+  if (smashFrame) return;
+  if (DUEL.open) closeDuel();
+  saveProfile();
+  smashFreeze0 = freeze; smashModal0 = modalOpen; freeze = true; modalOpen = true;
+  try { setTrack(null); } catch (e) {}
+  const f = document.createElement('iframe');
+  f.id = 'smashFrame'; f.title = '손 파괴';
+  f.src = 'smash/index.html?v=' + APP_VERSION;
+  f.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:96;background:#9fd7ea';
+  document.body.appendChild(f); smashFrame = f;
+}
+function closeSmash() {
+  if (!smashFrame) return;
+  smashFrame.remove(); smashFrame = null;
+  freeze = smashFreeze0; modalOpen = smashModal0;
+  last = performance.now();
+  try { if (running) setTrack('field'); } catch (e) {}
+}
+window.addEventListener('message', (e) => {
+  if (!smashFrame || e.source !== smashFrame.contentWindow || !e.data || typeof e.data !== 'object') return;
+  if (e.data.type === 'smash-close') closeSmash();
+});
+{ const b = document.getElementById('bSmash'); if (b) b.onclick = openSmash; }
 setInterval(hsPayGems, 4000);
