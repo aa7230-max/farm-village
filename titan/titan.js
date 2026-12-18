@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.18.67';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.67';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.67';
-import { createVfx } from '../battle/vfx.js?v=2026.12.18.67';
-import { Sfx } from '../battle/audio.js?v=2026.12.18.67';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.67';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.67';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.67';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.67';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.67';
+import { createHands } from '../battle/gesture.js?v=2026.12.18.68';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.18.68';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.18.68';
+import { createVfx } from '../battle/vfx.js?v=2026.12.18.68';
+import { Sfx } from '../battle/audio.js?v=2026.12.18.68';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.18.68';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.18.68';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.18.68';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.18.68';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.18.68';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -2268,10 +2268,10 @@ async function toggleVoice() {
   recognition.onresult = (e) => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const cands = [...e.results[i]].map((r) => ({ text: r.transcript, confidence: r.confidence || 0 }));
-      voiceCommand(cands, e.results[i].isFinal); // 후보 5개 동시 점수화 + 부분 인식 조기 실행
+      recognition._heard = true; voiceCommand(cands, e.results[i].isFinal); // 후보 5개 동시 점수화 + 부분 인식 조기 실행
     }
   };
-  recognition.onend = () => { if (voiceOn) { const w = recognition._wait || 120; recognition._wait = Math.min(700, w * 1.5 + 40); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // v67 음성 계속 켜기: 바로 재시작
+  recognition.onend = () => { if (voiceOn) { const w = recognition._heard ? 150 : (recognition._wait || 400); recognition._heard = false; recognition._wait = Math.min(3200, (recognition._wait || 400) * 1.9 + 250); setTimeout(() => { if (voiceOn) try { recognition.start(); } catch (e) {} }, w); } }; // v68 조용하면 간격 늘려 띠롱 줄이기
   recognition.onerror = (e) => { if (e.error === 'not-allowed') { voiceOn = false; btn.classList.remove('on'); toast('마이크 권한이 꺼져 있어요'); } };
   voiceOn = true; btn.classList.add('on'); try { Sfx.setMicDuck(true); } catch (e) {} recognition.start();
   toast('음성 켜짐 · “슬로우 / 결계·1번~13번 / 영역전개 / 와이어 / 베기”');

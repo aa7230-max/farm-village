@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.67';
-import { createVoice } from './voice.js?v=2026.12.18.67';
-import { createVfx } from './vfx.js?v=2026.12.18.67';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.67';
-import { createHands } from './gesture.js?v=2026.12.18.67';
-import { Sfx } from './audio.js?v=2026.12.18.67';
-import { createCompass } from './radar.js?v=2026.12.18.67';
-import { createAtmos } from './atmos.js?v=2026.12.18.67';
-import { createWeaveHands } from './weave.js?v=2026.12.18.67';
-import { createNoTouch } from './notouch.js?v=2026.12.18.67';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.67';
-import { createLineFoe } from './linefoe.js?v=2026.12.18.67';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.67';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.67';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.67';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.18.68';
+import { createVoice } from './voice.js?v=2026.12.18.68';
+import { createVfx } from './vfx.js?v=2026.12.18.68';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.18.68';
+import { createHands } from './gesture.js?v=2026.12.18.68';
+import { Sfx } from './audio.js?v=2026.12.18.68';
+import { createCompass } from './radar.js?v=2026.12.18.68';
+import { createAtmos } from './atmos.js?v=2026.12.18.68';
+import { createWeaveHands } from './weave.js?v=2026.12.18.68';
+import { createNoTouch } from './notouch.js?v=2026.12.18.68';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.18.68';
+import { createLineFoe } from './linefoe.js?v=2026.12.18.68';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.18.68';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.18.68';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.18.68';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -2217,7 +2217,7 @@ function skyLink(key) {
 function paintSlowBtn() { const b = el('mb-slow'); if (!b) return; const now = performance.now(); const cd = Math.max(0, (B.slowCdUntil || 0) - now) / 1000; b.classList.toggle('on', battleSlowOn()); b.classList.toggle('off', !battleSlowOn() && cd > 0.02); const c = b.querySelector('.cd'); if (c) c.textContent = !battleSlowOn() && cd > 0.02 ? cd.toFixed(1) : ''; }
 function incomingBig() {
   if (!B.player) return null;
-  let best = null, bd = 34;
+  let best = null, bd = battleSlowOn() ? 46 : 34;   // v68 슬로우 중 상쇄 범위 확대
   for (const p of B.projectiles) {
     if (p.owner !== 'bot' || p.dead || !p.core) continue;
     const d = p.core.position.distanceTo(B.player.pos.clone().setY(B.player.air + 1));
@@ -2276,7 +2276,7 @@ function voiceSkill(key, text) {
 /* 🎯 음성 전투 규칙 — 앞에 대상이 있으면 초점 명중, 없어도 바라보는 쪽으로 나가요.
    · 상대가 안 보이거나 거리 밖이면 정면 지점으로 발동해요(자동 명중만 없음).
    · 거리 안이면 자동 명중 조준으로 나가요.
-   · 발동 지연(0.45초) 동안 상대가 대쉬하면 회피 판정 — 빗나간 자리에만 연출이 남아요.
+   · v68 즉시 발동 — 상대가 대쉬하면 데미지만 피하고 스킬 애니메이션은 끝까지 나와요.
    · 연습장은 정면 초점 건물 기준이에요. */
 function voiceFocusCast(key) {
   if (key === 'dash') { dash('player'); toast('💨 대쉬!', 700); return true; }
@@ -2302,25 +2302,13 @@ function voiceFocusCast(key) {
   }
   B.lockId = 'bot';
   const snap = E.pos.clone();
-  let dodged = false;
-  toast(`🎯 초점 명중 예정 — ${ten ? skillNameLabel(ten) : key}! (상대가 대쉬하면 피해요)`, 1000);
-  B.vfx.ring(snap.clone().setY(0.15), 0xffe28a, 2.2, 0.45);
-  const iv = setInterval(() => {
-    if (!B.open) { clearInterval(iv); return; }
-    if (E.dash || E.pos.distanceTo(snap) > 3.5) dodged = true;
-  }, 50);
-  setTimeout(() => {
-    clearInterval(iv);
-    if (!B.open || B.over || B.paused || !E.alive) return;
-    if (dodged || E.dash || E.pos.distanceTo(snap) > 4.5) {
-      toast('💨 상대가 대쉬로 피했어요!', 1300);
-      dmgText(snap.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true);
-      B.vfx.burst(snap.clone().add(V(0, 1, 0)), sk.col || 0xffffff, 18, 0.8);
-      return;
-    }
-    castTenSkill(key, 'voice');   // 거리 안·초점 유지 = 자동 명중 조준
-  }, 450);
-  return true;
+  // v68 상대가 대시로 피하더라도 스킬 애니메이션은 끝까지 나와요 — 즉시 발동하고,
+  // 투사체·폭발은 처음 조준한 자리로 날아가 대시한 상대는 데미지만 피해요(스킬 취소 없음).
+  toast(`🎯 ${ten ? skillNameLabel(ten) : key}!`, 900);
+  B.vfx.ring(snap.clone().setY(0.15), 0xff8a2a, 2.2, 0.45);
+  const ok = castTenSkill(key, 'voice');
+  if (ok) setTimeout(() => { if (B.open && E.alive && (E.dash || E.pos.distanceTo(snap) > 4.5)) dmgText(snap.clone().add(V(0, 2.1, 0)), '회피!', '#dff6ff', true); }, 650);
+  return ok;
 }
 
 /* 🔟 핵심 스킬 10종 — 번호 음성 중심, 탭 발동. 연습장 쿨타임 없음. */
@@ -2473,7 +2461,7 @@ function castExtra(key, from = 'button') {
       if (B.vfx.cleanFx) B.vfx.cleanFx(from.clone().setY(B.player.air), 0x8a5cff, 2, 2.0, 'runebeam');
       for (let i = 0; i < 3; i++) later(i * 0.28, () => {
         if (!B.open || B.over || !B.player.alive) return;
-        const a2 = B.enemy && B.enemy.alive ? B.enemy.pos.clone().add(V(0, B.enemy.air + 1, 0)) : aim.clone();
+        const a2 = aim.clone();   // v68 처음 조준한 자리로 끝까지 — 대시하면 데미지만 회피
         fly('player', beamSk, from.clone(), a2, (pos) => { B.vfx.explosion(pos, i === 2 ? 0x8a5cff : 0xff8a2a, i === 2 ? 2.0 : 1.25); if (i === 2) blastAt(pos.clone().setY(0), sk, 0.95); else blastAt(pos.clone().setY(0), sk, 0.28); }, { style: 'beam', speed: 52, hitR: 2.1, curve: 0 });
       });
     });
@@ -6139,7 +6127,7 @@ function step(dt) {
   for (let i = B.projectiles.length - 1; i >= 0; i--) for (let j = i - 1; j >= 0; j--) {
     const a = B.projectiles[i], c = B.projectiles[j];
     if (!a || !c || !a.core || !c.core || !a.owner || !c.owner || a.owner === c.owner) continue;
-    const clashR = battleSlowOn() ? 3.4 : ((a.sk && a.sk.key === 'runebeam') || (c.sk && c.sk.key === 'runebeam') ? 3.2 : 2.6);
+    const clashR = battleSlowOn() ? 4.2 : ((a.sk && a.sk.key === 'runebeam') || (c.sk && c.sk.key === 'runebeam') ? 3.2 : 2.6);
     if (a.core.position.distanceTo(c.core.position) < clashR) {
       const mid = a.core.position.clone().add(c.core.position).multiplyScalar(0.5);
       if (B.vfx) { B.vfx.explosion(mid, 0xff8a2a, 1.15); B.vfx.ring(mid.clone().setY(Math.max(0.1, mid.y - 0.5)), 0x8a5cff, 4.2, 0.55); }
@@ -6226,7 +6214,7 @@ function step(dt) {
   const fpHead = eye.clone().addScaledVector(V(fwd.x, 0, fwd.z).normalize(), 0.3);
   // 🎥 3인칭: 위에서 내려다볼수록 목표점을 나에게 가까이 당겨 나를 화면 가운데에 둡니다
   const fwdOff = 6.5 * (1 - 0.62 * clamp(pitch, 0, 1.3) / 1.3);
-  const tpLook = look.clone().addScaledVector(toward, fwdOff * (B.skyClash ? 0.35 : 1)).setY(0.85 + P.air * (0.85 + 0.17 * (B.skyHi || 0)) + clamp((tgtAir - P.air) * 0.45, B.skyClash ? -4 : -14, B.skyClash ? 4 : 14) + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4));   // 🪐 고고도 지평선 시선
+  const tpLook = look.clone().add(B.skyClash && B.enemy && B.enemy.alive ? B.enemy.pos.clone().sub(look).multiplyScalar(0.16).setY(0) : V(0,0,0)).addScaledVector(toward, fwdOff * (B.skyClash ? 0.35 : 1)).setY(0.85 + P.air * (0.85 + 0.17 * (B.skyHi || 0)) + clamp((tgtAir - P.air) * 0.45, B.skyClash ? -4 : -14, B.skyClash ? 4 : 14) + (pitch < 0 ? -pitch * 10.5 : -pitch * 1.4));   // 🪐 고고도 지평선 시선
   const fpLook = fpHead.clone().addScaledVector(fwd, 10);
   if (fpK < 0.02) {
     // 순수 3인칭 — 벽에 끼지 않게 밀어내고 부드럽게 따라가요
@@ -6236,7 +6224,10 @@ function step(dt) {
       camPos.x += (Math.random() - 0.5) * B.shake * 0.45;
       camPos.y += (Math.random() - 0.5) * B.shake * 0.3;
     }
-    B.camera.position.lerp(camPos, Math.min(1, dt * 7));
+    camPos.y = Math.max(1.15, camPos.y);   // v68 카메라 땅 밑으로 안 들어감
+    const _cd = B.camera.position.distanceTo(camPos);
+    if (_cd > 28) B.camera.position.copy(camPos);   // v68 순간이동·급상승 뒤 시점 튐 방지(스냅)
+    else B.camera.position.lerp(camPos, Math.min(1, dt * (7 + Math.min(10, _cd * 1.6))));   // v68 멀수록 빨리 따라잡아 캐릭터가 화면 밖으로 안 밀림
     B.camera.lookAt(tpLook);
   } else if (fpK > 0.98) {
     // 순수 1인칭 — 눈이 곧 카메라예요
