@@ -1,16 +1,16 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.19.78';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.78';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.78';
-import { createVfx } from '../battle/vfx.js?v=2026.12.19.78';
-import { Sfx } from '../battle/audio.js?v=2026.12.19.78';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.78';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.78';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.78';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.78';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.78';
+import { createHands } from '../battle/gesture.js?v=2026.12.19.79';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.79';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.79';
+import { createVfx } from '../battle/vfx.js?v=2026.12.19.79';
+import { Sfx } from '../battle/audio.js?v=2026.12.19.79';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.79';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.79';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.79';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.79';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.79';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
@@ -815,10 +815,9 @@ $('game').addEventListener('pointerdown', (e) => { camPointer = e.pointerId; cam
 addEventListener('pointermove', (e) => {
   if (e.pointerId !== camPointer || !camLast) return;
   const dx = e.clientX - camLast.x, dy = e.clientY - camLast.y;
-  if (camStart && camStart.aim) {   // v77 오른쪽 드래그=십자선+시선, 왼쪽=카메라
-    titanAimRet.tx = clamp(titanAimRet.tx + dx / Math.max(180, innerWidth * .42), -.82, .82);
-    titanAimRet.ty = clamp(titanAimRet.ty + dy / Math.max(180, innerHeight * .42), -.8, .72);
-    S.camYaw -= dx * .0022; S.camPitch = clamp(S.camPitch - dy * .0032, -1.28, 1.5);
+  if (camStart && camStart.aim) {   // v79 오른손 자유 시선전환, 하얀 점 중간 고정·영점 들어오면 빨강
+    titanAimRet.tx = 0; titanAimRet.ty = 0;
+    S.camYaw -= dx * .0068; S.camPitch = clamp(S.camPitch - dy * .0058, -1.28, 1.5);
   } else {
     S.camYaw -= dx * .006;
     S.camPitch = clamp(S.camPitch - dy * .0052, -1.28, 1.5);
@@ -859,8 +858,11 @@ function holdButton(id, down, up) {
 $('wireBtn').addEventListener('click', toggleWire);
 $('slashBtn').addEventListener('click', slash);
 $('dashBtn').addEventListener('click', dash);
-function playerJump(){ if(!S.running||S.over) return; const gy=groundHeight(S.pos); if(S.pos.y<=gy+0.4){ S.vel.y=13.5; vibrate(18); burst(S.pos.clone().add(V3(0,.2,0)),0xffffff,10,3,.4,1.2);} }
-$('jumpBtn')?.addEventListener('click', playerJump);
+let jumpBufferUntil = 0;
+function playerJump(){ if(!S.running||S.over) return; jumpBufferUntil = performance.now() + 220;
+  const gy=groundHeight(S.pos);
+  if(S.pos.y<=gy+1.25 && S.vel.y<=2.5 && !S.wire && !S.flyTarget){ jumpBufferUntil=0; S.pos.y=Math.max(S.pos.y,gy); S.vel.y=15.5; vibrate(18); burst(S.pos.clone().add(V3(0,.2,0)),0xffffff,12,3,.4,1.2);} }
+$('jumpBtn')?.addEventListener('pointerdown', (e)=>{ e.preventDefault(); e.stopPropagation(); playerJump(); });   // v79 click이 씹혀도 바로 점프
 holdButton('runBtn',()=>{S.runHeld=true;},()=>{S.runHeld=false;}); // v69 꾹 누르면 달리기
 $('slowBtn')?.addEventListener('click', () => toggleSlow());
 $('tapFlyBtn').addEventListener('click', () => setTapMode('fly'));
@@ -1406,6 +1408,7 @@ function castSkill(n, chargeLv = null, aimPoint = null) { if(n===18 && !((JSON.p
   const ground = point.clone(); ground.y = Math.max(0, groundHeight(point));
   vfx.cleanFx(ground, col, CLEAN_MODE[sk.key] ?? 0, ['kon','aptdrop','tidal','runebeam','firewave','terra'].includes(sk.key) ? 2.6 : ['voidgrip','bigslash'].includes(sk.key) ? 2.1 : 1.6, sk.key);
   vfx.castRing(S.pos.clone().setY(Math.max(.06, S.pos.y)), col);
+  vfx.ring(S.pos.clone().setY(Math.max(.08, S.pos.y)), col, 3.4, .55); vfx.ring(point.clone().setY(Math.max(.1, point.y)), col, 4.2, .5); vfx.burst(point.clone().add(V3(0,1,0)), col, 14, .7);   // v79 하늘 밀도 동기화
   const cl = chargeLv === null ? (isChargeKey(sk.key) ? .3 : 0) : chargeLv;
   const hit = (pt = point, power = 1) => impactSkill(sk, pt.clone ? pt.clone() : point.clone(), col, titan, cl);
   const R = Math.max(6, (def.splash || 6) * 1.15);
@@ -2040,6 +2043,7 @@ function updatePlayer(dt) {
   const gy = groundHeight(S.pos);
   if (S.pos.y <= gy) {
     S.pos.y = gy;
+    if (jumpBufferUntil > performance.now() && !S.wire && !S.flyTarget) { jumpBufferUntil = 0; S.vel.y = 15.5; }   // v79 착지 직전 점프 입력 버퍼
     if (S.vel.y < -18) { S.hp = Math.max(0, S.hp - Math.round((-S.vel.y - 18) * .7)); toast('높은 곳에서 떨어졌어요'); updateHud(); if (S.hp <= 0) endGame(false); }
     S.vel.y = Math.max(0, S.vel.y);
     S.gas = 100;
