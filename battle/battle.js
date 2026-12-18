@@ -6,21 +6,21 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.80';
-import { createVoice } from './voice.js?v=2026.12.19.80';
-import { createVfx } from './vfx.js?v=2026.12.19.80';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.80';
-import { createHands } from './gesture.js?v=2026.12.19.80';
-import { Sfx } from './audio.js?v=2026.12.19.80';
-import { createCompass } from './radar.js?v=2026.12.19.80';
-import { createAtmos } from './atmos.js?v=2026.12.19.80';
-import { createWeaveHands } from './weave.js?v=2026.12.19.80';
-import { createNoTouch } from './notouch.js?v=2026.12.19.80';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.80';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.80';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.80';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.80';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.80';   // 🪐 광활 하늘·행성·지면 곡률
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.81';
+import { createVoice } from './voice.js?v=2026.12.19.81';
+import { createVfx } from './vfx.js?v=2026.12.19.81';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.81';
+import { createHands } from './gesture.js?v=2026.12.19.81';
+import { Sfx } from './audio.js?v=2026.12.19.81';
+import { createCompass } from './radar.js?v=2026.12.19.81';
+import { createAtmos } from './atmos.js?v=2026.12.19.81';
+import { createWeaveHands } from './weave.js?v=2026.12.19.81';
+import { createNoTouch } from './notouch.js?v=2026.12.19.81';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.81';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.81';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.81';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.81';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.81';   // 🪐 광활 하늘·행성·지면 곡률
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -29,23 +29,17 @@ const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
 const GEST_GUIDE = [
-  ['☝️', '손가락 1~5개 = 아래 지정 스킬'],
-  ['✊', '쥐면 차징 · 펴면 발동'],
-  ['🖐️', '→ ✊ 전격(기본 공격)'],
   ['🤙', '새끼 = 십자선 초점 이동 · 빨개지면 명중'],
-  ['👍', '번개 내리꽂기'],
-  ['🤏', '엄지+검지 = 일반 빔'],
-  ['✌️', '브이 후 ✊ 주먹 차징 = 에너지파'],
+  ['🖐️', '오른손 1~5 손모양 = 아래 지정 스킬 장전'],
+  ['✊', '주먹 차징 · 앞으로 밀면 멀리 · 뒤로 당기면 가까이 · 펴면 발동'],
+  ['👍', '엄지 들기 유지 = 하늘날기'],
   ['🤟', '대시 (또는 음성 “대시”)'],
   ['🎙️', '결계·슬로우·번호 스킬은 음성'],
-  ['🤚', '손등·손날(|) = 하강'],
+  ['📏', '손날(|) = 하강'],
   ['👌', '맞대면 기 모으기'],
-  ['📏', '손 앞뒤로 사거리 조절'],
-  ['🙌', '연습장 노터치: 왼손 주먹=이동 · 펴면 정지'],
+  ['🙌', '왼손 주먹=이동 · 펴면 정지'],
   ['🔺', '양손 삼각형=영역전개 · ⭕ 원=결계'],
   ['✖️', 'X=베기 · 🙏 합장=기 · 👐 벌리기=파도'],
-  ['🖐️', '수인: ✌️베기 ✋결계 🤏싱크홀 유지=준비'],
-  ['🫳', '준비 후 밀기·휘두르기·이름 외치기=시전'],
 ];
 const GG_KEY = 'mb-gg-fold-v2';   // 가이드를 접어 뒀는지 기억(기본 = 접힘, 시야 확보)
 const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
@@ -2853,6 +2847,7 @@ export async function open(opts = {}) {
   });
   // 손 시뮬레이션: 결과는 '의도'로만 쌓고, 프레임 시작에 처리해요 (이동 루프와 완전히 분리)
   B.hands = createHands({
+    rightHandSkills: true,
     onLoad: (slot) => B.intents.push({ k: 'load', slot }),
     onCharge: (slot) => B.intents.push({ k: 'charge', slot }),
     onCast: (slot, power, side, depth) => B.intents.push({ k: 'cast', slot, power, depth }),
@@ -3140,12 +3135,12 @@ function flyPress(down, src = 'btn') {
     }
   }
 }
-/* 🤟 날개로 날게 되면 날개 버튼이 반짝 올라와요 */
+/* 👍 엄지 하늘날기면 날개 버튼이 반짝 올라와요 */
 function flyByGesture(src, on) {
   const btn = el('mb-fly'); if (!btn) return;
   if (!on) return;
   btn.classList.remove('gesture'); void btn.offsetWidth; btn.classList.add('gesture');
-  if (src === 'palm') toast('✋ 날개 펼침 — 하늘로!', 800);
+  if (src === 'thumbup') toast('👍 엄지 하늘날기 — 유지하면 떠올라요', 900);
   buzz(6);
 }
 
