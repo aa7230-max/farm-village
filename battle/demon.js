@@ -1,8 +1,8 @@
 /* 🕳️ 검정 구멍 마왕 — 사용자가 준 이미지의 실루엣(외눈·용암 균열 / 해골·촉수)만
    절차 지오메트리로 재해석. 원본 이미지·에셋은 쓰지 않음. 텍스처·모델 0, 공유 재질. */
 export const DEMON_STAGES = {
-  101: { n: 101, name: '용암 외눈 거인', em: '👁️', hpMul: 2.6, scale: 12.8, radius: 19, chestY: 40, height: 82 },   // v86 기존보다 10배
-  102: { n: 102, name: '해골 촉수 마왕', em: '💀', hpMul: 3.4, scale: 14.2, radius: 22, chestY: 38, height: 92 },   // v86 기존보다 10배
+  101: { n: 101, name: '용암 외눈 거인', em: '👁️', hpMul: 2.6, scale: 12.8, radius: 19, chestY: 40, eyeY: 71, height: 82 },   // v86 기존보다 10배
+  102: { n: 102, name: '해골 촉수 마왕', em: '💀', hpMul: 3.4, scale: 14.2, radius: 22, chestY: 38, eyeY: 89, height: 92 },   // v86 기존보다 10배
 };
 export function isDemonStage(n) { return !!DEMON_STAGES[n]; }
 

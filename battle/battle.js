@@ -6,22 +6,22 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.86';
-import { createVoice } from './voice.js?v=2026.12.19.86';
-import { createVfx } from './vfx.js?v=2026.12.19.86';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.86';
-import { createHands } from './gesture.js?v=2026.12.19.86';
-import { Sfx } from './audio.js?v=2026.12.19.86';
-import { createCompass } from './radar.js?v=2026.12.19.86';
-import { createAtmos } from './atmos.js?v=2026.12.19.86';
-import { createWeaveHands } from './weave.js?v=2026.12.19.86';
-import { createNoTouch } from './notouch.js?v=2026.12.19.86';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.86';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.86';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.86';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.86';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.86';   // 🪐 광활 하늘·행성·지면 곡률
-import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.86';   // 🕳️ 검정 구멍 마왕 실루엣
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.87';
+import { createVoice } from './voice.js?v=2026.12.19.87';
+import { createVfx } from './vfx.js?v=2026.12.19.87';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.87';
+import { createHands } from './gesture.js?v=2026.12.19.87';
+import { Sfx } from './audio.js?v=2026.12.19.87';
+import { createCompass } from './radar.js?v=2026.12.19.87';
+import { createAtmos } from './atmos.js?v=2026.12.19.87';
+import { createWeaveHands } from './weave.js?v=2026.12.19.87';
+import { createNoTouch } from './notouch.js?v=2026.12.19.87';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.87';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.87';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.87';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.87';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.87';   // 🪐 광활 하늘·행성·지면 곡률
+import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.87';   // 🕳️ 검정 구멍 마왕 실루엣
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -5059,6 +5059,59 @@ function botDomainUlt(){
   else B.vfx.domainSkull(c,RR,{onBite:onHit,onEnd});
   return true;
 }
+/* 👁️ v87 영상식 보스 패턴: 예고(붉은 링·문구) → 눈빔 / 유성비 / 대지 충격파 순환.
+   체력 절반 아래에선 더 자주·세게. 피할 수 있게 예고 시간을 꼭 줘요. */
+function demonAttack(dt) {
+  const e = B.enemy, P = B.player, info = demonInfo();
+  if (!info || !e.alive || !P.alive || B.over) return;
+  const phase2 = e.hp < e.max * 0.5;
+  if (phase2 && !B.demonPhase2) { B.demonPhase2 = true; toast(`🔥 ${foeName()} 분노! 패턴이 빨라져요!`, 1800); shake(0.7); buzz(HAPTIC.heavy); }
+  B.demonAtkT = (B.demonAtkT ?? 2.2) - dt;
+  if (B.demonAtkT > 0) return;
+  B.demonAtkT = phase2 ? 2.35 : 3.25;
+  const kind = (B.demonPat = ((B.demonPat || 0) + 1) % 3);
+  const eye = e.pos.clone().add(V(0, info.eyeY, 0));
+  const aim = P.pos.clone().add(V(0, 0.9 + P.air, 0));
+  const mul = phase2 ? 1.25 : 1;
+  if (kind === 0) {   // 👁️ 눈빔
+    toast('⚠️ 마왕 눈빔 준비! 옆으로 대시하세요!', 1100);
+    B.vfx.ring(aim.clone().setY(0.12), 0xff2038, 5.2, 0.75);
+    if (B.vfx.focusLines) B.vfx.focusLines(eye, 0xff2038, 7, 0.7);
+    later(0.75, () => { if (!e.alive || B.over) return;
+      const a2 = aim.clone();
+      if (B.vfx.handBeam) B.vfx.handBeam(eye, a2, 0xff2038, { radius: 0.85, dur: 0.55, maxLen: eye.distanceTo(a2) + 8, palm: 4.2, ring: 3.2, rings: 3, coreColor: 0xffe2b0, solid: true });
+      B.vfx.explosion(a2, 0xff5a18, 2.4 * mul); earthExplosion(a2, { key: 'fire', splash: 5.2, dmg: 34, bld: 0.8 }, 1.15 * mul);
+      impact(a2, { key: 'demoneye', kr: '눈빔', dmg: Math.round(34 * mul), splash: 5.2, bld: 0.8 }, 1, 'bot', 1.25);
+      shake(0.65); Sfx.boom && Sfx.boom();
+    });
+  } else if (kind === 1) {   // ☄️ 유성비
+    toast('⚠️ 마왕 유성비! 붉은 원을 피하세요!', 1100);
+    const n = phase2 ? 7 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + Math.random() * 0.7, r = i === 0 ? 0 : 5 + Math.random() * 9;
+      const c = V(P.pos.x + Math.cos(a) * r, 0.15, P.pos.z + Math.sin(a) * r);
+      B.vfx.ring(c.clone().setY(0.12), 0xff2038, 4.4, 0.85 + i * 0.16);
+      later(0.85 + i * 0.16, () => { if (!e.alive || B.over) return;
+        B.vfx.explosion(c.clone().setY(1), 0xff5a18, 1.9 * mul); if (B.vfx.debris) B.vfx.debris(c.clone().setY(0.8), 0x8a6a4a, 14);
+        earthExplosion(c, { key: 'meteor', splash: 4.4, dmg: 22, bld: 0.7 }, 0.9 * mul);
+        impact(c.clone().setY(0.9), { key: 'demonmeteor', kr: '유성비', dmg: Math.round(22 * mul), splash: 4.4, bld: 0.7 }, 1, 'bot', 1);
+        Sfx.boom && Sfx.boom();
+      });
+    }
+  } else {   // 🌍 대지 충격파 (공중이면 회피)
+    toast('⚠️ 마왕 대지 충격파! 날아오르세요!', 1100);
+    B.vfx.ring(e.pos.clone().setY(0.15), 0xff2038, 18, 0.85);
+    B.vfx.ring(e.pos.clone().setY(0.2), 0xff8a2a, 11, 0.85);
+    later(0.85, () => { if (!e.alive || B.over) return;
+      for (const rr of [14, 26, 40]) B.vfx.ring(e.pos.clone().setY(0.18), 0xff5a18, rr, 0.7);
+      earthExplosion(e.pos.clone().add(V(0, 0.2, 0)), { key: 'terra', splash: 12, dmg: 28, bld: 0.6 }, 1.3 * mul);
+      const d = Math.hypot(P.pos.x - e.pos.x, P.pos.z - e.pos.z);
+      if (d < 58 && P.air < 3) { impact(P.pos.clone().add(V(0, 0.9, 0)), { key: 'demonslam', kr: '대지 충격파', dmg: Math.round(28 * mul), splash: 6, bld: 0.4 }, 1, 'bot', 1.3); }
+      else if (d < 58) dmgText(P.pos.clone().add(V(0, 2.6 + P.air, 0)), '🪽 공중 회피!', '#dff6ff', true);
+      shake(0.9); Sfx.boom && Sfx.boom(); buzz(HAPTIC.heavy);
+    });
+  }
+}
 function botThink(dt) {
   const e = B.enemy;
   if (!e.alive) return;
@@ -5215,9 +5268,19 @@ function botThink(dt) {
     return;
   }
   // 💀 AI 영역전개 계획: 2단계부터/체력 낮을 때 기 4칸까지 모았다가 사거리에서 사용 (모으는 동안이 빈틈)
+  if (demonInfo()) { e.gather = false; e.domainPlan = false; demonAttack(dt); return; }   // v87 마왕은 전용 패턴만
   if(!netOn() && !B.practice && (e.domainUsed||0)<2 && e.seen!==false && ((B.stage||1)>=2 || e.hp<e.max*0.45) && e.ki>52 && Math.random()<dt*0.35) e.domainPlan=true;
   if(e.domainPlan && e.ki<99.5 && !e.chg){ e.gather=true; }
   if(e.domainPlan && botDomainUlt()) return;
+  // ⚡ v87 영상식 티키타카: 하늘 상대도 스킬 사이 기본 빔으로 압박해요(예고 링 후 발사)
+  if (B.skyClash && !netOn() && e.seen !== false && B.player.alive) {
+    B.botZapT = (B.botZapT ?? 2.6) - dt;
+    if (B.botZapT <= 0) { B.botZapT = 3.1 + Math.random() * 1.1;
+      const zd = e.pos.distanceTo(B.player.pos);
+      if (zd < 95) { B.vfx.ring(e.pos.clone().setY(e.air + 0.1), 0xff3b4e, 2.2, 0.38);
+        later(0.38, () => { if (e.alive && B.player.alive && !B.over) basicAttack(0.38, 'bot', 0, 'bot'); }); }
+    }
+  }
   if (e.nextCast > 0) return;
   e.nextCast = (B.skyClash ? 1.6 + Math.random() * 1.2 : 2.1 + Math.random() * 1.5) * B.dc.think * Math.max(0.7, 1 - ((B.stage||1)-1) * 0.05);   // v75 상대 공격 빈도 확 낮춤
   if (e.seen === false && Math.random() < 0.7) return;   // 숨어 있는 날 찾는 중엔 허공에 덜 쏘아요
@@ -6349,7 +6412,7 @@ function step(dt) {
   for (let i = B.projectiles.length - 1; i >= 0; i--) for (let j = i - 1; j >= 0; j--) {
     const a = B.projectiles[i], c = B.projectiles[j];
     if (!a || !c || !a.core || !c.core || !a.owner || !c.owner || a.owner === c.owner) continue;
-    const clashR = battleSlowOn() ? 4.8 : ((a.sk && a.sk.key === 'runebeam') || (c.sk && c.sk.key === 'runebeam') ? 4.0 : 3.5);   // v75 부딪힘 판정 넓게
+    const clashR = battleSlowOn() ? 5.4 : (((a.sk && (a.sk.key === 'runebeam' || a.sk.key === 'zap')) || (c.sk && (c.sk.key === 'runebeam' || c.sk.key === 'zap'))) ? 4.6 : 3.5);   // v87 졸트라크·에너지파 빔 상쇄 판정 넓게
     if (a.core.position.distanceTo(c.core.position) < clashR) {
       const mid = a.core.position.clone().add(c.core.position).multiplyScalar(0.5);
       if (B.vfx) {   // v75 서로 부딪혀 깨지는 모션: 양쪽 색 육각 조각 + 파편 + 링
