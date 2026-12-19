@@ -1,10 +1,9 @@
+import { clamp, lerp } from './util.js?v=2026.12.19.90';
 /* 🧶 원소 위빙 1인칭 손 — 뮤즈 졸라맨 흰 손으로 스킬을 빚어요.
    현실적인 손이 아니라 흰 손바닥 + 검은 윤곽 다섯 손가락 + 갈색 코트 소매.
    카메라에 붙는 뷰모델이라 1인칭에서만 보이고, 차징 중 양손이 원소를 감싸 빚다가
    놓으면 밀어내듯 발사해요. 기하·재질은 한 번만 만들어 공유해요(패드 가볍게). */
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
 
 export function createWeaveHands(THREE, camera, scene) {

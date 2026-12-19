@@ -1,3 +1,4 @@
+import { clamp, lerp, el as $ } from '../battle/util.js?v=2026.12.19.90';
 /* 🖐️💥 손 파괴 — 팟게임 별도 칸 (메인 로딩에 영향 없음, 이 페이지를 열 때만 받아요)
    소드월드(우리 코드·MIT) 흡수: village/realms 맵 구성(성벽 마을·거리·풍차·탑·강)을
    절차 생성으로 가볍게 재해석 + skills.js의 "base 효과 + 배율·색 변형" 스킬 표 구조.
@@ -6,9 +7,6 @@
    어두운 연기→이중 충격 링→파편 중력 낙하. 원본 에셋·코드 복제 없음.
    성능: 인스턴싱(건물 몸통/지붕/나무/파편), 파티클 풀 상한, 고정 라이트 1개 재사용,
    새 텍스처·모델 0, DPR·픽셀 예산 캡 + 자동 품질 하향. */
-const $ = (id) => document.getElementById(id);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, t) => a + (b - a) * t;
 let seed = 20261219;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const rr = (a, b) => a + rnd() * (b - a);
@@ -907,7 +905,7 @@ $('camBtn').classList.add('on');
 $('closeBtn').addEventListener('click', () => {
   try { handApi && handApi.stop(); } catch (e) {}
   if (window.parent !== window) parent.postMessage({ type: 'smash-close' }, '*');
-  else location.href = '../?v=2026.12.19.89';
+  else location.href = '../?v=2026.12.19.90';
 });
 $('startBtn').addEventListener('click', () => {
   started = true; audio();
@@ -920,7 +918,7 @@ let handApi = null, handOn = false, lastFistAt = 0;
 $('handBtn').addEventListener('click', async () => {
   try {
     if (!handApi) {
-      const mod = await import('../battle/gesture.js?v=2026.12.19.89');
+      const mod = await import('../battle/gesture.js?v=2026.12.19.90');
       handApi = mod.createHands({
         frameMs: () => 16,
         onLog: (msg) => { $('handState').textContent = msg; },
@@ -1175,7 +1173,7 @@ function animate(nowMs) {
 }
 requestAnimationFrame(animate);
 window.__potState = () => ({
-  mode: 'smash', version: '2026.12.19.89', started, score, wave, combo,
+  mode: 'smash', version: '2026.12.19.90', started, score, wave, combo,
   houses: houses.length, dead: houses.filter((h) => h.dead).length,
   skill: SKILLS[curSkill].key, hand: [handState.pos.x, handState.pos.z], quality,
 });
