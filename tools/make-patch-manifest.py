@@ -51,7 +51,7 @@ def wanted(rel: str) -> bool:
     if rel.startswith("vendor/") and ext not in {".js", ".mjs"}:
         return False
     # assets 는 *.js 만 (그림·모델은 APK 에 그대로). 단 POT GAME 표지 SVG는 핫패치로 교체해요
-    if rel.startswith("assets/") and ext != ".js" and rel not in ("assets/cover/pot-game-cover.svg","assets/icons/icon.svg","assets/icons/maskable.svg","assets/icons/pot-icon-v38.svg","assets/icons/pot-maskable-v38.svg","assets/icons/pot-apple-v38.svg"):
+    if rel.startswith("assets/") and ext != ".js" and rel not in ("assets/cover/pot-game-cover.svg","assets/icons/icon.svg","assets/icons/maskable.svg"):
         return False
     return True
 
