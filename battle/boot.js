@@ -7,18 +7,18 @@
    · index.html?battle=1 로 들어오면 바로 배틀(주소에 cls=가 있으면 준비 창 없이 — 시험용).
    · 팜월드 본체(game.js)는 window.__MB_ON 을 보고 그동안 화면을 그리지 않아요(한 줄 브릿지). */
 
-import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.19.89';
-import { createWeaveHands } from './weave.js?v=2026.12.19.89';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.89';
-import { startPolish, setPolishToast } from './polish.js?v=2026.12.19.89';
-import { openStory } from './story.js?v=2026.12.19.89';
-import { startImpact } from './impact.js?v=2026.12.19.89';
+import { open, close, isOpen, debugState, BattleDebug, PLAYER_COL, getHandMode, setHandMode, getGfx, setGfx, getFpsShow, setFpsShow } from './battle.js?v=2026.12.19.91';
+import { createWeaveHands } from './weave.js?v=2026.12.19.91';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.91';
+import { startPolish, setPolishToast } from './polish.js?v=2026.12.19.91';
+import { openStory } from './story.js?v=2026.12.19.91';
+import { startImpact } from './impact.js?v=2026.12.19.91';
+import { el as $ } from './util.js?v=2026.12.19.91';
 startImpact();   // ⚡ 모험(game.js)도 같은 임팩트 프레임·속도선 공유
 startPolish();
 window.FarmWeave = { createWeaveHands };
 window.FarmLine = { createLineHero, charStyle };   // ✏️ 모험(game.js) 라인 캐릭터 공유   // 🧶 모험(game.js) 1인칭 귀여운 손 빚기 공유
 
-const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const wantBattle = params.get('battle') === '1' || params.get('b') === '1';
 const wantPractice = params.get('practice') === '1';

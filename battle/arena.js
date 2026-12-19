@@ -1,4 +1,5 @@
-import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.89';
+import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.91';
+import { TAU, clamp, rand as rnd } from './util.js?v=2026.12.19.91';
 /* ⚔️ 1:1 마법 배틀 — 투기장 v2 (소드 월드 village.js · arena.js의 '부서지는 블록 건물'을 흡수한 판)
    ────────────────────────────────────────────────────────────────────────
    · 소드 월드처럼 집·풍차·망루·성벽·결계석을 **블록 하나하나**(InstancedMesh)로 쌓아요.
@@ -10,9 +11,6 @@ import { mergedBoxEdges, inkTone, blendHex } from './harmony.js?v=2026.12.19.89'
    · 모바일: 움직이는 블록 수 상한(budget)·그림자 끔·나무/꽃 인스턴스로 그리기 호출을 크게 줄였어요.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-const TAU = Math.PI * 2;
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const rnd = (a, b) => a + Math.random() * (b - a);
 
 /* 🗺️ 필드 확장 배율 — 중앙 광장·건물·엄폐물·소품 좌표를 한 번에 넓혀요(1.45배).
    건물 크기(s)는 그대로 두고 '자리'만 넓혀서 건물 사이 거리·은신·추격 공간이 함께 늘어나요. */

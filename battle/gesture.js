@@ -1,5 +1,6 @@
-import { assignHandSides } from './notouch.js?v=2026.12.19.89';
-import { createSealTracker } from './seal.js?v=2026.12.19.89';
+import { assignHandSides } from './notouch.js?v=2026.12.19.91';
+import { createSealTracker } from './seal.js?v=2026.12.19.91';
+import { clamp, lerp } from './util.js?v=2026.12.19.91';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
@@ -35,8 +36,6 @@ const EXT_W_ON = [0.62, 0.70, 0.64, 0.52];     // 검지·중지·약지·새끼
 const EXT_W_OFF = [0.44, 0.50, 0.45, 0.34];
 const WMIN = [0.42, 0.48, 0.42, 0.30];         // 이보다 짧으면 '접힘'으로 확정
 const HAND_KR = { Right: '오른손', Left: '왼손' };
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lerp = (a, b, t) => a + (b - a) * t;
 const now = () => performance.now();
 const MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
 export const IN_APP = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(navigator.userAgent);
@@ -636,7 +635,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.19.89', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.19.91', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
