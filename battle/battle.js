@@ -6,22 +6,22 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.88';
-import { createVoice } from './voice.js?v=2026.12.19.88';
-import { createVfx } from './vfx.js?v=2026.12.19.88';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.88';
-import { createHands } from './gesture.js?v=2026.12.19.88';
-import { Sfx } from './audio.js?v=2026.12.19.88';
-import { createCompass } from './radar.js?v=2026.12.19.88';
-import { createAtmos } from './atmos.js?v=2026.12.19.88';
-import { createWeaveHands } from './weave.js?v=2026.12.19.88';
-import { createNoTouch } from './notouch.js?v=2026.12.19.88';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.88';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.88';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.88';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.88';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.88';   // 🪐 광활 하늘·행성·지면 곡률
-import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.88';   // 🕳️ 검정 구멍 마왕 실루엣
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.89';
+import { createVoice } from './voice.js?v=2026.12.19.89';
+import { createVfx } from './vfx.js?v=2026.12.19.89';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.89';
+import { createHands } from './gesture.js?v=2026.12.19.89';
+import { Sfx } from './audio.js?v=2026.12.19.89';
+import { createCompass } from './radar.js?v=2026.12.19.89';
+import { createAtmos } from './atmos.js?v=2026.12.19.89';
+import { createWeaveHands } from './weave.js?v=2026.12.19.89';
+import { createNoTouch } from './notouch.js?v=2026.12.19.89';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.89';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.89';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.89';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.89';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.89';   // 🪐 광활 하늘·행성·지면 곡률
+import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.89';   // 🕳️ 검정 구멍 마왕 실루엣
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -30,17 +30,10 @@ const TAU = Math.PI * 2;
 const el = (id) => document.getElementById(id);
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
 const GEST_GUIDE = [
-  ['🤙', '새끼 = 시선전환 · 하얀 점에 상대 들어오면 빨강·명중률↑'],
   ['🖐️', '손가락 1·3·4·5 = 아래 지정 스킬 장전'],
   ['✌️', '브이 유지 = 하늘날기'],
-  ['✊', '주먹 차징 · 앞으로 밀면 멀리 · 뒤로 당기면 가까이 · 펴면 발동'],
-  ['🤟', '대시 (또는 음성 “대시”)'],
-  ['🎙️', '결계·슬로우·번호 스킬은 음성'],
-  ['📏', '손날(|) = 하강'],
-  ['👌', '맞대면 기 모으기'],
-  ['🙌', '왼손 주먹=이동 · 펴면 정지'],
-  ['🔺', '양손 삼각형=영역전개 · ⭕ 원=결계'],
-  ['✖️', 'X=베기 · 🙏 합장=기 · 👐 벌리기=파도'],
+  ['✊', '주먹 차징 · 펴면 발동'],
+  ['🎙️', '결계·슬로우·번호 스킬·대시는 음성·버튼'],
 ];
 const GG_KEY = 'mb-gg-fold-v2';   // 가이드를 접어 뒀는지 기억(기본 = 접힘, 시야 확보)
 const GG_HIDE = 'mb-gg-hidden';   // ✕로 가렸는지 (기본 = 보임)
@@ -2880,7 +2873,7 @@ export async function open(opts = {}) {
     onCam: (kind, msg) => { if (B.camQuiet) { B.camNote = { kind, msg }; return; } showCamHelp(kind, msg); },
     onLog: (m) => { if (m) B.intents.push({ k: 'log', m }); },
     frameMs: () => B.frameMs,
-    noTouch: { enabled: () => true, update: (h, t) => B.noTouch.update(h, t), reset: () => { B.noTouch.reset(); B.noTouchMove = { x: 0, z: 0, vert: 0, active: false }; B.noTouchGather = false; }, state: () => B.noTouch.state() },
+    noTouch: { enabled: () => false, update: (h, t) => B.noTouch.update(h, t), reset: () => { B.noTouch.reset(); B.noTouchMove = { x: 0, z: 0, vert: 0, active: false }; B.noTouchGather = false; }, state: () => B.noTouch.state() },
   });
   B.hands.video(el('mb-video'));
   B.hands.overlay && B.hands.overlay(el('mb-handdraw'));
@@ -3442,7 +3435,7 @@ function drainIntents() {
   for (const it of list) {
     safe('intent', () => {
       if (it.k === 'load') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); B.pressed = fi >= 0 ? fi : it.slot; if (fi >= 0) markArmed(fi); const fsk = TEN_BY_KEY[fk]; if (fsk) toast(`🖐️ 손가락 ${it.slot + 1}개 = ${skillNameLabel(fsk)} ${fsk.em} 장전 · ✊ 쥐고 펴면 발동`, 1100); }
-      else if (it.k === 'charge') { B.chgFull = false; const fsk = TEN_BY_KEY[fingerSkills()[it.slot]]; toast(`${fsk ? fsk.em + ' ' + fsk.kr : ''} 차징 — 손을 밀면 멀리 · 당기면 가까이 · 펴면 발동!`, 1400); }
+      else if (it.k === 'charge') { B.chgFull = false; const fsk = TEN_BY_KEY[fingerSkills()[it.slot]]; toast(`${fsk ? fsk.em + ' ' + fsk.kr : ''} 차징 — 펴면 발동!`, 1400); }
       else if (it.k === 'cast') { const fk = fingerSkills()[it.slot]; const fi = B.skills.findIndex((x) => x.key === fk); const hcl = isChargeKey(fk) ? clamp((it.power - 0.35) / 0.65, 0, 1) : null; if (fi >= 0) cast(fi, it.power, 'hand', it.depth || 0, null, hcl); else castTenSkill(fk, 'hand', hcl); }
       else if (it.k === 'basic') { el('mb-basic')?.classList.toggle('chg', !!it.on); if (it.on) el('mb-basic')?.classList.add('tap'); }
       else if (it.k === 'basicCast') basicAttack(it.power, 'hand', it.depth || 0);
@@ -6694,7 +6687,7 @@ async function toggleHands() {
   B.handOn = ok;
   el('mb-video-wrap').classList.toggle('on', ok);
   if (!ok) el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
-  else toast('✋ 손가락 1·3·4·5 장전 · ✌️ 브이 하늘날기 · ✊ 차징(밀면 멀리·당기면 가까이) 펴면 발동 · 🤟 대시', 3600);
+  else toast('✋ 손가락 1·3·4·5 장전 · ✌️ 브이 하늘날기 · ✊ 주먹 차징 펴면 발동', 3600);
   return ok;
 }
 

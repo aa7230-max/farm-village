@@ -1,11 +1,11 @@
-import { assignHandSides } from './notouch.js?v=2026.12.19.88';
-import { createSealTracker } from './seal.js?v=2026.12.19.88';
+import { assignHandSides } from './notouch.js?v=2026.12.19.89';
+import { createSealTracker } from './seal.js?v=2026.12.19.89';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
      · 오른손 손가락 1·3·4·5개 → 지정한 1·3·4·5번 기술 장전 (2개=✌️ 브이는 비행이라 장전 없음, 왼손은 이동 전용)
      · ✌️ 브이 유지          → 🪽 하늘날기 (풀면 체공 뒤 내려와요)
-     · 오른손 주먹을 쥐면     → 장전 기술 차징 · 펴면 발동 (앞으로 밀면 멀리, 뒤로 당기면 가까이)
+     · 오른손 주먹을 쥐면     → 장전 기술 차징(시간만) · 펴면 발동 (거리차징 없음 — 밀고 당겨도 사거리 안 변함)
      · 🖐️ 다 편 오른손       → 5번 기술 장전 (손등이어도 하강으로 새지 않아요)
      · 📏 손날을 세워 | 자로 보이면      → 🪂 하강·착륙 (v8 추가: 손등이 안 보여도 내려와요)
      · 🤙 새끼손가락만      → 🎥 손을 좌우·위아래로 옮기면 시선이 따라 돌고(시선 이동),
@@ -129,13 +129,8 @@ export function createHands(opts = {}) {
     if (h.sizeN === 12) h.sizeRef = h.sizeSum / h.sizeN;
     else if (h.sizeN > 12) h.sizeRef = lerp(h.sizeRef, size, 0.006);
     // 🌌 거리 공감각 — 손을 카메라 쪽 앞으로 밀면(크게 보임) 공격이 멀리(+), 뒤로 당기면(작게 보임) 가까이(−)
-    const kk = clamp(size / Math.max(0.02, h.sizeRef), 0.3, 2.4);
-    const want = clamp((kk - 1) * 2.4, -0.7, 1);
-    h.far = want;
-    // 사거리에 쓰는 값은 천천히 따라가요 — 떨림·순간 오차를 걷어 '의도한 밀고 당김'만 남겨요
-    h.depth = lerp(h.depth || 0, want, Math.abs(want - (h.depth || 0)) > 0.22 ? 0.34 : 0.14);
-    // 공격 거리값: + = 앞으로 밀어 멀리 · − = 뒤로 당겨 가까이
-    h.reach = h.depth;
+    // 거리차징 제거(v89): 손을 밀고 당겨도 사거리·위력이 변하지 않아요. 값은 항상 0.
+    h.far = 0; h.depth = 0; h.reach = 0;
 
     // 🌍 세계 좌표(3D) 펴짐 — 카메라 각도·원근과 무관한 '실제 손 모양'으로 애매한 순간을 확정해요
     const W = h.w;
@@ -240,30 +235,16 @@ export function createHands(opts = {}) {
   }
 
   function shapeOf(h) {
+    // v89 예전 방식만: ✌️ 브이 비행 · ✊ 주먹 차징 · 손가락 1·3·4·5 장전.
+    // 🤟대시/👌기모으기/🤙시선/📏손날은 개수 판정과 겹쳐서 손 제스처에서 뺐어요(버튼·음성은 그대로).
     const f = h.fingers;
-    // 📏 손날 — 손바닥을 옆으로 세워 | 자로 보이면 하강 (다 핀 손을 세운 모습)
-    if (h.blade && f >= 3) return 'blade';
-    // 🤟 사랑 표시: 엄지·검지·새끼는 펴고 중지·약지는 접어요 → 💨 대시(돌진)
-    if (f === 2 && h.ext[1] && h.ext[4] && h.thumb && h.conf[1] > 0.62 && h.conf[4] > 0.62 && h.conf[0] > 0.55 && h.conf[2] < 0.45 && h.conf[3] < 0.45) return 'love';   // 🤟 엄격 판정: 중지·약지가 확실히 접혀야 비행 (오인식 방지)
-    // 👌 (엄지+검지 맞대기): 나머지 세 손가락이 펴져 있고 엄지끝·검지끝이 붙어 있어요
-    if (!h.edge && h.pinch !== undefined && h.pinch < 0.42 && h.ext[2] && h.ext[3]) return 'ok';
-    // 🤙 새끼손가락 — 검지·중지가 접혀 있고 새끼가 펴져 있으면 '새끼'로 봐요.
-    //    실제 손에서는 새끼를 펴면 약지가 살짝 따라 들려 개수가 2로 세어지는 일이 잦아요(약 40%).
-    //    그래서 '손가락 1개'라는 개수만 보지 않고 모양으로 잡아요(🤟 사랑·📏 손날은 위에서 먼저 걸러졌어요).
-    if (h.ext[4] && !h.ext[1] && !h.ext[2]) return 'pinky';
-    if (f === 0) return 'fist';   // 엄지가 보여도 주먹 차징 우선 (비행은 ✌️ 브이)
+    if (f === 0) return 'fist';
     if (f === 4) return h.thumb ? 'palm' : 'four';
     if (f === 1) return h.ext[1] ? 'one' : 'other';
-    if (f === 2) {
-      if (h.ext[1] && h.ext[4]) return 'other';   // 🤟는 위에서 이미 잡았어요(엄지 없이 검지·새끼만이면 기타)
-      // ✌️ 브이 = 하늘날기 (예전 방식 복원). 그래서 손가락 스킬은 1·3·4·5번만 써요
-      if (h.ext[1] && h.ext[2]) return 'two';
-      return 'other';
-    }
+    if (f === 2) return (h.ext[1] && h.ext[2]) ? 'two' : 'other';
     if (f === 3) return h.ext[4] && !h.ext[1] ? 'other' : 'three';
     return 'other';
   }
-
   /* ── 손 → 기술 ── */
   function loadSlot(h, slot) {
     if (slot < 0 || slot > 4 || slot === 1 || h.loaded === slot) return;   // 2번 자리는 ✌️ 비행 전용
@@ -273,18 +254,15 @@ export function createHands(opts = {}) {
   }
   function startCharge(h, t) {
     if (h.loaded < 0 || t < h.rearmAt || h.charging) return false;
-    h.charging = true; h.chargeAt = t; h.size0 = h.size;
-    h.depth = clamp(h.far || 0, -0.7, 1);   // 차징 시작할 때의 손 거리에서 바로 이어져요
-    // 🎯 수동 조준의 기준점 — 차징을 시작한 순간의 손 위치. 여기서 손을 옮긴 만큼 예상 위치가 움직여요
-    h.aimX0 = h.sx; h.aimY0 = h.sy; h.aimAt = t; h.ax = 0; h.ay = 0;
+    h.charging = true; h.chargeAt = t; h.depth = 0; h.ax = 0; h.ay = 0;
     onCharge(h.loaded, h.side);
     return true;
   }
   function fire(h) {
     if (!h.charging) return;
-    const power = clamp((now() - h.chargeAt) / 1200 + (h.throwPow || 0) * 0.28 + (h.zone === 'head' ? 0.06 : 0), 0.12, 1);
+    const power = clamp((now() - h.chargeAt) / 1200, 0.12, 1);   // 시간만으로 차징
     const slot = h.loaded;
-    const depth = h.depth || 0;
+    const depth = 0;
     h.charging = false;
     h.rearmAt = now() + 80;
     if (slot >= 0) onCast(slot, power, h.side, depth);
@@ -295,19 +273,18 @@ export function createHands(opts = {}) {
   function startBasic(h, t) {
     if (t < h.rearmAt || h.basic) return false;
     h.basic = { t0: t, palm: prevWasPalm(h, t) };
-    h.size0 = h.size;
-    h.depth = clamp(h.far || 0, -0.7, 1);
+    h.depth = 0;
     onBasic(true, h.side);
     return true;
   }
   function prevWasPalm(h, t) { return !!h.palmAt && t - h.palmAt < 900; }
   function fireBasic(h, cancel = false) {
     if (!h.basic) return;
-    const held = clamp((now() - h.basic.t0) / 900 + (h.throwPow || 0) * 0.24, 0.12, 1);
+    const held = clamp((now() - h.basic.t0) / 900, 0.12, 1);
     h.basic = null;
     h.rearmAt = now() + 160;
     onBasic(false, h.side);
-    if (!cancel) onBasicCast(held, h.side, h.depth || 0);
+    if (!cancel) onBasicCast(held, h.side, 0);
   }
   function setWard(v, side) {
     if (v === S.wardOn) return;
@@ -398,12 +375,8 @@ export function createHands(opts = {}) {
     for (const side of (RIGHT_SKILLS || S.ntOn ? ['Right'] : ['Right', 'Left'])) {
       const h = S.hands[side];
       if (!h.charging) continue;
-      // 🎯 손을 차징 시작점에서 옮긴 정도(오른쪽 +, 화면 위 +) — 조준 마커가 이만큼 따라가요
-      const ax = clamp(((h.sx || 0.5) - (h.aimX0 ?? 0.5)) * 3.2, -1, 1);
-      const ay = clamp(((h.aimY0 ?? 0.5) - (h.sy || 0.5)) * 3.2, -1, 1);
-      h.ax = lerp(h.ax || 0, ax, 0.45); h.ay = lerp(h.ay || 0, ay, 0.45);
-      // 📏 depth: + = 손을 앞으로 밀어 멀리까지 · − = 뒤로 당겨 가까이
-      return { slot: h.loaded, level: clamp((now() - h.chargeAt) / 1200, 0, 1), depth: h.depth || 0, far: h.far || 0, ax: h.ax, ay: h.ay, side };
+      // 손 이동 조준·거리차징 없음 — 마커는 자동조준 자리 고정
+      return { slot: h.loaded, level: clamp((now() - h.chargeAt) / 1200, 0, 1), depth: 0, far: 0, ax: 0, ay: 0, side };
     }
     return null;
   }
@@ -642,7 +615,7 @@ export function createHands(opts = {}) {
         stop();
         return false;
       }
-      onLog('손가락 1·3·4·5 장전 · ✌️ 브이 하늘날기 · ✊ 차징(밀면 멀리·당기면 가까이) 펴면 발동 · 🤟 대시');
+      onLog('손가락 1·3·4·5 장전 · ✌️ 브이 하늘날기 · ✊ 주먹 차징 펴면 발동');
       onCam('ok', '');
       paint();
       return true;
@@ -663,7 +636,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.19.88', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.19.89', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -941,7 +914,7 @@ export function createHands(opts = {}) {
       onShape(h, shapeOf(h), t);
     } else if (kind === 'depth') {
       // value: -1(뒤로 당김 = 가까이)..1(앞으로 밀기 = 멀리) — 차징 중 손 앞뒤 거리 흉내
-      h.depth = clamp(value || 0, -1, 1); h.far = h.depth;
+      h.depth = 0; h.far = 0;   // 거리차징 제거 — 흉내 내도 안 변해요
     } else if (kind === 'fist') {
       h.fingers = 0; h.thumb = false; h.ext = [false, false, false, false, false];
       onShape(h, 'fist', t);
@@ -1059,12 +1032,12 @@ export function createHands(opts = {}) {
     get gather() { return !!S.gather; },
     get focusing() { return !!S.focus; },
     // 공격 거리 공감각 (+ 앞으로 밀어 멀리 · − 뒤로 당겨 가까이)
-    reach() { return RIGHT_SKILLS ? (S.hands.Right.present ? S.hands.Right.reach || 0 : 0) : Math.max(S.hands.Right.present ? S.hands.Right.reach || 0 : 0, S.hands.Left.present ? S.hands.Left.reach || 0 : 0); },
+    reach() { return 0; },   // 거리차징 제거
     // 기본 전격 차징 상태 (화면 게이지용)
     basicInfo() {
       for (const side of (RIGHT_SKILLS ? ['Right'] : ['Right', 'Left'])) {
         const h = S.hands[side];
-        if (h.basic) return { level: clamp((now() - h.basic.t0) / 900, 0, 1), depth: h.depth || 0, far: h.far || 0, side };
+        if (h.basic) return { level: clamp((now() - h.basic.t0) / 900, 0, 1), depth: 0, far: 0, side };
       }
       return null;
     },
