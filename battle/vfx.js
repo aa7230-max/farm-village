@@ -8,8 +8,8 @@
      품질(quality) 0=폰 경량 / 1=보통 — 입자 수·동적 조명을 줄여요. 동시에 켜지는 점광원은 최대 3개.
    three는 팜월드가 이미 불러 둔 전역 THREE(r128)를 써요. */
 
-import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.19.90';
-import { TAU, clamp, rand as rnd } from './util.js?v=2026.12.19.90';
+import { paletteTone, FX_PALETTE, skinForSkill } from './harmony.js?v=2026.12.19.91';
+import { TAU, clamp, rand as rnd } from './util.js?v=2026.12.19.91';
 
 let glowTex = null;
 function getGlow(THREE) {

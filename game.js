@@ -389,9 +389,9 @@ function setTrack(name) {   // 'field'(준 곡 sky) | 'battle'(준 곡 battle) |
   clearTimeout(MUS.swap);
   if (!name) { if (MUS.el) MUS.el.pause(); return; }
   MUS.swap = setTimeout(() => {
-    import('./battle/bgm-data.js?v=2026.12.19.90').then((m) => {
+    import(name === 'battle' ? './battle/bgm-battle.js?v=2026.12.19.91' : './battle/bgm-sky.js?v=2026.12.19.91').then((m) => {
       if (MUS.cur !== name) return;
-      const bin = atob(name === 'battle' ? m.BGM_BATTLE : m.BGM_SKY);
+      const bin = atob(m.BGM);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       if (!MUS.el) { MUS.el = new Audio(); MUS.el.loop = true; MUS.el.preload = 'auto'; }
@@ -3799,7 +3799,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.19.90');
+      const mod = await import('./battle/voice.js?v=2026.12.19.91');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4043,8 +4043,8 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.19.90');
-      const ntMod = await import('./battle/notouch.js?v=2026.12.19.90');
+      const mod = await import('./battle/gesture.js?v=2026.12.19.91');
+      const ntMod = await import('./battle/notouch.js?v=2026.12.19.91');
       advNoTouch = ntMod.createNoTouch({
         onMove: m => { advNoTouchMove = m; },
         onShape: shape => advIntents.push({ k:'ntShape', shape }),
@@ -5988,7 +5988,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.19.90';
+const APP_VERSION = '2026.12.19.91';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
