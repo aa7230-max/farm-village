@@ -6,22 +6,22 @@
      매 프레임 시작에 처리돼서, 손 인식이 느려도 이동(조이스틱·키)은 절대 멈추지 않아요.
    · 이동은 실제 경과 시간으로 서브스텝 처리 → 손 추적 부하와 분리된 독립 루프. */
 
-import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.87';
-import { createVoice } from './voice.js?v=2026.12.19.87';
-import { createVfx } from './vfx.js?v=2026.12.19.87';
-import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.87';
-import { createHands } from './gesture.js?v=2026.12.19.87';
-import { Sfx } from './audio.js?v=2026.12.19.87';
-import { createCompass } from './radar.js?v=2026.12.19.87';
-import { createAtmos } from './atmos.js?v=2026.12.19.87';
-import { createWeaveHands } from './weave.js?v=2026.12.19.87';
-import { createNoTouch } from './notouch.js?v=2026.12.19.87';
-import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.87';
-import { createLineFoe } from './linefoe.js?v=2026.12.19.87';
-import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.87';   // ✏️ 라인 적(귀 없는 오리지널 상대)
-import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.87';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
-import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.87';   // 🪐 광활 하늘·행성·지면 곡률
-import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.87';   // 🕳️ 검정 구멍 마왕 실루엣
+import { skillsFor, chargeScale, isChargeKey, SHIELD, CLASS_LABEL, CLASS_EM, VOID_GRIP, KON_ULT, SINKHOLE, BIG_SLASH, APT_DROP, TIDAL, DOMAIN_ULT, BARRIER, TEN_SKILLS, TEN_BY_KEY, SKILL_BY_KEY, SHADOW, storyUnlocked, skillCallLabel, skillNameLabel } from './skills.js?v=2026.12.19.88';
+import { createVoice } from './voice.js?v=2026.12.19.88';
+import { createVfx } from './vfx.js?v=2026.12.19.88';
+import { buildArena, WALK_RX, WALK_RZ, FIELD_Z } from './arena.js?v=2026.12.19.88';
+import { createHands } from './gesture.js?v=2026.12.19.88';
+import { Sfx } from './audio.js?v=2026.12.19.88';
+import { createCompass } from './radar.js?v=2026.12.19.88';
+import { createAtmos } from './atmos.js?v=2026.12.19.88';
+import { createWeaveHands } from './weave.js?v=2026.12.19.88';
+import { createNoTouch } from './notouch.js?v=2026.12.19.88';
+import { createLineHero, charStyle } from './linechar.js?v=2026.12.19.88';
+import { createLineFoe } from './linefoe.js?v=2026.12.19.88';
+import { record as polishRecord, setPolishToast, shakeScale, pop as polishPop } from './polish.js?v=2026.12.19.88';   // ✏️ 라인 적(귀 없는 오리지널 상대)
+import { impactFrame, speedLinesFx, startImpact } from './impact.js?v=2026.12.19.88';   // ⚡ 임팩트 프레임·속도선 전 모드 공통
+import { createSky, SKY_MAX } from './sky.js?v=2026.12.19.88';   // 🪐 광활 하늘·행성·지면 곡률
+import { createDemon, isDemonStage, DEMON_STAGES } from './demon.js?v=2026.12.19.88';   // 🕳️ 검정 구멍 마왕 실루엣
 
 const THREE = window.THREE;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,9 +31,9 @@ const el = (id) => document.getElementById(id);
 /* 🖐️ 왼쪽 미니 손 기술 가이드 — battle/gesture.js 가 실제로 판정하는 손동작 그대로, 손 이모지 + 한 줄 설명 */
 const GEST_GUIDE = [
   ['🤙', '새끼 = 시선전환 · 하얀 점에 상대 들어오면 빨강·명중률↑'],
-  ['🖐️', '오른손 1~5 손모양 = 아래 지정 스킬 장전'],
+  ['🖐️', '손가락 1·3·4·5 = 아래 지정 스킬 장전'],
+  ['✌️', '브이 유지 = 하늘날기'],
   ['✊', '주먹 차징 · 앞으로 밀면 멀리 · 뒤로 당기면 가까이 · 펴면 발동'],
-  ['👍', '엄지 들기 유지 = 하늘날기'],
   ['🤟', '대시 (또는 음성 “대시”)'],
   ['🎙️', '결계·슬로우·번호 스킬은 음성'],
   ['📏', '손날(|) = 하강'],
@@ -66,9 +66,9 @@ function setFingerSkill(i, key) {
 function paintFingerSet() {
   const box = el('mb-finger-set'); if (!box) return;
   const map = fingerSkills();
-  box.innerHTML = '<b>🖐️ 손가락 지정 스킬</b>' + map.map((k, i) =>
+  box.innerHTML = '<b>🖐️ 손가락 지정 스킬</b>' + map.map((k, i) => i === 1 ? '<label><span>손가락 2개 ✌️</span><span>하늘날기</span></label>' :
     `<label><span>손가락 ${i + 1}개</span><select data-finger="${i}" aria-label="손가락 ${i + 1}개 스킬">${TEN_SKILLS.map((sk) => `<option value="${sk.key}"${sk.key === k ? ' selected' : ''}>${skillNameLabel(sk)} ${sk.em}</option>`).join('')}</select></label>`).join('') +
-    '<small>손가락 개수만큼 펴면 장전 · ✊ 쥐면 차징 · 펴면 발동</small>';
+    '<small>손가락 1·3·4·5개 펴면 장전 · ✌️ 브이는 하늘날기 · ✊ 쥐면 차징 · 펴면 발동</small>';
   box.querySelectorAll('select[data-finger]').forEach((sel) => {
     sel.addEventListener('pointerdown', (e) => e.stopPropagation());
     sel.addEventListener('change', () => { setFingerSkill(+sel.dataset.finger, sel.value); const sk = TEN_BY_KEY[sel.value]; toast(`🖐️ 손가락 ${+sel.dataset.finger + 1}개 = ${skillNameLabel(sk)} ${sk.em}`, 1300); buzz(HAPTIC.tap); });
@@ -3151,12 +3151,12 @@ function flyPress(down, src = 'btn') {
     }
   }
 }
-/* 👍 엄지 하늘날기면 날개 버튼이 반짝 올라와요 */
+/* ✌️ 브이 하늘날기면 날개 버튼이 반짝 올라와요 */
 function flyByGesture(src, on) {
   const btn = el('mb-fly'); if (!btn) return;
   if (!on) return;
   btn.classList.remove('gesture'); void btn.offsetWidth; btn.classList.add('gesture');
-  if (src === 'thumbup') toast('👍 엄지 하늘날기 — 유지하면 떠올라요', 900);
+  if (src === 'two') toast('✌️ 브이 하늘날기 — 유지하면 떠올라요', 900);
   buzz(6);
 }
 
@@ -6694,7 +6694,7 @@ async function toggleHands() {
   B.handOn = ok;
   el('mb-video-wrap').classList.toggle('on', ok);
   if (!ok) el('mb-handcard').textContent = '✋ 손 조작 꺼짐 · 버튼으로 놀아요';
-  else toast('✋ 오른손 1~5 장전 · ✊ 차징(밀면 멀리·당기면 가까이) 펴면 발동 · 👍 하늘날기 · 🤟 대시 · 🔺 양손 삼각형 영역전개', 3600);
+  else toast('✋ 손가락 1·3·4·5 장전 · ✌️ 브이 하늘날기 · ✊ 차징(밀면 멀리·당기면 가까이) 펴면 발동 · 🤟 대시', 3600);
   return ok;
 }
 

@@ -121,7 +121,7 @@ export const SKILL_BY_KEY = Object.fromEntries(
 );
 export const SLOT_NUM = [1, 2, 3, 4];
 
-/* 손가락 수 → 칸 (1~4). 5손가락은 방어막, 0(주먹)은 발동, 새끼손가락만은 시선 */
+/* 손가락 수 → 칸 (1·3·4·5만 스킬, 2=✌️ 브이 비행, 0=주먹 차징, 새끼손가락만은 시선) */
 export const slotForFingers = (n) => (n >= 1 && n <= 4 ? n - 1 : -1);
 
 /* 🏢 9번 아파트 낙하 — 하늘에서 거대한 아파트가 떨어져 부숴져요 */

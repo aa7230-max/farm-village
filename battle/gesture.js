@@ -1,15 +1,15 @@
-import { assignHandSides } from './notouch.js?v=2026.12.19.87';
-import { createSealTracker } from './seal.js?v=2026.12.19.87';
+import { assignHandSides } from './notouch.js?v=2026.12.19.88';
+import { createSealTracker } from './seal.js?v=2026.12.19.88';
 /* ⚔️ 1:1 마법 배틀 — 손 시뮬레이션 v2 (소드 월드 hands.js 수준으로 정밀화 + 시선 전환)
    ────────────────────────────────────────────────────────────────────────
    카메라(전면) → Web Worker(handworker.js, MediaPipe) → 21점 손 좌표
-     · 오른손 손가락 1~5개  → 지정한 1~5번 기술 장전 (왼손은 이동 전용)
+     · 오른손 손가락 1·3·4·5개 → 지정한 1·3·4·5번 기술 장전 (2개=✌️ 브이는 비행이라 장전 없음, 왼손은 이동 전용)
+     · ✌️ 브이 유지          → 🪽 하늘날기 (풀면 체공 뒤 내려와요)
      · 오른손 주먹을 쥐면     → 장전 기술 차징 · 펴면 발동 (앞으로 밀면 멀리, 뒤로 당기면 가까이)
      · 🖐️ 다 편 오른손       → 5번 기술 장전 (손등이어도 하강으로 새지 않아요)
      · 📏 손날을 세워 | 자로 보이면      → 🪂 하강·착륙 (v8 추가: 손등이 안 보여도 내려와요)
      · 🤙 새끼손가락만      → 🎥 손을 좌우·위아래로 옮기면 시선이 따라 돌고(시선 이동),
                               앞쪽 상대는 자동으로 찾아 초점(락온) — 쏘면 알아서 맞아요 (v9)
-     · 👍 오른손 엄지 들기     → 🪽 하늘날기 (유지하는 동안 떠오르고, 풀면 체공 뒤 내려와요)
      · 🤟 엄지·검지·새끼만 펴기 → 💨 대시
      · 👌 엄지끝+검지끝을 맞대고 유지 → 그동안 기가 모여요
      · 👁️ 얼굴 시선(켜면)   → 고개를 돌리면 카메라가 따라 돌아요 (워커에서 얼굴 모델을 따로 돌려요)
@@ -166,7 +166,7 @@ export function createHands(opts = {}) {
     h.vert = Math.abs(ay0) > Math.abs(ax0) * 1.2;
     h.blade = norm < 0.20 && h.vert && size > 0.05;
     const ex = h.ext;
-    if (!h.edge) {
+    { // 기울어진 손(edge)도 손가락을 계속 읽어요 — 예전엔 직전 모양에 얼어붙어 인식이 안 됐어요
       const d3 = (a, b) => Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y, (p[a].z - p[b].z) * 0.6);
       const straight = (mcp, pip, dip, tip) => {
         const ax = p[pip].x - p[mcp].x, ay = p[pip].y - p[mcp].y, az = (p[pip].z - p[mcp].z) * 0.6;
@@ -187,13 +187,13 @@ export function createHands(opts = {}) {
         const wsc = h.wconf[i - 1];
         if (wsc !== undefined && score > 0.22 && score < 0.86) score = score * 0.42 + wsc * 0.58;
         h.conf[i] = score;
-        ex[i] = ex[i] ? score > 0.42 : score > 0.72;
+        ex[i] = ex[i] ? score > 0.48 : score > 0.62;
       }
       // 엄지: 엄지 끝이 검지 MCP에서 멀고, 새끼 MCP와도 멀면 펴짐
       const tr = d3(4, 5) / size, tp = d3(4, 17) / size;
       const ts = clamp((tr - EXT_OFF[0]) / (EXT_ON[0] - EXT_OFF[0]), 0, 1.4) * 0.6 + clamp((tp - 0.7) / 0.5, 0, 1.2) * 0.4;
       h.conf[0] = ts;
-      ex[0] = ex[0] ? ts > 0.42 : ts > 0.72;
+      ex[0] = ex[0] ? ts > 0.48 : ts > 0.62;
       h.thumb = ex[0];
       h.fingers = (ex[1] ? 1 : 0) + (ex[2] ? 1 : 0) + (ex[3] ? 1 : 0) + (ex[4] ? 1 : 0);
       // 👌 엄지끝 ↔ 검지끝 거리(손 크기 대비) — 맞대고 있으면 아주 가까워요
@@ -251,17 +251,12 @@ export function createHands(opts = {}) {
     //    실제 손에서는 새끼를 펴면 약지가 살짝 따라 들려 개수가 2로 세어지는 일이 잦아요(약 40%).
     //    그래서 '손가락 1개'라는 개수만 보지 않고 모양으로 잡아요(🤟 사랑·📏 손날은 위에서 먼저 걸러졌어요).
     if (h.ext[4] && !h.ext[1] && !h.ext[2]) return 'pinky';
-    if (f === 0) {
-      // 👍 엄지 척: 엄지만 펴고 끝이 손 위쪽(화면 위)을 가리켜요 — 그냥 주먹과 헷갈리지 않게 높이까지 봐요
-      const p = h.p;
-      if (h.thumb && h.conf[0] > 0.9 && p[4].y < p[5].y - h.size * 0.45 && p[4].y < p[0].y - h.size * 0.6) return 'thumbup';
-      return 'fist';
-    }
+    if (f === 0) return 'fist';   // 엄지가 보여도 주먹 차징 우선 (비행은 ✌️ 브이)
     if (f === 4) return h.thumb ? 'palm' : 'four';
     if (f === 1) return h.ext[1] ? 'one' : 'other';
     if (f === 2) {
       if (h.ext[1] && h.ext[4]) return 'other';   // 🤟는 위에서 이미 잡았어요(엄지 없이 검지·새끼만이면 기타)
-      // ✌️ 브이 = 그대로 '2번 기술'. v8: 브이로 날던 기능은 없앴어요(2번과 겹쳐서)
+      // ✌️ 브이 = 하늘날기 (예전 방식 복원). 그래서 손가락 스킬은 1·3·4·5번만 써요
       if (h.ext[1] && h.ext[2]) return 'two';
       return 'other';
     }
@@ -271,7 +266,7 @@ export function createHands(opts = {}) {
 
   /* ── 손 → 기술 ── */
   function loadSlot(h, slot) {
-    if (slot < 0 || slot > 4 || h.loaded === slot) return;
+    if (slot < 0 || slot > 4 || slot === 1 || h.loaded === slot) return;   // 2번 자리는 ✌️ 비행 전용
     h.loaded = slot;
     onLoad(slot, h.side);
     onLog(`${HAND_KR[h.side]} 손가락 ${slot + 1}개 장전`);
@@ -382,13 +377,13 @@ export function createHands(opts = {}) {
     onLook({ source: 'hand', active: true, start: fresh, yaw, pitch });
   }
 
-  /* 👍 오른손 엄지 들기 = 하늘날기(유지), 🤟 = 대시(한 번) */
+  /* ✌️ 브이 유지 = 하늘날기, 🤟 = 대시(한 번) */
   function setFly(v, src = '') {
     v = !!v;
     if (v === S.fly && (!v || src === S.flySrc)) return;
     S.fly = v; S.flySrc = v ? src : '';
     onFly(v, S.flySrc);
-    if (v) onLog('👍 엄지 하늘날기 — 유지하면 떠올라요');
+    if (v) onLog('✌️ 브이 하늘날기 — 유지하면 떠올라요');
   }
   function flyState(t) {
     for (const side of (RIGHT_SKILLS ? ['Right'] : ['Right', 'Left'])) {
@@ -429,26 +424,26 @@ export function createHands(opts = {}) {
     // 👌 그립 유지 → 기 모으기
     if (shape === 'ok') { if (h.charging) fire(h); fireBasic(h); setGather(true); return; }
     if (prev === 'ok') setGather(false);
-    // 👍 엄지 들기 — 유지하는 동안 하늘날기, 풀면 체공 뒤 내려와요
-    if (shape === 'thumbup') {
+    // ✌️ 브이 — 유지하는 동안 하늘날기, 풀면 체공 뒤 내려와요 (한 손만 보이면 어느 손이든)
+    if (shape === 'two') {
       if (h.charging) fire(h); fireBasic(h);
-      if (!RIGHT_SKILLS || h.side === 'Right') setFly(true, 'thumbup');
+      if (!RIGHT_SKILLS || h.side === 'Right' || !S.hands.Right.present) setFly(true, 'two');
       return;
     }
-    if (prev === 'thumbup') setFly(false);
+    if (prev === 'two' || prev === 'thumbup') setFly(false);
     // 🤟 대시 — flyState에서 한 번 돌진해요
     if (shape === 'love') { if (h.charging) fire(h); fireBasic(h); return; }
     // 🤙 새끼손가락 — 손을 옮겨 시선을 돌리고, 같은 자세면 상대를 찾아 초점(락온)을 잡아요
     if (shape === 'pinky') { if (h.charging) fire(h); fireBasic(h); setLook(true, h); setFocus(true, h); lookTick(); return; }
     if (prev === 'pinky') { setFocus(false, h); setLook(false); }
-    // ✊ 주먹: 1~5번 중 장전된 기술이 있으면 무조건 그 기술 차징(5개 폈다 쥐어도 기본공격으로 새지 않아요)
+    // ✊ 주먹: 1·3·4·5번 중 장전된 기술이 있으면 무조건 그 기술 차징(5개 폈다 쥐어도 기본공격으로 새지 않아요)
     if (shape === 'fist') {
       if (h.loaded >= 0) { startCharge(h, t); return; }
       startBasic(h, t);
       return;
     }
     if (prev === 'fist') { fireBasic(h); if (h.charging) fire(h); }
-    if (shape === 'one' || shape === 'two' || shape === 'three' || shape === 'four') {
+    if (shape === 'one' || shape === 'three' || shape === 'four') {   // two(✌️)는 비행이라 장전 없음
       if (h.charging) fire(h);
       loadSlot(h, h.fingers - 1);
       return;
@@ -488,7 +483,7 @@ export function createHands(opts = {}) {
         if (h.basic && t - h.seenAt > 260) fireBasic(h);
         if (h.shape === 'ok' && t - h.seenAt > 220) setGather(false);
         if (h.shape !== 'none' && t - h.seenAt > 300) {
-          if (h.shape === 'thumbup') setFly(false);
+          if (h.shape === 'two' || h.shape === 'thumbup') setFly(false);
           if (h.shape === 'pinky') setFocus(false, h);
           h.shape = 'none'; h.raw = 'none'; h.rawN = 0; h.warm = false; h.loaded = -1; h.blade = false;
           flyState(t);
@@ -516,10 +511,13 @@ export function createHands(opts = {}) {
       if (raw !== h.raw) { h.raw = raw; h.rawAt = t; h.rawN = 0; }
       else {
         h.rawN = (h.rawN || 0) + 1;
-        if (raw !== h.shape && !h.uncertain && !(RIGHT_SKILLS && side === 'Left') && !(S.ntOn && (side === 'Left' || S.ntConsumeRight))) {   // 왼손=이동 전용, 오른손=기술 전용, 애매하면 발동 금지
-          const dwell = raw === 'love' ? 90 : raw === 'fist' ? 45 : raw === 'pinky' ? 70 : raw === 'thumbup' ? 100 : raw === 'two' ? 80 : raw === 'ok' ? 120 : raw === 'blade' ? 140 : 65;
-          const need = raw === 'blade' || raw === 'ok' || raw === 'thumbup' || raw === 'love' ? 2 : 1;
-          if (h.rawN >= need && t - h.rawAt > dwell) onShape(h, raw, t);
+        const soloLeft = side === 'Left' && !best.Right;   // 한 손만 보이면 그 손이 기술 손 (좌우 판정이 뒤집혀도 동작)
+        if (raw !== h.shape && !(RIGHT_SKILLS && side === 'Left' && !soloLeft) && !(S.ntOn && ((side === 'Left' && !soloLeft) || S.ntConsumeRight))) {
+          const dwell = raw === 'love' ? 90 : raw === 'fist' ? 45 : raw === 'pinky' ? 70 : raw === 'two' ? 70 : raw === 'ok' ? 120 : raw === 'blade' ? 140 : 60;
+          const need = raw === 'blade' || raw === 'ok' || raw === 'love' ? 2 : 1;
+          // 좌우 판정이 애매(uncertain)해도 같은 모양이 오래 이어지면 받아요 — 예전엔 영영 막혀 손이 안 됐어요
+          const sureEnough = !h.uncertain || (h.rawN >= 3 && t - h.rawAt > dwell * 2.2);
+          if (sureEnough && h.rawN >= need && t - h.rawAt > dwell) onShape(h, raw, t);
         }
       }
     }
@@ -644,7 +642,7 @@ export function createHands(opts = {}) {
         stop();
         return false;
       }
-      onLog('오른손 1~5 장전 · ✊ 차징(밀면 멀리·당기면 가까이) · 👍 하늘날기 · 🤟 대시 · 양손 삼각형 영역전개');
+      onLog('손가락 1·3·4·5 장전 · ✌️ 브이 하늘날기 · ✊ 차징(밀면 멀리·당기면 가까이) 펴면 발동 · 🤟 대시');
       onCam('ok', '');
       paint();
       return true;
@@ -665,7 +663,7 @@ export function createHands(opts = {}) {
   async function startTracking() {
     if (!S.workerBad && !S.worker) {
       try {
-        const w = new Worker(new URL('handworker.js?v=2026.12.19.87', import.meta.url), { type: 'module' });
+        const w = new Worker(new URL('handworker.js?v=2026.12.19.88', import.meta.url), { type: 'module' });
         S.worker = w;   // 실패하면 아래 catch에서 꼭 끝내요(늦게 깨어나 이중으로 받지 않게)
         onLog('✋ 손 모델 받는 중… (처음 한 번은 몇 초 걸려요)');
         await new Promise((res, rej) => {
@@ -888,13 +886,13 @@ export function createHands(opts = {}) {
     const name = (h) => {
       if (!h.present) return '—';
       if (h.shape === 'pinky') return S.focus ? '🤙 시선·초점' : '🤙 시선';
-      if (h.shape === 'thumbup') return '👍 하늘날기';
+      if (h.shape === 'thumbup') return '✊ 차징';
       if (h.shape === 'love') return '🤟 대시';
       if (h.shape === 'blade') return '📏 손날 하강';
       if (h.shape === 'ok') return '👌 기 모으기';
       if (h.shape === 'fist') return h.basic ? '✊ 전격' : h.charging ? '✊ 차징' : '✊';
       if (h.shape === 'palm') return '🖐️ 5번 장전';
-      if (h.shape === 'two') return '✌️ 2번 장전';
+      if (h.shape === 'two') return '✌️ 브이 하늘날기';
       if (h.fingers >= 1 && h.fingers <= 4) return `손가락 ${h.fingers}개${h.loaded >= 0 ? ' ●' : ''}`;
       return '…';
     };
@@ -906,7 +904,7 @@ export function createHands(opts = {}) {
       return;
     }
     card.classList.remove('wide');
-    const bar = (h) => h.present ? h.conf.slice(1).map((c) => (c > 0.72 ? '▮' : c > 0.42 ? '▯' : '·')).join('') : '';
+    const bar = (h) => h.present ? h.conf.slice(1).map((c) => (c > 0.62 ? '▮' : c > 0.48 ? '▯' : '·')).join('') : '';
     const seenN = (r.present ? 1 : 0) + (l.present ? 1 : 0);
     S.recog = seenN === 2 ? 'both' : seenN === 1 ? 'one' : 'lost';
     const recogTxt = seenN === 2 ? '🟢 양손 인식 중' : seenN === 1 ? '🟡 한 손만 보여요' : '🔴 손을 놓쳤어요 · 버튼·음성으로도 돼요';
@@ -955,10 +953,10 @@ export function createHands(opts = {}) {
       // 🤚 다 편 손의 손등이 카메라를 향함 → 하강(착륙)
       h.fingers = 4; h.thumb = true; h.face = -1; h.ext = [true, true, true, true, true];
       onShape(h, value === false ? 'other' : 'palm', t);
-    } else if (kind === 'zap' || kind === 'thumbfly') {
-      // 👍 엄지 들기 → 하늘날기(유지)
-      h.fingers = 0; h.thumb = true; h.ext = [true, false, false, false, false];
-      onShape(h, value === false ? 'other' : 'thumbup', t);
+    } else if (kind === 'zap' || kind === 'thumbfly' || kind === 'vfly') {
+      // ✌️ 브이 → 하늘날기(유지)
+      h.fingers = 2; h.thumb = false; h.ext = [false, true, true, false, false];
+      onShape(h, value === false ? 'other' : 'two', t);
     } else if (kind === 'aim') {
       // 🎯 차징 중 손을 옮긴 정도 (x: 좌우 -1..1, y: 화면 위 +1)
       if (h.charging) { h.sx = 0.5 + ((value && value.x) || 0) / 3.2; h.sy = 0.5 - ((value && value.y) || 0) / 3.2; }
@@ -991,7 +989,7 @@ export function createHands(opts = {}) {
       h.sy = clamp(0.5 - my * 0.28, 0.02, 0.98);
       lookTick();
     } else if (kind === 'peace') {
-      // ✌️ = 2번 기술(브이로 날기에는 v8부터 없음)
+      // ✌️ 브이 = 하늘날기
       h.fingers = 2; h.thumb = false; h.ext = [false, true, true, false, false]; h.spread = 0.55;
       onShape(h, value === false ? 'other' : 'two', t);
     } else if (kind === 'ok') {
@@ -1011,11 +1009,12 @@ export function createHands(opts = {}) {
       if (value > 0) { onShape(h, 'fist', t); h.basic = { t0: now() - value, palm: true }; }
       else { onShape(h, 'fist', t); onShape(h, 'other', t); }
     } else if (kind === 'thumbup') {
+      // 엄지가 보여도 주먹 차징으로 읽어요
       h.fingers = 0; h.thumb = true; h.ext = [true, false, false, false, false];
-      onShape(h, value === false ? 'fist' : 'thumbup', t);
+      onShape(h, 'fist', t);
       if (value === false) onShape(h, 'other', t);
     } else if (kind === 'release') {
-      if (h.shape === 'thumbup') onShape(h, 'other', t);
+      if (h.shape === 'two' || h.shape === 'thumbup') onShape(h, 'other', t);
       if (h.charging) fire(h);
       if (h.basic) { onShape(h, 'other', t); }
       if (h.shape === 'pinky') onShape(h, 'other', t);
