@@ -7,8 +7,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, k) => a + (b - a) * k;
 
 export const SEALS = {
-  // v64 조작 정리: 🤏 엄지+검지=일반 빔 · ✌️ 브이 후 ✊ 주먹 차징=에너지파 · 결계·슬로우는 음성 · 🤟/음성=대시 · 나머지 번호 음성
-  sword: { seal: 'sword', key: 'runebeam', kr: '에너지파', em: '🔮', pose: '✌️ 브이 후 ✊ 주먹 차징' },
+  // v88: ✌️ 브이는 하늘날기 전용이라 수인에서 뺐어요
   pinch: { seal: 'pinch', key: 'basicbeam', kr: '일반 빔', em: '⚡', pose: '🤏 엄지·검지 맞대기' },
 };
 export const SEAL_BY_KEY = Object.fromEntries(Object.values(SEALS).map((s) => [s.key, s]));
@@ -20,7 +19,6 @@ export function classifySeal(h) {
   const ext = h.ext || [];
   // 🤏 핀치: 엄지·검지 맞대고 중지·약지는 접힘 (👌 기모으기와 구분)
   if ((h.pinchOn || (h.pinch ?? 9) < 0.38) && !ext[2] && !ext[3]) return SEALS.pinch;
-  if (h.shape === 'two' || (ext[1] && ext[2] && !ext[3] && !ext[4] && h.fingers === 2)) return SEALS.sword;
   if (h.shape === 'fist' || h.fingers === 0) return { seal: 'fist' };
   if (h.shape === 'palm' || h.shape === 'four' || h.fingers >= 4) return { seal: 'palm' };
   return null;

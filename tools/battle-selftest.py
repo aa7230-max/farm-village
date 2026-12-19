@@ -93,32 +93,32 @@ def run(size, pw, failures):
     chk(prev["fit"] == "contain", "preview uses object-fit contain")
     ev(f"{D}.panel(false); document.getElementById('mb-video-wrap').classList.remove('on')")
 
-    # ── 2. 손가락 개수 → 1~4번 기술 ──
-    for n in (1, 2, 3, 4):
+    # ── 2. 손가락 개수 → 1·3·4·5번 기술 (2개=✌️ 비행이라 장전 없음) ──
+    for n in (1, 3, 4, 5):
         ev(f"{D}.simulateHand('release'); {D}.simulateHand('fingers', {n})")
         page.wait_for_timeout(70)
         s = ev(f"{D}.state()")
         got = s["hands"]["right"]["loaded"]
         chk(got == n - 1, f"{n} fingers → slot {got} (기대 {n-1})")
 
-    # ── 3. ✌️ = 2번(날개 아님) ──
+    # ── 3. ✌️ 브이 = 하늘날기 (2번 장전 아님) ──
     ev(f"{D}.simulateHand('release'); {D}.simulateHand('peace')")
     page.wait_for_timeout(90)
     s = ev(f"{D}.state()")
     chk(s["hands"]["right"]["shape"] == "two", f"peace shape {s['hands']['right']['shape']} == two")
-    chk(not s["hands"]["fly"], "peace does NOT fly")
-    chk(s["hands"]["right"]["loaded"] == 1, f"peace loaded slot {s['hands']['right']['loaded']} == 1")
+    chk(s["hands"]["fly"], "peace flies")
+    chk(s["hands"]["right"]["loaded"] == 4, f"peace keeps loaded slot {s['hands']['right']['loaded']} == 4 (no 2번 장전)")
 
-    # ── 4. ✋ 손바닥 = 날개 ──
+    # ── 4. ✌️ 브이 유지 = 실제로 떠오름 ──
     ev(f"{D}.leaveHouse(); {D}.place(0, 10, 0, -6)")   # 집 안(지붕)에 있으면 못 뜨니 밖으로
     page.wait_for_timeout(200)
-    ev(f"{D}.simulateHand('release'); {D}.simulateHand('palm')")
+    ev(f"{D}.simulateHand('release'); {D}.simulateHand('peace')")
     page.wait_for_timeout(320)
     waitjs("() => window.__MB_DEBUG.state().air.me > 0.15", 4000)
     s = ev(f"{D}.state()")
-    log("  [4] palm → shape", s["hands"]["right"]["shape"], "fly:", s["hands"]["fly"], "air:", s["air"]["me"])
-    chk(s["hands"]["fly"], "palm → fly on")
-    chk(s["air"]["me"] > 0.15, f"airborne after palm ({s['air']['me']}m)")
+    log("  [4] peace → shape", s["hands"]["right"]["shape"], "fly:", s["hands"]["fly"], "air:", s["air"]["me"])
+    chk(s["hands"]["fly"], "peace → fly on")
+    chk(s["air"]["me"] > 0.15, f"airborne after peace ({s['air']['me']}m)")
     ev(f"{D}.simulateHand('release'); {D}.quickLand()")
     page.wait_for_timeout(400)
 
