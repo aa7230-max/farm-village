@@ -1,22 +1,20 @@
 /* 팟 게임 · 거인 진격 (스토리 스테이지)
    마을을 지키면 성벽을 넘어 바깥 마을로 진격해 새로운 벽을 지킵니다. 오리지널 세계관·이름만 사용.
    원본 캐릭터/이미지/에셋은 쓰지 않고 절차적 도형으로만 만들었어요. */
-import { createHands } from '../battle/gesture.js?v=2026.12.19.89';
-import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.89';
-import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.89';
-import { createVfx } from '../battle/vfx.js?v=2026.12.19.89';
-import { Sfx } from '../battle/audio.js?v=2026.12.19.89';
-import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.89';
-import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.89';
-import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.89';
-import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.89';
-import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.89';
+import { createHands } from '../battle/gesture.js?v=2026.12.19.90';
+import { parseVoiceCandidates, VOICE_LABEL } from '../battle/voice.js?v=2026.12.19.90';
+import { TEN_SKILLS, SKILL_BY_KEY, DOMAIN_ULT, chargeScale, isChargeKey, skillCallLabel, skillNameLabel } from '../battle/skills.js?v=2026.12.19.90';
+import { createVfx } from '../battle/vfx.js?v=2026.12.19.90';
+import { Sfx } from '../battle/audio.js?v=2026.12.19.90';
+import { createWeaveHands } from '../battle/weave.js?v=2026.12.19.90';
+import { createLineHero, charStyle } from '../battle/linechar.js?v=2026.12.19.90';
+import { inkTone, blendHex, mergedBoxEdges } from '../battle/harmony.js?v=2026.12.19.90';
+import { startPolish, record as polishRecord, setPolishToast, shakeScale } from '../battle/polish.js?v=2026.12.19.90';
+import { impactFrame, speedLinesFx, startImpact } from '../battle/impact.js?v=2026.12.19.90';
+import { clamp, rand, el as $ } from '../battle/util.js?v=2026.12.19.90';
 startImpact();   // ⚡ 임팩트 프레임·속도선 전 모드 공통
 startPolish();
 
-const $ = (id) => document.getElementById(id);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const rand = (a, b) => a + Math.random() * (b - a);
 /* 절차 생성 학습 반영: 시드 하나로 같은 마을을 재현하고, ?seed=숫자로 다른 마을을 만들어요.
    건물 배치는 링 구역(BSP처럼 나눈 구역)+시드 흔들림으로 겹침/길을 피해요. */
 const MAP_SEED = (() => { const q = Number(new URLSearchParams(location.search).get('seed')); return Number.isFinite(q) && q > 0 ? q >>> 0 : 20261217; })();

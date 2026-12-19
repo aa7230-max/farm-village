@@ -1,3 +1,4 @@
+import { clamp, lerp } from './util.js?v=2026.12.19.90';
 /* 🙌 노터치 양손 제스처 (기술연습 전용 테스트) — 소드월드 hands.js의 핵심만 골라 가볍게 재작성.
    가져온 원리(MIT, 우리가 쓴 코드): 손가락 장전→주먹 상태 머신, 손바닥/손등 법선 판정,
    속도 예측 보간(35ms), 워커 프레임 드롭은 gesture.js/handworker.js가 담당.
@@ -7,8 +8,6 @@
    · 양손 삼각형=영역전개 · 원=결계 · X 교차=베기 · 합장=기모으기(유지) · 양손 벌리기=차원 파도
    오인식 방지: 유지 시간 + 히스테리시스(켜짐/꺼짐 경계 분리) + 데드존 + 스무딩 + 쿨다운·재무장. */
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lerp = (a, b, t) => a + (b - a) * t;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export const NOTOUCH_LABEL = {

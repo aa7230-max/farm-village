@@ -389,7 +389,7 @@ function setTrack(name) {   // 'field'(준 곡 sky) | 'battle'(준 곡 battle) |
   clearTimeout(MUS.swap);
   if (!name) { if (MUS.el) MUS.el.pause(); return; }
   MUS.swap = setTimeout(() => {
-    import('./battle/bgm-data.js?v=2026.12.19.89').then((m) => {
+    import('./battle/bgm-data.js?v=2026.12.19.90').then((m) => {
       if (MUS.cur !== name) return;
       const bin = atob(name === 'battle' ? m.BGM_BATTLE : m.BGM_SKY);
       const bytes = new Uint8Array(bin.length);
@@ -2631,22 +2631,7 @@ const XMAX = 3;
 let xCd = {}, xGeo = null, xMat = null;
 function xLv(k) { return (G && G.xs && G.xs[k]) || 0; }
 function xHit(m, dmg, kb, inside) { if (!m || m.dead || !m.obj) return; hitEnemy(m, dmg * bossDmgMul(m), { kb: kb || .6 }); }
-function meteorStrike(lv, dmg) {
-  const p = aimPoint(14), x = p.x, z = p.z, R = 2.6 + lv * .5;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(R * .55, R, 40), new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.set(x, .08, z); scene.add(ring);
-  tweenTo(0, .8, .6, v => { ring.material.opacity = v; });
-  if (!flameTex) flameTex = makeRadialTex('rgba(255,250,200,1)', 'rgba(255,90,10,0)');
-  const mat = new THREE.SpriteMaterial({ map: flameTex, color: 0xff8a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const sp = new THREE.Sprite(mat); sp.position.set(x, 22, z); sp.scale.setScalar(2.4 + lv * .3); scene.add(sp);
-  tweenTo(22, .7, .65, v => { sp.position.y = v; }, 'in', .4, () => {
-    scene.remove(sp); mat.dispose(); scene.remove(ring); ring.geometry.dispose(); ring.material.dispose();
-    for (const m of mons) if (!m.dead && m.obj && Math.hypot(m.obj.position.x - x, m.obj.position.z - z) < R) xHit(m, dmg * 1.7, 1.2);
-    igniteAt(x, z); for (let i = 0; i < 6; i++) igniteAt(x + rnd(-R, R) * .7, z + rnd(-R, R) * .7);
-    puff(x, z, 22, 0xff8a2a); glowAt(x, 1.2, z, 6, 0xffa030, .6);
-    screenFlash('#ffb070', .25, .3); hitStop(.05); sfx('skill'); vib('hit');
-  });
-}
+/* 정리(.90): 같은 이름 meteorStrike가 아래에 또 정의돼 이 첫 정의는 실행된 적 없는 죽은 코드였어요(뒤 정의가 덮음). 동작 그대로 제거. */
 function waterCannon(lv, dmg, d) {
   const L = Math.hypot(d.x, d.z) || 1, dx = d.x / L, dz = d.z / L, len = 6 + lv * 1.3, half = 1.2 + lv * .2;
   const hx = px + dx * .6, hz = pz + dz * .6;
@@ -3814,7 +3799,7 @@ function castAdvTen(key) { if(key==='shadow' && !((JSON.parse(localStorage.getIt
 async function toggleAdvVoice() {
   if (!advVoice) {
     try {
-      const mod = await import('./battle/voice.js?v=2026.12.19.89');
+      const mod = await import('./battle/voice.js?v=2026.12.19.90');
       advVoice = mod.createVoice({
         allowedKeys: () => [...new Set([...advSkills().map(s => s.key), ...ADV_TEN, 'barrier', 'domain', 'dash', 'slow'])],
         onSkill: (key, text) => {
@@ -4058,8 +4043,8 @@ async function toggleAdvHands() {
   advHandBusy = true;
   try {
     if (!advHands) {
-      const mod = await import('./battle/gesture.js?v=2026.12.19.89');
-      const ntMod = await import('./battle/notouch.js?v=2026.12.19.89');
+      const mod = await import('./battle/gesture.js?v=2026.12.19.90');
+      const ntMod = await import('./battle/notouch.js?v=2026.12.19.90');
       advNoTouch = ntMod.createNoTouch({
         onMove: m => { advNoTouchMove = m; },
         onShape: shape => advIntents.push({ k:'ntShape', shape }),
@@ -6003,7 +5988,7 @@ window.addEventListener('pageshow', farmResume);
 })().catch(e => showErr('BOOT: ' + (e.stack || e.message)));
 
 /* ================= 설정 · 업데이트 확인 ================= */
-const APP_VERSION = '2026.12.19.89';
+const APP_VERSION = '2026.12.19.90';
 const UPDATE_URL = 'https://aa7230-max.github.io/pot-game/version.json';
 const APK_URL = 'https://github.com/aa7230-max/pot-game/releases/download/apk-latest/pot-game.apk';
 let updBusy = false;   // 확인 중에 다시 눌러도 요청이 겹치지 않게 해요
